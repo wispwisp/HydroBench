@@ -58,6 +58,8 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 
 ## F01. Project skeleton, test infrastructure, dark main window
 
+Plan, ready to execute: [docs/superpowers/plans/2026-12-04-f01-project-skeleton.md](superpowers/plans/2026-12-04-f01-project-skeleton.md).
+
 **Goal:** an empty, dark main window built as a static binary, with every
 test layer and quality gate working.
 
