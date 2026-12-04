@@ -83,10 +83,11 @@ test layer and quality gate working.
   - testing and quality gates;
   - build, CI and distribution.
 - **Ports:** `CMakeLists.txt` files, `CMakePresets.json`, `cmake/QtVersion.cmake`,
-  `scripts/build_qt.cmake`, `scripts/quality_gates.sh`, `.clang-format`,
-  `.clang-tidy`, `src/app/theme.*`, `appsetup.*`, `main.cpp`, the window
-  shell from `mainwindow.*` and `canvasview.*`, `tests/gui/screenshot.*`,
-  `offscreen.json`, and the fonts.
+  `scripts/quality_gates.sh`, `.clang-format`, `.clang-tidy`,
+  `src/core/version.*`, `src/app/theme.*` (dark palette only),
+  `appsetup.*`, `main.cpp`, the window shell from `mainwindow.*` (a plain
+  `QGraphicsView`; `CanvasView` comes in F05), `tests/gui/screenshot.*`,
+  `offscreen.json`, `tst_version`, `tst_mainwindow`, and the fonts.
 
 **Scenario test:** launch the main window offscreen. Assert the window title
 "HydroBench", the dark window colour, and that `canvasView` and
@@ -108,7 +109,8 @@ binaries.
   HydroBench doc first, so they aren't rediscovered.
 - **Push:** the user pushes and confirms the run. The session prepares the
   workflow and checks the Linux parts locally.
-- **Ports:** `.github/workflows/ci.yml`, `scripts/build_linux_executable.sh`,
+- **Ports:** `.github/workflows/ci.yml`, `scripts/build_qt.cmake`,
+  `scripts/build_linux_executable.sh`,
   `check_linux_deps.sh`, `check_windows_deps.ps1`, `cmake/StaticXcbUtil.cmake`,
   `docs/windows-ci.md`.
 
