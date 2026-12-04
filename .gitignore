@@ -55,3 +55,6 @@ compile_commands.json
 
 *_qmlcache.qrc
 .claude/
+
+# Reference app, kept until F20 (docs/roadmap.md)
+electricity/
