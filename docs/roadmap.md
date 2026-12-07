@@ -603,6 +603,8 @@ more flow than a 16 mm one.
   English README with build instructions, and a release workflow on tags.
 - **Removing Electricity:** confirm that nothing in the repo refers to
   `electricity/`, then tell the owner it can be deleted.
+- **Removing the reference PDF:** delete `sanitary_node.pdf`, which git
+  ignores, once every other feature is done (owner, 2026-12-07).
 - **Ports:** `aboutdialog.*`, `src/tools/` (`makeico`), `electricity.rc.in`,
   `cmake/CheckQtNotices.cmake`, `scripts/release_notes.cmake`,
   `resources/licenses/`, `tests/notices/`, `tst_about`, `tst_icofile`.
