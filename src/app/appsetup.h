@@ -7,3 +7,5 @@ class QApplication;
 void applySavedPreferences();
 // Startup steps shared by the executable and the GUI tests.
 void setupApplication(QApplication &app);
+// On first launch (no saved language), asks for one; installs and saves the choice.
+void askLanguageOnFirstLaunch();

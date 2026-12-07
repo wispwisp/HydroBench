@@ -10,19 +10,49 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QDir>
 #include <QDockWidget>
 #include <QFile>
 #include <QFileInfo>
 #include <QGraphicsView>
+#include <QLabel>
 #include <QLocale>
 #include <QMenu>
+#include <QPushButton>
 #include <QSettings>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTest>
+#include <QTimer>
 
 #include <array>
+#include <functional>
+
+namespace {
+// Runs callback on the visible language dialog once the event loop starts. The dialog is
+// rejected afterwards if the callback left it open, so a failed check cannot hang the test.
+// The context object drops the pending callback if the test ends before the dialog opens.
+void onLanguageDialog(const QObject *context, const std::function<void(QDialog &)> &callback,
+                      bool &found)
+{
+    QTimer::singleShot(0, context, [&found, callback] {
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            auto *dialog = qobject_cast<QDialog *>(widget);
+            if (dialog && dialog->objectName() == QLatin1String("languageDialog")
+                && dialog->isVisible()) {
+                found = true;
+                callback(*dialog);
+                if (dialog->isVisible())
+                    dialog->reject();
+                return;
+            }
+        }
+        if (QWidget *modal = QApplication::activeModalWidget())
+            modal->close();
+    });
+}
+} // namespace
 
 Q_DECLARE_METATYPE(Language)
 
@@ -46,6 +76,10 @@ private slots:
     void appliesLightAndDarkPalettes();
     void appliesSavedPreferencesAtStartup();
     void switchesLanguageAndThemeAtRuntimeAndPersists();
+    void firstLaunchAsksForLanguageAndSavesChoice();
+    void dismissingFirstLaunchDialogKeepsPreselectedLanguage_data();
+    void dismissingFirstLaunchDialogKeepsPreselectedLanguage();
+    void firstLaunchDialogNotShownOnceLanguageSaved();
 };
 
 void TestPreferences::initTestCase()
@@ -274,6 +308,105 @@ void TestPreferences::switchesLanguageAndThemeAtRuntimeAndPersists()
     QCOMPARE(restarted.palette().color(QPalette::Window),
              Theme::lightPalette().color(QPalette::Window));
     QVERIFY(saveScreenshot(restarted, "f03", "restarted"));
+}
+
+void TestPreferences::firstLaunchAsksForLanguageAndSavesChoice()
+{
+    const Language preselected = defaultLanguage(QLocale::system());
+    bool found = false;
+    bool headingOk = false;
+    bool titleOk = false;
+    bool buttonsOk = true;
+    bool defaultOk = false;
+    bool screenshotOk = false;
+    const Language target = defaultLanguage(QLocale::system()) == Language::Kazakh
+            ? Language::Russian
+            : Language::Kazakh;
+    bool focusOk = false;
+    bool paletteOk = false;
+    onLanguageDialog(
+            this,
+            [&](QDialog &dialog) {
+                auto *heading = dialog.findChild<QLabel *>(QStringLiteral("languageHeading"));
+                headingOk = heading
+                        && heading->text() == u"Выберите язык · Тілді таңдаңыз · Language";
+                titleOk = dialog.windowTitle() == u"HydroBench";
+                for (const Language language : kAllLanguages) {
+                    auto *button = dialog.findChild<QPushButton *>(QStringLiteral("languageButton_")
+                                                                   + languageCode(language));
+                    if (!button || button->text() != nativeLanguageName(language)
+                        || button->width() < 140 || button->height() < 48) {
+                        buttonsOk = false;
+                        continue;
+                    }
+                    if (language == preselected) {
+                        defaultOk = button->isDefault();
+                        focusOk = dialog.focusWidget() == button;
+                    }
+                }
+                paletteOk = dialog.palette().color(QPalette::Window)
+                        == Theme::darkPalette().color(QPalette::Window);
+                screenshotOk = saveScreenshot(dialog, "f03", "first-launch");
+                if (auto *button = dialog.findChild<QPushButton *>(QStringLiteral("languageButton_")
+                                                                   + languageCode(target)))
+                    QTest::mouseClick(button, Qt::LeftButton);
+            },
+            found);
+    askLanguageOnFirstLaunch();
+    QVERIFY(found);
+    QVERIFY(headingOk);
+    QVERIFY(titleOk);
+    QVERIFY(buttonsOk);
+    QVERIFY(defaultOk);
+    QVERIFY(focusOk);
+    QVERIFY(screenshotOk);
+    QVERIFY(paletteOk);
+    QCOMPARE(Settings::savedLanguage(), target);
+    QCOMPARE(currentLanguage(), target);
+}
+
+void TestPreferences::dismissingFirstLaunchDialogKeepsPreselectedLanguage_data()
+{
+    QTest::addColumn<bool>("useEscape");
+    QTest::newRow("Esc") << true;
+    QTest::newRow("close button") << false;
+}
+
+void TestPreferences::dismissingFirstLaunchDialogKeepsPreselectedLanguage()
+{
+    QFETCH(bool, useEscape);
+    bool found = false;
+    onLanguageDialog(
+            this,
+            [useEscape](QDialog &dialog) {
+                if (useEscape)
+                    QTest::keyClick(&dialog, Qt::Key_Escape);
+                else
+                    dialog.close();
+            },
+            found);
+    askLanguageOnFirstLaunch();
+    QVERIFY(found);
+    QCOMPARE(Settings::savedLanguage(), defaultLanguage(QLocale::system()));
+    QCOMPARE(currentLanguage(), defaultLanguage(QLocale::system()));
+}
+
+void TestPreferences::firstLaunchDialogNotShownOnceLanguageSaved()
+{
+    Settings::saveLanguage(Language::English);
+    bool dialogShown = false;
+    QTimer guard; // fires only if askLanguageOnFirstLaunch() enters an event loop
+    guard.setSingleShot(true);
+    connect(&guard, &QTimer::timeout, [&] {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            dialogShown = true;
+            modal->close();
+        }
+    });
+    guard.start(0);
+    askLanguageOnFirstLaunch();
+    guard.stop();
+    QVERIFY(!dialogShown);
 }
 
 QTEST_MAIN(TestPreferences)
