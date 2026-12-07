@@ -18,3 +18,4 @@ decision, and update the index in the same commit. The template is
 | [0010](0010-ci-qt-build-and-static-xcb.md) | CI: Qt build and static xcb-util | Cached static Qt built by `build_qt.cmake`, cache key from the script's hash, static xcb-util, dependency checks. | Accepted |
 | [0011](0011-internationalization.md) | Internationalization | Qt Linguist, English source, ru/kk/en, runtime switch, translation check in CTest. | Accepted |
 | [0012](0012-dark-theme-and-svg-art.md) | Dark theme and SVG art | Fusion with dark and light palettes, SVG art rules. | Accepted |
+| [0014](0014-plumbing-reference-data.md) | Plumbing reference data | Pressures, fixture flows and minimums, pipe sizes checked against the norms, tutorial unit. | Accepted |
