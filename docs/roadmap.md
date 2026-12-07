@@ -34,7 +34,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | # | Feature | Status |
 |---|---------|--------|
 | F01 | Project skeleton, test infrastructure, dark main window | ☑ |
-| F02 | CI for Linux and Windows | ☐ |
+| F02 | CI for Linux and Windows | ◐ |
 | F03 | Languages and settings | ☐ |
 | F04 | Catalog and pictures | ☐ |
 | F05 | Cabinet editor: lines and parts | ☐ |
@@ -98,6 +98,8 @@ test layer and quality gate working.
 the Xvfb smoke screenshot shows the dark window.
 
 ## F02. CI for Linux and Windows
+
+Design: [docs/superpowers/specs/2026-12-07-f02-ci-design.md](superpowers/specs/2026-12-07-f02-ci-design.md). Plan, ready to execute: [docs/superpowers/plans/2026-12-07-f02-ci.md](superpowers/plans/2026-12-07-f02-ci.md).
 
 **Goal:** every push builds and tests on Linux and Windows and produces both
 binaries.

@@ -15,3 +15,4 @@ decision, and update the index in the same commit. The template is
 | [0007](0007-porting-from-electricity.md) | Porting from Electricity | Port per feature, test first, read before writing, no links into `electricity/`. | Accepted |
 | [0008](0008-testing-and-quality-gates.md) | Testing and quality gates | Qt Test, core and offscreen GUI layers, six gates. | Accepted |
 | [0009](0009-build-ci-distribution.md) | Build, CI, distribution | Presets and build dirs, static release binary, allowed Linux libraries, CI and releases. | Accepted |
+| [0010](0010-ci-qt-build-and-static-xcb.md) | CI: Qt build and static xcb-util | Cached static Qt built by `build_qt.cmake`, cache key from the script's hash, static xcb-util, dependency checks. | Accepted |
