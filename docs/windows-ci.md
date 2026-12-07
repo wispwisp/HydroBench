@@ -32,6 +32,14 @@ Its Windows job was red for a long time, and each cause was found after a push.
   endif()
   ```
 
+- **C4702 inside `QtCore/qstringalgorithms.h`**, in a release build, when a
+  non-empty raw `u"…"` literal is passed where a
+  `QStringView` is expected. The optimizer proves the end of Qt's length
+  loop unreachable, and `/external:W0` doesn't silence warnings raised after
+  inlining. HydroBench hit this in `tst_preferences` (F03). Pass
+  `QStringLiteral("…")` or `u"…"_s` instead, which build a `QString` without
+  that loop.
+
 The Build step runs `cmake --build build-release -- -k 0`, so one log lists
 every compile error instead of the first few.
 

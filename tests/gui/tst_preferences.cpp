@@ -125,9 +125,9 @@ void TestPreferences::languageCodesAndNames()
     QCOMPARE(nativeLanguageName(Language::English), QStringLiteral("English"));
     for (Language language : kAllLanguages)
         QCOMPARE(languageFromCode(languageCode(language)), language);
-    QVERIFY(!languageFromCode(u"de"));
-    QVERIFY(!languageFromCode(u"RU"));
-    QVERIFY(!languageFromCode(u""));
+    QVERIFY(!languageFromCode(QStringLiteral("de")));
+    QVERIFY(!languageFromCode(QStringLiteral("RU")));
+    QVERIFY(!languageFromCode(QStringLiteral("")));
 }
 
 void TestPreferences::installsTranslationForEachLanguage()
