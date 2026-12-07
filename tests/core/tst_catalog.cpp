@@ -590,7 +590,7 @@ QList<ExpectedPart> expectedParts()
         // ½″ male: the market's vents (ADR 0013); the manifold's free ¾″ end takes an adapter.
         part(u"air-vent"_s, u"Air vent"_s, u"air-vent.svg"_s, { port(u"in"_s, "1/2", m) }),
         part(u"plug-1-2"_s, u"Plug ½″"_s, u"plug.svg"_s, { port(u"in"_s, "1/2", m) }),
-        part(u"plug-1-4"_s, u"Plug ¼″"_s, u"plug.svg"_s, { port(u"in"_s, "1/4", m) }),
+        part(u"plug-1-4"_s, u"Plug ¼″"_s, u"plug-1-4.svg"_s, { port(u"in"_s, "1/4", m) }),
         part(u"motorized-valve"_s, u"Motorized valve"_s, u"motorized-valve.svg"_s,
              { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }),
         unrated(part(u"leak-controller"_s, u"Leak controller"_s, u"leak-controller.svg"_s, {})),

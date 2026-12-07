@@ -47,7 +47,9 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
   fixture's inlets are on the top edge; a mixer's `hot` is left of its `cold`.
 - Each port is an SVG element with id `port-<name>` whose bounds contain the
   catalog position.
-- Gauges and plugs share pictures with the parts they resemble.
+- The three gauges share one picture, being the same size. The plugs do not:
+  pictures are to scale, so `plug-1-4` has its own, with the gauge's ¼″
+  (13.2 mm) thread.
 - Pictures are rendered with `QSvgRenderer`; the `imageformats` and
   `iconengines` plugins stay excluded from the static build.
 - The embedded catalog is part of the build: `embeddedCatalog()` loads it once
@@ -140,7 +142,7 @@ a source in F04.
 | `y-strainer` | 8.2 | Valtec VT.190-192 passport: Kv ½″ (clean mesh) = 3.15 → 81/3.15² = 8.2 |
 | `meter` | 9.0 | Valtec VLF passport, table 2 row 8: 0.25 bar at 1.5 m³/h, 1.0 bar at 3.0 m³/h → Kv = 3.0 → 81/9 = 9.0 |
 | `meter-spacer` | 0.20 | *Typical handbook value, not re-read*: a straight 110 mm tube, ζ = f·L/D = 0.027·110/15 = 0.20, with f for a ½″ steel pipe in full turbulence |
-| `reducer` | 45 | Valtec VT.089 passport: nominal flow 1.4 m³/h with the outlet 1.1 bar below its setting → Kv = 1.4/√1.1 = 1.33 → 81·1.1/1.4² = 45. Caleffi 01024 (5334 ½″): 0.8 bar at 1.26 m³/h → 41, which agrees |
+| `reducer` | 45 | *Approximation: the droop at nominal flow used as the open loss, likely high.* No maker publishes a Kvs: Valtec VT.089, Caleffi 5334 and Stout SVS-10xx give only how far the outlet falls below its setting while regulating. Valtec VT.089 passport: nominal flow 1.4 m³/h at 1.1 bar below the setting → Kv = 1.4/√1.1 = 1.33 → 81·1.1/1.4² = 45. Caleffi 01024 (5334 ½″): 0.8 bar below the setting at 1.26 m³/h → 41, also a droop |
 | `tee` | 0.50 | Valtec technical catalogue 2024, appendix 1: "Тройник на проход", DN15 = 0.5 |
 | `manifold-2`, `-3`, `-4` | 0.16 | Run, `in` to `out`: the same table, "Тройник на проход" = 0.5 at DN20, the section counted as one tee run → 0.5·(15/20)⁴ = 0.16. Outlet with its ball valve open, `in` to an outlet: see below |
 | `motorized-valve` | 0.30 | Neither maker publishes a Kv; a full-bore ball valve turned by a drive, so the ball valve's value (assumption) |
@@ -155,8 +157,9 @@ passport gives "Пропускная способность отводов, Kvs"
 per part, the run's. The outlet's ζ is recorded here for the simulation
 (F08), which decides how to carry it and which maker's value to use.
 
-The reducer's ζ is its loss when it is fully open; how it holds its setting
-is the simulation's (F08).
+The reducer's ζ stands for its loss when it is fully open, which no maker
+publishes; the droop figure above is the nearest published value and is
+likely higher. How it holds its setting is the simulation's (F08).
 
 ### Products and gaps
 

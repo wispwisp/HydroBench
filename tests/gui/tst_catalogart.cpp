@@ -34,7 +34,7 @@ private slots:
 
 namespace {
 
-// Each part picture once, in catalog order (gauges and plugs share theirs).
+// Each part picture once, in catalog order (gauges share theirs).
 QStringList pictures()
 {
     QStringList result;
@@ -109,7 +109,7 @@ void TestCatalogArt::everyPictureFollowsArtRules()
     QTest::failOnWarning(QRegularExpression(u".*"_s));
     const std::array forbidden
             = { "<text", "<style", "style=", "<image", "<filter", "<script", "<foreignObject" };
-    QCOMPARE(pictures().size(), 19);
+    QCOMPARE(pictures().size(), 20);
     for (const QString &picture : pictures()) {
         const QString path = partPicturePath(picture);
         QVERIFY2(QFile::exists(path), qPrintable(path));

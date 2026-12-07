@@ -24,6 +24,7 @@ set(part_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/meter-spacer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/motorized-valve.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/plug.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/plug-1-4.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/reducer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/tee.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/y-strainer.svg")

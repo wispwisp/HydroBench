@@ -258,12 +258,12 @@
             "id": "plug-1-4",
             "name": "Plug ¼″",
             "description": "Closes a threaded opening that is not used, such as a side port.",
-            "picture": "plug.svg",
-            "width": 20,
-            "height": 28,
+            "picture": "plug-1-4.svg",
+            "width": 16,
+            "height": 18,
             "ratedPressure": 16,
             "ports": [
-                {"name": "in", "x": 0, "y": 14, "thread": "1/4", "gender": "male"}
+                {"name": "in", "x": 0, "y": 9, "thread": "1/4", "gender": "male"}
             ]
         },
         {
