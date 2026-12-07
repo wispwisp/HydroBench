@@ -28,6 +28,8 @@ renamed.
 **Execution:** subagent-driven (owner, 2026-12-04).
 
 **Spec:**
+- `docs/superpowers/specs/2026-12-07-f01-project-skeleton-design.md`, the F01
+  short design;
 - `docs/roadmap.md`, section F01;
 - `docs/superpowers/specs/2026-12-04-hydrobench-design.md`, especially
   "Building on Electricity" and "Builder's calls".
@@ -78,8 +80,7 @@ renamed.
   commit's author, with `git -c user.name="$(git log -1 --format=%an)" -c
   user.email="$(git log -1 --format=%ae)" commit …`. Commit messages end with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **Branch:** work on a branch `f01-skeleton` created from the branch that
-  holds the roadmap (`roadmap`, or `main` once merged).
+- **Branch:** work on the branch `f01-skeleton`, created from `main`.
 - **Off limits:** never edit `CLAUDE.md`. Ignore
   `build_claudecode_isolation_container.sh`,
   `run_claudecode_isolation_container.sh` and `claudecode.dockerfile`.
@@ -135,7 +136,7 @@ rewritten for HydroBench. Each must record:
 |---|---|
 | `0001-record-architecture-decisions.md` [0001] | ADRs in `docs/adr/`, numbered, indexed in `README.md` in the same commit; superseded, never rewritten; one for every non-obvious decision (CLAUDE.md). |
 | `0002-license-gplv3.md` [0002] | The app is GPL-3.0-or-later (the repo's `LICENSE`), so statically linked LGPL Qt stays compliant; SPDX header rule from Global Constraints; About dialog notices come in F20. |
-| `0003-toolchain.md` [0003, 0041] | C++20 without extensions or modules; Qt 6.12.x static, pinned in the container, `cmake/QtVersion.cmake` and (from F02) CI's Qt build; a new minor version needs an ADR (it drops Windows 10); CMake ≥ 3.22 + Ninja; GCC 13+ / MSVC 2022; warnings from Global Constraints, `-Wshadow` included so GCC catches what MSVC's C4458 does; static MSVC runtime; the source layout (`src/core`, `src/app`, `resources`, `translations`, `tests/core`, `tests/gui`, `scripts`, `cmake`, `docs`). |
+| `0003-toolchain.md` [0003, 0041] | C++20 without extensions or modules; Qt 6.12.0 static, pinned exactly in the container, `cmake/QtVersion.cmake` and (from F02) CI's Qt build; a patch bump changes all three at once; a new minor version needs an ADR (it drops Windows 10); CMake ≥ 3.22 + Ninja; GCC 13+ / MSVC 2022; warnings from Global Constraints, `-Wshadow` included so GCC catches what MSVC's C4458 does; static MSVC runtime; the source layout (`src/core`, `src/app`, `resources`, `translations`, `tests/core`, `tests/gui`, `scripts`, `cmake`, `docs`). |
 | `0004-dependencies.md` [0004] | Runtime: only static Qt, with each module and the feature that brings it (Core, Widgets, Test now; Svg F04; PrintSupport F16–F17; LinguistTools F03); embedded DejaVu Sans 2.37 for Kazakh coverage and identical rendering; the build, quality and test tools; Linux libraries still linked dynamically; rejected: JSON/format/test libraries, Eigen (the hydraulic matrices are small), system fonts. |
 | `0005-ui-qt-widgets-graphics-view.md` [0005] | Qt Widgets shell, the cabinet editor on a `QGraphicsScene` with SVG-rendered items; rejected Qt Quick (two languages, harder headless tests, heavier static build). |
 | `0006-core-and-app-layering.md` [0006] | `hydrocore` (Qt Core only): model, catalog, simulation, files, tutorial logic; `hydrobench_lib` (Widgets): all UI; `hydrobench`: `main.cpp`; the app depends on core, never the reverse; includes rooted at `src/`. |
