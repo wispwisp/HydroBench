@@ -45,6 +45,39 @@ QStringList pictures()
     return result;
 }
 
+// Each fixture picture once, in catalog order.
+QStringList fixturePictures()
+{
+    QStringList result;
+    for (const FixtureType &fixture : embeddedCatalog().fixtures) {
+        if (!result.contains(fixture.picture))
+            result << fixture.picture;
+    }
+    return result;
+}
+
+QStringList partPaths()
+{
+    QStringList result;
+    for (const QString &picture : pictures())
+        result << partPicturePath(picture);
+    return result;
+}
+
+QStringList fixturePaths()
+{
+    QStringList result;
+    for (const QString &picture : fixturePictures())
+        result << fixturePicturePath(picture);
+    return result;
+}
+
+// Every part and fixture picture.
+QStringList allPaths()
+{
+    return partPaths() + fixturePaths();
+}
+
 QRectF mappedBounds(const QSvgRenderer &renderer, const QString &id)
 {
     return renderer.transformForElement(id).mapRect(renderer.boundsOnElement(id));
@@ -67,14 +100,14 @@ bool hasOpaquePixel(const QPixmap &pixmap)
     return false;
 }
 
-// Every picture at `height`, in a row 8 px apart on the background.
-QPixmap sheet(const QColor &background, int height)
+// The pictures at `height`, in a row 8 px apart on the background.
+QPixmap sheet(const QStringList &paths, const QColor &background, int height)
 {
     const int gap = 8;
     QList<QPixmap> items;
     int width = gap;
-    for (const QString &picture : pictures()) {
-        items << svgPixmap(partPicturePath(picture), height);
+    for (const QString &path : paths) {
+        items << svgPixmap(path, height);
         width += items.last().width() + gap;
     }
     QPixmap result(width, height + 2 * gap);
@@ -110,8 +143,8 @@ void TestCatalogArt::everyPictureFollowsArtRules()
     const std::array forbidden
             = { "<text", "<style", "style=", "<image", "<filter", "<script", "<foreignObject" };
     QCOMPARE(pictures().size(), 20);
-    for (const QString &picture : pictures()) {
-        const QString path = partPicturePath(picture);
+    QCOMPARE(fixturePictures().size(), 6);
+    for (const QString &path : allPaths()) {
         QVERIFY2(QFile::exists(path), qPrintable(path));
         QVERIFY2(QSvgRenderer(path).isValid(), qPrintable(path));
 
@@ -154,6 +187,20 @@ void TestCatalogArt::picturesMatchCatalog()
             }
         }
     }
+
+    QVERIFY(!embeddedCatalog().fixtures.isEmpty());
+    for (const FixtureType &fixture : embeddedCatalog().fixtures) {
+        const QString path = fixturePicturePath(fixture.picture);
+        const QSvgRenderer &r = svgRenderer(path);
+        const auto where
+                = [&](const QString &what) { return (fixture.id + u": "_s + what).toUtf8(); };
+        QVERIFY2(r.viewBoxF() == QRectF(QPointF(0, 0), fixture.size), where(u"viewBox"_s));
+        for (const PortSpec &port : fixture.ports) {
+            const QString id = u"port-"_s + port.name;
+            QVERIFY2(r.elementExists(id), where(id));
+            QVERIFY2(mappedBounds(r, id).contains(port.position), where(id));
+        }
+    }
 }
 
 void TestCatalogArt::rendersAtDevicePixelRatio()
@@ -169,25 +216,30 @@ void TestCatalogArt::rendersAtDevicePixelRatio()
 void TestCatalogArt::rendersEveryPictureAt32px()
 {
     QVERIFY(!pictures().isEmpty());
-    for (const QString &picture : pictures()) {
-        const QPixmap pixmap = svgPixmap(partPicturePath(picture), 32);
-        QVERIFY2(pixmap.height() == 32, qPrintable(picture));
-        QVERIFY2(hasOpaquePixel(pixmap), qPrintable(picture));
+    QVERIFY(!fixturePictures().isEmpty());
+    for (const QString &path : allPaths()) {
+        const QPixmap pixmap = svgPixmap(path, 32);
+        QVERIFY2(pixmap.height() == 32, qPrintable(path));
+        QVERIFY2(hasOpaquePixel(pixmap), qPrintable(path));
     }
     const QColor dark = Theme::darkPalette().color(QPalette::Window);
     const QColor light = Theme::lightPalette().color(QPalette::Window);
-    QVERIFY(saveSheet(sheet(dark, 32), u"parts-32px-dark"_s));
-    QVERIFY(saveSheet(sheet(light, 32), u"parts-32px-light"_s));
-    QVERIFY(saveSheet(sheet(dark, 180), u"parts-large-dark"_s));
+    QVERIFY(saveSheet(sheet(partPaths(), dark, 32), u"parts-32px-dark"_s));
+    QVERIFY(saveSheet(sheet(partPaths(), light, 32), u"parts-32px-light"_s));
+    QVERIFY(saveSheet(sheet(partPaths(), dark, 180), u"parts-large-dark"_s));
+    QVERIFY(saveSheet(sheet(fixturePaths(), dark, 32), u"fixtures-32px-dark"_s));
+    QVERIFY(saveSheet(sheet(fixturePaths(), light, 32), u"fixtures-32px-light"_s));
+    QVERIFY(saveSheet(sheet(fixturePaths(), dark, 180), u"fixtures-large-dark"_s));
 }
 
 void TestCatalogArt::everyPictureStandsOutOnBothThemes()
 {
     QVERIFY(!pictures().isEmpty());
+    QVERIFY(!fixturePictures().isEmpty());
     for (const QPalette &palette : { Theme::darkPalette(), Theme::lightPalette() }) {
         const QColor background = palette.color(QPalette::Window);
-        for (const QString &picture : pictures()) {
-            const QImage art = argb(svgPixmap(partPicturePath(picture), 32));
+        for (const QString &path : allPaths()) {
+            const QImage art = argb(svgPixmap(path, 32));
             QImage onTheme(art.size(), QImage::Format_ARGB32);
             onTheme.fill(background);
             {
@@ -208,7 +260,7 @@ void TestCatalogArt::everyPictureStandsOutOnBothThemes()
             }
             QVERIFY2(opaque > 0 && distinct * 10 >= opaque,
                      qPrintable(u"%1 on %2: %3 of %4 opaque pixels stand out"_s
-                                        .arg(picture, background.name())
+                                        .arg(path, background.name())
                                         .arg(distinct)
                                         .arg(opaque)));
         }

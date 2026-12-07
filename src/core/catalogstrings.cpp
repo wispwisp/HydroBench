@@ -77,6 +77,31 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Lies on the floor under the pipes and tells the leak controller when "
                           "water reaches it."),
+        QT_TRANSLATE_NOOP("Catalog", "Kitchen mixer"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "The kitchen sink tap. One lever mixes hot and cold water, and the tall "
+                          "spout swings aside. It takes a hot and a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Washbasin mixer"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "The bathroom basin tap. One lever mixes hot and cold water in a short "
+                          "spout. It takes a hot and a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Bath and shower mixer"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Hangs on the wall over the bath. One lever mixes hot and cold water, "
+                          "and a switch sends it to the spout or the shower. It takes a hot and a "
+                          "cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Toilet cistern"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Holds the water for a flush and refills by itself; its float valve "
+                          "shuts the water off when it is full. It takes a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Washing machine"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Fills with cold water through its hose and heats it itself. Its valve "
+                          "shuts off sharply, which can knock in the pipes. It takes a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Dishwasher"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Fills with cold water through its hose and heats it itself. It takes a "
+                          "cold pipe."),
         // NOLINTEND(bugprone-suspicious-missing-comma)
     };
 }

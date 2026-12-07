@@ -1,4 +1,86 @@
 {
     "schemaVersion": 1,
-    "fixtures": []
+    "fixtures": [
+        {
+            "id": "kitchen-mixer",
+            "name": "Kitchen mixer",
+            "description": "The kitchen sink tap. One lever mixes hot and cold water, and the tall spout swings aside. It takes a hot and a cold pipe.",
+            "picture": "kitchen-mixer.svg",
+            "width": 110,
+            "height": 120,
+            "flow": 7.2,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "hot", "x": 12, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "cold", "x": 98, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "washbasin-mixer",
+            "name": "Washbasin mixer",
+            "description": "The bathroom basin tap. One lever mixes hot and cold water in a short spout. It takes a hot and a cold pipe.",
+            "picture": "washbasin-mixer.svg",
+            "width": 110,
+            "height": 90,
+            "flow": 7.2,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "hot", "x": 12, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "cold", "x": 98, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "bath-mixer",
+            "name": "Bath and shower mixer",
+            "description": "Hangs on the wall over the bath. One lever mixes hot and cold water, and a switch sends it to the spout or the shower. It takes a hot and a cold pipe.",
+            "picture": "bath-mixer.svg",
+            "width": 150,
+            "height": 110,
+            "flow": 15,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "hot", "x": 28, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "cold", "x": 100, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "toilet-cistern",
+            "name": "Toilet cistern",
+            "description": "Holds the water for a flush and refills by itself; its float valve shuts the water off when it is full. It takes a cold pipe.",
+            "picture": "toilet-cistern.svg",
+            "width": 100,
+            "height": 130,
+            "flow": 6,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "cold", "x": 14, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "washing-machine",
+            "name": "Washing machine",
+            "description": "Fills with cold water through its hose and heats it itself. Its valve shuts off sharply, which can knock in the pipes. It takes a cold pipe.",
+            "picture": "washing-machine.svg",
+            "width": 110,
+            "height": 130,
+            "flow": 12,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "cold", "x": 88, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "dishwasher",
+            "name": "Dishwasher",
+            "description": "Fills with cold water through its hose and heats it itself. It takes a cold pipe.",
+            "picture": "dishwasher.svg",
+            "width": 110,
+            "height": 130,
+            "flow": 12,
+            "minPressure": 1.96,
+            "ports": [
+                {"name": "cold", "x": 88, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        }
+    ]
 }

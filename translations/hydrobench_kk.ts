@@ -198,6 +198,66 @@
         <source>Lies on the floor under the pipes and tells the leak controller when water reaches it.</source>
         <translation>Құбырлардың астында еденде жатады және оған су жеткенде контроллерге хабар береді.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="80"/>
+        <source>Kitchen mixer</source>
+        <translation>Ас үй араластырғышы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="81"/>
+        <source>The kitchen sink tap. One lever mixes hot and cold water, and the tall spout swings aside. It takes a hot and a cold pipe.</source>
+        <translation>Ас үйдегі раковинаның үстіндегі кран. Бір тұтқа ыстық және суық суды араластырады, ал биік шүмегі жанына бұрылады. Оған ыстық және суық құбыр жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="84"/>
+        <source>Washbasin mixer</source>
+        <translation>Қолжуғыш араластырғышы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="85"/>
+        <source>The bathroom basin tap. One lever mixes hot and cold water in a short spout. It takes a hot and a cold pipe.</source>
+        <translation>Жуынатын бөлмедегі қолжуғыштың үстіндегі кран. Бір тұтқа ыстық және суық суды қысқа шүмекте араластырады. Оған ыстық және суық құбыр жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="88"/>
+        <source>Bath and shower mixer</source>
+        <translation>Душы бар ванна араластырғышы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="89"/>
+        <source>Hangs on the wall over the bath. One lever mixes hot and cold water, and a switch sends it to the spout or the shower. It takes a hot and a cold pipe.</source>
+        <translation>Ваннаның үстінде қабырғада ілулі тұрады. Бір тұтқа ыстық және суық суды араластырады, ал ауыстырғыш суды шүмекке немесе душқа жібереді. Оған ыстық және суық құбыр жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="93"/>
+        <source>Toilet cistern</source>
+        <translation>Унитаз бакы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="94"/>
+        <source>Holds the water for a flush and refills by itself; its float valve shuts the water off when it is full. It takes a cold pipe.</source>
+        <translation>Шаюға арналған суды ұстайды және өздігінен қайта толады; толған кезде қалтқылы клапан суды жабады. Оған суық құбыр жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="97"/>
+        <source>Washing machine</source>
+        <translation>Кір жуғыш машина</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="98"/>
+        <source>Fills with cold water through its hose and heats it itself. Its valve shuts off sharply, which can knock in the pipes. It takes a cold pipe.</source>
+        <translation>Суық суды шланг арқылы алып, оны өзі қыздырады. Оның клапаны кенет жабылады, сондықтан құбырларда соққы болуы мүмкін. Оған суық құбыр жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="101"/>
+        <source>Dishwasher</source>
+        <translation>Ыдыс жуғыш машина</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="102"/>
+        <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
+        <translation>Суық суды шланг арқылы алып, оны өзі қыздырады. Оған суық құбыр жалғанады.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>

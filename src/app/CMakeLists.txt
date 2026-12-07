@@ -28,8 +28,15 @@ set(part_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/reducer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/tee.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/y-strainer.svg")
+set(fixture_pictures
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/bath-mixer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/dishwasher.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/kitchen-mixer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/toilet-cistern.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washbasin-mixer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washing-machine.svg")
 qt_add_resources(hydrobench_lib "pictures" PREFIX "/" BASE "${PROJECT_SOURCE_DIR}/resources"
-    FILES ${part_pictures})
+    FILES ${part_pictures} ${fixture_pictures})
 
 qt_add_executable(hydrobench WIN32 main.cpp)
 target_link_libraries(hydrobench PRIVATE hydrobench_lib)

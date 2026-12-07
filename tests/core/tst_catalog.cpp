@@ -105,6 +105,7 @@ private slots:
     void embeddedCatalogLoadsWithoutErrors();
     void partsMatchSpec();
     void partsFollowOrientation();
+    void fixturesMatchSpec();
     void catalogStringsAreRegisteredForTranslation();
 };
 
@@ -658,6 +659,54 @@ void TestCatalog::partsFollowOrientation()
         }
         if (const PortSpec *side = part.port(u"side"))
             QVERIFY2(side->position.x() == size.width(), where);
+    }
+}
+
+void TestCatalog::fixturesMatchSpec()
+{
+    struct ExpectedFixture
+    {
+        QString id, name, picture;
+        QStringList ports;
+        double flow, minPressure; // ADR 0014
+    };
+    const QStringList mixer{ u"hot"_s, u"cold"_s };
+    const QStringList cold{ u"cold"_s };
+    const QList<ExpectedFixture> expected{
+        { u"kitchen-mixer"_s, u"Kitchen mixer"_s, u"kitchen-mixer.svg"_s, mixer, 7.2, 1.96 },
+        { u"washbasin-mixer"_s, u"Washbasin mixer"_s, u"washbasin-mixer.svg"_s, mixer, 7.2, 1.96 },
+        { u"bath-mixer"_s, u"Bath and shower mixer"_s, u"bath-mixer.svg"_s, mixer, 15, 1.96 },
+        { u"toilet-cistern"_s, u"Toilet cistern"_s, u"toilet-cistern.svg"_s, cold, 6, 1.96 },
+        { u"washing-machine"_s, u"Washing machine"_s, u"washing-machine.svg"_s, cold, 12, 1.96 },
+        { u"dishwasher"_s, u"Dishwasher"_s, u"dishwasher.svg"_s, cold, 12, 1.96 },
+    };
+    const QList<FixtureType> &fixtures = embeddedCatalog().fixtures;
+    QStringList ids, expectedIds;
+    for (const FixtureType &fixture : fixtures)
+        ids << fixture.id;
+    for (const ExpectedFixture &fixture : expected)
+        expectedIds << fixture.id;
+    QCOMPARE(ids, expectedIds);
+
+    const EndSpec halfInchFemale{ u"1/2"_s, Gender::Female };
+    for (qsizetype i = 0; i < fixtures.size(); ++i) {
+        const FixtureType &fixture = fixtures.at(i);
+        const ExpectedFixture &want = expected.at(i);
+        const QByteArray where = fixture.id.toUtf8();
+        QVERIFY2(fixture.name == want.name, where);
+        QVERIFY2(fixture.picture == want.picture, where);
+        QStringList names;
+        for (const PortSpec &port : fixture.ports) {
+            names << port.name;
+            const QByteArray portWhere = where + ' ' + port.name.toUtf8();
+            QVERIFY2(port.end == halfInchFemale, portWhere);
+            QVERIFY2(port.position.y() == 0, portWhere);
+        }
+        QVERIFY2(names == want.ports, where);
+        if (names == mixer)
+            QVERIFY2(fixture.ports.at(0).position.x() < fixture.ports.at(1).position.x(), where);
+        QVERIFY2(qFuzzyCompare(fixture.flow, want.flow), where);
+        QVERIFY2(qFuzzyCompare(fixture.minPressure, want.minPressure), where);
     }
 }
 

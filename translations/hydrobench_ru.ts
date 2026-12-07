@@ -198,6 +198,66 @@
         <source>Lies on the floor under the pipes and tells the leak controller when water reaches it.</source>
         <translation>Лежит на полу под трубами и сообщает контроллеру, когда до него доходит вода.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="80"/>
+        <source>Kitchen mixer</source>
+        <translation>Смеситель для кухни</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="81"/>
+        <source>The kitchen sink tap. One lever mixes hot and cold water, and the tall spout swings aside. It takes a hot and a cold pipe.</source>
+        <translation>Кран над кухонной мойкой. Один рычаг смешивает горячую и холодную воду, а высокий излив поворачивается в сторону. К нему подводят горячую и холодную трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="84"/>
+        <source>Washbasin mixer</source>
+        <translation>Смеситель для раковины</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="85"/>
+        <source>The bathroom basin tap. One lever mixes hot and cold water in a short spout. It takes a hot and a cold pipe.</source>
+        <translation>Кран над раковиной в ванной. Один рычаг смешивает горячую и холодную воду в коротком изливе. К нему подводят горячую и холодную трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="88"/>
+        <source>Bath and shower mixer</source>
+        <translation>Смеситель для ванны с душем</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="89"/>
+        <source>Hangs on the wall over the bath. One lever mixes hot and cold water, and a switch sends it to the spout or the shower. It takes a hot and a cold pipe.</source>
+        <translation>Висит на стене над ванной. Один рычаг смешивает горячую и холодную воду, а переключатель направляет её в излив или в душ. К нему подводят горячую и холодную трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="93"/>
+        <source>Toilet cistern</source>
+        <translation>Бачок унитаза</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="94"/>
+        <source>Holds the water for a flush and refills by itself; its float valve shuts the water off when it is full. It takes a cold pipe.</source>
+        <translation>Держит воду для смыва и сам наполняется снова; поплавковый клапан перекрывает воду, когда бачок полон. К нему подводят холодную трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="97"/>
+        <source>Washing machine</source>
+        <translation>Стиральная машина</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="98"/>
+        <source>Fills with cold water through its hose and heats it itself. Its valve shuts off sharply, which can knock in the pipes. It takes a cold pipe.</source>
+        <translation>Набирает холодную воду через шланг и сама её нагревает. Её клапан закрывается резко, отчего в трубах может возникнуть удар. К ней подводят холодную трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="101"/>
+        <source>Dishwasher</source>
+        <translation>Посудомоечная машина</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="102"/>
+        <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
+        <translation>Набирает холодную воду через шланг и сама её нагревает. К ней подводят холодную трубу.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>

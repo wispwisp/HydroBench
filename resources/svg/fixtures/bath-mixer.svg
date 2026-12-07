@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic wall bath and shower mixer: horizontal body on hot (left) and cold (right) connectors to 1/2" female nuts on the top edge, single lever, spout, shower hose and hand shower. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="150" height="110" viewBox="0 0 150 110">
+  <path d="M104 56 C104 110 136 110 136 92" fill="none" stroke="#1e2226" stroke-width="8"/>
+  <path d="M104 56 C104 110 136 110 136 92" fill="none" stroke="#b9c0c6" stroke-width="5"/>
+  <rect x="24" y="14" width="8" height="18" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="96" y="14" width="8" height="18" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="23" y="10.75" width="10" height="4" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="95" y="10.75" width="10" height="4" fill="#2d6cc0" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-hot">
+    <rect x="20" y="0.75" width="16" height="10" fill="#eef1f3"/>
+    <rect x="20" y="0.75" width="4" height="10" fill="#7b848c"/>
+    <rect x="32" y="0.75" width="4" height="10" fill="#7b848c"/>
+    <rect x="20" y="0.75" width="16" height="10" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-cold">
+    <rect x="92" y="0.75" width="16" height="10" fill="#eef1f3"/>
+    <rect x="92" y="0.75" width="4" height="10" fill="#7b848c"/>
+    <rect x="104" y="0.75" width="4" height="10" fill="#7b848c"/>
+    <rect x="92" y="0.75" width="16" height="10" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path d="M74 26 L84 10" fill="none" stroke="#1e2226" stroke-width="9" stroke-linecap="round"/>
+  <path d="M74 26 L84 10" fill="none" stroke="#cfd5da" stroke-width="6" stroke-linecap="round"/>
+  <rect x="58" y="22" width="22" height="10" rx="2" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <path d="M56 50 H72 L71 66 H57 Z" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="53" y="64" width="22" height="7" rx="2" fill="#a3abb2" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="98" y="50" width="12" height="7" fill="#a3abb2" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="10" y="30" width="108" height="22" rx="8" fill="#cfd5da" stroke="#1e2226" stroke-width="2"/>
+  <rect x="16" y="34" width="96" height="4" rx="2" fill="#eef1f3"/>
+  <rect x="131" y="62" width="10" height="34" rx="3" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <circle cx="136" cy="56" r="11" fill="#cfd5da" stroke="#1e2226" stroke-width="2"/>
+  <circle cx="136" cy="56" r="7.5" fill="#5b646c" stroke="#1e2226" stroke-width="1"/>
+  <circle cx="136" cy="56" r="1.2" fill="#cfd5da"/>
+  <circle cx="132" cy="53" r="1.2" fill="#cfd5da"/>
+  <circle cx="140" cy="53" r="1.2" fill="#cfd5da"/>
+  <circle cx="132" cy="59" r="1.2" fill="#cfd5da"/>
+  <circle cx="140" cy="59" r="1.2" fill="#cfd5da"/>
+</svg>
