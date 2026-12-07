@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-qt_add_library(hydrobench_lib STATIC mainwindow.cpp)
+qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets)
+qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
+    BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
+    FILES "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans.ttf"
+          "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans-Bold.ttf")
 
 qt_add_executable(hydrobench WIN32 main.cpp)
 target_link_libraries(hydrobench PRIVATE hydrobench_lib)
