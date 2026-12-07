@@ -3,11 +3,18 @@
 
 #include <QPalette>
 
+#include <cstdint>
+
 namespace Theme {
 
-QPalette darkPalette();
+enum class Mode : std::uint8_t { Dark, Light };
 
-// Sets the Fusion style first, then the dark palette (setStyle resets the palette).
-void apply();
+QPalette darkPalette();
+QPalette lightPalette();
+
+// Sets the Fusion style first, then the mode's palette (setStyle resets the palette).
+void apply(Mode mode);
+// The mode last passed to apply().
+Mode currentMode();
 
 } // namespace Theme
