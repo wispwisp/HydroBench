@@ -25,6 +25,13 @@ Electricity ([ADR 0007](0007-porting-from-electricity.md)).
   are never translated.
 - **Default language:** the saved one if any. Otherwise the first-launch dialog
   asks, preselecting Kazakh for a Kazakh locale and Russian for every other.
+- **Saved choices:** the language and the theme persist in `QSettings` in INI
+  format, organization and application `hydrobench`, in the user config folder
+  (`hydrobench/hydrobench.ini`), under the keys `language` (`ru`, `kk`, `en`)
+  and `theme` (`dark`, `light`). An unknown or missing value counts as not
+  saved: no language (so the first-launch dialog asks), and the dark theme.
+  INI rather than the native format (the registry on Windows), so that tests
+  can redirect it to a temporary folder with `QSettings::setPath`.
 - **Qt's own texts:** the static Qt has none, so `src/app/qtstrings.cpp` lists
   them for our `.ts` files.
 - **Kazakh:** in Cyrillic.
