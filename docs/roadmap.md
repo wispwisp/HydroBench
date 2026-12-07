@@ -35,7 +35,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 |---|---------|--------|
 | F01 | Project skeleton, test infrastructure, dark main window | ☑ |
 | F02 | CI for Linux and Windows | ☑ |
-| F03 | Languages and settings | ☐ |
+| F03 | Languages and settings | ◐ |
 | F04 | Catalog and pictures | ☐ |
 | F05 | Cabinet editor: lines and parts | ☐ |
 | F06 | Joints: fittings and sealing | ☐ |
@@ -122,6 +122,8 @@ binaries.
 artifact is a single `.exe` that depends only on system DLLs.
 
 ## F03. Languages and settings
+
+Design: [docs/superpowers/specs/2026-12-07-f03-languages-settings-design.md](superpowers/specs/2026-12-07-f03-languages-settings-design.md). Plan: [docs/superpowers/plans/2026-12-07-f03-languages-settings.md](superpowers/plans/2026-12-07-f03-languages-settings.md).
 
 **Goal:** the UI switches between Русский, Қазақша and English at runtime,
 and the theme switches between dark and light. The choices persist.

@@ -46,3 +46,22 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(linux_deps_check_rejects_dynamic_cxx PROPERTIES
         LABELS scripts PASS_REGULAR_EXPRESSION "not allowed: libstdc\\+\\+\\.so\\.6")
 endif()
+
+# Strings must be extracted before scanning: the fixture .ts has no unfinished entries,
+# only the fixture source has a new one (ADR 0011).
+add_test(NAME translations_check_extracts_new_text
+         COMMAND ${CMAKE_COMMAND} -DLUPDATE=$<TARGET_FILE:Qt6::lupdate>
+                 -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/translations
+                 -DTS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/translations
+                 -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/translations_check_fixture
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckTranslations.cmake)
+set_tests_properties(translations_check_extracts_new_text PROPERTIES
+    LABELS translations PASS_REGULAR_EXPRESSION "untranslated_ru\\.ts: 1 unfinished")
+
+add_test(NAME translations_complete
+         COMMAND ${CMAKE_COMMAND} -DLUPDATE=$<TARGET_FILE:Qt6::lupdate>
+                 -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/src
+                 -DTS_DIR=${PROJECT_SOURCE_DIR}/translations
+                 -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/translations_check
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckTranslations.cmake)
+set_tests_properties(translations_complete PROPERTIES LABELS translations)
