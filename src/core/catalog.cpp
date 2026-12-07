@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -307,6 +308,124 @@ void loadPalette(const QJsonObject &root, Catalog &catalog, bool checkReferences
     }
 }
 
+// The rating a product must mirror: a sealing has none, a part may have one.
+// Returns false when the id is not a part, fitting, pipe or sealing (fixtures are not sold).
+bool itemRating(const Catalog &catalog, const QString &id, std::optional<double> &rating)
+{
+    rating = std::nullopt;
+    if (const PartType *part = catalog.part(id)) {
+        rating = part->ratedPressure;
+        return true;
+    }
+    for (const FittingType &f : catalog.fittings) {
+        if (f.id == id) {
+            rating = f.ratedPressure;
+            return true;
+        }
+    }
+    for (const PipeType &p : catalog.pipes) {
+        if (p.id == id) {
+            rating = p.ratedPressure;
+            return true;
+        }
+    }
+    return std::any_of(catalog.sealings.cbegin(), catalog.sealings.cend(),
+                       [&](const SealingType &s) { return s.id == id; });
+}
+
+// A source counts only on the maker's own domain (or a subdomain), never a shop.
+bool onDomain(const QString &host, const QStringList &domains)
+{
+    return std::any_of(domains.cbegin(), domains.cend(),
+                       [&](const QString &d) { return host == d || host.endsWith(u'.' + d); });
+}
+
+// Products refer to every item kind, so they load last.
+void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors)
+{
+    QSet<QString> brandNames;
+    for (const auto &bv : root.value("brands").toArray()) {
+        const QJsonObject o = bv.toObject();
+        Brand brand;
+        brand.name = o.value("name").toString();
+        const QString where = u"brand %1"_s.arg(brand.name);
+        requireText(brand.name, u"name"_s, u"brand"_s, errors);
+        if (brandNames.contains(brand.name))
+            errors << u"%1: duplicate brand"_s.arg(where);
+        brandNames.insert(brand.name);
+        for (const auto &dv : o.value("domains").toArray())
+            brand.domains << dv.toString().toLower();
+        if (brand.domains.isEmpty())
+            errors << u"%1: needs domains"_s.arg(where);
+        catalog.brands << brand;
+    }
+
+    QSet<QString> models; // brand and model
+    for (const auto &sv : root.value("series").toArray()) {
+        const QJsonObject so = sv.toObject();
+        const QString brandName = so.value("brand").toString();
+        const QString seriesName = so.value("series").toString();
+        const QString where = u"series %1 %2"_s.arg(brandName, seriesName);
+        requireText(seriesName, u"series"_s, where, errors);
+        const auto brand = std::find_if(catalog.brands.cbegin(), catalog.brands.cend(),
+                                        [&](const Brand &b) { return b.name == brandName; });
+        const bool brandKnown = brand != catalog.brands.cend();
+        if (!brandKnown)
+            errors << u"%1: unknown brand"_s.arg(where);
+
+        QList<ProductSource> sources;
+        for (const auto &uv : so.value("sources").toArray()) {
+            const QJsonObject uo = uv.toObject();
+            ProductSource source;
+            source.url = uo.value("url").toString();
+            source.accessed = QDate::fromString(uo.value("accessed").toString(), Qt::ISODate);
+            const QUrl url(source.url, QUrl::StrictMode);
+            if (url.scheme() != u"https")
+                errors << u"%1: source %2 must be https://"_s.arg(where, source.url);
+            // Without a known brand or any domain, every source would be reported as well.
+            else if (brandKnown && !brand->domains.isEmpty()
+                     && !onDomain(url.host().toLower(), brand->domains))
+                errors << u"%1: source %2 is not on the brand's own domain"_s.arg(where,
+                                                                                  source.url);
+            if (!source.accessed.isValid())
+                errors << u"%1: source %2 needs an accessed date"_s.arg(where, source.url);
+            sources << source;
+        }
+        if (sources.isEmpty())
+            errors << u"%1: needs sources"_s.arg(where);
+
+        for (const auto &pv : so.value("products").toArray()) {
+            const QJsonObject po = pv.toObject();
+            Product product;
+            product.brand = brandName;
+            product.series = seriesName;
+            product.model = po.value("model").toString();
+            product.article = po.value("article").toString();
+            product.item = po.value("item").toString();
+            product.sources = sources;
+            const QString productWhere = u"product %1 %2"_s.arg(brandName, product.model);
+            requireText(product.model, u"model"_s, where, errors);
+            const QString key = brandName + u'\n' + product.model;
+            if (!product.model.isEmpty() && models.contains(key))
+                errors << u"%1: duplicate product"_s.arg(productWhere);
+            models.insert(key);
+
+            std::optional<double> itemRated;
+            if (!itemRating(catalog, product.item, itemRated))
+                errors << u"%1: unknown item %2"_s.arg(productWhere, product.item);
+            else if (po.contains("ratedPressure") != itemRated.has_value())
+                errors << u"%1: a product has a rating exactly when its item has one"_s.arg(
+                        productWhere);
+            if (po.contains("ratedPressure")) {
+                product.ratedPressure = po.value("ratedPressure").toDouble();
+                if (!isPositive(*product.ratedPressure))
+                    errors << u"%1: rated pressure must be positive"_s.arg(productWhere);
+            }
+            catalog.products << product;
+        }
+    }
+}
+
 } // namespace
 
 CatalogLoad loadCatalog(const CatalogSources &sources)
@@ -323,8 +442,8 @@ CatalogLoad loadCatalog(const CatalogSources &sources)
         loadConnections(*root, load.catalog, ids, load.errors);
     if (const auto root = parseFile(sources.palette, u"palette.json"_s, load.errors))
         loadPalette(*root, load.catalog, parts && fixtures, load.errors);
-    // products.json: only its schema version is checked here.
-    parseFile(sources.products, u"products.json"_s, load.errors);
+    if (const auto root = parseFile(sources.products, u"products.json"_s, load.errors))
+        loadProducts(*root, load.catalog, load.errors);
     return load;
 }
 

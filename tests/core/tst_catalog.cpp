@@ -58,6 +58,31 @@ CatalogSources fixture()
     return s;
 }
 
+// The valid catalog plus one brand with one series: a rated part and an unrated sealing.
+CatalogSources withProducts()
+{
+    CatalogSources s = fixture();
+    s.parts.replace(R"j("directional": true,)j", R"j("directional": true, "ratedPressure": 10,)j");
+    s.products = R"json({
+        "schemaVersion": 1,
+        "brands": [{"name": "Valtec", "domains": ["valtec.ru"]}],
+        "series": [{
+            "brand": "Valtec", "series": "Base",
+            "sources": [
+                {"url": "https:SLASHESvaltec.ru/catalog.pdf", "accessed": "2026-12-01"},
+                {"url": "https:SLASHESwww.valtec.ru/x", "accessed": "2026-11-30"}
+            ],
+            "products": [
+                {"model": "VT.1", "article": "A-1", "item": "x", "ratedPressure": 16},
+                {"model": "VT.2", "article": "A-2", "item": "s"}
+            ]
+        }]
+    })json";
+    // moc misreads a literal double slash inside a raw string.
+    s.products.replace("SLASHES", "//");
+    return s;
+}
+
 void replace(QByteArray &file, const char *from, const char *to)
 {
     file.replace(from, to);
@@ -72,6 +97,10 @@ private slots:
     void loadsValidCatalog();
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
+    void loadsProducts();
+    void acceptsSubdomainOfBrandDomain();
+    void rejectsInvalidProducts_data();
+    void rejectsInvalidProducts();
     void embeddedCatalogLoadsWithoutErrors();
 };
 
@@ -295,6 +324,158 @@ void TestCatalog::rejectsInvalidCatalog()
                      || sources.connections != valid.connections
                      || sources.palette != valid.palette,
              "the edit changed nothing");
+    const CatalogLoad load = loadCatalog(sources);
+    QCOMPARE(load.errors.size(), 1);
+    QVERIFY2(load.errors.first().contains(expected),
+             qPrintable(u"expected \"%1\" in:\n%2"_s.arg(expected, load.errors.join(u'\n'))));
+}
+
+void TestCatalog::loadsProducts()
+{
+    const CatalogLoad load = loadCatalog(withProducts());
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    const Catalog &c = load.catalog;
+    QCOMPARE(c.brands.size(), 1);
+    QCOMPARE(c.brands.first().name, u"Valtec"_s);
+    QCOMPARE(c.brands.first().domains, QStringList{ u"valtec.ru"_s });
+    QCOMPARE(c.products.size(), 2);
+    const Product &rated = c.products.at(0);
+    QCOMPARE(rated.brand, u"Valtec"_s);
+    QCOMPARE(rated.series, u"Base"_s);
+    QCOMPARE(rated.model, u"VT.1"_s);
+    QCOMPARE(rated.article, u"A-1"_s);
+    QCOMPARE(rated.item, u"x"_s);
+    QCOMPARE(rated.ratedPressure, std::optional(16.0));
+    QCOMPARE(rated.sources.size(), 2);
+    QCOMPARE(rated.sources.at(0).url, u"https://valtec.ru/catalog.pdf"_s);
+    QCOMPARE(rated.sources.at(0).accessed, QDate(2026, 12, 1));
+    QCOMPARE(rated.sources.at(1).url, u"https://www.valtec.ru/x"_s);
+    QCOMPARE(rated.sources.at(1).accessed, QDate(2026, 11, 30));
+    const Product &sealing = c.products.at(1);
+    QCOMPARE(sealing.model, u"VT.2"_s);
+    QCOMPARE(sealing.item, u"s"_s);
+    QCOMPARE(sealing.ratedPressure, std::nullopt);
+    QCOMPARE(sealing.sources.size(), 2);
+}
+
+void TestCatalog::acceptsSubdomainOfBrandDomain()
+{
+    CatalogSources s = withProducts();
+    // Only the subdomain source is left.
+    replace(s.products, R"({"url": "https://valtec.ru/catalog.pdf", "accessed": "2026-12-01"},)",
+            "");
+    const CatalogLoad load = loadCatalog(s);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.products.first().sources.size(), 1);
+}
+
+void TestCatalog::rejectsInvalidProducts_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::addColumn<QString>("expected");
+
+    const auto row = [](const char *name, const Edit &edit, const QString &expected) {
+        QTest::newRow(name) << edit << expected;
+    };
+    row(
+            "unknown brand",
+            [](CatalogSources &s) {
+                replace(s.products, R"("brand": "Valtec")", R"("brand": "Nope")");
+            },
+            u"unknown brand"_s);
+    row(
+            "brand without domains",
+            [](CatalogSources &s) { replace(s.products, R"j(["valtec.ru"])j", "[]"); },
+            u"needs domains"_s);
+    row(
+            "duplicate brand",
+            [](CatalogSources &s) {
+                replace(s.products, R"("brands": [)",
+                        R"("brands": [{"name": "Valtec", "domains": ["valtec.ru"]},)");
+            },
+            u"duplicate brand"_s);
+    row(
+            "series without sources",
+            [](CatalogSources &s) {
+                s.products = R"json({"schemaVersion": 1,
+                    "brands": [{"name": "Valtec", "domains": ["valtec.ru"]}],
+                    "series": [{"brand": "Valtec", "series": "Base", "sources": [],
+                                "products": []}]})json";
+            },
+            u"needs sources"_s);
+    row(
+            "http source",
+            [](CatalogSources &s) {
+                replace(s.products, "https://valtec.ru/catalog.pdf",
+                        "http://valtec.ru/catalog.pdf");
+            },
+            u"https://"_s);
+    row(
+            "look-alike domain",
+            [](CatalogSources &s) {
+                replace(s.products, "https://valtec.ru/catalog.pdf", "https://notvaltec.ru/x");
+            },
+            u"not on"_s);
+    row(
+            "suffix domain",
+            [](CatalogSources &s) {
+                replace(s.products, "https://valtec.ru/catalog.pdf",
+                        "https://valtec.ru.example.com/x");
+            },
+            u"not on"_s);
+    row(
+            "shop",
+            [](CatalogSources &s) {
+                replace(s.products, "https://valtec.ru/catalog.pdf", "https://market.yandex.ru/x");
+            },
+            u"not on"_s);
+    row(
+            "bad date", [](CatalogSources &s) { replace(s.products, "2026-12-01", "2026-13-01"); },
+            u"accessed date"_s);
+    row(
+            "missing model",
+            [](CatalogSources &s) { replace(s.products, R"("model": "VT.1")", R"("model": "")"); },
+            u"missing model"_s);
+    row(
+            "duplicate product",
+            [](CatalogSources &s) {
+                replace(s.products, R"("model": "VT.2")", R"("model": "VT.1")");
+            },
+            u"duplicate product"_s);
+    row(
+            "unknown item",
+            [](CatalogSources &s) { replace(s.products, R"("item": "s")", R"("item": "nope")"); },
+            u"unknown item"_s);
+    row(
+            "item is a fixture",
+            [](CatalogSources &s) { replace(s.products, R"("item": "s")", R"("item": "y")"); },
+            u"unknown item"_s);
+    row(
+            "missing rating",
+            [](CatalogSources &s) { replace(s.products, R"(, "ratedPressure": 16)", ""); },
+            u"exactly when"_s);
+    row(
+            "rating on sealing",
+            [](CatalogSources &s) {
+                replace(s.products, R"("item": "s")", R"("item": "s", "ratedPressure": 5)");
+            },
+            u"exactly when"_s);
+    row(
+            "rating not positive",
+            [](CatalogSources &s) {
+                replace(s.products, R"("ratedPressure": 16)", R"("ratedPressure": 0)");
+            },
+            u"must be positive"_s);
+}
+
+void TestCatalog::rejectsInvalidProducts()
+{
+    QFETCH(Edit, edit);
+    QFETCH(QString, expected);
+    const CatalogSources valid = withProducts();
+    CatalogSources sources = valid;
+    edit(sources);
+    QVERIFY2(sources.products != valid.products, "the edit changed nothing");
     const CatalogLoad load = loadCatalog(sources);
     QCOMPARE(load.errors.size(), 1);
     QVERIFY2(load.errors.first().contains(expected),

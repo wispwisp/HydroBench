@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDate>
 #include <QList>
 #include <QPointF>
 #include <QSizeF>
@@ -85,6 +86,26 @@ struct PaletteGroup
     QList<PaletteEntry> entries;
 };
 
+struct Brand
+{
+    QString name;
+    QStringList domains; // the maker's own sites, e.g. "valtec.ru"
+};
+
+struct ProductSource
+{
+    QString url; // https:// on one of the brand's domains or a subdomain of one
+    QDate accessed;
+};
+
+struct Product
+{
+    QString brand, series, model, article;
+    QString item;                        // a part, fitting, pipe or sealing id
+    std::optional<double> ratedPressure; // bar, as its source states
+    QList<ProductSource> sources;        // its series' sources
+};
+
 struct Catalog
 {
     QList<PartType> parts;
@@ -93,6 +114,8 @@ struct Catalog
     QList<SealingType> sealings;
     QList<PipeType> pipes;
     QList<PaletteGroup> palette;
+    QList<Brand> brands;
+    QList<Product> products;
     [[nodiscard]] const PartType *part(QStringView id) const;       // nullptr if absent
     [[nodiscard]] const FixtureType *fixture(QStringView id) const; // nullptr if absent
 };

@@ -29,8 +29,10 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
 - `connections.json`: `fittings`, `sealings` and `pipes`.
 - `palette.json`: `groups` of entries, each naming one part or one fixture and
   a `purpose`. The palette is data, not code.
-- `products.json`: brands and series of real products; its rules are added
-  with the products loader.
+- `products.json`: `brands` (`name`, `domains`) and `series` (`brand`,
+  `series`, `sources`, `products`). A source has a `url` and the date it was
+  `accessed` (`YYYY-MM-DD`); a product has `model`, `article`, `item` and an
+  optional `ratedPressure`.
 
 ### Rules
 
@@ -50,8 +52,20 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
   `iconengines` plugins stay excluded from the static build.
 - The embedded catalog is part of the build: `embeddedCatalog()` loads it once
   and calls `qFatal` with every error if it is broken.
-- Products rules and the default ratings and losses are recorded here when
-  the products loader and the real data are added.
+- Products: a source counts only on the maker's own site. Its URL is
+  `https://`, and its host equals one of the brand's domains or ends with
+  `.` and that domain (`www.valtec.ru` counts, `notvaltec.ru` and
+  `valtec.ru.example.com` do not). Shops and marketplaces never count, and the
+  brand's domains are never a shop's. Every source carries a valid date it was
+  accessed, and a series needs at least one. A product is never invented:
+  what cannot be verified on a maker's site is left out. Products carry no
+  prices. A brand needs domains and is unique; a product is unique by brand
+  and model. A product's `item` is a part, fitting, pipe or sealing id, never
+  a fixture (fixtures are not sold as unit parts). A product has a rating
+  exactly when its item has one (a sealing has none); the value may differ
+  from the item's default, as its source states, and must be positive.
+- The default ratings and losses are recorded here when the real data are
+  added.
 
 ## Rejected alternatives
 
