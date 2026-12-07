@@ -433,6 +433,14 @@ void TestCatalog::rejectsInvalidProducts_data()
             "bad date", [](CatalogSources &s) { replace(s.products, "2026-12-01", "2026-13-01"); },
             u"accessed date"_s);
     row(
+            "date with trailing text",
+            [](CatalogSources &s) { replace(s.products, "2026-12-01", "2026-12-01xyz"); },
+            u"accessed date"_s);
+    row(
+            "date with time",
+            [](CatalogSources &s) { replace(s.products, "2026-12-01", "2026-12-01T10:00"); },
+            u"accessed date"_s);
+    row(
             "missing model",
             [](CatalogSources &s) { replace(s.products, R"("model": "VT.1")", R"("model": "")"); },
             u"missing model"_s);

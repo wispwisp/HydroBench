@@ -378,7 +378,11 @@ void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors
             const QJsonObject uo = uv.toObject();
             ProductSource source;
             source.url = uo.value("url").toString();
-            source.accessed = QDate::fromString(uo.value("accessed").toString(), Qt::ISODate);
+            // Qt::ISODate accepts trailing text and times; only YYYY-MM-DD is allowed here.
+            const QString accessed = uo.value("accessed").toString();
+            source.accessed = QDate::fromString(accessed, u"yyyy-MM-dd"_s);
+            if (source.accessed.toString(u"yyyy-MM-dd"_s) != accessed)
+                source.accessed = QDate();
             const QUrl url(source.url, QUrl::StrictMode);
             if (url.scheme() != u"https")
                 errors << u"%1: source %2 must be https://"_s.arg(where, source.url);
