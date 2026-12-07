@@ -258,6 +258,236 @@
         <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
         <translation>Набирает холодную воду через шланг и сама её нагревает. К ней подводят холодную трубу.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="105"/>
+        <source>Nipple</source>
+        <translation>Ниппель</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="106"/>
+        <source>Joins two female ½″ threads.</source>
+        <translation>Соединяет две внутренние резьбы ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="107"/>
+        <source>Union</source>
+        <translation>Американка (сгон с накидной гайкой)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="108"/>
+        <source>Lets a line come apart at the nut without turning the pipes.</source>
+        <translation>Позволяет разъединить линию у гайки, не поворачивая трубы.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="110"/>
+        <source>Extension</source>
+        <translation>Удлинитель</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="111"/>
+        <source>Moves a ½″ thread further out along the line.</source>
+        <translation>Выносит резьбу ½″ дальше по линии.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="112"/>
+        <source>Adapter ¾″ M × ½″ F</source>
+        <translation>Переходник ¾″ Н × ½″ В</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <source>Joins a ¾″ female thread to a ½″ male thread.</source>
+        <translation>Соединяет внутреннюю резьбу ¾″ с наружной резьбой ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="114"/>
+        <source>Adapter ¾″ F × ½″ M</source>
+        <translation>Переходник ¾″ В × ½″ Н</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="115"/>
+        <source>Joins a ¾″ male thread to a ½″ female thread.</source>
+        <translation>Соединяет наружную резьбу ¾″ с внутренней резьбой ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="116"/>
+        <source>Adapter ¾″ F × ½″ F</source>
+        <translation>Переходник ¾″ В × ½″ В</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="117"/>
+        <source>Joins a ¾″ male thread to a ½″ male thread, for example the manifold&apos;s free end to an air vent.</source>
+        <translation>Соединяет наружную резьбу ¾″ с наружной резьбой ½″, например свободный конец коллектора с воздухоотводчиком.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="120"/>
+        <source>Bushing ½″ × ¼″</source>
+        <translation>Футорка ½″ × ¼″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="121"/>
+        <source>Reduces a ½″ female thread to ¼″, for example for a gauge.</source>
+        <translation>Уменьшает внутреннюю резьбу ½″ до ¼″, например для манометра.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="122"/>
+        <source>Elbow ¾″</source>
+        <translation>Уголок ¾″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="123"/>
+        <source>Turns the line through a right angle.</source>
+        <translation>Поворачивает линию на прямой угол.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="124"/>
+        <source>Meter nut connector</source>
+        <translation>Накидная гайка для счётчика</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="125"/>
+        <source>A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.</source>
+        <translation>Накидная гайка ¾″, которой счётчик крепят к трубе. Уплотняется прокладкой.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="128"/>
+        <source>PPR 20 × ½″ M</source>
+        <translation>PPR 20 × ½″ Н</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="129"/>
+        <source>Joins a PPR 20 pipe by welding to a ½″ male thread.</source>
+        <translation>Присоединяет трубу PPR 20 сваркой к наружной резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="130"/>
+        <source>PPR 20 × ½″ F</source>
+        <translation>PPR 20 × ½″ В</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="131"/>
+        <source>Joins a PPR 20 pipe by welding to a ½″ female thread.</source>
+        <translation>Присоединяет трубу PPR 20 сваркой к внутренней резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="132"/>
+        <source>Metal-plastic 16 × ½″ M</source>
+        <translation>Металлопластик 16 × ½″ Н</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="133"/>
+        <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ male thread.</source>
+        <translation>Присоединяет металлопластиковую трубу 16 мм обжимом к наружной резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="136"/>
+        <source>Metal-plastic 16 × ½″ F</source>
+        <translation>Металлопластик 16 × ½″ В</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="137"/>
+        <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ female thread.</source>
+        <translation>Присоединяет металлопластиковую трубу 16 мм обжимом к внутренней резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="140"/>
+        <source>PEX 16 × ½″ M</source>
+        <translation>PEX 16 × ½″ Н</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="141"/>
+        <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male thread.</source>
+        <translation>Присоединяет трубу PEX 16 мм надвижной гильзой к наружной резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="144"/>
+        <source>PEX 16 × ½″ F</source>
+        <translation>PEX 16 × ½″ В</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="145"/>
+        <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female thread.</source>
+        <translation>Присоединяет трубу PEX 16 мм надвижной гильзой к внутренней резьбе ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="148"/>
+        <source>Flax with paste</source>
+        <translation>Лён с пастой</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="149"/>
+        <source>Flax fibre worked into a thread with a sealing paste. Seals metal threads and can be adjusted after tightening.</source>
+        <translation>Льняное волокно, намотанное на резьбу с уплотнительной пастой. Уплотняет металлические резьбы, допускает доворот.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="152"/>
+        <source>Sealing thread</source>
+        <translation>Герметизирующая нить</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="153"/>
+        <source>A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening.</source>
+        <translation>Прочная синтетическая нить, наматываемая на резьбу. Уплотняет без пасты, допускает доворот.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="156"/>
+        <source>PTFE tape</source>
+        <translation>Фум-лента</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="157"/>
+        <source>A thin tape wound onto a thread. Cheap and quick, but easy to over-wind, and the joint must not be turned back.</source>
+        <translation>Тонкая лента, наматываемая на резьбу. Дёшево и быстро, но легко намотать лишнего, а соединение нельзя откручивать назад.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="160"/>
+        <source>Anaerobic gel</source>
+        <translation>Анаэробный герметик</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="161"/>
+        <source>A gel that sets in a closed thread. It is applied to the thread and seals without winding.</source>
+        <translation>Гель, застывающий в закрытой резьбе. Наносится на резьбу и уплотняет без намотки.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="164"/>
+        <source>Gasket</source>
+        <translation>Прокладка</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="165"/>
+        <source>A flat ring that seals a loose nut. Used instead of a winding.</source>
+        <translation>Плоское кольцо, уплотняющее накидную гайку. Применяется вместо намотки.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="168"/>
+        <source>PPR pipe 20 (welded)</source>
+        <translation>Труба PPR 20 (сварка)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="169"/>
+        <source>Polypropylene pipe, 20 mm across. Joined by welding.</source>
+        <translation>Полипропиленовая труба наружным диаметром 20 мм. Соединяется сваркой.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="170"/>
+        <source>Metal-plastic pipe 16 (compression)</source>
+        <translation>Металлопластиковая труба 16 (обжим)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="171"/>
+        <source>Plastic pipe with an aluminium layer, 16 mm across. Joined by a compression fitting.</source>
+        <translation>Пластиковая труба с алюминиевым слоем наружным диаметром 16 мм. Соединяется обжимным фитингом.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="174"/>
+        <source>PEX pipe 16 (axial sleeve)</source>
+        <translation>Труба PEX 16 (аксиальная гильза)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="175"/>
+        <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
+        <translation>Труба из сшитого полиэтилена наружным диаметром 16 мм. Соединяется гильзой, надвигаемой вдоль трубы.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>

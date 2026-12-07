@@ -106,6 +106,7 @@ private slots:
     void partsMatchSpec();
     void partsFollowOrientation();
     void fixturesMatchSpec();
+    void connectionsMatchSpec();
     void catalogStringsAreRegisteredForTranslation();
 };
 
@@ -707,6 +708,119 @@ void TestCatalog::fixturesMatchSpec()
             QVERIFY2(fixture.ports.at(0).position.x() < fixture.ports.at(1).position.x(), where);
         QVERIFY2(qFuzzyCompare(fixture.flow, want.flow), where);
         QVERIFY2(qFuzzyCompare(fixture.minPressure, want.minPressure), where);
+    }
+}
+
+void TestCatalog::connectionsMatchSpec()
+{
+    const auto end
+            = [](const char *thread, Gender gender, bool nut = false, bool separable = false) {
+                  return EndSpec{ QString::fromLatin1(thread), gender, nut, separable };
+              };
+    const EndSpec m12 = end("1/2", Gender::Male);
+    const EndSpec f12 = end("1/2", Gender::Female);
+    const EndSpec m34 = end("3/4", Gender::Male);
+    const EndSpec f34 = end("3/4", Gender::Female);
+    struct ExpectedFitting
+    {
+        QString id, name;
+        QList<EndSpec> ends;
+        QString pipe;
+    };
+    const QList<ExpectedFitting> fittings{
+        { u"nipple"_s, u"Nipple"_s, { m12, m12 }, {} },
+        { u"union"_s, u"Union"_s, { end("1/2", Gender::Female, false, true), m12 }, {} },
+        { u"extension"_s, u"Extension"_s, { f12, m12 }, {} },
+        { u"adapter-3-4m-1-2f"_s, u"Adapter ¾″ M × ½″ F"_s, { m34, f12 }, {} },
+        { u"adapter-3-4f-1-2m"_s, u"Adapter ¾″ F × ½″ M"_s, { f34, m12 }, {} },
+        { u"adapter-3-4f-1-2f"_s, u"Adapter ¾″ F × ½″ F"_s, { f34, f12 }, {} },
+        { u"bushing-1-2m-1-4f"_s, u"Bushing ½″ × ¼″"_s, { m12, end("1/4", Gender::Female) }, {} },
+        { u"elbow-3-4"_s, u"Elbow ¾″"_s, { f34, m34 }, {} },
+        { u"nut-connector"_s,
+          u"Meter nut connector"_s,
+          { end("3/4", Gender::Female, true, true), m12 },
+          {} },
+        { u"ppr-20-male"_s, u"PPR 20 × ½″ M"_s, { m12 }, u"ppr-20"_s },
+        { u"ppr-20-female"_s, u"PPR 20 × ½″ F"_s, { f12 }, u"ppr-20"_s },
+        { u"mp-16-male"_s, u"Metal-plastic 16 × ½″ M"_s, { m12 }, u"mp-16"_s },
+        { u"mp-16-female"_s, u"Metal-plastic 16 × ½″ F"_s, { f12 }, u"mp-16"_s },
+        { u"pex-16-male"_s, u"PEX 16 × ½″ M"_s, { m12 }, u"pex-16"_s },
+        { u"pex-16-female"_s, u"PEX 16 × ½″ F"_s, { f12 }, u"pex-16"_s },
+    };
+    const Catalog &c = embeddedCatalog();
+    QStringList ids, expectedIds;
+    for (const FittingType &fitting : c.fittings)
+        ids << fitting.id;
+    for (const ExpectedFitting &fitting : fittings)
+        expectedIds << fitting.id;
+    QCOMPARE(ids, expectedIds);
+    for (qsizetype i = 0; i < fittings.size(); ++i) {
+        const QByteArray where = fittings.at(i).id.toUtf8();
+        QVERIFY2(c.fittings.at(i).name == fittings.at(i).name, where);
+        QVERIFY2(c.fittings.at(i).ends == fittings.at(i).ends, where);
+        QVERIFY2(c.fittings.at(i).pipe == fittings.at(i).pipe, where);
+    }
+
+    // Ratings: a pipe-to-thread fitting takes its pipe's; the others the lowest of their products
+    // (ADR 0013); the three with no verified product take the lowest thread fitting's.
+    const QHash<QString, double> rating{
+        { u"nipple"_s, 16 },
+        { u"union"_s, 10 },
+        { u"extension"_s, 16 },
+        { u"adapter-3-4m-1-2f"_s, 16 },
+        { u"adapter-3-4f-1-2m"_s, 10 },
+        { u"adapter-3-4f-1-2f"_s, 10 },
+        { u"bushing-1-2m-1-4f"_s, 16 },
+        { u"elbow-3-4"_s, 16 },
+        { u"nut-connector"_s, 10 },
+    };
+    for (const FittingType &fitting : c.fittings) {
+        const QByteArray where = fitting.id.toUtf8();
+        if (fitting.pipe.isEmpty()) {
+            QVERIFY2(rating.contains(fitting.id), where);
+            QVERIFY2(fitting.ratedPressure == rating.value(fitting.id), where);
+        } else {
+            const auto pipe = std::find_if(c.pipes.cbegin(), c.pipes.cend(),
+                                           [&](const PipeType &p) { return p.id == fitting.pipe; });
+            QVERIFY2(pipe != c.pipes.cend(), where);
+            QVERIFY2(fitting.ratedPressure == pipe->ratedPressure, where);
+        }
+    }
+
+    QStringList sealingIds, sealingNames;
+    for (const SealingType &sealing : c.sealings)
+        sealingIds << sealing.id, sealingNames << sealing.name;
+    QCOMPARE(sealingIds,
+             (QStringList{ u"flax-paste"_s, u"sealing-thread"_s, u"ptfe-tape"_s, u"anaerobic-gel"_s,
+                           u"gasket"_s }));
+    QCOMPARE(sealingNames,
+             (QStringList{ u"Flax with paste"_s, u"Sealing thread"_s, u"PTFE tape"_s,
+                           u"Anaerobic gel"_s, u"Gasket"_s }));
+
+    // ADR 0014's pipe table.
+    struct ExpectedPipe
+    {
+        QString id, name;
+        double outerDiameter, wall;
+        PipeJoining joining;
+        double rated;
+    };
+    const QList<ExpectedPipe> pipes{
+        { u"ppr-20"_s, u"PPR pipe 20 (welded)"_s, 20, 2.8, PipeJoining::Welded, 20 },
+        { u"mp-16"_s, u"Metal-plastic pipe 16 (compression)"_s, 16, 2.0, PipeJoining::Compression,
+          10 },
+        { u"pex-16"_s, u"PEX pipe 16 (axial sleeve)"_s, 16, 2.2, PipeJoining::AxialSleeve, 16 },
+    };
+    QCOMPARE(c.pipes.size(), pipes.size());
+    for (qsizetype i = 0; i < pipes.size(); ++i) {
+        const QByteArray where = pipes.at(i).id.toUtf8();
+        const PipeType &pipe = c.pipes.at(i);
+        QVERIFY2(pipe.id == pipes.at(i).id, where);
+        QVERIFY2(pipe.name == pipes.at(i).name, where);
+        QVERIFY2(pipe.outerDiameter == pipes.at(i).outerDiameter, where);
+        QVERIFY2(pipe.wall == pipes.at(i).wall, where);
+        QVERIFY2(pipe.joining == pipes.at(i).joining, where);
+        QVERIFY2(pipe.ratedPressure == pipes.at(i).rated, where);
     }
 }
 

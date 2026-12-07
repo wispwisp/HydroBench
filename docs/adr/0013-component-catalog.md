@@ -100,8 +100,11 @@ Each part takes the market's most common form (F04's market research,
 
 ### Default ratings
 
-A part's default rating is the lowest rating among its products in that
-research: the conservative choice. Gauges, the leak controller and the floor
+A part's or fitting's default rating is the lowest rating among its products
+in that research: the conservative choice. A pipe-to-thread fitting takes its
+pipe's rating, whatever its own products state. Three thread fittings have no
+verified product and take the lowest rating of all thread-to-thread fittings
+(R17). Gauges, the leak controller and the floor
 sensor never leak from pressure and have none.
 
 | Part | bar | Set by | Source |
@@ -121,6 +124,27 @@ sensor never leak from pressure and have none.
 | `plug-1-2` | 16 | Stout SFT-0025-000012 | [SFT plug ½″ page][stout-plug-12], [SFT passport][stout-sft] |
 | `plug-1-4` | 16 | Stout SFT-0025-000014 | [SFT plug ¼″ page][stout-plug-14], [SFT passport][stout-sft] |
 | `motorized-valve` | 40 | Gidrolock 11011021; Neptun Bugatti Pro 12В ½″ | [ULTIMATE BUGATTI page][gidrolock-bugatti] |
+| `nipple` (fitting) | 16 | Stout SFT-0004-001212 | [SFT passport][stout-sft] |
+| `union` | 10 | Stout SFT-0041-000012 | [SFT passport][stout-sft] |
+| `extension` | 16 | Stout SFT-0001-001250 | [SFT passport][stout-sft] |
+| `adapter-3-4m-1-2f` | 16 | Stout SFT-0029-003412 | [SFT passport][stout-sft] |
+| `bushing-1-2m-1-4f` | 16 | Stout SFT-0029-001214 | [SFT passport][stout-sft] |
+| `elbow-3-4` | 16 | Stout SFT-0011-000034 | [SFT passport][stout-sft] |
+| `adapter-3-4f-1-2m`, `adapter-3-4f-1-2f`, `nut-connector` | 10 | *Derived, no product:* the lowest rating among all thread-to-thread fittings' products, Stout SFT-0041-000012 | [SFT passport][stout-sft] |
+| `ppr-20-male`, `-female` | 20 | The pipe's rating, `ppr-20` | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+| `mp-16-male`, `-female` | 10 | The pipe's rating, `mp-16` | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+| `pex-16-male`, `-female` | 16 | The pipe's rating, `pex-16` | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+| `ppr-20` (pipe) | 20 | Valtec VTp.700.FB20 (PN 20) | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+| `mp-16` (pipe) | 10 | Valtec V1620 (maximum working pressure) | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+| `pex-16` (pipe) | 16 | Valtec VA1622.3.C (PN 16) | [ADR 0014](0014-plumbing-reference-data.md), pipes table |
+
+### Fittings
+
+`adapter-3-4f-1-2f` (¾″ F × ½″ F) is a fitting the first plan did not have. It
+is needed because the ½″ male air vent must reach the manifold's ¾″ male free
+end (see Part forms); no maker's product was found for it, so its rating is the
+derived one in the table. Sealings carry no rating; the pipes' sizes and
+ratings are ADR 0014's.
 
 ### Loss coefficients
 

@@ -102,6 +102,79 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Fills with cold water through its hose and heats it itself. It takes a "
                           "cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Nipple"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins two female ½″ threads."),
+        QT_TRANSLATE_NOOP("Catalog", "Union"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Lets a line come apart at the nut without turning the pipes."),
+        QT_TRANSLATE_NOOP("Catalog", "Extension"),
+        QT_TRANSLATE_NOOP("Catalog", "Moves a ½″ thread further out along the line."),
+        QT_TRANSLATE_NOOP("Catalog", "Adapter ¾″ M × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a ¾″ female thread to a ½″ male thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Adapter ¾″ F × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a ¾″ male thread to a ½″ female thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Adapter ¾″ F × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a ¾″ male thread to a ½″ male thread, for example the "
+                          "manifold's free end to an air vent."),
+        QT_TRANSLATE_NOOP("Catalog", "Bushing ½″ × ¼″"),
+        QT_TRANSLATE_NOOP("Catalog", "Reduces a ½″ female thread to ¼″, for example for a gauge."),
+        QT_TRANSLATE_NOOP("Catalog", "Elbow ¾″"),
+        QT_TRANSLATE_NOOP("Catalog", "Turns the line through a right angle."),
+        QT_TRANSLATE_NOOP("Catalog", "Meter nut connector"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A loose ¾″ nut that holds a meter to the pipe. It seals with "
+                          "a gasket."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR 20 × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a PPR 20 pipe by welding to a ½″ male thread."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR 20 × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a PPR 20 pipe by welding to a ½″ female thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic 16 × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 16 mm metal-plastic pipe by compression to a ½″ male "
+                          "thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic 16 × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 16 mm metal-plastic pipe by compression to a ½″ "
+                          "female thread."),
+        QT_TRANSLATE_NOOP("Catalog", "PEX 16 × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male "
+                          "thread."),
+        QT_TRANSLATE_NOOP("Catalog", "PEX 16 × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female "
+                          "thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Flax with paste"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Flax fibre worked into a thread with a sealing paste. Seals "
+                          "metal threads and can be adjusted after tightening."),
+        QT_TRANSLATE_NOOP("Catalog", "Sealing thread"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A strong synthetic thread wound into a thread. Seals without "
+                          "paste and can be adjusted after tightening."),
+        QT_TRANSLATE_NOOP("Catalog", "PTFE tape"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A thin tape wound onto a thread. Cheap and quick, but easy to "
+                          "over-wind, and the joint must not be turned back."),
+        QT_TRANSLATE_NOOP("Catalog", "Anaerobic gel"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A gel that sets in a closed thread. It is applied to the "
+                          "thread and seals without winding."),
+        QT_TRANSLATE_NOOP("Catalog", "Gasket"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A flat ring that seals a loose nut. Used instead of a "
+                          "winding."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR pipe 20 (welded)"),
+        QT_TRANSLATE_NOOP("Catalog", "Polypropylene pipe, 20 mm across. Joined by welding."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic pipe 16 (compression)"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Plastic pipe with an aluminium layer, 16 mm across. Joined by "
+                          "a compression fitting."),
+        QT_TRANSLATE_NOOP("Catalog", "PEX pipe 16 (axial sleeve)"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Cross-linked polyethylene pipe, 16 mm across. Joined by a "
+                          "sleeve pushed along the pipe."),
         // NOLINTEND(bugprone-suspicious-missing-comma)
     };
 }

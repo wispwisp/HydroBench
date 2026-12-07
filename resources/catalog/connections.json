@@ -1,6 +1,211 @@
 {
     "schemaVersion": 1,
-    "fittings": [],
-    "sealings": [],
-    "pipes": []
+    "fittings": [
+        {
+            "id": "nipple",
+            "name": "Nipple",
+            "description": "Joins two female ½″ threads.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"},
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "union",
+            "name": "Union",
+            "description": "Lets a line come apart at the nut without turning the pipes.",
+            "ends": [
+                {"thread": "1/2", "gender": "female", "separable": true},
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 10
+        },
+        {
+            "id": "extension",
+            "name": "Extension",
+            "description": "Moves a ½″ thread further out along the line.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"},
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "adapter-3-4m-1-2f",
+            "name": "Adapter ¾″ M × ½″ F",
+            "description": "Joins a ¾″ female thread to a ½″ male thread.",
+            "ends": [
+                {"thread": "3/4", "gender": "male"},
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "adapter-3-4f-1-2m",
+            "name": "Adapter ¾″ F × ½″ M",
+            "description": "Joins a ¾″ male thread to a ½″ female thread.",
+            "ends": [
+                {"thread": "3/4", "gender": "female"},
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 10
+        },
+        {
+            "id": "adapter-3-4f-1-2f",
+            "name": "Adapter ¾″ F × ½″ F",
+            "description": "Joins a ¾″ male thread to a ½″ male thread, for example the manifold's free end to an air vent.",
+            "ends": [
+                {"thread": "3/4", "gender": "female"},
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "ratedPressure": 10
+        },
+        {
+            "id": "bushing-1-2m-1-4f",
+            "name": "Bushing ½″ × ¼″",
+            "description": "Reduces a ½″ female thread to ¼″, for example for a gauge.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"},
+                {"thread": "1/4", "gender": "female"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "elbow-3-4",
+            "name": "Elbow ¾″",
+            "description": "Turns the line through a right angle.",
+            "ends": [
+                {"thread": "3/4", "gender": "female"},
+                {"thread": "3/4", "gender": "male"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "nut-connector",
+            "name": "Meter nut connector",
+            "description": "A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.",
+            "ends": [
+                {"thread": "3/4", "gender": "female", "nut": true, "separable": true},
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 10
+        },
+        {
+            "id": "ppr-20-male",
+            "name": "PPR 20 × ½″ M",
+            "description": "Joins a PPR 20 pipe by welding to a ½″ male thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "pipe": "ppr-20",
+            "ratedPressure": 20
+        },
+        {
+            "id": "ppr-20-female",
+            "name": "PPR 20 × ½″ F",
+            "description": "Joins a PPR 20 pipe by welding to a ½″ female thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "pipe": "ppr-20",
+            "ratedPressure": 20
+        },
+        {
+            "id": "mp-16-male",
+            "name": "Metal-plastic 16 × ½″ M",
+            "description": "Joins a 16 mm metal-plastic pipe by compression to a ½″ male thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "pipe": "mp-16",
+            "ratedPressure": 10
+        },
+        {
+            "id": "mp-16-female",
+            "name": "Metal-plastic 16 × ½″ F",
+            "description": "Joins a 16 mm metal-plastic pipe by compression to a ½″ female thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "pipe": "mp-16",
+            "ratedPressure": 10
+        },
+        {
+            "id": "pex-16-male",
+            "name": "PEX 16 × ½″ M",
+            "description": "Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "pipe": "pex-16",
+            "ratedPressure": 16
+        },
+        {
+            "id": "pex-16-female",
+            "name": "PEX 16 × ½″ F",
+            "description": "Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "pipe": "pex-16",
+            "ratedPressure": 16
+        }
+    ],
+    "sealings": [
+        {
+            "id": "flax-paste",
+            "name": "Flax with paste",
+            "description": "Flax fibre worked into a thread with a sealing paste. Seals metal threads and can be adjusted after tightening."
+        },
+        {
+            "id": "sealing-thread",
+            "name": "Sealing thread",
+            "description": "A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening."
+        },
+        {
+            "id": "ptfe-tape",
+            "name": "PTFE tape",
+            "description": "A thin tape wound onto a thread. Cheap and quick, but easy to over-wind, and the joint must not be turned back."
+        },
+        {
+            "id": "anaerobic-gel",
+            "name": "Anaerobic gel",
+            "description": "A gel that sets in a closed thread. It is applied to the thread and seals without winding."
+        },
+        {
+            "id": "gasket",
+            "name": "Gasket",
+            "description": "A flat ring that seals a loose nut. Used instead of a winding."
+        }
+    ],
+    "pipes": [
+        {
+            "id": "ppr-20",
+            "name": "PPR pipe 20 (welded)",
+            "description": "Polypropylene pipe, 20 mm across. Joined by welding.",
+            "outerDiameter": 20,
+            "wall": 2.8,
+            "joining": "welded",
+            "ratedPressure": 20
+        },
+        {
+            "id": "mp-16",
+            "name": "Metal-plastic pipe 16 (compression)",
+            "description": "Plastic pipe with an aluminium layer, 16 mm across. Joined by a compression fitting.",
+            "outerDiameter": 16,
+            "wall": 2.0,
+            "joining": "compression",
+            "ratedPressure": 10
+        },
+        {
+            "id": "pex-16",
+            "name": "PEX pipe 16 (axial sleeve)",
+            "description": "Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.",
+            "outerDiameter": 16,
+            "wall": 2.2,
+            "joining": "axial-sleeve",
+            "ratedPressure": 16
+        }
+    ]
 }

@@ -258,6 +258,236 @@
         <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
         <translation>Суық суды шланг арқылы алып, оны өзі қыздырады. Оған суық құбыр жалғанады.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="105"/>
+        <source>Nipple</source>
+        <translation>Ниппель</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="106"/>
+        <source>Joins two female ½″ threads.</source>
+        <translation>Екі ½″ ішкі бұранданы жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="107"/>
+        <source>Union</source>
+        <translation>Американка</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="108"/>
+        <source>Lets a line come apart at the nut without turning the pipes.</source>
+        <translation>Құбырларды бұрмай, желіні гайка жанынан ажыратуға мүмкіндік береді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="110"/>
+        <source>Extension</source>
+        <translation>Ұзартқыш</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="111"/>
+        <source>Moves a ½″ thread further out along the line.</source>
+        <translation>½″ бұранданы желі бойымен әрі шығарады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="112"/>
+        <source>Adapter ¾″ M × ½″ F</source>
+        <translation>Ауыстырғыш ¾″ С × ½″ І</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <source>Joins a ¾″ female thread to a ½″ male thread.</source>
+        <translation>¾″ ішкі бұранданы ½″ сыртқы бұрандамен жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="114"/>
+        <source>Adapter ¾″ F × ½″ M</source>
+        <translation>Ауыстырғыш ¾″ І × ½″ С</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="115"/>
+        <source>Joins a ¾″ male thread to a ½″ female thread.</source>
+        <translation>¾″ сыртқы бұранданы ½″ ішкі бұрандамен жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="116"/>
+        <source>Adapter ¾″ F × ½″ F</source>
+        <translation>Ауыстырғыш ¾″ І × ½″ І</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="117"/>
+        <source>Joins a ¾″ male thread to a ½″ male thread, for example the manifold&apos;s free end to an air vent.</source>
+        <translation>¾″ сыртқы бұранданы ½″ сыртқы бұрандамен жалғайды, мысалы коллектордың бос ұшын ауа шығарғышпен.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="120"/>
+        <source>Bushing ½″ × ¼″</source>
+        <translation>Футорка ½″ × ¼″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="121"/>
+        <source>Reduces a ½″ female thread to ¼″, for example for a gauge.</source>
+        <translation>Ішкі ½″ бұранданы ¼″-ге дейін кішірейтеді, мысалы манометр үшін.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="122"/>
+        <source>Elbow ¾″</source>
+        <translation>Бұрыштама ¾″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="123"/>
+        <source>Turns the line through a right angle.</source>
+        <translation>Желіні тік бұрышқа бұрады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="124"/>
+        <source>Meter nut connector</source>
+        <translation>Есептегіш үшін айналмалы гайка</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="125"/>
+        <source>A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.</source>
+        <translation>Есептегішті құбырға бекітетін ¾″ айналмалы гайка. Төлкемен тығыздалады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="128"/>
+        <source>PPR 20 × ½″ M</source>
+        <translation>PPR 20 × ½″ С</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="129"/>
+        <source>Joins a PPR 20 pipe by welding to a ½″ male thread.</source>
+        <translation>PPR 20 құбырын дәнекерлеп ½″ сыртқы бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="130"/>
+        <source>PPR 20 × ½″ F</source>
+        <translation>PPR 20 × ½″ І</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="131"/>
+        <source>Joins a PPR 20 pipe by welding to a ½″ female thread.</source>
+        <translation>PPR 20 құбырын дәнекерлеп ½″ ішкі бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="132"/>
+        <source>Metal-plastic 16 × ½″ M</source>
+        <translation>Металл-пластик 16 × ½″ С</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="133"/>
+        <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ male thread.</source>
+        <translation>16 мм металл-пластик құбырын қысып ½″ сыртқы бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="136"/>
+        <source>Metal-plastic 16 × ½″ F</source>
+        <translation>Металл-пластик 16 × ½″ І</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="137"/>
+        <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ female thread.</source>
+        <translation>16 мм металл-пластик құбырын қысып ½″ ішкі бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="140"/>
+        <source>PEX 16 × ½″ M</source>
+        <translation>PEX 16 × ½″ С</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="141"/>
+        <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male thread.</source>
+        <translation>16 мм PEX құбырын жылжымалы төлкемен ½″ сыртқы бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="144"/>
+        <source>PEX 16 × ½″ F</source>
+        <translation>PEX 16 × ½″ І</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="145"/>
+        <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female thread.</source>
+        <translation>16 мм PEX құбырын жылжымалы төлкемен ½″ ішкі бұрандаға жалғайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="148"/>
+        <source>Flax with paste</source>
+        <translation>Паста жағылған зығыр</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="149"/>
+        <source>Flax fibre worked into a thread with a sealing paste. Seals metal threads and can be adjusted after tightening.</source>
+        <translation>Тығыздағыш пастамен бұранда бойына оралған зығыр талшығы. Металл бұрандаларды тығыздайды, қатайтқаннан кейін бұруға болады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="152"/>
+        <source>Sealing thread</source>
+        <translation>Тығыздағыш жіп</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="153"/>
+        <source>A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening.</source>
+        <translation>Бұрандаға оралатын берік синтетикалық жіп. Пастасыз тығыздайды, қатайтқаннан кейін бұруға болады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="156"/>
+        <source>PTFE tape</source>
+        <translation>ФУМ лентасы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="157"/>
+        <source>A thin tape wound onto a thread. Cheap and quick, but easy to over-wind, and the joint must not be turned back.</source>
+        <translation>Бұрандаға оралатын жұқа лента. Арзан және жылдам, бірақ артық орап жіберу оңай, ал қосылысты кері бұруға болмайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="160"/>
+        <source>Anaerobic gel</source>
+        <translation>Анаэробты герметик</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="161"/>
+        <source>A gel that sets in a closed thread. It is applied to the thread and seals without winding.</source>
+        <translation>Жабық бұрандада қататын гель. Бұрандаға жағылады және орамай тығыздайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="164"/>
+        <source>Gasket</source>
+        <translation>Тығыздама</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="165"/>
+        <source>A flat ring that seals a loose nut. Used instead of a winding.</source>
+        <translation>Айналмалы гайканы тығыздайтын жалпақ сақина. Орамның орнына қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="168"/>
+        <source>PPR pipe 20 (welded)</source>
+        <translation>PPR құбыры 20 (дәнекерлеу)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="169"/>
+        <source>Polypropylene pipe, 20 mm across. Joined by welding.</source>
+        <translation>Сыртқы диаметрі 20 мм полипропилен құбыр. Дәнекерлеумен жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="170"/>
+        <source>Metal-plastic pipe 16 (compression)</source>
+        <translation>Металл-пластик құбыры 16 (қысып жалғау)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="171"/>
+        <source>Plastic pipe with an aluminium layer, 16 mm across. Joined by a compression fitting.</source>
+        <translation>Алюминий қабаты бар, сыртқы диаметрі 16 мм пластик құбыр. Қысқыш фитингпен жалғанады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="174"/>
+        <source>PEX pipe 16 (axial sleeve)</source>
+        <translation>PEX құбыры 16 (аксиалды төлке)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="175"/>
+        <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
+        <translation>Сыртқы диаметрі 16 мм тігілген полиэтилен құбыр. Құбыр бойымен жылжытылатын төлкемен жалғанады.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
