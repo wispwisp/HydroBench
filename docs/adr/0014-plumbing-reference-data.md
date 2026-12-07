@@ -28,12 +28,50 @@ Pressures are gauge pressure in bar (1 MPa = 10 bar; 1 m of water column =
 | Fixture pressure cap | 4.5 | bar | norm | SP 30.13330.2020, cl. 7.10 and 8.22: hydrostatic pressure at the lowest fixture at most 0.45 MPa; above that, pressure regulators are required, for static and dynamic operation. Text read from the ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file "9. SP 30.13330.2020"), 2026-12-07 |
 | Reducer set point | 3 | bar | practice | Below the 4.5 bar cap and above the 1.96 bar fixture minimum; no norm value found. |
 | Working pressure | 6 | bar | practice | Rating class of the unit and basis of the test pressure; no norm value found. |
-| Test pressure | 9 | bar | norm | SP 73.13330.2016, cl. 7.2.1: hydrostatic test pressure is 1.5 x gauge working pressure (1.5 x 6). ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file "30. SP 73.13330.2016"), 2026-12-07 |
-| Test hold time | 10 | min | norm | SP 73.13330.2016, cl. 7.2.2: no pressure drop above 0.05 MPa (0.5 bar) and no leaks during 10 min under test pressure. Same source. Replaces the 30 min starting value. |
-| Test allowed drop | 0.5 | bar | norm | SP 73.13330.2016, cl. 7.2.2, same source. |
+| Test pressure | 9 | bar | norm | Both clauses quoted below say 1.5 x working pressure (1.5 x 6). SP 40-102-2000, cl. 8.2 and 8.5 (chosen, see "The pressure test"). |
+| Test hold time | 30 | min | norm | SP 40-102-2000, cl. 8.5: the test pressure is held 0.5 h. |
+| Test allowed drop | none stated | - | norm | SP 40-102-2000, cl. 8.5 states no pressure-drop limit: the pipe is topped up with water until the pressure is stable, and passes if nothing bursts or leaks. The 0.02 MPa top-up trigger belongs to the final test (cl. 8.6) and is not used. |
 | Gauge scale 1 | 0-6 | bar | practice | Common scales of pressure gauges for domestic water; no norm value. |
 | Gauge scale 2 | 0-10 | bar | practice | Same. |
 | Gauge scale 3 | 0-16 | bar | practice | Same. |
+
+### The pressure test
+
+Two clauses could govern the test of this unit. Texts read in full on
+2026-12-07: SP 73.13330.2016 from the ConsultantPlus copy at
+https://polus-user-doc.readthedocs.io (file "30. SP 73.13330.2016"); SP 40-102-2000
+from https://meganorm.ru/Data2/1/4294849/4294849185.htm.
+
+- **SP 73.13330.2016, cl. 7.2.1 and 7.2.2** (cold and hot water systems of
+  buildings): "При гидростатическом методе испытания, пробное давление
+  следует принимать равным 1,5 избыточного рабочего давления." and "Система
+  считается выдержавшей гидростатические испытания, если в течение 10 мин
+  нахождения под пробным давлением в ней не обнаружено падения давления
+  более 0,05 МПа (0,5 кгс/см2) и появления утечек или капель воды в сварных
+  швах, трубах, резьбовых соединениях и запорной арматуре." The same section
+  says: "Требования по проведению испытаний с применением пластмассовых
+  трубопроводов приведены в [8] СП 40-102-2000 ...".
+- **SP 40-102-2000, cl. 8.2 and 8.5** (polymer pipelines, internal and
+  external): "Предварительное испытательное (избыточное) гидравлическое
+  давление при испытании на прочность ... должно быть равно расчетному
+  рабочему давлению, умноженному на коэффициент 1,5." and "в трубопроводе
+  создать испытательное давление и поддерживать его в течение 0,5 ч; ...
+  Ввиду деформации оболочки трубопровода необходимо поддерживать в
+  трубопроводе испытательное или рабочее давление подкачкой воды до полной
+  стабилизации. Трубопровод считается выдержавшим предварительное
+  гидравлическое испытание, если под испытательным давлением не обнаружено
+  разрывов труб или стыков и соединительных деталей, а под рабочим давлением
+  не обнаружено видимых утечек воды."
+
+We use SP 40-102-2000 as the same case. Every pipe of the unit after the
+manifolds is plastic, SP 73.13330 itself sends the testing of plastic
+pipework to SP 40-102, and only that clause describes the stretching of plastic
+under pressure and the top-up that F12 simulates. SP 73.13330.2016, cl. 7.2
+stays as the rule for the metal parts: no leaks at joints and valves. The
+maker's own passports (Valtec PP-R and metal-plastic pipes) add: test at 1.5 x
+working pressure, not less than 6 bar, in the order of SP 73.13330.2016; our
+9 bar meets that. The 2 h rest before pressurising in cl. 8.5 is not
+simulated.
 
 Fixtures. Design flow is the norm's total secondary flow q0 (hot and cold
 together for a mixer), l/s x 60. SP 30.13330.2020, Annex A, Table A.1
@@ -51,20 +89,26 @@ ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file
 | `washing-machine` | 24, washing machine | 0.2 | 12 | 1.96 | norm |
 | `dishwasher` | 23, dishwasher | 0.2 | 12 | 1.96 | norm |
 
-Minimum inlet pressure: SP 30.13330.2020, cl. 8.21 states a free pressure of at
-least 20.0 m of water column (0.2 MPa) at the highest fixture of a zone. Table
-A.1 has no per-fixture pressure column. We apply cl. 8.21 to every fixture
-(20 m x 0.0981 = 1.96 bar), because in a one-apartment unit each fixture can be
-the highest one. The old per-fixture values of SNiP 2.04.01-85 (2 to 3 m,
-Appendix 2) are withdrawn and are not used.
+Minimum inlet pressure. SP 30.13330.2020, cl. 8.21, exact text: "Свободный
+напор (давление) на отметке наиболее высоко расположенного санитарного прибора
+в зоне системы водоснабжения следует принимать не менее 20,0 м вод. ст. (0,2
+МПа)." The text was searched for any other minimum free head: cl. 8.20, the
+formula symbol Hпр ("напор (давление) перед диктующим прибором", taken per
+8.21) and the Table A.1 notes were checked, and no clause or note gives a free
+head at an individual fixture. The 2020 edition therefore states a zone-level figure only. **This is
+our interpretation:** Hпр is the pressure in front of the dictating (worst)
+fixture, so 20 m is the pressure that must reach a fixture's inlet. We apply it
+to every fixture (20 m x 0.0981 = 1.96 bar), because in a one-apartment unit
+each fixture can be the dictating one. The per-fixture values of SNiP
+2.04.01-85 (2 to 3 m, Appendix 2) are withdrawn and are not used.
 
 Pipes. Outer diameter and wall in mm; rated pressure at 20 degrees C in bar.
 
 | Pipe id | Outer diameter x wall, mm | Rated pressure, bar | Kind | Source |
 |---|---|---|---|---|
-| `ppr-20` | 20 x 3.4 | 20 | maker | PP-R, glass-fibre reinforced, PN20: Valtec data sheet VTp.700.FB20, https://valtec.ru/document/technical/VTp.700.FB20-0425.pdf, 2026-12-07. PN is the pressure at 20 degrees C by definition. The 3.4 mm wall was not read in the file (see "Not found"). |
-| `mp-16` | 16 x 2.0 | 10 | maker | Valtec metal-plastic pipe: working pressure not above 10 bar (passport PS-360, read as a copy at https://www.enkor24.ru/u/documents/1899; Valtec's own data sheet https://valtec.ru/document/technical/VT.PE%D0%A5-AL-PE%D0%A5-0518.pdf lists 16 x 2.0 but its pressure line was not readable). 10 bar is a service limit, so it is conservative for 20 degrees C. 2026-12-07 |
-| `pex-16` | 16 x 2.2 | 16 | maker | Valtec PEX-a pipe passport, nominal pressure PN 16, https://valtec.ru/document/technical/pexa-b-0521.pdf, 2026-12-07. The passport's size table was not readable, so the link of PN 16 to the 16 x 2.2 size is unverified. |
+| `ppr-20` | 20 x 2.8 | 20 | maker | Valtec PP-R/FB/PP-R PN20, glass-fibre reinforced. Passport https://valtec.ru/document/technical/VTp.700.FB20-1026.pdf (size table "20 x 2.8", SDR 7.4, S 3.2; text extracted from the PDF) and product page https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_armirovannaya_steklovoloknom_valtec_pp_fiber_pn_20_vtp700fb20.html ("при транспортировке холодной воды - 20 бар", 90 degrees C: 6 bar). 2026-12-07. **The wall is 2.8 mm, not the 3.4 mm starting value:** no Valtec source gives 3.4. |
+| `mp-16` | 16 x 2.0 | 10 | maker | Valtec PE-Xb/AL/PE-Xb V1620. Product page https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/metallopolimernye_metalloplastikovye_truby/metalloplastikovaya_metallopolimernaya_truba_valtec_16_h_20_mm_v1620.html ("толщина стенки ... 2,0 мм") and passport https://valtec.ru/document/technical/PEX-AL-PEX-1026.pdf (outer diameter 16, wall 2.0, inner 12.0; maximum working pressure 10 bar, temperature 0...95 degrees C). The maker gives one limit for the whole temperature range and no separate 20 degrees C rating, so 10 bar is a conservative value at 20 degrees C. 2026-12-07 |
+| `pex-16` | 16 x 2.2 | 16 | maker | Valtec PEX-a/EVOH. Passport https://valtec.ru/document/technical/PEXa-EVOH-0519.pdf, table for size 16: wall 2.2, inner 11.6, SDR 7.4, nominal pressure PN 16 bar (PN is the pressure at 20 degrees C over 50 years, SP 40-102-2000, cl. 3.2.1 note), working pressure 10 bar at 95 degrees C. Product page https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/truby_iz_sshitogo_polietilena/truba_iz_sshitogo_polietilena_pexa_evoh_16.html lists size 16 (2,2). 2026-12-07 |
 
 ### The tutorial unit
 
@@ -84,14 +128,18 @@ threads, a gasket under nuts. F13 may refine this.
   Russian SP 30.13330.2020 and SP 73.13330.2016. The 2011 Kazakh text seen
   under a similar number (СН РК 4.01-02-2011) is marked as no longer in force.
 - A Kazakh equivalent of SP 73.13330 for testing.
-- The Valtec PDF files' page text for wall thickness and pressure (compressed
-  fonts); the pipe rows rest on search excerpts as said in the table.
+- Per-fixture minimum free head in SP 30.13330.2020: not found (see above).
+- A Valtec 20 degrees C working-pressure rating for the metal-plastic pipe:
+  the passport gives only 10 bar for 0...95 degrees C.
 - ГОСТ 19681-2016 (minimum 0.05 MPa for taps): seen only in a secondary
   article, not used.
 
 ## Rejected alternatives
 
-- **Keep 30 min hold time** - the norm (SP 73.13330.2016, cl. 7.2.2) gives 10.
+- **SP 73.13330.2016 cl. 7.2.2 (10 min, drop up to 0.5 bar)** - written for
+  steel-pipe systems; SP 73 itself defers plastic pipework to SP 40-102. We
+  keep it only for joints and valves (no leaks). An earlier version of this ADR
+  used it and cut F12 to 10 min; that was reverted.
 - **Per-fixture minimum pressures from SNiP 2.04.01-85** - withdrawn norm.
 - **Cold-water flow (q0c) for mixers** - a mixer can run on either line, so the
   total is the design flow; the cold part is 0.09 or 0.18 l/s.
@@ -105,7 +153,8 @@ threads, a gasket under nuts. F13 may refine this.
 
 ### Roadmap numbers changed
 
-- F12: hold for 30 simulated minutes becomes 10 simulated minutes, with a
-  drop of at most 0.5 bar allowed (SP 73.13330.2016, cl. 7.2.2).
-- Nothing else: test pressure 9 bar (1.5 x 6), the F08 gauge readings (4 and
-  3 bar) and the F11 night pressure (7.5 bar) agree with the norm's rules.
+None. F12's "hold for 30 simulated minutes" and its top-up for stretching
+plastic agree with SP 40-102-2000, cl. 8.5; the 9 bar test pressure (1.5 x 6),
+the F08 gauge readings (4 and 3 bar) and the F11 night pressure (7.5 bar) agree
+with the norms. The 3.4 mm PPR wall of the F04 starting values is changed to
+2.8 mm from the maker's passport; the roadmap does not mention it.
