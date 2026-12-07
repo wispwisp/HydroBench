@@ -28,8 +28,8 @@ Pressures are gauge pressure in bar (1 MPa = 10 bar; 1 m of water column =
 | Fixture pressure cap | 4.5 | bar | norm | SP 30.13330.2020, cl. 7.10 and 8.22: hydrostatic pressure at the lowest fixture at most 0.45 MPa; above that, pressure regulators are required, for static and dynamic operation. Text read from the ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file "9. SP 30.13330.2020"), 2026-12-07 |
 | Reducer set point | 3 | bar | practice | Below the 4.5 bar cap and above the 1.96 bar fixture minimum; no norm value found. |
 | Working pressure | 6 | bar | practice | Rating class of the unit and basis of the test pressure; no norm value found. |
-| Test pressure | 9 | bar | norm | Both clauses quoted below say 1.5 x working pressure (1.5 x 6). SP 40-102-2000, cl. 8.2 and 8.5 (chosen, see "The pressure test"). |
-| Test hold time | 30 | min | norm | SP 40-102-2000, cl. 8.5: the test pressure is held 0.5 h. |
+| Test pressure | 9 | bar | norm factor x practice value | Both clauses quoted below say 1.5 x working pressure (1.5 x 6): the factor is the norm's, the 6 bar working pressure is practice (row above). SP 40-102-2000, cl. 8.2 and 8.5 (chosen, see "The pressure test"). |
+| Test hold time | 30 | min | norm | SP 40-102-2000, cl. 8.5, first stage only: the test pressure is held 0.5 h. **A second stage follows:** the pressure is lowered to working pressure, the pipe is inspected, and it is held there for not less than 0.5 h with water topped up as needed (the pass test for this stage is no visible leaks). Tasks that copy this row must model both stages. |
 | Test allowed drop | none stated | - | norm | SP 40-102-2000, cl. 8.5 states no pressure-drop limit: the pipe is topped up with water until the pressure is stable, and passes if nothing bursts or leaks. The 0.02 MPa top-up trigger belongs to the final test (cl. 8.6) and is not used. |
 | Gauge scale 1 | 0-6 | bar | practice | Common scales of pressure gauges for domestic water; no norm value. |
 | Gauge scale 2 | 0-10 | bar | practice | Same. |
@@ -76,18 +76,18 @@ simulated.
 Fixtures. Design flow is the norm's total secondary flow q0 (hot and cold
 together for a mixer), l/s x 60. SP 30.13330.2020, Annex A, Table A.1
 "Calculated water flows ... for sanitary appliances", column "Second flow of
-water, total" (Секундный расход воды, общий) (row numbers in the table in brackets), text read from the
+water, total" (Секундный расход воды, общий), text read from the
 ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file
 "9. SP 30.13330.2020"), 2026-12-07.
 
-| Fixture id | Table A.1 row | q0, l/s | Design flow, L/min | Min inlet pressure, bar | Kind |
-|---|---|---|---|---|---|
-| `kitchen-mixer` | 4, sink with mixer | 0.12 | 7.2 | 1.96 | norm |
-| `washbasin-mixer` | 2, washbasin with mixer | 0.12 | 7.2 | 1.96 | norm |
-| `bath-mixer` | 6, bath with mixer | 0.25 | 15 | 1.96 | norm |
-| `toilet-cistern` | 16, toilet with cistern | 0.1 | 6 | 1.96 | norm |
-| `washing-machine` | 24, washing machine | 0.2 | 12 | 1.96 | norm |
-| `dishwasher` | 23, dishwasher | 0.2 | 12 | 1.96 | norm |
+| Fixture id | Table A.1 row | q0, l/s | Design flow, L/min | Flow kind | Min inlet pressure, bar | Pressure kind |
+|---|---|---|---|---|---|---|
+| `kitchen-mixer` | 4, sink with mixer | 0.12 | 7.2 | norm | 1.96 | norm (interpreted) |
+| `washbasin-mixer` | 2, washbasin with mixer | 0.12 | 7.2 | norm | 1.96 | norm (interpreted) |
+| `bath-mixer` | 6, bath with mixer | 0.25 | 15 | norm | 1.96 | norm (interpreted) |
+| `toilet-cistern` | 16, toilet with cistern | 0.1 | 6 | norm | 1.96 | norm (interpreted) |
+| `washing-machine` | 24, washing machine | 0.2 | 12 | norm | 1.96 | norm (interpreted) |
+| `dishwasher` | 23, dishwasher | 0.2 | 12 | norm | 1.96 | norm (interpreted) |
 
 Minimum inlet pressure. SP 30.13330.2020, cl. 8.21, exact text: "Свободный
 напор (давление) на отметке наиболее высоко расположенного санитарного прибора
@@ -138,8 +138,7 @@ threads, a gasket under nuts. F13 may refine this.
 
 - **SP 73.13330.2016 cl. 7.2.2 (10 min, drop up to 0.5 bar)** - written for
   steel-pipe systems; SP 73 itself defers plastic pipework to SP 40-102. We
-  keep it only for joints and valves (no leaks). An earlier version of this ADR
-  used it and cut F12 to 10 min; that was reverted.
+  keep it only for joints and valves (no leaks).
 - **Per-fixture minimum pressures from SNiP 2.04.01-85** - withdrawn norm.
 - **Cold-water flow (q0c) for mixers** - a mixer can run on either line, so the
   total is the design flow; the cold part is 0.09 or 0.18 l/s.
