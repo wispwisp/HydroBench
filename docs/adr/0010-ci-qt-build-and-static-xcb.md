@@ -28,7 +28,9 @@ Electricity, whose workflow went green with the same Qt, runners and compilers
   (`qt-static-<image>-<hash>`). The cache is saved right after a successful
   build, so a later failing step keeps it, and a failed build is never saved. A
   cache made on a branch is not visible from `main`, so `main` builds Qt again
-  once.
+  once. The other direction works: a branch reads the cache of `main`.
+- **Cache eviction:** GitHub deletes a cache that has not been used for 7 days.
+  After a pause the next push builds Qt again, which takes hours on Windows.
 - **Static xcb-util:** `cmake/StaticXcbUtil.cmake` repoints Qt's XCB targets at
   the static archives of the xcb-util libraries, so the Linux binary does not
   need them installed ([ADR 0009](0009-build-ci-distribution.md)).

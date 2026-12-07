@@ -15,7 +15,11 @@ Its Windows job was red for a long time, and each cause was found after a push.
   these.
 - **C4715, not all control paths return a value**, in helpers that end in
   `qFatal()`. Qt leaves `noreturn` off `fatal()` on MSVC only. HydroBench does
-  not switch this warning off yet.
+  not switch this warning off yet. To list such places locally, compile with a
+  copy of `QtCore/qlogging.h` whose `#if defined(Q_CC_MSVC_ONLY)` reads
+  `#if 1`, passed with `-include`; `-Wreturn-type` then reports what MSVC would.
+  If `/wd4715` is added later, it covers `tests/` only, so for `src/` this is
+  the only way to catch C4715 before a push.
 - **C4702, unreachable code**, after a Windows-only `QSKIP` at the start of a
   test. HydroBench does not switch this warning off yet either.
 
