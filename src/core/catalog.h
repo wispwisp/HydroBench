@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <QByteArray>
+#include <QList>
+#include <QPointF>
+#include <QSizeF>
+#include <QString>
+#include <QStringList>
+
+#include <cstdint>
+#include <optional>
+
+enum class Gender : std::uint8_t { Male, Female };
+
+struct EndSpec
+{
+    QString thread; // "1/4", "1/2" or "3/4"
+    Gender gender = Gender::Female;
+    bool nut = false;       // a loose nut: seals with a gasket, not a winding
+    bool separable = false; // the item comes apart here at its own union
+    friend bool operator==(const EndSpec &, const EndSpec &) = default;
+};
+
+struct PortSpec
+{
+    QString name;     // "in", "out", "side", "outlet-<n>", "cold", "hot"
+    QPointF position; // picture units (mm)
+    EndSpec end;
+};
+
+struct PartType
+{
+    QString id, name, description, picture;
+    QSizeF size;                         // the picture's view box, mm
+    QList<PortSpec> ports;               // catalog order
+    bool directional = false;            // an arrow: flow runs from "in" to "out"
+    std::optional<double> ratedPressure; // bar; none: never leaks from pressure
+    double loss = 0;                     // ζ when open; 0 when water doesn't pass through
+    std::optional<double> scale;         // bar, a gauge's full scale
+    [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
+};
+
+struct FixtureType
+{
+    QString id, name, description, picture;
+    QSizeF size;
+    QList<PortSpec> ports;  // "cold", and "hot" for a mixer
+    double flow = 0;        // L/min, design flow (ADR 0014)
+    double minPressure = 0; // bar, at the inlet (ADR 0014)
+};
+
+struct FittingType
+{
+    QString id, name, description;
+    QList<EndSpec> ends;      // threaded ends
+    QString pipe;             // pipe-to-thread fittings: the pipe id; otherwise empty
+    double ratedPressure = 0; // bar
+};
+
+struct SealingType
+{
+    QString id, name, description;
+};
+
+enum class PipeJoining : std::uint8_t { Welded, Compression, AxialSleeve };
+
+struct PipeType
+{
+    QString id, name, description;
+    double outerDiameter = 0, wall = 0; // mm
+    PipeJoining joining = PipeJoining::Welded;
+    double ratedPressure = 0; // bar
+};
+
+struct PaletteEntry
+{
+    QString part, fixture; // exactly one is set
+    QString purpose;
+};
+
+struct PaletteGroup
+{
+    QString name;
+    QList<PaletteEntry> entries;
+};
+
+struct Catalog
+{
+    QList<PartType> parts;
+    QList<FixtureType> fixtures;
+    QList<FittingType> fittings;
+    QList<SealingType> sealings;
+    QList<PipeType> pipes;
+    QList<PaletteGroup> palette;
+    [[nodiscard]] const PartType *part(QStringView id) const;       // nullptr if absent
+    [[nodiscard]] const FixtureType *fixture(QStringView id) const; // nullptr if absent
+};
+
+struct CatalogSources
+{
+    QByteArray parts, fixtures, connections, palette, products;
+};
+
+struct CatalogLoad
+{
+    Catalog catalog;
+    QStringList errors;
+};
+
+CatalogLoad loadCatalog(const CatalogSources &sources);
+CatalogSources embeddedCatalogSources(); // :/catalog/*.json
+// Loaded on first use; a broken embedded catalog is a build defect: qFatal with every error.
+const Catalog &embeddedCatalog();

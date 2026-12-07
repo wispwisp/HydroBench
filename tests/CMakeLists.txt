@@ -19,6 +19,7 @@ function(add_gui_test name)
 endfunction()
 
 add_core_test(tst_version core/tst_version.cpp)
+add_core_test(tst_catalog core/tst_catalog.cpp)
 add_gui_test(tst_mainwindow gui/tst_mainwindow.cpp gui/testsettings.cpp)
 add_gui_test(tst_preferences gui/tst_preferences.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 
