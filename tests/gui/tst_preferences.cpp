@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
 #include "app/language.h"
+#include "app/mainwindow.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "menuclicks.h"
+#include "screenshot.h"
 #include "testsettings.h"
 
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDockWidget>
 #include <QFile>
 #include <QFileInfo>
+#include <QGraphicsView>
 #include <QLocale>
+#include <QMenu>
 #include <QSettings>
+#include <QStatusBar>
 #include <QStyle>
 #include <QTest>
 
@@ -38,6 +45,7 @@ private slots:
     void unknownSavedValuesAreIgnored();
     void appliesLightAndDarkPalettes();
     void appliesSavedPreferencesAtStartup();
+    void switchesLanguageAndThemeAtRuntimeAndPersists();
 };
 
 void TestPreferences::initTestCase()
@@ -182,6 +190,90 @@ void TestPreferences::appliesSavedPreferencesAtStartup()
     applySavedPreferences();
     QCOMPARE(currentLanguage(), defaultLanguage(QLocale::system()));
     QCOMPARE(Theme::currentMode(), Theme::Mode::Dark);
+}
+
+void TestPreferences::switchesLanguageAndThemeAtRuntimeAndPersists()
+{
+    Settings::saveLanguage(Language::Russian);
+    applySavedPreferences();
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto *settingsMenu = window.findChild<QMenu *>("settingsMenu");
+        auto *themeMenu = window.findChild<QMenu *>("themeMenu");
+        auto *languageMenu = window.findChild<QMenu *>("languageMenu");
+        auto *dark = window.findChild<QAction *>("themeAction_dark");
+        auto *light = window.findChild<QAction *>("themeAction_light");
+        auto *ru = window.findChild<QAction *>("languageAction_ru");
+        auto *kk = window.findChild<QAction *>("languageAction_kk");
+        auto *en = window.findChild<QAction *>("languageAction_en");
+        auto *dock = window.findChild<QDockWidget *>("paletteDock");
+        auto *canvas = window.findChild<QGraphicsView *>("canvasView");
+        QVERIFY(settingsMenu && themeMenu && languageMenu && dark && light && ru && kk && en && dock
+                && canvas);
+        QCOMPARE(languageMenu->title(), QStringLiteral("Язык"));
+        QCOMPARE(settingsMenu->title(), QStringLiteral("Настройки"));
+        QCOMPARE(dock->windowTitle(), QStringLiteral("Компоненты"));
+        QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("Готово"));
+        QVERIFY(ru->isChecked() && dark->isChecked());
+        QVERIFY(saveScreenshot(window, "f03", "ru"));
+
+        clickMenuBarItem(window, languageMenu);
+        QVERIFY(saveScreenshot(*languageMenu, "f03", "language-menu"));
+        clickMenuItem(languageMenu, kk);
+        QCOMPARE(languageMenu->title(), QStringLiteral("Тіл"));
+        QCOMPARE(settingsMenu->title(), QStringLiteral("Баптаулар"));
+        QCOMPARE(themeMenu->title(), QStringLiteral("Тақырып"));
+        QCOMPARE(dark->text(), QStringLiteral("Қараңғы"));
+        QCOMPARE(light->text(), QStringLiteral("Ашық"));
+        QCOMPARE(dock->windowTitle(), QStringLiteral("Компоненттер"));
+        QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("Дайын"));
+        QCOMPARE(ru->text(), QStringLiteral("Русский")); // native names never change
+        QCOMPARE(en->text(), QStringLiteral("English"));
+        QCOMPARE(window.windowTitle(), QStringLiteral("HydroBench"));
+        QCOMPARE(Settings::savedLanguage(), Language::Kazakh);
+        QVERIFY(saveScreenshot(window, "f03", "kk"));
+
+        clickMenuBarItem(window, languageMenu);
+        clickMenuItem(languageMenu, en);
+        QCOMPARE(languageMenu->title(), QStringLiteral("Language"));
+        QCOMPARE(dock->windowTitle(), QStringLiteral("Components"));
+        QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("Ready"));
+        QVERIFY(saveScreenshot(window, "f03", "en"));
+
+        clickMenuBarItem(window, languageMenu);
+        clickMenuItem(languageMenu, kk);
+        clickMenuBarItem(window, settingsMenu);
+        openSubmenu(settingsMenu, themeMenu);
+        clickMenuItem(themeMenu, light);
+        const QColor lightWindow = Theme::lightPalette().color(QPalette::Window);
+        QCOMPARE(window.palette().color(QPalette::Window), lightWindow);
+        QCOMPARE(dock->palette().color(QPalette::Window), lightWindow);
+        QVERIFY(canvas->palette().color(QPalette::Base).lightness() > 200);
+        QCOMPARE(Settings::savedTheme(), Theme::Mode::Light);
+        QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("Дайын"));
+        QVERIFY(saveScreenshot(window, "f03", "light"));
+    }
+    const QSettings raw(m_iniPath, QSettings::IniFormat);
+    QCOMPARE(raw.value("language").toString(), QStringLiteral("kk"));
+    QCOMPARE(raw.value("theme").toString(), QStringLiteral("light"));
+
+    // Restart: reset the app state, then start up from the saved settings.
+    installLanguage(Language::English);
+    Theme::apply(Theme::Mode::Dark);
+    applySavedPreferences();
+    MainWindow restarted;
+    restarted.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&restarted));
+    QCOMPARE(restarted.findChild<QMenu *>("languageMenu")->title(), QStringLiteral("Тіл"));
+    QCOMPARE(restarted.findChild<QDockWidget *>("paletteDock")->windowTitle(),
+             QStringLiteral("Компоненттер"));
+    QVERIFY(restarted.findChild<QAction *>("languageAction_kk")->isChecked());
+    QVERIFY(restarted.findChild<QAction *>("themeAction_light")->isChecked());
+    QCOMPARE(restarted.palette().color(QPalette::Window),
+             Theme::lightPalette().color(QPalette::Window));
+    QVERIFY(saveScreenshot(restarted, "f03", "restarted"));
 }
 
 QTEST_MAIN(TestPreferences)
