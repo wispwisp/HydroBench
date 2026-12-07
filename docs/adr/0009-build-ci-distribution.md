@@ -11,13 +11,16 @@ container is Linux only, so Windows builds need a Windows machine in CI.
 ## Decision
 
 - **Presets:** `dev` builds in `build/`, `asan` in `build-asan/` and
-  `release` in `build-release/`. Executables go to the root of the build
-  directory, so `./build/hydrobench` works.
+  `release` in `build-release/`. The app executable goes to the root of the
+  build directory, so `./build/hydrobench` works.
 - **Linux release binary:** static Qt, with `-static-libstdc++
   -static-libgcc`. The Wayland helper, image format, icon engine and EglFS
   plugins are left out. The only runtime libraries allowed are glibc,
   libGL/libEGL, X11/xcb, xkbcommon, fontconfig and freetype. There is no
   `libQt*`, `libstdc++`, `libgcc_s` or `libwayland-*`.
+  From F02 the xcb-util libraries are linked statically (roadmap F02), and the
+  allowed list names each libxcb library the binary needs rather than a
+  `libxcb*` pattern.
 - **Windows:** MSVC 2022, static Qt with the static runtime, one `.exe` with
   no DLLs beyond the OS.
 - **CI (F02):** GitHub Actions on Linux and Windows, with a cached static Qt

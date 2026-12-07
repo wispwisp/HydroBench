@@ -37,8 +37,8 @@ compiles and returns the wrong value comes first.
 6. The core unit tests in the `asan` build.
 
 clang-tidy checks every file when `CI=true` or when there is no
-`origin/main`. Otherwise it checks the files changed since `origin/main`,
-plus the `.cpp` beside each changed header.
+`origin/main`. Otherwise it checks the files changed since `origin/main`
+plus untracked files, and the `.cpp` beside each changed header.
 
 ## Rejected alternatives
 
