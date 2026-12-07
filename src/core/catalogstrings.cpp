@@ -51,8 +51,9 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog", "Manifold, 2 outlets"),
         QT_TRANSLATE_NOOP(
                 "Catalog",
-                "Shares the water among several lines, one for each outlet. Sections join end to "
-                "end; the free end of the last one is closed with a cap or an air vent."),
+                "Shares the water among several lines, one for each outlet; each outlet has its "
+                "own ball valve to shut that line. Sections join end to end; the free end of the "
+                "last one is closed with a cap or an air vent."),
         QT_TRANSLATE_NOOP("Catalog", "Manifold, 3 outlets"),
         QT_TRANSLATE_NOOP("Catalog", "Manifold, 4 outlets"),
         QT_TRANSLATE_NOOP("Catalog", "Manifold cap"),

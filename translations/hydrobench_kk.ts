@@ -120,81 +120,81 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="52"/>
-        <source>Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.</source>
-        <translation>Суды бірнеше желіге бөледі, әр шығысқа бір желіден. Секциялар бір-біріне ұшымен жалғанады; соңғысының бос ұшы тығынмен немесе ауа шығарғышпен жабылады.</translation>
+        <source>Shares the water among several lines, one for each outlet; each outlet has its own ball valve to shut that line. Sections join end to end; the free end of the last one is closed with a cap or an air vent.</source>
+        <translation>Суды бірнеше желіге бөледі, әр шығысқа бір желіден; әр шығыста сол желіні жабатын өз шарлы краны бар. Секциялар бір-біріне ұшымен жалғанады; соңғысының бос ұшы тығынмен немесе ауа шығарғышпен жабылады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="56"/>
+        <location filename="../src/core/catalogstrings.cpp" line="57"/>
         <source>Manifold, 3 outlets</source>
         <translation>Коллектор, 3 шығыс</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="57"/>
+        <location filename="../src/core/catalogstrings.cpp" line="58"/>
         <source>Manifold, 4 outlets</source>
         <translation>Коллектор, 4 шығыс</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="58"/>
+        <location filename="../src/core/catalogstrings.cpp" line="59"/>
         <source>Manifold cap</source>
         <translation>Коллектор тығыны</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="59"/>
+        <location filename="../src/core/catalogstrings.cpp" line="60"/>
         <source>Closes the free end of the last manifold section.</source>
         <translation>Коллектордың соңғы секциясының бос ұшын жабады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="60"/>
+        <location filename="../src/core/catalogstrings.cpp" line="61"/>
         <source>Air vent</source>
         <translation>Ауа шығарғыш</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="61"/>
+        <location filename="../src/core/catalogstrings.cpp" line="62"/>
         <source>Lets trapped air out of the manifold by itself and keeps the water in.</source>
         <translation>Коллекторда жиналған ауаны өзі шығарады, ал суды ұстап тұрады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="63"/>
+        <location filename="../src/core/catalogstrings.cpp" line="64"/>
         <source>Plug ½″</source>
         <translation>Тығын ½″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="64"/>
+        <location filename="../src/core/catalogstrings.cpp" line="65"/>
         <source>Closes a threaded opening that is not used, such as a side port.</source>
         <translation>Пайдаланылмайтын бұрандалы саңылауды, мысалы, бүйір саңылауын жабады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="66"/>
+        <location filename="../src/core/catalogstrings.cpp" line="67"/>
         <source>Plug ¼″</source>
         <translation>Тығын ¼″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="67"/>
+        <location filename="../src/core/catalogstrings.cpp" line="68"/>
         <source>Motorized valve</source>
         <translation>Электр жетекті кран</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="68"/>
+        <location filename="../src/core/catalogstrings.cpp" line="69"/>
         <source>A ball valve turned by an electric drive. The leak controller shuts it when a sensor gets wet.</source>
         <translation>Электр жетегі бұрайтын шарлы кран. Датчик су болғанда, ағудан қорғау контроллері оны жабады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="71"/>
+        <location filename="../src/core/catalogstrings.cpp" line="72"/>
         <source>Leak controller</source>
         <translation>Ағудан қорғау контроллері</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="72"/>
+        <location filename="../src/core/catalogstrings.cpp" line="73"/>
         <source>Watches the floor sensors and shuts the motorized valves when one of them gets wet.</source>
         <translation>Еден датчиктерін бақылайды және олардың біреуі су болғанда, электр жетекті крандарды жабады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="75"/>
+        <location filename="../src/core/catalogstrings.cpp" line="76"/>
         <source>Floor sensor</source>
         <translation>Ағу датчигі</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="76"/>
+        <location filename="../src/core/catalogstrings.cpp" line="77"/>
         <source>Lies on the floor under the pipes and tells the leak controller when water reaches it.</source>
         <translation>Құбырлардың астында еденде жатады және оған су жеткенде контроллерге хабар береді.</translation>
     </message>

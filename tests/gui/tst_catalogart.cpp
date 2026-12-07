@@ -146,6 +146,13 @@ void TestCatalogArt::picturesMatchCatalog()
         if (part.id == u"ball-valve" || part.id == u"ball-valve-union"
             || part.id == u"motorized-valve")
             QVERIFY2(r.elementExists(u"handle"_s), where(u"handle"_s));
+        // A manifold section has a ball valve on each outlet.
+        for (const PortSpec &port : part.ports) {
+            if (port.name.startsWith(u"outlet-")) {
+                const QString id = u"handle-"_s + port.name.mid(qsizetype(7));
+                QVERIFY2(r.elementExists(id), where(id));
+            }
+        }
     }
 }
 

@@ -120,81 +120,81 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="52"/>
-        <source>Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.</source>
-        <translation>Распределяет воду по нескольким линиям, по одной на каждый выход. Секции соединяются торцами; свободный конец последней закрывают заглушкой или воздухоотводчиком.</translation>
+        <source>Shares the water among several lines, one for each outlet; each outlet has its own ball valve to shut that line. Sections join end to end; the free end of the last one is closed with a cap or an air vent.</source>
+        <translation>Распределяет воду по нескольким линиям, по одной на каждый выход; на каждом выходе свой шаровой кран, чтобы перекрыть эту линию. Секции соединяются торцами; свободный конец последней закрывают заглушкой или воздухоотводчиком.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="56"/>
+        <location filename="../src/core/catalogstrings.cpp" line="57"/>
         <source>Manifold, 3 outlets</source>
         <translation>Коллектор на 3 выхода</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="57"/>
+        <location filename="../src/core/catalogstrings.cpp" line="58"/>
         <source>Manifold, 4 outlets</source>
         <translation>Коллектор на 4 выхода</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="58"/>
+        <location filename="../src/core/catalogstrings.cpp" line="59"/>
         <source>Manifold cap</source>
         <translation>Заглушка коллектора</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="59"/>
+        <location filename="../src/core/catalogstrings.cpp" line="60"/>
         <source>Closes the free end of the last manifold section.</source>
         <translation>Закрывает свободный конец последней секции коллектора.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="60"/>
+        <location filename="../src/core/catalogstrings.cpp" line="61"/>
         <source>Air vent</source>
         <translation>Воздухоотводчик</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="61"/>
+        <location filename="../src/core/catalogstrings.cpp" line="62"/>
         <source>Lets trapped air out of the manifold by itself and keeps the water in.</source>
         <translation>Сам выпускает скопившийся в коллекторе воздух и не выпускает воду.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="63"/>
+        <location filename="../src/core/catalogstrings.cpp" line="64"/>
         <source>Plug ½″</source>
         <translation>Пробка ½″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="64"/>
+        <location filename="../src/core/catalogstrings.cpp" line="65"/>
         <source>Closes a threaded opening that is not used, such as a side port.</source>
         <translation>Закрывает неиспользуемое резьбовое отверстие, например боковой отвод.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="66"/>
+        <location filename="../src/core/catalogstrings.cpp" line="67"/>
         <source>Plug ¼″</source>
         <translation>Пробка ¼″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="67"/>
+        <location filename="../src/core/catalogstrings.cpp" line="68"/>
         <source>Motorized valve</source>
         <translation>Кран с электроприводом</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="68"/>
+        <location filename="../src/core/catalogstrings.cpp" line="69"/>
         <source>A ball valve turned by an electric drive. The leak controller shuts it when a sensor gets wet.</source>
         <translation>Шаровой кран, который поворачивает электропривод. Контроллер защиты от протечек закрывает его, когда датчик намокает.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="71"/>
+        <location filename="../src/core/catalogstrings.cpp" line="72"/>
         <source>Leak controller</source>
         <translation>Контроллер защиты от протечек</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="72"/>
+        <location filename="../src/core/catalogstrings.cpp" line="73"/>
         <source>Watches the floor sensors and shuts the motorized valves when one of them gets wet.</source>
         <translation>Следит за датчиками протечки и закрывает краны с электроприводом, когда один из датчиков намокает.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="75"/>
+        <location filename="../src/core/catalogstrings.cpp" line="76"/>
         <source>Floor sensor</source>
         <translation>Датчик протечки</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="76"/>
+        <location filename="../src/core/catalogstrings.cpp" line="77"/>
         <source>Lies on the floor under the pipes and tells the leak controller when water reaches it.</source>
         <translation>Лежит на полу под трубами и сообщает контроллеру, когда до него доходит вода.</translation>
     </message>

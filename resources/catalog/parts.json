@@ -160,7 +160,7 @@
             "width": 35,
             "height": 40,
             "ratedPressure": 16,
-            "loss": 0.44,
+            "loss": 0.5,
             "ports": [
                 {"name": "in", "x": 15, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 15, "y": 40, "thread": "1/2", "gender": "female"},
@@ -170,52 +170,52 @@
         {
             "id": "manifold-2",
             "name": "Manifold, 2 outlets",
-            "description": "Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
+            "description": "Shares the water among several lines, one for each outlet; each outlet has its own ball valve to shut that line. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
             "picture": "manifold-2.svg",
             "width": 98,
-            "height": 48,
+            "height": 71,
             "ratedPressure": 10,
-            "loss": 0.13,
+            "loss": 0.16,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 98, "y": 17, "thread": "3/4", "gender": "male"},
-                {"name": "outlet-1", "x": 22, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-2", "x": 58, "y": 48, "thread": "1/2", "gender": "male"}
+                {"name": "outlet-1", "x": 22, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-2", "x": 58, "y": 71, "thread": "1/2", "gender": "male"}
             ]
         },
         {
             "id": "manifold-3",
             "name": "Manifold, 3 outlets",
-            "description": "Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
+            "description": "Shares the water among several lines, one for each outlet; each outlet has its own ball valve to shut that line. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
             "picture": "manifold-3.svg",
             "width": 134,
-            "height": 48,
+            "height": 71,
             "ratedPressure": 10,
-            "loss": 0.13,
+            "loss": 0.16,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 134, "y": 17, "thread": "3/4", "gender": "male"},
-                {"name": "outlet-1", "x": 22, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-2", "x": 58, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-3", "x": 94, "y": 48, "thread": "1/2", "gender": "male"}
+                {"name": "outlet-1", "x": 22, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-2", "x": 58, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-3", "x": 94, "y": 71, "thread": "1/2", "gender": "male"}
             ]
         },
         {
             "id": "manifold-4",
             "name": "Manifold, 4 outlets",
-            "description": "Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
+            "description": "Shares the water among several lines, one for each outlet; each outlet has its own ball valve to shut that line. Sections join end to end; the free end of the last one is closed with a cap or an air vent.",
             "picture": "manifold-4.svg",
             "width": 170,
-            "height": 48,
+            "height": 71,
             "ratedPressure": 10,
-            "loss": 0.13,
+            "loss": 0.16,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 170, "y": 17, "thread": "3/4", "gender": "male"},
-                {"name": "outlet-1", "x": 22, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-2", "x": 58, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-3", "x": 94, "y": 48, "thread": "1/2", "gender": "male"},
-                {"name": "outlet-4", "x": 130, "y": 48, "thread": "1/2", "gender": "male"}
+                {"name": "outlet-1", "x": 22, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-2", "x": 58, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-3", "x": 94, "y": 71, "thread": "1/2", "gender": "male"},
+                {"name": "outlet-4", "x": 130, "y": 71, "thread": "1/2", "gender": "male"}
             ]
         },
         {

@@ -69,7 +69,9 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
   outer edge lies on the picture edge and nothing is clipped.
 - Elements a later feature moves have ids: `handle` on the ball valves (the
   wing handle, drawn open, along the pipe) and on the motorized valve (the
-  drive's position knob, drawn open); `needle` on the gauge, drawn at zero and
+  drive's position knob, drawn open); `handle-<n>` on a manifold section, the
+  lever of the ball valve on `outlet-<n>`, drawn open, along the outlet;
+  `needle` on the gauge, drawn at zero and
   turning 270° clockwise about the dial centre (51, 30) to full scale;
   `arrow` on every directional part.
 - Side parts are drawn as they sit on a horizontal side port, thread on the
@@ -87,11 +89,12 @@ Each part takes the market's most common form (F04's market research,
   on the manifold's free ¾″ male end through a ¾″ F × ½″ F adapter
   (`adapter-3-4f-1-2f`, a fitting).
 - A manifold section has `in` ¾″ female on the left, `out` ¾″ male on the
-  right and ½″ male outlets below. Both makers state only that the body has
-  one female and one male end; which is the inlet is this unit's convention.
-  `manifold-cap` (¾″ female) closes the male end. Sections are plain, like
-  the products (Valtec VTc.500.N, Stout SMB-6851); a valve on an outlet is a
-  ball valve of its own.
+  right and ½″ male outlets below, with a ball valve on each outlet: the F04
+  design asks for one, and the products have them (Valtec VTc.580.N, Stout
+  SMB-6200/6201). Both makers state only that the body has one female and one
+  male end; which is the inlet is this unit's convention. `manifold-cap`
+  (¾″ female) closes the male end. The picture is 71 mm tall, as
+  VTc.580.N.0502 is (70.5 mm), so the outlets sit at y = 71.
 
 ### Default ratings
 
@@ -110,7 +113,7 @@ sensor never leak from pressure and have none.
 | `reducer` | 16 | Valtec VT.089.N.04; Stout SVS-1010-000015; Caleffi 533441 | [VT.089 passport][valtec-vt089] |
 | `arrestor` | 10 | Valtec VT.CAR19.I.04001; Caleffi 525040 | [VT.CAR19 passport][valtec-car19] |
 | `tee` | 16 | Stout SFT-0019-000012 | [SFT tee page][stout-tee], [SFT passport][stout-sft] |
-| `manifold-2`, `-3`, `-4` | 10 | Stout SMB-6851-341202, -341203, -341204 | [SMB-6851 page][stout-smb], [passport][stout-smb-passport] |
+| `manifold-2`, `-3`, `-4` | 10 | Valtec VTc.580.N.0502, .0503 (PN 1.0 MPa); Stout SMB-6200-341202/03/04, SMB-6201-341202/03/04 (10 bar working) | [VTc.580 passport][valtec-vtc580], [VTc.580.N page][valtec-vtc580-page], [SMB-62xx passport][stout-smb62] |
 | `manifold-cap` | 40 | Valtec VTr.590.N.0005 | [VTr passport][valtec-vtr] |
 | `air-vent` | 10 | Valtec VT.502.NH.04 (max. working) | [VT.502.NH passport][valtec-vt502] |
 | `plug-1-2` | 16 | Stout SFT-0025-000012 | [SFT plug ½″ page][stout-plug-12], [SFT passport][stout-sft] |
@@ -123,10 +126,12 @@ sensor never leak from pressure and have none.
 manifold section: along their run). Every ζ refers to the mean velocity in a
 15 mm bore (DN15), so the simulation uses one area for all parts. A maker's
 Kv (m³/h, the flow at 1 bar drop) converts as ζ = 2·10⁵·(3600·A)²/(ρ·Kv²)
-= 0.0016·d⁴/Kv² with d in mm, which for d = 15 is **ζ = 81/Kv²**. Crane's
-handbook K values refer to Schedule 40 bores (½″ 15.8 mm, ¾″ 20.9 mm) and
-are scaled to 15 mm by (15/D)⁴. Values marked *handbook* are typical values,
-not a maker's.
+= 0.0016·d⁴/Kv² with d in mm, which for d = 15 is **ζ = 81/Kv²**. A ζ for
+a larger bore D is scaled to 15 mm by (15/D)⁴. Valtec's table of averaged
+coefficients ([technical catalogue 2024][valtec-techcat], appendix 1, p. 758)
+gives ζ by DN; the DN is taken as the bore. A value marked *typical handbook
+value, not re-read* is a general handbook figure that was not checked against
+a source in F04.
 
 | Part | ζ | Source and working |
 |---|---|---|
@@ -134,21 +139,28 @@ not a maker's.
 | `check-valve` | 4.0 | Caleffi brochure 01005: Kv DN15 (304740) = 4.50 → 81/4.5² = 4.0 (Valtec's VT.161 passport gives only a curve) |
 | `y-strainer` | 8.2 | Valtec VT.190-192 passport: Kv ½″ (clean mesh) = 3.15 → 81/3.15² = 8.2 |
 | `meter` | 9.0 | Valtec VLF passport, table 2 row 8: 0.25 bar at 1.5 m³/h, 1.0 bar at 3.0 m³/h → Kv = 3.0 → 81/9 = 9.0 |
-| `meter-spacer` | 0.20 | *Handbook*: a straight 110 mm tube, ζ = f·L/D = 0.027·110/15 = 0.20 (Crane TP-410, f for ½″ in full turbulence) |
+| `meter-spacer` | 0.20 | *Typical handbook value, not re-read*: a straight 110 mm tube, ζ = f·L/D = 0.027·110/15 = 0.20, with f for a ½″ steel pipe in full turbulence |
 | `reducer` | 45 | Valtec VT.089 passport: nominal flow 1.4 m³/h with the outlet 1.1 bar below its setting → Kv = 1.4/√1.1 = 1.33 → 81·1.1/1.4² = 45. Caleffi 01024 (5334 ½″): 0.8 bar at 1.26 m³/h → 41, which agrees |
-| `tee` | 0.44 | *Handbook*: Crane TP-410, tee, flow through run K = 20·f_T, f_T = 0.027 (½″) → 0.54 · (15/15.8)⁴ = 0.44 |
-| `manifold-2`, `-3`, `-4` | 0.13 | *Handbook*: one tee run at ¾″ for the section, 20 · 0.025 = 0.50 · (15/20.9)⁴ = 0.13 |
+| `tee` | 0.50 | Valtec technical catalogue 2024, appendix 1: "Тройник на проход", DN15 = 0.5 |
+| `manifold-2`, `-3`, `-4` | 0.16 | Run, `in` to `out`: the same table, "Тройник на проход" = 0.5 at DN20, the section counted as one tee run → 0.5·(15/20)⁴ = 0.16. Outlet with its ball valve open, `in` to an outlet: see below |
 | `motorized-valve` | 0.30 | Neither maker publishes a Kv; a full-bore ball valve turned by a drive, so the ball valve's value (assumption) |
 | gauges, `arrestor`, `manifold-cap`, `air-vent`, plugs, `leak-controller`, `floor-sensor` | 0 | No water passes through |
 
-Crane TP-410 is Crane Co., *Flow of Fluids Through Valves, Fittings, and
-Pipe*, Technical Paper No. 410 (K-factor table and the friction factors f_T
-for clean commercial steel pipe). The reducer's ζ is its loss when it is
-fully open; how it holds its setting is the simulation's (F08).
+A manifold outlet with its ball valve open: Valtec's VTc.580 passport
+(technical data, row 8) gives one Kv, 2.7 m³/h, without naming the path. It
+can only be the outlet's: a ¾″ run (ζ 0.5 at DN20) has Kv =
+√(0.0016·20⁴/0.5) = 23. So the outlet's ζ is 81/2.7² = 11. Stout's SMB-62xx
+passport gives "Пропускная способность отводов, Kvs" = 1.151 m³/h, so
+81/1.151² = 61: the two makers differ fivefold. The catalog has one `loss`
+per part, the run's. The outlet's ζ is recorded here for the simulation
+(F08), which decides how to carry it and which maker's value to use.
+
+The reducer's ζ is its loss when it is fully open; how it holds its setting
+is the simulation's (F08).
 
 ### Products and gaps
 
-The research found 81 verifiable products of 11 brands for `products.json`.
+The research found 83 verifiable products of 11 brands for `products.json`.
 Items with no verifiable product:
 
 - `gauge-16`: Valtec makes scales 0-4, 0-6 and 0-10 only; Stout's SIM-1010
@@ -178,7 +190,8 @@ Brands without a product for an item, and why:
 - **Аквасторож**: sells only an electric drive for other makers' valves, so
   no motorized valve; its controller and sensor have no article on the site.
 - **Gidrolock**: its other ½″ valves lack a verified article or ends.
-- **Valtec**: no `gauge-16`, no ¾″ female air vent, no ¾″ F × ½″ M adapter;
+- **Valtec**: no `gauge-16`, no `manifold-4` (no 4-outlet VTc.580 article),
+  no ¾″ female air vent, no ¾″ F × ½″ M adapter;
   the union VTr.341.N (rating table unreadable), the arrestor VT.198.N.04
   (rating only from a photo) and the plain PP-R pipe VTp.700.0020.20 (not
   ADR 0014's wall) left out.
@@ -195,8 +208,10 @@ Brands without a product for an item, and why:
 [valtec-car19]: https://valtec.ru/document/technical/VT.CAR19-0523.pdf
 [stout-tee]: https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-troynik-vv-12/
 [stout-sft]: https://www.stout.ru/upload/iblock/3c5/57115p7np2f8gkp4k2ec2d9yr7ygb0v4/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D0%BB%D0%B0%D1%82%D1%83%D0%BD%D0%BD%D1%8B%D0%B5%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%D1%82%D0%B8%D0%BF%20SF%D0%A2%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2013.02.2025.pdf
-[stout-smb]: https://www.stout.ru/catalog/kollektory-i-nasosno-smesitelnye-uzly/kollektory-dlya-vodosnabzheniya/stout-kollektor-raspredelitelnyy-34-3-otvoda-12/
-[stout-smb-passport]: https://www.stout.ru/upload/iblock/a6e/kpkkgf055im6bf03makkdwd2v1syz6yz/%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%82%D0%BE%D1%80%D1%8B%20%D1%82%D0%B8%D0%BF%20SMB-6851%282%29%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2017.05.2021.pdf
+[valtec-vtc580]: https://valtec.ru/document/technical/VTc.580.pdf
+[valtec-vtc580-page]: https://valtec.ru/catalog/kollektornye_sistemy/kollektory_dlya_vody/kollektor_s_otsekayushimi_kranami_vtc580n.html
+[stout-smb62]: https://stout.ru/upload/iblock/013/246j390ngefgg4jg3ylv4z69ipkhlpxt/kollektory_tip_smb_62hh_teh_pasport_17_05_2021.pdf
+[valtec-techcat]: https://valtec.ru/document/TechCat_2024_compressed.pdf
 [valtec-vtr]: https://valtec.ru/document/technical/VTr-1025.pdf
 [valtec-vt502]: https://valtec.ru/document/technical/VT.502.NH-NV-NA-0626.pdf
 [stout-plug-12]: https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-zaglushka-nr-nikelirovannaya-12/
