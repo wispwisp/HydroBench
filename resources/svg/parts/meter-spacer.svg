@@ -1,0 +1,35 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic meter spacer: a 110 mm brass tube with 3/4" male threads. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="30" height="110" viewBox="0 0 30 110">
+  <rect x="4" y="15" width="22" height="80" fill="#d6b25e" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="7" y="17" width="4" height="76" fill="#ecd49a"/>
+  <rect x="1" y="47" width="28" height="16" fill="#ecd49a"/>
+  <rect x="1" y="47" width="7" height="16" fill="#9c7a32"/>
+  <rect x="22" y="47" width="7" height="16" fill="#9c7a32"/>
+  <rect x="1" y="47" width="28" height="16" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-in">
+    <rect x="1.8" y="0.75" width="26.4" height="15.25" fill="#9c7a32"/>
+    <line x1="1.8" y1="1.65" x2="28.2" y2="1.65" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="3.45" x2="28.2" y2="3.45" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="5.25" x2="28.2" y2="5.25" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="7.05" x2="28.2" y2="7.05" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="8.85" x2="28.2" y2="8.85" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="10.65" x2="28.2" y2="10.65" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="12.45" x2="28.2" y2="12.45" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="14.25" x2="28.2" y2="14.25" stroke="#4f3c16" stroke-width="0.8"/>
+    <rect x="1.8" y="0.75" width="26.4" height="15.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="1.8" y="94" width="26.4" height="15.25" fill="#9c7a32"/>
+    <line x1="1.8" y1="94.9" x2="28.2" y2="94.9" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="96.7" x2="28.2" y2="96.7" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="98.5" x2="28.2" y2="98.5" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="100.3" x2="28.2" y2="100.3" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="102.1" x2="28.2" y2="102.1" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="103.9" x2="28.2" y2="103.9" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="105.7" x2="28.2" y2="105.7" stroke="#4f3c16" stroke-width="0.8"/>
+    <line x1="1.8" y1="107.5" x2="28.2" y2="107.5" stroke="#4f3c16" stroke-width="0.8"/>
+    <rect x="1.8" y="94" width="26.4" height="15.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+</svg>

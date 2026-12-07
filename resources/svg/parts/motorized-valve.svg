@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" ball valve with an electric drive; the handle is the drive's position knob, drawn open. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="85" height="60" viewBox="0 0 85 60">
+  <rect x="46" y="23" width="12" height="14" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="57" y="11" width="26" height="38" rx="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="60" y="14" width="4" height="32" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="56" y="0.75" width="28" height="12" fill="#eef1f3"/>
+    <rect x="56" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="77" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="56" y="0.75" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="56" y="47.25" width="28" height="12" fill="#eef1f3"/>
+    <rect x="56" y="47.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="77" y="47.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="56" y="47.25" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="1" y="4" width="46" height="52" rx="5" fill="#e4e7ea" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="6" y="9" width="36" height="42" rx="3" fill="#c9cfd4" stroke="#8a9299" stroke-width="0.8"/>
+  <g id="handle">
+    <circle cx="24" cy="30" r="10" fill="#30363c" stroke="#1e2226" stroke-width="1.5"/>
+    <rect x="22.5" y="22" width="3" height="16" fill="#f5f6f7"/>
+  </g>
+</svg>

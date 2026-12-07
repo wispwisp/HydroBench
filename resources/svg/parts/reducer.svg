@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" pressure reducer: spring bell with its setting knob on the left, 1/4" gauge port on the right. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="84" height="70" viewBox="0 0 84 70">
+  <rect x="10" y="13" width="34" height="44" rx="5" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="13" y="16" width="28" height="6" fill="#eef1f3"/>
+  <rect x="13" y="47" width="28" height="6" fill="#7b848c"/>
+  <rect x="10" y="13" width="34" height="44" rx="5" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="37" y="10" width="7" height="50" fill="#eef1f3"/>
+  <rect x="37" y="10" width="7" height="12.5" fill="#7b848c"/>
+  <rect x="37" y="47.5" width="7" height="12.5" fill="#7b848c"/>
+  <rect x="37" y="10" width="7" height="50" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="1" y="23" width="11" height="24" rx="2" fill="#30363c" stroke="#1e2226" stroke-width="1.5"/>
+  <line x1="4" y1="26" x2="4" y2="44" stroke="#6b737b" stroke-width="1"/>
+  <line x1="7" y1="26" x2="7" y2="44" stroke="#6b737b" stroke-width="1"/>
+  <rect x="42" y="11" width="32" height="48" rx="6" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="45" y="14" width="4" height="42" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="44" y="0.75" width="28" height="12" fill="#eef1f3"/>
+    <rect x="44" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="65" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="44" y="0.75" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="44" y="57.25" width="28" height="12" fill="#eef1f3"/>
+    <rect x="44" y="57.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="65" y="57.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="44" y="57.25" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-side">
+    <rect x="73" y="28" width="10.25" height="14" fill="#eef1f3"/>
+    <rect x="73" y="28" width="10.25" height="3.5" fill="#7b848c"/>
+    <rect x="73" y="38.5" width="10.25" height="3.5" fill="#7b848c"/>
+    <rect x="73" y="28" width="10.25" height="14" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path id="arrow" d="M56 17 H60 V38 H64 L58 47 L52 38 H56 Z" fill="#30363c"/>
+</svg>

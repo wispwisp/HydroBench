@@ -2,6 +2,204 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru" sourcelanguage="en">
 <context>
+    <name>Catalog</name>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="10"/>
+        <source>Ball valve</source>
+        <translation>Шаровой кран</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="11"/>
+        <source>Opens and shuts off the water with a quarter turn of its handle. The valve is open when the handle points along the pipe.</source>
+        <translation>Открывает и перекрывает воду поворотом ручки на четверть оборота. Кран открыт, когда ручка направлена вдоль трубы.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="14"/>
+        <source>Ball valve with union</source>
+        <translation>Шаровой кран с американкой</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="15"/>
+        <source>A ball valve with a union nut on its outlet, so it can be taken out without turning the pipes.</source>
+        <translation>Шаровой кран с накидной гайкой (американкой) на выходе: его можно снять, не поворачивая трубы.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="18"/>
+        <source>Check valve</source>
+        <translation>Обратный клапан</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="19"/>
+        <source>Lets water through only in the direction of its arrow, so water from the flat cannot flow back into the riser.</source>
+        <translation>Пропускает воду только по стрелке, поэтому вода из квартиры не может уйти обратно в стояк.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="22"/>
+        <source>Y-strainer</source>
+        <translation>Косой фильтр</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="23"/>
+        <source>Catches sand and rust before they reach the meter. Its mesh sits in the slanted leg and is cleaned through the plug.</source>
+        <translation>Задерживает песок и ржавчину до счётчика. Сетка стоит в косом отводе, её чистят, открутив пробку.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="26"/>
+        <source>Water meter</source>
+        <translation>Счётчик воды</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="27"/>
+        <source>Counts the water the flat uses. It goes in with its arrow along the flow.</source>
+        <translation>Считает воду, которую расходует квартира. Ставится стрелкой по направлению потока.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="30"/>
+        <source>Meter spacer</source>
+        <translation>Вставка вместо счётчика</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="31"/>
+        <source>A straight insert as long as the meter. It takes the meter&apos;s place while the meter is away for checking.</source>
+        <translation>Прямая вставка длиной со счётчик. Ставится на место счётчика, пока тот на поверке.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="34"/>
+        <source>Pressure reducer</source>
+        <translation>Редуктор давления</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="35"/>
+        <source>Keeps the pressure after it at its setting, however high the riser&apos;s pressure is. A gauge screws into its side port.</source>
+        <translation>Держит после себя заданное давление, как бы высоко ни было давление в стояке. В боковой отвод вкручивается манометр.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="38"/>
+        <source>Pressure gauge 0–6 bar</source>
+        <translation>Манометр 0–6 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="39"/>
+        <source>Shows the water pressure where it is screwed in.</source>
+        <translation>Показывает давление воды в том месте, куда он вкручен.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="40"/>
+        <source>Pressure gauge 0–10 bar</source>
+        <translation>Манометр 0–10 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="41"/>
+        <source>Pressure gauge 0–16 bar</source>
+        <translation>Манометр 0–16 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="42"/>
+        <source>Water-hammer arrestor</source>
+        <translation>Гаситель гидроудара</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="43"/>
+        <source>A small chamber with an air cushion. It softens the knock in the pipes when a lever tap or a washing machine shuts off quickly. It sits on a side port, out of the flow.</source>
+        <translation>Небольшая камера с воздушной подушкой. Смягчает удар в трубах, когда быстро закрывается рычажный смеситель или стиральная машина. Ставится на боковой отвод, вне потока.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="47"/>
+        <source>Tee</source>
+        <translation>Тройник</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="48"/>
+        <source>Water goes straight through it and out of its side port too, for example to a gauge or an arrestor.</source>
+        <translation>Вода проходит через него насквозь и уходит также в боковой отвод, например к манометру или гасителю гидроудара.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="51"/>
+        <source>Manifold, 2 outlets</source>
+        <translation>Коллектор на 2 выхода</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="52"/>
+        <source>Shares the water among several lines, one for each outlet. Sections join end to end; the free end of the last one is closed with a cap or an air vent.</source>
+        <translation>Распределяет воду по нескольким линиям, по одной на каждый выход. Секции соединяются торцами; свободный конец последней закрывают заглушкой или воздухоотводчиком.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="56"/>
+        <source>Manifold, 3 outlets</source>
+        <translation>Коллектор на 3 выхода</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="57"/>
+        <source>Manifold, 4 outlets</source>
+        <translation>Коллектор на 4 выхода</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="58"/>
+        <source>Manifold cap</source>
+        <translation>Заглушка коллектора</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="59"/>
+        <source>Closes the free end of the last manifold section.</source>
+        <translation>Закрывает свободный конец последней секции коллектора.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="60"/>
+        <source>Air vent</source>
+        <translation>Воздухоотводчик</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="61"/>
+        <source>Lets trapped air out of the manifold by itself and keeps the water in.</source>
+        <translation>Сам выпускает скопившийся в коллекторе воздух и не выпускает воду.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="63"/>
+        <source>Plug ½″</source>
+        <translation>Пробка ½″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="64"/>
+        <source>Closes a threaded opening that is not used, such as a side port.</source>
+        <translation>Закрывает неиспользуемое резьбовое отверстие, например боковой отвод.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="66"/>
+        <source>Plug ¼″</source>
+        <translation>Пробка ¼″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="67"/>
+        <source>Motorized valve</source>
+        <translation>Кран с электроприводом</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="68"/>
+        <source>A ball valve turned by an electric drive. The leak controller shuts it when a sensor gets wet.</source>
+        <translation>Шаровой кран, который поворачивает электропривод. Контроллер защиты от протечек закрывает его, когда датчик намокает.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="71"/>
+        <source>Leak controller</source>
+        <translation>Контроллер защиты от протечек</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="72"/>
+        <source>Watches the floor sensors and shuts the motorized valves when one of them gets wet.</source>
+        <translation>Следит за датчиками протечки и закрывает краны с электроприводом, когда один из датчиков намокает.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="75"/>
+        <source>Floor sensor</source>
+        <translation>Датчик протечки</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="76"/>
+        <source>Lies on the floor under the pipes and tells the leak controller when water reaches it.</source>
+        <translation>Лежит на полу под трубами и сообщает контроллеру, когда до него доходит вода.</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
         <location filename="../src/app/mainwindow.cpp" line="105"/>

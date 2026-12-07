@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic floor leak sensor seen from above, cable to the right. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="70" height="36" viewBox="0 0 70 36">
+  <rect x="55" y="15" width="14.25" height="6" rx="2" fill="#30363c" stroke="#1e2226" stroke-width="1"/>
+  <rect x="1" y="1" width="56" height="34" rx="8" fill="#eef0f2" stroke="#1e2226" stroke-width="1.5"/>
+  <path d="M29 7 C29 7 21 16 21 21 C21 25.4 24.6 29 29 29 C33.4 29 37 25.4 37 21 C37 16 29 7 29 7 Z" fill="#2d6cc0" stroke="#1e2226" stroke-width="1" stroke-linejoin="round"/>
+</svg>

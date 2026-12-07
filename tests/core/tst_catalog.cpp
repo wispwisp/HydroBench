@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/catalog.h"
+#include "core/catalogstrings.h"
 
 #include <QtTest>
 
@@ -102,6 +103,9 @@ private slots:
     void rejectsInvalidProducts_data();
     void rejectsInvalidProducts();
     void embeddedCatalogLoadsWithoutErrors();
+    void partsMatchSpec();
+    void partsFollowOrientation();
+    void catalogStringsAreRegisteredForTranslation();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -494,6 +498,191 @@ void TestCatalog::embeddedCatalogLoadsWithoutErrors()
 {
     const CatalogLoad load = loadCatalog(embeddedCatalogSources());
     QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+}
+
+namespace {
+
+struct ExpectedPort
+{
+    QString name;
+    EndSpec end;
+};
+
+struct ExpectedPart
+{
+    QString id, name, picture;
+    QList<ExpectedPort> ports;
+    bool directional = false;
+    bool rated = true;
+    std::optional<double> scale;
+};
+
+ExpectedPort port(const QString &name, const char *thread, Gender gender, bool separable = false)
+{
+    return { name, { QString::fromLatin1(thread), gender, false, separable } };
+}
+
+// A rated part without a scale.
+ExpectedPart part(const QString &id, const QString &name, const QString &picture,
+                  const QList<ExpectedPort> &ports, bool directional = false)
+{
+    ExpectedPart result;
+    result.id = id;
+    result.name = name;
+    result.picture = picture;
+    result.ports = ports;
+    result.directional = directional;
+    return result;
+}
+
+ExpectedPart unrated(ExpectedPart expected)
+{
+    expected.rated = false;
+    return expected;
+}
+
+QList<ExpectedPart> expectedParts()
+{
+    const Gender f = Gender::Female;
+    const Gender m = Gender::Male;
+    const auto manifold = [&](int outlets) {
+        QList<ExpectedPort> ports{ port(u"in"_s, "3/4", f), port(u"out"_s, "3/4", m) };
+        for (int i = 1; i <= outlets; ++i)
+            ports << port(u"outlet-%1"_s.arg(i), "1/2", m);
+        return part(u"manifold-%1"_s.arg(outlets), u"Manifold, %1 outlets"_s.arg(outlets),
+                    u"manifold-%1.svg"_s.arg(outlets), ports);
+    };
+    const auto gauge = [&](int scale) {
+        ExpectedPart result
+                = unrated(part(u"gauge-%1"_s.arg(scale), u"Pressure gauge 0–%1 bar"_s.arg(scale),
+                               u"gauge.svg"_s, { port(u"in"_s, "1/4", m) }));
+        result.scale = scale;
+        return result;
+    };
+    return {
+        part(u"ball-valve"_s, u"Ball valve"_s, u"ball-valve.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", m) }),
+        part(u"ball-valve-union"_s, u"Ball valve with union"_s, u"ball-valve-union.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", m, true) }),
+        part(u"check-valve"_s, u"Check valve"_s, u"check-valve.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }, true),
+        part(u"y-strainer"_s, u"Y-strainer"_s, u"y-strainer.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }, true),
+        part(u"meter"_s, u"Water meter"_s, u"meter.svg"_s,
+             { port(u"in"_s, "3/4", m), port(u"out"_s, "3/4", m) }, true),
+        part(u"meter-spacer"_s, u"Meter spacer"_s, u"meter-spacer.svg"_s,
+             { port(u"in"_s, "3/4", m), port(u"out"_s, "3/4", m) }),
+        part(u"reducer"_s, u"Pressure reducer"_s, u"reducer.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f), port(u"side"_s, "1/4", f) },
+             true),
+        gauge(6),
+        gauge(10),
+        gauge(16),
+        part(u"arrestor"_s, u"Water-hammer arrestor"_s, u"arrestor.svg"_s,
+             { port(u"in"_s, "1/2", m) }),
+        part(u"tee"_s, u"Tee"_s, u"tee.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f), port(u"side"_s, "1/2", f) }),
+        manifold(2),
+        manifold(3),
+        manifold(4),
+        part(u"manifold-cap"_s, u"Manifold cap"_s, u"manifold-cap.svg"_s,
+             { port(u"in"_s, "3/4", f) }),
+        // ½″ male: the market's vents (ADR 0013); the manifold's free ¾″ end takes an adapter.
+        part(u"air-vent"_s, u"Air vent"_s, u"air-vent.svg"_s, { port(u"in"_s, "1/2", m) }),
+        part(u"plug-1-2"_s, u"Plug ½″"_s, u"plug.svg"_s, { port(u"in"_s, "1/2", m) }),
+        part(u"plug-1-4"_s, u"Plug ¼″"_s, u"plug.svg"_s, { port(u"in"_s, "1/4", m) }),
+        part(u"motorized-valve"_s, u"Motorized valve"_s, u"motorized-valve.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }),
+        unrated(part(u"leak-controller"_s, u"Leak controller"_s, u"leak-controller.svg"_s, {})),
+        unrated(part(u"floor-sensor"_s, u"Floor sensor"_s, u"floor-sensor.svg"_s, {})),
+    };
+}
+
+} // namespace
+
+void TestCatalog::partsMatchSpec()
+{
+    const QList<PartType> &parts = embeddedCatalog().parts;
+    const QList<ExpectedPart> expected = expectedParts();
+    QStringList ids, expectedIds;
+    for (const PartType &part : parts)
+        ids << part.id;
+    for (const ExpectedPart &part : expected)
+        expectedIds << part.id;
+    QCOMPARE(ids, expectedIds);
+
+    for (qsizetype i = 0; i < parts.size(); ++i) {
+        const PartType &part = parts.at(i);
+        const ExpectedPart &want = expected.at(i);
+        const QByteArray where = part.id.toUtf8();
+        QVERIFY2(part.name == want.name, where);
+        QVERIFY2(part.picture == want.picture, where);
+        QVERIFY2(part.ports.size() == want.ports.size(), where);
+        for (qsizetype p = 0; p < part.ports.size(); ++p) {
+            const QByteArray portWhere = where + ' ' + want.ports.at(p).name.toUtf8();
+            QVERIFY2(part.ports.at(p).name == want.ports.at(p).name, portWhere);
+            QVERIFY2(part.ports.at(p).end == want.ports.at(p).end, portWhere);
+        }
+        QVERIFY2(part.directional == want.directional, where);
+        QVERIFY2(part.scale == want.scale, where);
+        QVERIFY2(part.ratedPressure.has_value() == want.rated, where);
+    }
+    QCOMPARE(embeddedCatalog().part(u"meter")->size.height(), 110.0);
+    QCOMPARE(embeddedCatalog().part(u"meter-spacer")->size.height(), 110.0);
+}
+
+void TestCatalog::partsFollowOrientation()
+{
+    const QList<PartType> &parts = embeddedCatalog().parts;
+    QVERIFY(!parts.isEmpty());
+    for (const PartType &part : parts) {
+        const QByteArray where = part.id.toUtf8();
+        const QSizeF size = part.size;
+        const PortSpec *in = part.port(u"in");
+        const PortSpec *out = part.port(u"out");
+        if (part.port(u"outlet-1")) {
+            // A manifold section lies across the line.
+            QVERIFY2(in && in->position.x() == 0, where);
+            QVERIFY2(out && out->position.x() == size.width(), where);
+            for (const PortSpec &p : part.ports) {
+                if (p.name.startsWith(u"outlet-"))
+                    QVERIFY2(p.position.y() == size.height(), where + ' ' + p.name.toUtf8());
+            }
+        } else if (in && out) {
+            QVERIFY2(in->position.y() == 0, where);
+            QVERIFY2(out->position.y() == size.height(), where);
+        } else if (part.ports.size() == 1) {
+            QVERIFY2(part.ports.first().position.x() == 0, where);
+        } else {
+            QVERIFY2(part.ports.isEmpty(), where);
+        }
+        if (const PortSpec *side = part.port(u"side"))
+            QVERIFY2(side->position.x() == size.width(), where);
+    }
+}
+
+void TestCatalog::catalogStringsAreRegisteredForTranslation()
+{
+    const Catalog &c = embeddedCatalog();
+    QStringList texts;
+    for (const PartType &part : c.parts)
+        texts << part.name << part.description;
+    for (const FixtureType &fixture : c.fixtures)
+        texts << fixture.name << fixture.description;
+    for (const FittingType &fitting : c.fittings)
+        texts << fitting.name << fitting.description;
+    for (const SealingType &sealing : c.sealings)
+        texts << sealing.name << sealing.description;
+    for (const PipeType &pipe : c.pipes)
+        texts << pipe.name << pipe.description;
+    for (const PaletteGroup &group : c.palette) {
+        texts << group.name;
+        for (const PaletteEntry &entry : group.entries)
+            texts << entry.purpose;
+    }
+    const QStringList sources = catalogTranslationSources();
+    for (const QString &text : std::as_const(texts))
+        QVERIFY2(sources.contains(text), qPrintable(text));
 }
 
 QTEST_APPLESS_MAIN(TestCatalog)

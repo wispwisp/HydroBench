@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" water-hammer arrestor lying on its side, male thread on the left. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="72" height="32" viewBox="0 0 72 32">
+  <rect x="20" y="1" width="51.25" height="30" rx="6" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="24" y="4" width="44" height="4" fill="#eef1f3"/>
+  <rect x="24" y="23" width="44" height="5.5" fill="#7b848c"/>
+  <line x1="56" y1="1.75" x2="56" y2="30.25" stroke="#1e2226" stroke-width="1"/>
+  <line x1="59" y1="1.75" x2="59" y2="30.25" stroke="#1e2226" stroke-width="1"/>
+  <rect x="20" y="1" width="51.25" height="30" rx="6" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="12" y="3" width="9" height="26" fill="#eef1f3"/>
+  <rect x="12" y="3" width="9" height="6.5" fill="#7b848c"/>
+  <rect x="12" y="22.5" width="9" height="6.5" fill="#7b848c"/>
+  <rect x="12" y="3" width="9" height="26" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-in">
+    <rect x="0.75" y="5.5" width="11.25" height="21" fill="#a3abb2"/>
+    <line x1="1.75" y1="5.5" x2="1.75" y2="26.5" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="3.75" y1="5.5" x2="3.75" y2="26.5" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="5.75" y1="5.5" x2="5.75" y2="26.5" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="7.75" y1="5.5" x2="7.75" y2="26.5" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="9.75" y1="5.5" x2="9.75" y2="26.5" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="0.75" y="5.5" width="11.25" height="21" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+</svg>

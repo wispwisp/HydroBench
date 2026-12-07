@@ -1,0 +1,85 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 3/4" manifold section, 4 male 1/2" outlets down; female in left, male out right. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="170" height="48" viewBox="0 0 170 48">
+  <rect x="8" y="3" width="142" height="28" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="10" y="6" width="138" height="4" fill="#eef1f3"/>
+  <rect x="10" y="24" width="138" height="5" fill="#7b848c"/>
+  <rect x="8" y="3" width="142" height="28" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-in">
+    <rect x="0.75" y="1" width="8" height="32" fill="#eef1f3"/>
+    <rect x="0.75" y="1" width="8" height="8" fill="#7b848c"/>
+    <rect x="0.75" y="25" width="8" height="8" fill="#7b848c"/>
+    <rect x="0.75" y="1" width="8" height="32" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="150" y="1" width="6" height="32" fill="#eef1f3"/>
+  <rect x="150" y="1" width="6" height="8" fill="#7b848c"/>
+  <rect x="150" y="25" width="6" height="8" fill="#7b848c"/>
+  <rect x="150" y="1" width="6" height="32" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-out">
+    <rect x="156" y="3.8" width="13.25" height="26.4" fill="#a3abb2"/>
+    <line x1="157" y1="3.8" x2="157" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="159" y1="3.8" x2="159" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="161" y1="3.8" x2="161" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="163" y1="3.8" x2="163" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="165" y1="3.8" x2="165" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="167" y1="3.8" x2="167" y2="30.2" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="156" y="3.8" width="13.25" height="26.4" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="9" y="30" width="26" height="5" fill="#eef1f3"/>
+  <rect x="9" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="28.5" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="9" y="30" width="26" height="5" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-outlet-1">
+    <rect x="11.5" y="35" width="21" height="12.25" fill="#a3abb2"/>
+    <line x1="11.5" y1="36" x2="32.5" y2="36" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="38" x2="32.5" y2="38" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="40" x2="32.5" y2="40" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="42" x2="32.5" y2="42" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="44" x2="32.5" y2="44" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="46" x2="32.5" y2="46" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="11.5" y="35" width="21" height="12.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="45" y="30" width="26" height="5" fill="#eef1f3"/>
+  <rect x="45" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="64.5" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="45" y="30" width="26" height="5" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-outlet-2">
+    <rect x="47.5" y="35" width="21" height="12.25" fill="#a3abb2"/>
+    <line x1="47.5" y1="36" x2="68.5" y2="36" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="47.5" y1="38" x2="68.5" y2="38" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="47.5" y1="40" x2="68.5" y2="40" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="47.5" y1="42" x2="68.5" y2="42" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="47.5" y1="44" x2="68.5" y2="44" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="47.5" y1="46" x2="68.5" y2="46" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="47.5" y="35" width="21" height="12.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="81" y="30" width="26" height="5" fill="#eef1f3"/>
+  <rect x="81" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="100.5" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="81" y="30" width="26" height="5" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-outlet-3">
+    <rect x="83.5" y="35" width="21" height="12.25" fill="#a3abb2"/>
+    <line x1="83.5" y1="36" x2="104.5" y2="36" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="83.5" y1="38" x2="104.5" y2="38" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="83.5" y1="40" x2="104.5" y2="40" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="83.5" y1="42" x2="104.5" y2="42" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="83.5" y1="44" x2="104.5" y2="44" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="83.5" y1="46" x2="104.5" y2="46" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="83.5" y="35" width="21" height="12.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="117" y="30" width="26" height="5" fill="#eef1f3"/>
+  <rect x="117" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="136.5" y="30" width="6.5" height="5" fill="#7b848c"/>
+  <rect x="117" y="30" width="26" height="5" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-outlet-4">
+    <rect x="119.5" y="35" width="21" height="12.25" fill="#a3abb2"/>
+    <line x1="119.5" y1="36" x2="140.5" y2="36" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="119.5" y1="38" x2="140.5" y2="38" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="119.5" y1="40" x2="140.5" y2="40" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="119.5" y1="42" x2="140.5" y2="42" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="119.5" y1="44" x2="140.5" y2="44" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="119.5" y1="46" x2="140.5" y2="46" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="119.5" y="35" width="21" height="12.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+</svg>

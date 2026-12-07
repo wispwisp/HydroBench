@@ -571,7 +571,7 @@ QSvgRenderer &svgRenderer(const QString &path);
   | `tee` | Tee | `tee.svg` | in ½F, out ½F, side ½F | |
   | `manifold-2`, `-3`, `-4` | Manifold, 2 (3, 4) outlets | `manifold-2.svg` (…) | in ¾F, out ¾M, outlet-1…N ½M | |
   | `manifold-cap` | Manifold cap | `manifold-cap.svg` | in ¾F | |
-  | `air-vent` | Air vent | `air-vent.svg` | in ¾F | |
+  | `air-vent` | Air vent | `air-vent.svg` | in ½M | Task 2: the market sells ½″ male vents (ADR 0013) |
   | `plug-1-2`, `plug-1-4` | Plug ½″ (¼″) | `plug.svg` | in ½M (¼M) | |
   | `motorized-valve` | Motorized valve | `motorized-valve.svg` | in ½F, out ½F | |
   | `leak-controller` | Leak controller | `leak-controller.svg` | none | no rating, loss 0 |

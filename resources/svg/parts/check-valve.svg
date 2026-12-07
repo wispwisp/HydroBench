@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" spring check valve, female both ends; the arrow is the flow. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="30" height="50" viewBox="0 0 30 50">
+  <rect x="2.5" y="11" width="25" height="28" rx="2" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="5" y="13" width="4" height="24" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="1" y="0.75" width="28" height="12" fill="#eef1f3"/>
+    <rect x="1" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="22" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="1" y="0.75" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="1" y="37.25" width="28" height="12" fill="#eef1f3"/>
+    <rect x="1" y="37.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="22" y="37.25" width="7" height="12" fill="#7b848c"/>
+    <rect x="1" y="37.25" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path id="arrow" d="M13 15 H17 V27 H21 L15 35 L9 27 H13 Z" fill="#30363c"/>
+</svg>

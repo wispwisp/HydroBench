@@ -1,0 +1,35 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" ball valve with a union nut on its male outlet, wing handle drawn open. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="44" height="72" viewBox="0 0 44 72">
+  <rect x="9" y="12" width="26" height="27" rx="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-in">
+    <rect x="8" y="0.75" width="28" height="12" fill="#eef1f3"/>
+    <rect x="8" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="29" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="8" y="0.75" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="9" y="37" width="26" height="6" fill="#eef1f3"/>
+  <rect x="9" y="37" width="6.5" height="6" fill="#7b848c"/>
+  <rect x="28.5" y="37" width="6.5" height="6" fill="#7b848c"/>
+  <rect x="9" y="37" width="26" height="6" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="5" y="43" width="34" height="14" fill="#eef1f3"/>
+  <rect x="5" y="43" width="8.5" height="14" fill="#7b848c"/>
+  <rect x="30.5" y="43" width="8.5" height="14" fill="#7b848c"/>
+  <rect x="5" y="43" width="34" height="14" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="10" y="57" width="24" height="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-out">
+    <rect x="11.5" y="61" width="21" height="10.25" fill="#a3abb2"/>
+    <line x1="11.5" y1="62" x2="32.5" y2="62" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="64" x2="32.5" y2="64" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="66" x2="32.5" y2="66" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="68" x2="32.5" y2="68" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="70" x2="32.5" y2="70" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="11.5" y="61" width="21" height="10.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="handle">
+    <path d="M18.5 20 L16 11.5 Q16 9 18.5 9 H25.5 Q28 9 28 11.5 L25.5 20 V31 L28 39.5 Q28 42 25.5 42 H18.5 Q16 42 16 39.5 L18.5 31 Z" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="22" cy="25.5" r="5.5" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5"/>
+    <circle cx="22" cy="25.5" r="2" fill="#cfd5da" stroke="#1e2226" stroke-width="1"/>
+  </g>
+</svg>

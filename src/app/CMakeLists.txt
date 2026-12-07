@@ -1,10 +1,34 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp language.cpp qtstrings.cpp settings.cpp languagedialog.cpp)
-target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets)
+qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp language.cpp qtstrings.cpp settings.cpp languagedialog.cpp
+    svgpixmap.cpp)
+target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
     FILES "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans.ttf"
           "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans-Bold.ttf")
+
+set(part_pictures
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/air-vent.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/arrestor.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/ball-valve.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/ball-valve-union.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/check-valve.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/floor-sensor.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/gauge.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/leak-controller.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/manifold-2.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/manifold-3.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/manifold-4.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/manifold-cap.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/meter.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/meter-spacer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/motorized-valve.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/plug.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/reducer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/tee.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/y-strainer.svg")
+qt_add_resources(hydrobench_lib "pictures" PREFIX "/" BASE "${PROJECT_SOURCE_DIR}/resources"
+    FILES ${part_pictures})
 
 qt_add_executable(hydrobench WIN32 main.cpp)
 target_link_libraries(hydrobench PRIVATE hydrobench_lib)

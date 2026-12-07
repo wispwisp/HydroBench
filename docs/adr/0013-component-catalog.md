@@ -64,8 +64,144 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
   a fixture (fixtures are not sold as unit parts). A product has a rating
   exactly when its item has one (a sealing has none); the value may differ
   from the item's default, as its source states, and must be positive.
-- The default ratings and losses are recorded here when the real data are
-  added.
+- A port element's bounds include its outline (Qt Svg's `boundsOnElement`),
+  so a shape at a port is inset by half the outline width: the outline's
+  outer edge lies on the picture edge and nothing is clipped.
+- Elements a later feature moves have ids: `handle` on the ball valves (the
+  wing handle, drawn open, along the pipe) and on the motorized valve (the
+  drive's position knob, drawn open); `needle` on the gauge, drawn at zero and
+  turning 270° clockwise about the dial centre (51, 30) to full scale;
+  `arrow` on every directional part.
+- Side parts are drawn as they sit on a horizontal side port, thread on the
+  left. The text of a gauge's scale is not in the picture; F04 shows it in
+  the entry's name.
+
+### Part forms
+
+Each part takes the market's most common form (F04's market research,
+2026-12-07). Two points are not the first plan's:
+
+- `air-vent` is ½″ male, not ¾″ female. The market sells ½″ male vents
+  (Valtec VT.502.NH.04: "присоединения 1/2" (резьба - наружная)"; Stout's
+  vents are ½″ and ¾″ male); no ¾″ female vent was found. In the unit it sits
+  on the manifold's free ¾″ male end through a ¾″ F × ½″ F adapter
+  (`adapter-3-4f-1-2f`, a fitting).
+- A manifold section has `in` ¾″ female on the left, `out` ¾″ male on the
+  right and ½″ male outlets below. Both makers state only that the body has
+  one female and one male end; which is the inlet is this unit's convention.
+  `manifold-cap` (¾″ female) closes the male end. Sections are plain, like
+  the products (Valtec VTc.500.N, Stout SMB-6851); a valve on an outlet is a
+  ball valve of its own.
+
+### Default ratings
+
+A part's default rating is the lowest rating among its products in that
+research: the conservative choice. Gauges, the leak controller and the floor
+sensor never leak from pressure and have none.
+
+| Part | bar | Set by | Source |
+|---|---|---|---|
+| `ball-valve` | 40 | Valtec VT.123.N.04, VT.121.N.04 (PN 4.0 MPa) | [STANDART passport][valtec-standart] |
+| `ball-valve-union` | 40 | Valtec VT.127.N.04 | [STANDART passport][valtec-standart] |
+| `check-valve` | 10 | Caleffi 3047, 304740 (max. working) | [304740 page][caleffi-304740] |
+| `y-strainer` | 20 | Valtec VT.192.N.04; Stout SFW-0011-000015 | [VT.190-192 passport][valtec-vt192] |
+| `meter` | 16 | Valtec VLF-15U-L.110 (PN 1.6 MPa) | [VLF passport][valtec-vlf] |
+| `meter-spacer` | 25 | Valtec VTp.789.110.04 | [VTp.789 passport][valtec-vtp789] |
+| `reducer` | 16 | Valtec VT.089.N.04; Stout SVS-1010-000015; Caleffi 533441 | [VT.089 passport][valtec-vt089] |
+| `arrestor` | 10 | Valtec VT.CAR19.I.04001; Caleffi 525040 | [VT.CAR19 passport][valtec-car19] |
+| `tee` | 16 | Stout SFT-0019-000012 | [SFT tee page][stout-tee], [SFT passport][stout-sft] |
+| `manifold-2`, `-3`, `-4` | 10 | Stout SMB-6851-341202, -341203, -341204 | [SMB-6851 page][stout-smb], [passport][stout-smb-passport] |
+| `manifold-cap` | 40 | Valtec VTr.590.N.0005 | [VTr passport][valtec-vtr] |
+| `air-vent` | 10 | Valtec VT.502.NH.04 (max. working) | [VT.502.NH passport][valtec-vt502] |
+| `plug-1-2` | 16 | Stout SFT-0025-000012 | [SFT plug ½″ page][stout-plug-12], [SFT passport][stout-sft] |
+| `plug-1-4` | 16 | Stout SFT-0025-000014 | [SFT plug ¼″ page][stout-plug-14], [SFT passport][stout-sft] |
+| `motorized-valve` | 40 | Gidrolock 11011021; Neptun Bugatti Pro 12В ½″ | [ULTIMATE BUGATTI page][gidrolock-bugatti] |
+
+### Loss coefficients
+
+`loss` is ζ for water passing through the part from `in` (a tee and a
+manifold section: along their run). Every ζ refers to the mean velocity in a
+15 mm bore (DN15), so the simulation uses one area for all parts. A maker's
+Kv (m³/h, the flow at 1 bar drop) converts as ζ = 2·10⁵·(3600·A)²/(ρ·Kv²)
+= 0.0016·d⁴/Kv² with d in mm, which for d = 15 is **ζ = 81/Kv²**. Crane's
+handbook K values refer to Schedule 40 bores (½″ 15.8 mm, ¾″ 20.9 mm) and
+are scaled to 15 mm by (15/D)⁴. Values marked *handbook* are typical values,
+not a maker's.
+
+| Part | ζ | Source and working |
+|---|---|---|
+| `ball-valve`, `ball-valve-union` | 0.30 | Valtec STANDART passport, table 3 row 15.1: Kv ½″ = 16.5 → 81/16.5² = 0.30 |
+| `check-valve` | 4.0 | Caleffi brochure 01005: Kv DN15 (304740) = 4.50 → 81/4.5² = 4.0 (Valtec's VT.161 passport gives only a curve) |
+| `y-strainer` | 8.2 | Valtec VT.190-192 passport: Kv ½″ (clean mesh) = 3.15 → 81/3.15² = 8.2 |
+| `meter` | 9.0 | Valtec VLF passport, table 2 row 8: 0.25 bar at 1.5 m³/h, 1.0 bar at 3.0 m³/h → Kv = 3.0 → 81/9 = 9.0 |
+| `meter-spacer` | 0.20 | *Handbook*: a straight 110 mm tube, ζ = f·L/D = 0.027·110/15 = 0.20 (Crane TP-410, f for ½″ in full turbulence) |
+| `reducer` | 45 | Valtec VT.089 passport: nominal flow 1.4 m³/h with the outlet 1.1 bar below its setting → Kv = 1.4/√1.1 = 1.33 → 81·1.1/1.4² = 45. Caleffi 01024 (5334 ½″): 0.8 bar at 1.26 m³/h → 41, which agrees |
+| `tee` | 0.44 | *Handbook*: Crane TP-410, tee, flow through run K = 20·f_T, f_T = 0.027 (½″) → 0.54 · (15/15.8)⁴ = 0.44 |
+| `manifold-2`, `-3`, `-4` | 0.13 | *Handbook*: one tee run at ¾″ for the section, 20 · 0.025 = 0.50 · (15/20.9)⁴ = 0.13 |
+| `motorized-valve` | 0.30 | Neither maker publishes a Kv; a full-bore ball valve turned by a drive, so the ball valve's value (assumption) |
+| gauges, `arrestor`, `manifold-cap`, `air-vent`, plugs, `leak-controller`, `floor-sensor` | 0 | No water passes through |
+
+Crane TP-410 is Crane Co., *Flow of Fluids Through Valves, Fittings, and
+Pipe*, Technical Paper No. 410 (K-factor table and the friction factors f_T
+for clean commercial steel pipe). The reducer's ζ is its loss when it is
+fully open; how it holds its setting is the simulation's (F08).
+
+### Products and gaps
+
+The research found 81 verifiable products of 11 brands for `products.json`.
+Items with no verifiable product:
+
+- `gauge-16`: Valtec makes scales 0-4, 0-6 and 0-10 only; Stout's SIM-1010
+  gauges do not state the thread gender; Wika, Росма, Watts and Henco could
+  not be verified (gender not stated or site unreachable).
+- `adapter-3-4f-1-2m`: Valtec's ¾″ × ½″ adapters always have the larger
+  thread male; Stout's "ВН 3/4X1/2" does not say which size is female.
+- `nut-connector`: Valtec VTr.611.N.0004 matches the form but states no
+  rating.
+- `gasket`: none of Unipak, Tangit or Loctite makes one.
+
+Brands without a product for an item, and why:
+
+- **Tim**: no maker site, only marketplaces.
+- **Bugatti**: the maker's site was unreachable; nothing verified.
+- **Far**: its check valve, ball valves and reducer do not match the forms
+  (3036C is F/F, 3047 has a built-in check, 2835 is M/F with its own gauge).
+- **Resideo**: D04FM-1/2A's own data sheet was unavailable and its page does
+  not settle the ends; VB550Y0015 states neither ends nor pressure.
+- **Itap**: Europa 100 check valve (1000012) never states its ends; the 143
+  Europress reducer does not state its gauge port's gender; no union valve or
+  arrestor.
+- **Caleffi**: 5330 does not state a gauge port (5334 is used instead); no
+  plain or union ball valve (BALLSTOP has a built-in check).
+- **Giacomini**: no union ball valve or arrestor; R60Y033 left out (page and
+  data sheet disagree on the code).
+- **Аквасторож**: sells only an electric drive for other makers' valves, so
+  no motorized valve; its controller and sensor have no article on the site.
+- **Gidrolock**: its other ½″ valves lack a verified article or ends.
+- **Valtec**: no `gauge-16`, no ¾″ female air vent, no ¾″ F × ½″ M adapter;
+  the union VTr.341.N (rating table unreadable), the arrestor VT.198.N.04
+  (rating only from a photo) and the plain PP-R pipe VTp.700.0020.20 (not
+  ADR 0014's wall) left out.
+- **Stout**: no meter, spacer, arrestor, PP-R system, ¾″ female cap or air
+  vent, or nut connector; SFT-0008-003412 left out (which end is female is
+  not stated); its pipes could not be verified.
+
+[valtec-standart]: https://valtec.ru/document/technical/VT.STANDART_PN40-0424.pdf
+[caleffi-304740]: https://www.caleffi.com/international/en-int/catalogue/check-valve-non-controllable-female-connections-304740
+[valtec-vt192]: https://valtec.ru/document/technical/VT.190-191-192-0825.pdf
+[valtec-vlf]: https://valtec.ru/document/technical/VLF-0824.pdf
+[valtec-vtp789]: https://valtec.ru/document/technical/VTp.789-1224.pdf
+[valtec-vt089]: https://valtec.ru/document/technical/VT.089-0926.pdf
+[valtec-car19]: https://valtec.ru/document/technical/VT.CAR19-0523.pdf
+[stout-tee]: https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-troynik-vv-12/
+[stout-sft]: https://www.stout.ru/upload/iblock/3c5/57115p7np2f8gkp4k2ec2d9yr7ygb0v4/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D0%BB%D0%B0%D1%82%D1%83%D0%BD%D0%BD%D1%8B%D0%B5%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%D1%82%D0%B8%D0%BF%20SF%D0%A2%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2013.02.2025.pdf
+[stout-smb]: https://www.stout.ru/catalog/kollektory-i-nasosno-smesitelnye-uzly/kollektory-dlya-vodosnabzheniya/stout-kollektor-raspredelitelnyy-34-3-otvoda-12/
+[stout-smb-passport]: https://www.stout.ru/upload/iblock/a6e/kpkkgf055im6bf03makkdwd2v1syz6yz/%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%82%D0%BE%D1%80%D1%8B%20%D1%82%D0%B8%D0%BF%20SMB-6851%282%29%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2017.05.2021.pdf
+[valtec-vtr]: https://valtec.ru/document/technical/VTr-1025.pdf
+[valtec-vt502]: https://valtec.ru/document/technical/VT.502.NH-NV-NA-0626.pdf
+[stout-plug-12]: https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-zaglushka-nr-nikelirovannaya-12/
+[stout-plug-14]: https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-zaglushka-nr-nikelirovannaya-14/
+[gidrolock-bugatti]: https://gidrolock.ru/catalog/sharovye_krany_s_elektroprivodom/shep-ultimate-12v-bugatti-/
 
 ## Rejected alternatives
 

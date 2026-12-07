@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" female tee, branch to the right. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="35" height="40" viewBox="0 0 35 40">
+  <rect x="5" y="5" width="20" height="30" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="24" y="11" width="6" height="18" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="8" y="7" width="3.5" height="26" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="2" y="0.75" width="26" height="6" fill="#eef1f3"/>
+    <rect x="2" y="0.75" width="6.5" height="6" fill="#7b848c"/>
+    <rect x="21.5" y="0.75" width="6.5" height="6" fill="#7b848c"/>
+    <rect x="2" y="0.75" width="26" height="6" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="2" y="33.25" width="26" height="6" fill="#eef1f3"/>
+    <rect x="2" y="33.25" width="6.5" height="6" fill="#7b848c"/>
+    <rect x="21.5" y="33.25" width="6.5" height="6" fill="#7b848c"/>
+    <rect x="2" y="33.25" width="26" height="6" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-side">
+    <rect x="29" y="7" width="5.25" height="26" fill="#eef1f3"/>
+    <rect x="29" y="7" width="5.25" height="6.5" fill="#7b848c"/>
+    <rect x="29" y="26.5" width="5.25" height="6.5" fill="#7b848c"/>
+    <rect x="29" y="7" width="5.25" height="26" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+</svg>

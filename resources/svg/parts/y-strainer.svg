@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" Y-strainer, female both ends, mesh leg slanting down the flow. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="51" height="56" viewBox="0 0 51 56">
+  <g transform="translate(15 18) rotate(-45)">
+    <rect x="-9" y="-4" width="18" height="34" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+    <rect x="-6" y="-2" width="3.5" height="30" fill="#eef1f3"/>
+    <rect x="-9" y="-4" width="18" height="34" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+    <rect x="-11" y="30" width="22" height="8" fill="#eef1f3"/>
+    <rect x="-11" y="30" width="5.5" height="8" fill="#7b848c"/>
+    <rect x="5.5" y="30" width="5.5" height="8" fill="#7b848c"/>
+    <rect x="-11" y="30" width="22" height="8" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="3" y="10" width="24" height="36" rx="3" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="6" y="12" width="3.5" height="32" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="1" y="0.75" width="28" height="11" fill="#eef1f3"/>
+    <rect x="1" y="0.75" width="7" height="11" fill="#7b848c"/>
+    <rect x="22" y="0.75" width="7" height="11" fill="#7b848c"/>
+    <rect x="1" y="0.75" width="28" height="11" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="1" y="44.25" width="28" height="11" fill="#eef1f3"/>
+    <rect x="1" y="44.25" width="7" height="11" fill="#7b848c"/>
+    <rect x="22" y="44.25" width="7" height="11" fill="#7b848c"/>
+    <rect x="1" y="44.25" width="28" height="11" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path id="arrow" d="M13 15 H17 V29 H20.5 L15 37 L9.5 29 H13 Z" fill="#30363c"/>
+</svg>

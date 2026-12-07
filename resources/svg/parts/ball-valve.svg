@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" ball valve, female in, male out, wing handle drawn open (along the pipe). -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="44" height="54" viewBox="0 0 44 54">
+  <rect x="9" y="12" width="26" height="27" rx="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-in">
+    <rect x="8" y="0.75" width="28" height="12" fill="#eef1f3"/>
+    <rect x="8" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="29" y="0.75" width="7" height="12" fill="#7b848c"/>
+    <rect x="8" y="0.75" width="28" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="9" y="37" width="26" height="7" fill="#eef1f3"/>
+  <rect x="9" y="37" width="6.5" height="7" fill="#7b848c"/>
+  <rect x="28.5" y="37" width="6.5" height="7" fill="#7b848c"/>
+  <rect x="9" y="37" width="26" height="7" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <g id="port-out">
+    <rect x="11.5" y="44" width="21" height="9.25" fill="#a3abb2"/>
+    <line x1="11.5" y1="45" x2="32.5" y2="45" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="47" x2="32.5" y2="47" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="49" x2="32.5" y2="49" stroke="#3b4248" stroke-width="0.8"/>
+    <line x1="11.5" y1="51" x2="32.5" y2="51" stroke="#3b4248" stroke-width="0.8"/>
+    <rect x="11.5" y="44" width="21" height="9.25" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="handle">
+    <path d="M18.5 20 L16 11.5 Q16 9 18.5 9 H25.5 Q28 9 28 11.5 L25.5 20 V31 L28 39.5 Q28 42 25.5 42 H18.5 Q16 42 16 39.5 L18.5 31 Z" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="22" cy="25.5" r="5.5" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5"/>
+    <circle cx="22" cy="25.5" r="2" fill="#cfd5da" stroke="#1e2226" stroke-width="1"/>
+  </g>
+</svg>
