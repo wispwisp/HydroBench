@@ -35,7 +35,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 |---|---------|--------|
 | F01 | Project skeleton, test infrastructure, dark main window | ☑ |
 | F02 | CI for Linux and Windows | ☑ |
-| F03 | Languages and settings | ◐ |
+| F03 | Languages and settings | ☑ |
 | F04 | Catalog and pictures | ☐ |
 | F05 | Cabinet editor: lines and parts | ☐ |
 | F06 | Joints: fittings and sealing | ☐ |
