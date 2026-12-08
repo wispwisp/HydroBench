@@ -6,6 +6,7 @@
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
+#include "app/propertiespanel.h"
 #include "app/settings.h"
 #include "app/theme.h"
 #include "core/catalog.h"
@@ -23,6 +24,7 @@ namespace {
 constexpr QSize kDefaultSize(1280, 800);
 constexpr QSize kFrameAllowance(20, 60);
 constexpr int kPaletteWidth = 300;
+constexpr int kPropertiesWidth = 220;
 constexpr int kHintTimeout = 6000; // ms
 } // namespace
 
@@ -53,6 +55,15 @@ MainWindow::MainWindow(QWidget *parent)
     m_palette->setWidget(new PaletteWidget(embeddedCatalog(), m_palette));
     addDockWidget(Qt::LeftDockWidgetArea, m_palette);
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
+
+    auto *panel = new PropertiesPanel(*m_project, *m_editor);
+    m_properties = new QDockWidget(this);
+    m_properties->setObjectName(QStringLiteral("propertiesDock"));
+    m_properties->setFeatures(QDockWidget::DockWidgetMovable);
+    m_properties->setWidget(panel);
+    addDockWidget(Qt::RightDockWidgetArea, m_properties);
+    resizeDocks({ m_properties }, { kPropertiesWidth }, Qt::Horizontal);
+    connect(m_scene, &EditorScene::selectionChangedTo, panel, &PropertiesPanel::showPart);
 
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));
@@ -154,9 +165,11 @@ MainWindow::MainWindow(QWidget *parent)
 }
 
 // The commands, the editor and the scene refer to the project, which as the older child would
-// otherwise be deleted first.
+// otherwise be deleted first. The properties panel holds the editor and reacts to focus loss, so
+// it goes before them.
 MainWindow::~MainWindow()
 {
+    delete m_properties;
     delete m_scene;
     delete m_editor;
     delete m_undoStack;
@@ -199,6 +212,7 @@ void MainWindow::retranslateUi()
     m_lightAction->setText(tr("Light"));
     m_languageMenu->setTitle(tr("Language"));
     m_palette->setWindowTitle(tr("Components"));
+    m_properties->setWindowTitle(tr("Properties"));
     m_scene->retranslate();
     statusBar()->showMessage(tr("Ready"));
 }

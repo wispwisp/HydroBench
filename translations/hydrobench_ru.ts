@@ -713,75 +713,118 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="189"/>
+        <location filename="../src/app/mainwindow.cpp" line="200"/>
         <source>Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="190"/>
+        <location filename="../src/app/mainwindow.cpp" line="201"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="191"/>
+        <location filename="../src/app/mainwindow.cpp" line="202"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="192"/>
+        <location filename="../src/app/mainwindow.cpp" line="203"/>
         <source>Flip</source>
         <translation>Развернуть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="193"/>
+        <location filename="../src/app/mainwindow.cpp" line="204"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="194"/>
+        <location filename="../src/app/mainwindow.cpp" line="205"/>
         <source>View</source>
         <translation>Вид</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="195"/>
+        <location filename="../src/app/mainwindow.cpp" line="206"/>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="196"/>
+        <location filename="../src/app/mainwindow.cpp" line="207"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="197"/>
+        <location filename="../src/app/mainwindow.cpp" line="208"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="198"/>
+        <location filename="../src/app/mainwindow.cpp" line="209"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="199"/>
+        <location filename="../src/app/mainwindow.cpp" line="210"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="200"/>
+        <location filename="../src/app/mainwindow.cpp" line="211"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="201"/>
+        <location filename="../src/app/mainwindow.cpp" line="212"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="144"/>
-        <location filename="../src/app/mainwindow.cpp" line="203"/>
+        <location filename="../src/app/mainwindow.cpp" line="213"/>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="153"/>
+        <location filename="../src/app/mainwindow.cpp" line="215"/>
         <source>Ready</source>
         <translation>Готово</translation>
+    </message>
+</context>
+<context>
+    <name>PropertiesPanel</name>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="98"/>
+        <source>Select a part to see its properties.</source>
+        <translation>Выберите деталь, чтобы увидеть её свойства.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="114"/>
+        <source>Rated pressure: %1 bar</source>
+        <translation>Номинальное давление: %1 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="118"/>
+        <source>Scale: 0–%1 bar</source>
+        <translation>Шкала: 0–%1 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <source>Against the flow</source>
+        <translation>Против потока</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <source>With the flow</source>
+        <translation>По потоку</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="126"/>
+        <source>Set point</source>
+        <translation>Уставка</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="127"/>
+        <source> bar</source>
+        <translation> бар</translation>
     </message>
 </context>
 <context>

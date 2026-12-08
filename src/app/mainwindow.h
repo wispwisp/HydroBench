@@ -35,6 +35,7 @@ private:
     Editor *m_editor = nullptr;
     EditorScene *m_scene = nullptr;
     QDockWidget *m_palette = nullptr;
+    QDockWidget *m_properties = nullptr;
     QMenu *m_editMenu = nullptr;
     QAction *m_undoAction = nullptr;
     QAction *m_redoAction = nullptr;
