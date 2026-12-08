@@ -97,10 +97,15 @@ void PropertiesPanel::refresh()
 
     m_empty->setText(tr("Select a part to see its properties."));
     m_empty->setVisible(!type);
-    for (QWidget *widget :
-         std::initializer_list<QWidget *>{ m_picture, m_name, m_designation, m_rating, m_scale,
-                                           m_direction, m_setPointLabel, m_setPoint })
-        widget->setVisible(false);
+    // Each widget is shown or hidden once: hiding the focused spin box and showing it again would
+    // finish its edit a second time.
+    for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name, m_designation })
+        widget->setVisible(type);
+    m_rating->setVisible(type && type->ratedPressure);
+    m_scale->setVisible(type && type->scale);
+    m_direction->setVisible(type && type->directional);
+    m_setPointLabel->setVisible(type && type->setPoint);
+    m_setPoint->setVisible(type && type->setPoint);
     if (!type)
         return;
 
@@ -108,26 +113,16 @@ void PropertiesPanel::refresh()
             svgPixmap(partPicturePath(type->picture), kPictureHeight, devicePixelRatioF()));
     m_name->setText(catalogText(type->name));
     m_designation->setText(m_project.designation(m_id));
-    for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name, m_designation })
-        widget->setVisible(true);
 
-    if (type->ratedPressure) {
+    if (type->ratedPressure)
         m_rating->setText(tr("Rated pressure: %1 bar").arg(*type->ratedPressure));
-        m_rating->setVisible(true);
-    }
-    if (type->scale) {
+    if (type->scale)
         m_scale->setText(tr("Scale: 0–%1 bar").arg(*type->scale));
-        m_scale->setVisible(true);
-    }
-    if (type->directional) {
+    if (type->directional)
         m_direction->setText(part->flipped ? tr("Against the flow") : tr("With the flow"));
-        m_direction->setVisible(true);
-    }
     if (type->setPoint) {
         m_setPointLabel->setText(tr("Set point"));
         m_setPoint->setSuffix(tr(" bar"));
         m_setPoint->setValue(part->setPoint);
-        m_setPointLabel->setVisible(true);
-        m_setPoint->setVisible(true);
     }
 }

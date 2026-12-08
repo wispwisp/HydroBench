@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/actiongate.h"
+#include "app/appsetup.h"
+#include "app/canvasview.h"
+#include "app/editorscene.h"
+#include "app/language.h"
+#include "app/mainwindow.h"
+#include "app/palettewidget.h"
+#include "app/sceneitems.h"
+#include "app/settings.h"
+#include "app/theme.h"
+#include "core/board.h"
+#include "core/catalog.h"
+#include "core/project.h"
+#include "core/useraction.h"
+#include "editorhelpers.h"
+#include "menuclicks.h"
+#include "screenshot.h"
+#include "testsettings.h"
+
+#include <QAction>
+#include <QDoubleSpinBox>
+#include <QMenu>
+#include <QStatusBar>
+#include <QTest>
+#include <QUndoStack>
+
+#include <memory>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+QString add(Project &project, const QString &type, const Spot &spot)
+{
+    return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+// Every part with its spot and values, in board order: equal text means an equal model.
+QStringList snapshot(const Project &project)
+{
+    QStringList lines;
+    for (const QString &id : project.partIds()) {
+        const PlacedPart *part = project.part(id);
+        const Spot spot = project.spot(id).value_or(Spot{});
+        lines << u"%1 %2 flip=%3 sp=%4 line=%5 index=%6 host=%7 x=%8"_s.arg(
+                id, part->type, QString::number(part->flipped), QString::number(part->setPoint),
+                QString::number(static_cast<int>(spot.line)), QString::number(spot.index),
+                spot.host, QString::number(spot.x));
+    }
+    return lines;
+}
+
+// Answers every action with the same text and remembers what it was asked.
+class RecordingGate : public ActionGate
+{
+public:
+    QString answer;
+    QList<UserAction> asked;
+    QString refusal(const UserAction &action) override
+    {
+        asked << action;
+        return answer;
+    }
+};
+
+void chooseLanguage(MainWindow &window, const QString &code)
+{
+    auto *menu = window.findChild<QMenu *>(u"languageMenu"_s);
+    clickMenuBarItem(window, menu);
+    clickMenuItem(menu, window.findChild<QAction *>("languageAction_" + code));
+}
+
+void chooseTheme(MainWindow &window, const QString &mode)
+{
+    auto *settingsMenu = window.findChild<QMenu *>(u"settingsMenu"_s);
+    auto *themeMenu = window.findChild<QMenu *>(u"themeMenu"_s);
+    clickMenuBarItem(window, settingsMenu);
+    openSubmenu(settingsMenu, themeMenu);
+    clickMenuItem(themeMenu, window.findChild<QAction *>("themeAction_" + mode));
+}
+} // namespace
+
+class TestGate : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
+    void everyEditAsks();
+    void viewingNeverAsks();
+    void refusedDropLeavesNoPreview();
+    void lettingThroughWorks();
+
+private:
+    [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
+    [[nodiscard]] QPoint centreOf(const QString &id) const
+    {
+        return at(window->project().partRect(id).center());
+    }
+    [[nodiscard]] QString message() const { return window->statusBar()->currentMessage(); }
+    [[nodiscard]] QList<PartItem *> previews() const; // the part items with an empty id
+    // Checks that the gate was asked exactly once, for the kind, and that the status bar says why.
+    // Stores the action in *action.
+    void askedOnce(UserAction::Kind kind, UserAction *action);
+
+    RecordingGate gate;
+    std::unique_ptr<MainWindow> window;
+    CanvasView *canvas = nullptr;
+    EditorScene *scene = nullptr;
+    PaletteWidget *palette = nullptr;
+};
+
+QList<PartItem *> TestGate::previews() const
+{
+    QList<PartItem *> result;
+    for (QGraphicsItem *item : scene->items()) {
+        auto *part = dynamic_cast<PartItem *>(item);
+        if (part && part->data(PartItem::IdKey).toString().isEmpty())
+            result << part;
+    }
+    return result;
+}
+
+void TestGate::askedOnce(UserAction::Kind kind, UserAction *action)
+{
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, kind);
+    *action = gate.asked.first();
+    gate.asked.clear();
+    QCOMPARE(message(), u"Not now."_s);
+    window->statusBar()->clearMessage();
+}
+
+void TestGate::initTestCase()
+{
+    useTemporarySettings();
+    Settings::saveLanguage(Language::English);
+    setupApplication(*qApp);
+}
+
+void TestGate::init()
+{
+    Theme::apply(Theme::Mode::Dark);
+    installLanguage(Language::English);
+    gate = RecordingGate();
+    window = std::make_unique<MainWindow>();
+    window->setActionGate(&gate);
+    window->show();
+    window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(window.get()));
+    canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QVERIFY(canvas);
+    scene = qobject_cast<EditorScene *>(canvas->scene());
+    QVERIFY(scene);
+    palette = window->findChild<PaletteWidget *>(u"paletteTree"_s);
+    QVERIFY(palette);
+}
+
+void TestGate::cleanup()
+{
+    window.reset();
+}
+
+void TestGate::everyEditAsks()
+{
+    Project &project = window->project();
+    gate.answer = u"Not now."_s;
+
+    // A drop.
+    dropPart(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 300 }));
+    UserAction action;
+    askedOnce(UserAction::Kind::PlacePart, &action);
+    QCOMPARE(action.type, u"meter"_s);
+    QCOMPARE(action.spot, (Spot{ .line = Line::Cold, .index = 0 }));
+    QVERIFY(project.partIds().isEmpty());
+
+    // A mouse move: the strainer goes below the meter.
+    const QString valve = add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString strainer = add(project, u"y-strainer"_s, { .line = Line::Cold, .index = 1 });
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 2 });
+    const QString check = add(project, u"check-valve"_s, { .line = Line::Cold, .index = 3 });
+    QVERIFY(!valve.isEmpty() && !strainer.isEmpty() && !meter.isEmpty() && !check.isEmpty());
+    QStringList before = snapshot(project);
+    const double belowMeter
+            = (project.partRect(meter).bottom() + project.partRect(check).top()) / 2;
+    mouseDrag(canvas->viewport(), centreOf(strainer), at({ Board::ColdAxis, belowMeter }));
+    askedOnce(UserAction::Kind::MovePart, &action);
+    QCOMPARE(action.id, strainer);
+    QCOMPARE(action.spot, (Spot{ .line = Line::Cold, .index = 2 }));
+    QCOMPARE(snapshot(project), before);
+
+    // The Delete key, after a click that gives the canvas focus.
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, centreOf(meter));
+    QCOMPARE(scene->selectedPartId(), meter);
+    QVERIFY(gate.asked.isEmpty());
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    askedOnce(UserAction::Kind::DeletePart, &action);
+    QCOMPARE(action.id, meter);
+    QCOMPARE(snapshot(project), before);
+
+    // Edit -> Flip.
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    auto *flip = window->findChild<QAction *>(u"flipAction"_s);
+    QVERIFY(editMenu && flip && flip->isEnabled());
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, flip);
+    askedOnce(UserAction::Kind::FlipPart, &action);
+    QCOMPARE(action.id, meter);
+    QCOMPARE(snapshot(project), before);
+
+    // A set point edit.
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 4 });
+    scene->select(reducer);
+    before = snapshot(project);
+    auto *spin = window->findChild<QDoubleSpinBox *>(u"setPointSpin"_s);
+    QVERIFY(spin);
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"4.5"_s);
+    QTest::keyClick(spin, Qt::Key_Return);
+    askedOnce(UserAction::Kind::EditPart, &action);
+    QCOMPARE(action.id, reducer);
+    QCOMPARE(snapshot(project), before);
+
+    // Ctrl+Z, after an edit made with the gate off.
+    gate.answer.clear();
+    dropPart(canvas, palette, u"ball-valve"_s, at({ Board::HotAxis, 300 }));
+    QCOMPARE(window->undoStack().count(), 1);
+    before = snapshot(project);
+    gate.asked.clear();
+    gate.answer = u"Not now."_s;
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    askedOnce(UserAction::Kind::Undo, &action);
+    QCOMPARE(snapshot(project), before);
+    QCOMPARE(window->undoStack().index(), 1);
+
+    // Ctrl+Shift+Z, after an undo made with the gate off.
+    gate.answer.clear();
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(window->undoStack().index(), 0);
+    before = snapshot(project);
+    gate.asked.clear();
+    gate.answer = u"Not now."_s;
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(saveScreenshot(*window, u"f05"_s, u"gate-refused"_s));
+    askedOnce(UserAction::Kind::Redo, &action);
+    QCOMPARE(snapshot(project), before);
+    QCOMPARE(window->undoStack().index(), 0);
+}
+
+void TestGate::viewingNeverAsks()
+{
+    Project &project = window->project();
+    gate.answer = u"Not now."_s;
+    const QString valve = add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+    QVERIFY(!valve.isEmpty() && !meter.isEmpty());
+
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, centreOf(valve));
+    QCOMPARE(scene->selectedPartId(), valve);
+    scene->select(meter);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at({ 1000, 900 }));
+    QVERIFY(scene->selectedPartId().isEmpty());
+
+    wheel(canvas->viewport(), at({ Board::ColdAxis, 300 }), 120);
+    window->findChild<QAction *>(u"fitAction"_s)->trigger();
+    chooseLanguage(*window, u"ru"_s);
+    chooseLanguage(*window, u"en"_s);
+    chooseTheme(*window, u"light"_s);
+    chooseTheme(*window, u"dark"_s);
+
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(message(), u"Ready"_s);
+    QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestGate::refusedDropLeavesNoPreview()
+{
+    gate.answer = u"Not now."_s;
+    dragPartOver(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 300 }));
+    QCOMPARE(previews().size(), 1);
+    dropPart(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 300 }));
+    QVERIFY(previews().isEmpty());
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(message(), u"Not now."_s);
+}
+
+void TestGate::lettingThroughWorks()
+{
+    gate.answer.clear();
+    dropPart(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 300 }));
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(window->project().partIds().size(), 1);
+    QCOMPARE(window->project().part(window->project().partIds().first())->type, u"meter"_s);
+    QCOMPARE(message(), u"Ready"_s);
+}
+
+QTEST_MAIN(TestGate)
+#include "tst_gate.moc"
