@@ -203,10 +203,12 @@ void EditorScene::dragMoveEvent(QGraphicsSceneDragDropEvent *event)
         addItem(m_preview);
     }
     const std::optional<Spot> spot = spotAt(type->id, event->scenePos());
-    m_preview->setVisible(spot.has_value());
-    if (!spot)
+    // Some spots have no rect, such as a cap's on a line without a manifold.
+    const QRectF rect = spot ? m_project.rectIfPlaced(type->id, *spot) : QRectF();
+    m_preview->setVisible(!rect.isNull());
+    if (!spot || rect.isNull())
         return;
-    m_preview->setPos(m_project.rectIfPlaced(type->id, *spot).topLeft());
+    m_preview->setPos(rect.topLeft());
     m_preview->setRefused(m_project.placement(type->id, *spot) != Placement::Fits);
 }
 

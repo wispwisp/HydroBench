@@ -39,8 +39,9 @@ starts: `QDrag::exec` returns at once and no drag events reach a widget.
 - **A preview** shows where the part lands while it is dragged over the
   canvas: one `PartItem` with an empty id, opacity 0.6, above the placed
   parts, at the rect the model gives for the spot. It is tinted red when the
-  model's placement isn't `Fits`, and hidden where there is no spot. It goes
-  on leave and on drop.
+  model's placement isn't `Fits`. It is hidden where there is no spot, or
+  where the model gives the spot no rect, as for a cap over a line without a
+  manifold. It goes on leave and on drop.
 - **Drops are always accepted**, wherever the part can't go, so the drop
   arrives and the hint can explain the refusal. With a spot, the scene calls
   `Editor::place`, which asks the gate and the model. Without one, it calls

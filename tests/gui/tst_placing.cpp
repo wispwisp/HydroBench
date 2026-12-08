@@ -17,6 +17,7 @@
 
 #include <QApplication>
 #include <QDrag>
+#include <QDragEnterEvent>
 #include <QMimeData>
 #include <QStatusBar>
 #include <QTest>
@@ -61,6 +62,8 @@ private slots:
     void buildsTheColdLine();
     void previewShowsWhereThePartLands();
     void previewGoesAwayOnLeaveAndRefusal();
+    void previewHidesWhereTheModelGivesNoRect();
+    void foreignDragsAreIgnored();
     void refusesWithHints_data();
     void refusesWithHints();
     void placesTheOtherKinds();
@@ -263,6 +266,60 @@ void TestPlacing::previewGoesAwayOnLeaveAndRefusal()
     dropPart(canvas, palette, u"meter"_s, at({ Board::ColdAxis, Board::FloorY }));
     QCOMPARE(project.partIds(), before);
     QVERIFY(previews().isEmpty());
+}
+
+void TestPlacing::previewHidesWhereTheModelGivesNoRect()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    QVERIFY(!add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QRectF coldEnd = project.rectIfPlaced(u"manifold-cap"_s, { .line = Line::Cold });
+    QVERIFY(!coldEnd.isNull());
+    // The hot line has no manifold, so the model gives a cap there no rect: nothing shows, rather
+    // than a preview at the board's top-left.
+    const QPoint hot = at({ Board::HotAxis + 100, 600 });
+    const QPoint cold = at({ 300, 600 });
+
+    dragPartOver(canvas, palette, u"manifold-cap"_s, hot);
+    for (const PartItem *preview : previews())
+        QVERIFY(!preview->isVisible());
+
+    moveDrag(canvas, cold);
+    QCOMPARE(previews().size(), 1);
+    QVERIFY(previews().first()->isVisible());
+    QCOMPARE(previews().first()->sceneBoundingRect(), coldEnd);
+
+    moveDrag(canvas, hot);
+    for (const PartItem *preview : previews())
+        QVERIFY(!preview->isVisible());
+
+    leaveDrag(canvas);
+    QVERIFY(previews().isEmpty());
+}
+
+void TestPlacing::foreignDragsAreIgnored()
+{
+    QMimeData text;
+    text.setText(u"meter"_s);
+    QMimeData fixture; // fixtures don't drag until F07
+    fixture.setData(PaletteWidget::PartMimeType, "kitchen-mixer");
+    const QPoint pos = at({ Board::ColdAxis, 300 });
+    for (QMimeData *data : { &text, &fixture }) {
+        QDragEnterEvent enter(QPointF(pos), Qt::CopyAction, data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(canvas->viewport(), &enter);
+        QVERIFY(!enter.isAccepted());
+        QDragMoveEvent move(QPointF(pos), Qt::CopyAction, data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(canvas->viewport(), &move);
+        QVERIFY(!move.isAccepted());
+        QVERIFY(previews().isEmpty());
+        QDropEvent drop(QPointF(pos), Qt::CopyAction, data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(canvas->viewport(), &drop);
+        QVERIFY(!drop.isAccepted());
+        QVERIFY(previews().isEmpty());
+        QVERIFY(window->project().partIds().isEmpty());
+        QCOMPARE(window->undoStack().count(), 0);
+        QCOMPARE(message(), u"Ready"_s);
+    }
 }
 
 void TestPlacing::refusesWithHints_data()

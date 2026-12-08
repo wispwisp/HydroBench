@@ -30,6 +30,8 @@ QTreeWidgetItem *paletteItem(QTreeWidget *tree, const QString &id);
 // drag data, the copy action and the left button.
 void dragPartOver(QGraphicsView *view, PaletteWidget *palette, const QString &partId,
                   QPoint viewportPos);
+// A move of the drag in progress to viewportPos.
+void moveDrag(QGraphicsView *view, QPoint viewportPos);
 void leaveDrag(QGraphicsView *view);
 // Enter, move and drop at viewportPos.
 void dropPart(QGraphicsView *view, PaletteWidget *palette, const QString &partId,

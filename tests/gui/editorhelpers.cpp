@@ -98,6 +98,14 @@ void dragPartOver(QGraphicsView *view, PaletteWidget *palette, const QString &pa
     QApplication::sendEvent(view->viewport(), &move);
 }
 
+void moveDrag(QGraphicsView *view, QPoint viewportPos)
+{
+    QVERIFY2(dragData, "no drag in progress");
+    QDragMoveEvent move(QPointF(viewportPos), Qt::CopyAction, dragData, Qt::LeftButton,
+                        Qt::NoModifier);
+    QApplication::sendEvent(view->viewport(), &move);
+}
+
 void leaveDrag(QGraphicsView *view)
 {
     QDragLeaveEvent leave;

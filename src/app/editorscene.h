@@ -26,7 +26,7 @@ public:
     void select(const QString &id);               // "" clears; an id with no part is ignored
     void retranslate();                           // riser labels
     // Where a part of that type centred at the point would go; nullopt with the reason (NoSidePort,
-    // OffFloor or Outside) when there is no spot.
+    // OffFloor or Outside; Invalid for an unknown type) when there is no spot.
     [[nodiscard]] std::optional<Spot> spotAt(const QString &type, QPointF centre,
                                              QStringView movingId = {},
                                              Placement *whyNot = nullptr) const;
