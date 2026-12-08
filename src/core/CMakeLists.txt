@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-add_library(hydrocore STATIC version.cpp version.h catalog.cpp catalog.h catalogstrings.cpp
+add_library(hydrocore STATIC version.cpp version.h catalog.cpp catalog.h board.h project.cpp project.h catalogstrings.cpp
                              catalogstrings.h)
 target_link_libraries(hydrocore PUBLIC Qt6::Core)
 target_include_directories(hydrocore PUBLIC ${PROJECT_SOURCE_DIR}/src)
