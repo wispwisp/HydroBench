@@ -465,8 +465,16 @@ bool Project::updatePart(const PlacedPart &update)
     if (update.flipped == current->flipped && update.setPoint == current->setPoint)
         return true;
     auto *stored = const_cast<PlacedPart *>(current); // part() only finds what we own
+    const PlacedPart before = *stored;
     stored->flipped = update.flipped;
     stored->setPoint = update.setPoint;
+    // A flip mirrors the host's side port, which can carry its side part past the bottom.
+    const std::optional<Spot> at = spot(update.id);
+    if (type->port(u"side") && at
+        && lowestPoint(at->line, lineParts(at->line), {}) > Board::BottomLimit) {
+        *stored = before;
+        return false;
+    }
     emit changed();
     return true;
 }
@@ -489,7 +497,7 @@ QStringList Project::partIds() const
         ids << m_controller->id;
     QList<int> order(m_sensors.size());
     std::iota(order.begin(), order.end(), 0);
-    std::ranges::sort(order, {}, [&](int n) { return m_sensorX[n]; });
+    std::ranges::stable_sort(order, {}, [&](int n) { return m_sensorX[n]; });
     for (const int n : order)
         ids << m_sensors[n].id;
     return ids;

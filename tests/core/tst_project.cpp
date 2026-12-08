@@ -77,6 +77,8 @@ private slots:
     void setPointHasItsRange();
     void designatesInBoardOrder();
     void designationsRenumberAfterEdits();
+    void flipKeepsSideGaugeAndEmitsOnce();
+    void refusesAFlipThatPushesASidePartOffTheBoard();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -684,6 +686,66 @@ void TstProject::designationsRenumberAfterEdits()
     QVERIFY(project.movePart(left, { .x = 800 }));
     QCOMPARE(project.designation(left), u"LS2"_s);
     QCOMPARE(project.designation(right), u"LS1"_s);
+}
+
+void TstProject::flipKeepsSideGaugeAndEmitsOnce()
+{
+    Project project(embeddedCatalog());
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 0);
+    const QString gauge = addAt(project, u"gauge-10"_s, { .host = reducer });
+    const QRectF gaugeRect = project.partRect(gauge);
+    QSignalSpy spy(&project, &Project::changed);
+    PlacedPart update = *project.part(reducer);
+    update.flipped = true;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(project.partRect(gauge), gaugeRect);
+    QVERIFY(project.updatePart(update)); // same value
+    QCOMPARE(spy.count(), 1);
+    update.setPoint = 9;
+    QVERIFY(!project.updatePart(update));
+    QCOMPARE(spy.count(), 1);
+}
+
+void TstProject::refusesAFlipThatPushesASidePartOffTheBoard()
+{
+    CatalogSources sources = embeddedCatalogSources();
+    sources.parts = R"json({
+        "schemaVersion": 1,
+        "parts": [{
+            "id": "host", "name": "Host", "description": "A tall arrowed part.",
+            "picture": "host.svg", "width": 100, "height": 900,
+            "mount": "line", "designation": "H", "directional": true,
+            "ports": [
+                {"name": "in", "x": 50, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "out", "x": 50, "y": 900, "thread": "1/2", "gender": "female"},
+                {"name": "side", "x": 100, "y": 5, "thread": "1/4", "gender": "female"}
+            ]
+        }, {
+            "id": "long", "name": "Long", "description": "A tall side part.",
+            "picture": "long.svg", "width": 50, "height": 200,
+            "mount": "side", "designation": "L",
+            "ports": [{"name": "in", "x": 0, "y": 0, "thread": "1/4", "gender": "male"}]
+        }]
+    })json";
+    sources.palette = R"json({"schemaVersion": 1, "groups": [{"name": "G", "entries": [
+        {"part": "host", "purpose": "p"}, {"part": "long", "purpose": "p"}]}]})json";
+    sources.products = R"json({"schemaVersion": 1, "brands": [], "series": []})json";
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    Project project(load.catalog);
+    const QString host = add(project, u"host"_s, Line::Cold, 0);
+    const QString side = addAt(project, u"long"_s, { .host = host });
+    QVERIFY(!host.isEmpty() && !side.isEmpty());
+    const QRectF sideRect = project.partRect(side);
+
+    QSignalSpy spy(&project, &Project::changed);
+    PlacedPart update = *project.part(host);
+    update.flipped = true;
+    QVERIFY(!project.updatePart(update));
+    QVERIFY(!project.part(host)->flipped);
+    QCOMPARE(project.partRect(side), sideRect);
+    QCOMPARE(spy.count(), 0);
 }
 
 QTEST_APPLESS_MAIN(TstProject)

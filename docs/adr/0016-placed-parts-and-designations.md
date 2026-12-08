@@ -64,6 +64,7 @@ the screen agree whatever language the interface is in.
 - A part's designation can change when others are edited; nothing may keep it
   as an identity (use the id).
 - Flipping a part with a side port moves the side part, because the port's y
-  is mirrored.
+  is mirrored; a flip that would carry the side part past `BottomLimit` is
+  refused.
 - Reading a designation costs a walk over the board; with a cabinet this size
   that is negligible.
