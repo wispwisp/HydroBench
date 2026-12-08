@@ -30,6 +30,10 @@ struct PortSpec
     EndSpec end;
 };
 
+enum class Mount : std::uint8_t { Line, Manifold, ManifoldEnd, Side, Board, Floor };
+
+inline constexpr double MinSetPoint = 1.5, MaxSetPoint = 6.0; // bar
+
 struct PartType
 {
     QString id, name, description, picture;
@@ -39,6 +43,9 @@ struct PartType
     std::optional<double> ratedPressure; // bar; none: never leaks from pressure
     double loss = 0;                     // ζ when open; 0 when water doesn't pass through
     std::optional<double> scale;         // bar, a gauge's full scale
+    Mount mount = Mount::Line;
+    QString designation;            // "BV", the prefix of placed parts' designations
+    std::optional<double> setPoint; // bar, the default; only a reducer has one
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 

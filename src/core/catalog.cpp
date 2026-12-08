@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 
@@ -144,6 +145,46 @@ void parseCommon(const QJsonObject &o, Type &type, const QString &where, QString
     type.ports = parsePorts(o, type.size, where, errors);
 }
 
+std::optional<Mount> parseMount(const QString &name)
+{
+    static const QHash<QString, Mount> mounts{
+        { u"line"_s, Mount::Line },
+        { u"manifold"_s, Mount::Manifold },
+        { u"manifold-end"_s, Mount::ManifoldEnd },
+        { u"side"_s, Mount::Side },
+        { u"board"_s, Mount::Board },
+        { u"floor"_s, Mount::Floor },
+    };
+    return mounts.contains(name) ? std::optional(mounts.value(name)) : std::nullopt;
+}
+
+// The ports a mount needs; the line parts may carry more (a reducer's gauge port).
+void checkMount(const PartType &part, const QString &where, QStringList &errors)
+{
+    // A directional part missing in or out has that error already.
+    const bool inOut = part.directional || (part.port(u"in"_s) && part.port(u"out"_s));
+    const bool outlet = part.port(u"outlet-1"_s);
+    bool ok = true;
+    switch (part.mount) {
+    case Mount::Line:
+        ok = inOut && !outlet;
+        break;
+    case Mount::Manifold:
+        ok = inOut && outlet;
+        break;
+    case Mount::ManifoldEnd:
+    case Mount::Side:
+        ok = part.ports.size() == 1;
+        break;
+    case Mount::Board:
+    case Mount::Floor:
+        ok = part.ports.isEmpty();
+        break;
+    }
+    if (!ok)
+        errors << u"%1: the ports do not fit its mount"_s.arg(where);
+}
+
 void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QStringList &errors)
 {
     for (const auto &pv : root.value("parts").toArray()) {
@@ -167,6 +208,20 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             part.scale = o.value("scale").toDouble();
             if (!isPositive(*part.scale))
                 errors << u"%1: scale must be positive"_s.arg(where);
+        }
+        part.designation = o.value("designation").toString();
+        if (!QRegularExpression(u"^[A-Z]{1,3}$"_s).match(part.designation).hasMatch())
+            errors << u"%1: designation must be one to three capital letters"_s.arg(where);
+        if (const auto mount = parseMount(o.value("mount").toString())) {
+            part.mount = *mount;
+            checkMount(part, where, errors);
+        } else {
+            errors << u"%1: mount is missing or unknown"_s.arg(where);
+        }
+        if (o.contains("setPoint")) {
+            part.setPoint = o.value("setPoint").toDouble();
+            if (!(*part.setPoint >= MinSetPoint && *part.setPoint <= MaxSetPoint))
+                errors << u"%1: set point is out of range"_s.arg(where);
         }
         catalog.parts << part;
     }

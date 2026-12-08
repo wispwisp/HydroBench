@@ -21,6 +21,7 @@ CatalogSources fixture()
         "parts": [{
             "id": "x", "name": "Ball valve", "description": "Shuts off the line.",
             "picture": "x.svg", "width": 20, "height": 40,
+            "mount": "line", "designation": "BV",
             "directional": true, "scale": 10, "loss": 2.5,
             "ports": [
                 {"name": "in", "x": 10, "y": 0, "thread": "1/2", "gender": "female",
@@ -98,6 +99,7 @@ private slots:
     void loadsValidCatalog();
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
+    void loadsSetPoint();
     void loadsProducts();
     void acceptsSubdomainOfBrandDomain();
     void rejectsInvalidProducts_data();
@@ -131,6 +133,8 @@ void TestCatalog::loadsValidCatalog()
     QCOMPARE(part->ratedPressure, std::nullopt);
     QCOMPARE(part->scale, std::optional(10.0));
     QCOMPARE(part->loss, 2.5);
+    QCOMPARE(part->mount, Mount::Line);
+    QCOMPARE(part->designation, u"BV"_s);
     QCOMPARE(part->ports.size(), 3);
     const PortSpec *in = part->port(u"in"_s);
     QVERIFY(in);
@@ -195,7 +199,8 @@ void TestCatalog::rejectsInvalidCatalog_data()
             [](CatalogSources &s) {
                 replace(s.parts, R"("parts": [)",
                         R"("parts": [{"id": "x", "name": "n", "description": "d", )"
-                        R"("picture": "p.svg", "width": 1, "height": 1, "ports": []},)");
+                        R"("picture": "p.svg", "width": 1, "height": 1, "mount": "board", )"
+                        R"("designation": "X", "ports": []},)");
             },
             u"duplicate id"_s);
     row(
@@ -259,6 +264,57 @@ void TestCatalog::rejectsInvalidCatalog_data()
             "scale not positive",
             [](CatalogSources &s) { replace(s.parts, R"("scale": 10)", R"("scale": 0)"); },
             u"scale"_s);
+    row(
+            "mount missing",
+            [](CatalogSources &s) { replace(s.parts, R"("mount": "line", )", ""); }, u"part x"_s);
+    row(
+            "unknown mount",
+            [](CatalogSources &s) { replace(s.parts, R"("mount": "line")", R"("mount": "wall")"); },
+            u"part x"_s);
+    row(
+            "side mount with three ports",
+            [](CatalogSources &s) { replace(s.parts, R"("mount": "line")", R"("mount": "side")"); },
+            u"part x"_s);
+    row(
+            "manifold without outlet-1",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("mount": "line")", R"("mount": "manifold")");
+            },
+            u"part x"_s);
+    row(
+            "designation missing",
+            [](CatalogSources &s) { replace(s.parts, R"("designation": "BV",)", ""); },
+            u"part x"_s);
+    row(
+            "designation empty",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("designation": "BV")", R"("designation": "")");
+            },
+            u"part x"_s);
+    row(
+            "designation lowercase",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("designation": "BV")", R"("designation": "bv")");
+            },
+            u"part x"_s);
+    row(
+            "designation too long",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("designation": "BV")", R"("designation": "ABCD")");
+            },
+            u"part x"_s);
+    row(
+            "setPoint below range",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10)", R"("scale": 10, "setPoint": 1.4)");
+            },
+            u"part x"_s);
+    row(
+            "setPoint above range",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10)", R"("scale": 10, "setPoint": 6.1)");
+            },
+            u"part x"_s);
     row(
             "fixture flow zero",
             [](CatalogSources &s) { replace(s.fixtures, R"("flow": 6.5)", R"("flow": 0)"); },
@@ -339,6 +395,16 @@ void TestCatalog::rejectsInvalidCatalog()
     QCOMPARE(load.errors.size(), 1);
     QVERIFY2(load.errors.first().contains(expected),
              qPrintable(u"expected \"%1\" in:\n%2"_s.arg(expected, load.errors.join(u'\n'))));
+}
+
+void TestCatalog::loadsSetPoint()
+{
+    CatalogSources withSetPoint = fixture();
+    withSetPoint.parts.replace(R"j("scale": 10)j", R"j("scale": 10, "setPoint": 3)j");
+    const CatalogLoad load = loadCatalog(withSetPoint);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.part(u"x"_s)->setPoint, std::optional(3.0));
+    QCOMPARE(loadCatalog(fixture()).catalog.part(u"x"_s)->setPoint, std::nullopt);
 }
 
 void TestCatalog::loadsProducts()
@@ -537,6 +603,8 @@ struct ExpectedPart
     bool directional = false;
     bool rated = true;
     std::optional<double> scale;
+    Mount mount = Mount::Line;
+    QString designation;
 };
 
 ExpectedPort port(const QString &name, const char *thread, Gender gender, bool separable = false)
@@ -581,7 +649,7 @@ QList<ExpectedPart> expectedParts()
         result.scale = scale;
         return result;
     };
-    return {
+    QList<ExpectedPart> parts{
         part(u"ball-valve"_s, u"Ball valve"_s, u"ball-valve.svg"_s,
              { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", m) }),
         part(u"ball-valve-union"_s, u"Ball valve with union"_s, u"ball-valve-union.svg"_s,
@@ -618,6 +686,36 @@ QList<ExpectedPart> expectedParts()
         unrated(part(u"leak-controller"_s, u"Leak controller"_s, u"leak-controller.svg"_s, {})),
         unrated(part(u"floor-sensor"_s, u"Floor sensor"_s, u"floor-sensor.svg"_s, {})),
     };
+    // Where each part goes and the prefix of its designation (ADR 0015).
+    const QHash<QString, std::pair<Mount, QString>> placing{
+        { u"ball-valve"_s, { Mount::Line, u"BV"_s } },
+        { u"ball-valve-union"_s, { Mount::Line, u"BV"_s } },
+        { u"motorized-valve"_s, { Mount::Line, u"MV"_s } },
+        { u"y-strainer"_s, { Mount::Line, u"F"_s } },
+        { u"meter"_s, { Mount::Line, u"WM"_s } },
+        { u"meter-spacer"_s, { Mount::Line, u"S"_s } },
+        { u"check-valve"_s, { Mount::Line, u"CV"_s } },
+        { u"reducer"_s, { Mount::Line, u"PRV"_s } },
+        { u"tee"_s, { Mount::Line, u"T"_s } },
+        { u"gauge-6"_s, { Mount::Side, u"PG"_s } },
+        { u"gauge-10"_s, { Mount::Side, u"PG"_s } },
+        { u"gauge-16"_s, { Mount::Side, u"PG"_s } },
+        { u"arrestor"_s, { Mount::Side, u"WA"_s } },
+        { u"plug-1-2"_s, { Mount::Side, u"P"_s } },
+        { u"plug-1-4"_s, { Mount::Side, u"P"_s } },
+        { u"manifold-2"_s, { Mount::Manifold, u"M"_s } },
+        { u"manifold-3"_s, { Mount::Manifold, u"M"_s } },
+        { u"manifold-4"_s, { Mount::Manifold, u"M"_s } },
+        { u"manifold-cap"_s, { Mount::ManifoldEnd, u"C"_s } },
+        { u"air-vent"_s, { Mount::ManifoldEnd, u"AV"_s } },
+        { u"leak-controller"_s, { Mount::Board, u"LC"_s } },
+        { u"floor-sensor"_s, { Mount::Floor, u"LS"_s } },
+    };
+    for (ExpectedPart &want : parts) {
+        want.mount = placing.value(want.id).first;
+        want.designation = placing.value(want.id).second;
+    }
+    return parts;
 }
 
 } // namespace
@@ -648,7 +746,11 @@ void TestCatalog::partsMatchSpec()
         QVERIFY2(type.directional == want.directional, where);
         QVERIFY2(type.scale == want.scale, where);
         QVERIFY2(type.ratedPressure.has_value() == want.rated, where);
+        QVERIFY2(type.mount == want.mount, where);
+        QVERIFY2(type.designation == want.designation, where);
+        QVERIFY2(type.setPoint.has_value() == (type.id == u"reducer"_s), where);
     }
+    QCOMPARE(*embeddedCatalog().part(u"reducer"_s)->setPoint, 3.0);
     QCOMPARE(embeddedCatalog().part(u"meter"_s)->size.height(), 110.0);
     QCOMPARE(embeddedCatalog().part(u"meter-spacer"_s)->size.height(), 110.0);
 }
