@@ -12,7 +12,11 @@ updated; where norms are silent, the value stays as practice or maker data with
 its source. All sources below were checked on 2026-12-07.
 
 Each row has a **kind**: *norm* (found in the norm's text), *practice* (common
-engineering practice, no norm found) or *maker* (a maker's own document).
+engineering practice, no norm found) or *maker* (a maker's own document). Two
+qualified kinds are used as well: *norm (interpreted)*, a norm's value applied
+through our reading of the clause (the reading is stated where it is used),
+and *norm factor x practice value*, a norm's factor applied to a practice
+value.
 
 ## Decision
 
@@ -23,15 +27,15 @@ Pressures are gauge pressure in bar (1 MPa = 10 bar; 1 m of water column =
 
 | Item | Value | Unit | Kind | Source |
 |---|---|---|---|---|
-| Riser pressure, day | 4 | bar | practice | Typical apartment-building riser; no norm value found. The norm only caps the pressure at a fixture (next rows). |
-| Riser pressure, night | 7.5 | bar | practice | Night rise above the day value; no norm value found. Above the norm's 4.5 bar cap, so a reducer is required. |
+| Riser pressure, day | 4 | bar | practice | Typical apartment-building riser; no norm value found. The norm only caps the pressure at a fixture (next rows). Value from the [product design][design]: "Simulation", riser pressure, and "Builder's calls", starting values. |
+| Riser pressure, night | 7.5 | bar | practice | Night rise above the day value; no norm value found. Above the norm's 4.5 bar cap, so a reducer is required. Value from the [product design][design]: "Builder's calls", starting values (its "Simulation" section says 7-8 bar). |
 | Fixture pressure cap | 4.5 | bar | norm | SP 30.13330.2020, cl. 7.10 and 8.22: hydrostatic pressure at the lowest fixture at most 0.45 MPa; above that, pressure regulators are required, for static and dynamic operation. Text read from the ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file "9. SP 30.13330.2020"), 2026-12-07 |
-| Reducer set point | 3 | bar | practice | Below the 4.5 bar cap and above the 1.96 bar fixture minimum; no norm value found. |
-| Working pressure | 6 | bar | practice | Rating class of the unit and basis of the test pressure; no norm value found. |
+| Reducer set point | 3 | bar | practice | Below the 4.5 bar cap and above the 1.96 bar fixture minimum; no norm value found. Value from the [product design][design]: "Simulation", riser pressure, and "Builder's calls", starting values. |
+| Working pressure | 6 | bar | practice | Rating class of the unit and basis of the test pressure; no norm value found. Value from the [product design][design]: "Builder's calls", starting values; "Simulation", pressure test mode. |
 | Test pressure | 9 | bar | norm factor x practice value | Both clauses quoted below say 1.5 x working pressure (1.5 x 6): the factor is the norm's, the 6 bar working pressure is practice (row above). SP 40-102-2000, cl. 8.2 and 8.5 (chosen, see "The pressure test"). |
 | Test hold time | 30 | min | norm | SP 40-102-2000, cl. 8.5, first stage only: the test pressure is held 0.5 h. **A second stage follows:** the pressure is lowered to working pressure, the pipe is inspected, and it is held there for not less than 0.5 h with water topped up as needed (the pass test for this stage is no visible leaks). Tasks that copy this row must model both stages. |
 | Test allowed drop | none stated | - | norm | SP 40-102-2000, cl. 8.5 states no pressure-drop limit: the pipe is topped up with water until the pressure is stable, and passes if nothing bursts or leaks. The 0.02 MPa top-up trigger belongs to the final test (cl. 8.6) and is not used. |
-| Gauge scale 1 | 0-6 | bar | practice | Common scales of pressure gauges for domestic water; no norm value. |
+| Gauge scale 1 | 0-6 | bar | practice | Common scales of pressure gauges for domestic water; no norm value. Value from the [product design][design]: "Builder's calls", starting values. |
 | Gauge scale 2 | 0-10 | bar | practice | Same. |
 | Gauge scale 3 | 0-16 | bar | practice | Same. |
 
@@ -116,9 +120,12 @@ Both lines (cold and hot) have, in order: ball valve, motorized valve,
 Y-strainer, meter with nut connectors, check valve, reducer with a 0-10 gauge,
 and a tee with the arrestor, then a 3/4" elbow into the manifold. The cold line
 ends in two 3-outlet sections for the six fixtures; the hot line ends in one
-3-outlet section for the three mixers. Each manifold's free end has an air
-vent. Every joint has a correct fitting and sealing: flax with paste on
-threads, a gasket under nuts. F13 may refine this.
+3-outlet section for the three mixers. Each manifold's free end has a
+manifold cap: the design allows a cap or an air vent, and the cap mates the
+3/4" male end directly and has a Valtec product (VTr.590.N.0005). The air vent
+(1/2" male, on a 3/4" F x 1/2" F adapter) stays in the catalog as an option.
+Every joint has a correct fitting and sealing: flax with paste on threads, a
+gasket under nuts. F13 may refine this.
 
 ### Not found
 
@@ -152,8 +159,17 @@ threads, a gasket under nuts. F13 may refine this.
 
 ### Roadmap numbers changed
 
-None. F12's "hold for 30 simulated minutes" and its top-up for stretching
-plastic agree with SP 40-102-2000, cl. 8.5; the 9 bar test pressure (1.5 x 6),
-the F08 gauge readings (4 and 3 bar) and the F11 night pressure (7.5 bar) agree
-with the norms. The 3.4 mm PPR wall of the F04 starting values is changed to
-2.8 mm from the maker's passport; the roadmap does not mention it.
+- F12: "hold for 30 simulated minutes" becomes "hold for 30 simulated minutes
+  at the test pressure, then at least 30 at working pressure (SP 40-102-2000,
+  cl. 8.5)", the norm's second stage (test hold time row).
+
+F12's top-up for stretching plastic agrees with SP 40-102-2000, cl. 8.5. No
+norm states the 6 bar working pressure behind the 9 bar test pressure (the
+norm gives only the 1.5 factor), the F08 gauge readings (4 and 3 bar) or the
+F11 night pressure (7.5 bar): they stay practice values. The gauge readings
+lie within the 4.5 bar cap and above the 1.96 bar fixture minimum; the night
+pressure lies above the cap on purpose, so the unit needs its reducer. The
+3.4 mm PPR wall of the F04 starting values is changed to 2.8 mm from the
+maker's passport; the roadmap does not mention it.
+
+[design]: ../superpowers/specs/2026-12-04-hydrobench-design.md

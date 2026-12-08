@@ -57,10 +57,19 @@ The catalog is five JSON files in `resources/catalog/`, embedded as
 - Products: a source counts only on the maker's own site. Its URL is
   `https://`, and its host equals one of the brand's domains or ends with
   `.` and that domain (`www.valtec.ru` counts, `notvaltec.ru` and
-  `valtec.ru.example.com` do not). Shops and marketplaces never count, and the
-  brand's domains are never a shop's. Every source carries a valid date it was
-  accessed, and a series needs at least one. A product is never invented:
-  what cannot be verified on a maker's site is left out. Products carry no
+  `valtec.ru.example.com` do not). A domain must contain a dot: `""` or `ru`
+  would accept any host, or every shop under a top-level domain. Shops and
+  marketplaces never count. The loader checks a source's host only against
+  the brand's listed domains; that each listed domain is the maker's own site
+  and not a shop's is checked by hand when the brand is added. Neptun's
+  products cite teploluxe.ru: it is the manufacturer's own site, the
+  products' passports and EAEU declaration name that manufacturer (ООО «Груп
+  Атлантик Теплолюкс»), and neptun-mcs.ru was unreachable. Domains are
+  compared in lower case, and an IDN domain is written in Unicode
+  (`аквасторож.рф`, not its `xn--` form), as `QUrl::host()` returns it.
+  Every source carries a valid date it was accessed, and a series needs at
+  least one. A product is never invented: what cannot be verified on a
+  maker's site is left out. Products carry no
   prices. A brand needs domains and is unique; a product is unique by brand
   and model. A product's `item` is a part, fitting, pipe or sealing id, never
   a fixture (fixtures are not sold as unit parts). A product has a rating
@@ -87,9 +96,12 @@ Each part takes the market's most common form (F04's market research,
 
 - `air-vent` is ½″ male, not ¾″ female. The market sells ½″ male vents
   (Valtec VT.502.NH.04: "присоединения 1/2" (резьба - наружная)"; Stout's
-  vents are ½″ and ¾″ male); no ¾″ female vent was found. In the unit it sits
-  on the manifold's free ¾″ male end through a ¾″ F × ½″ F adapter
-  (`adapter-3-4f-1-2f`, a fitting).
+  vents are ½″ and ¾″ male); no ¾″ female vent was found. It sits on the
+  manifold's free ¾″ male end through a ¾″ F × ½″ F adapter
+  (`adapter-3-4f-1-2f`, a fitting); the tutorial unit closes that end with
+  `manifold-cap` instead (ADR 0014). The maker's note: Valtec's VT.502.NH
+  page recommends the vent for closed heating systems and does not state
+  drinking-water use.
 - A manifold section has `in` ¾″ female on the left, `out` ¾″ male on the
   right and ½″ male outlets below, with a ball valve on each outlet: the F04
   design asks for one, and the products have them (Valtec VTc.580.N, Stout
@@ -142,8 +154,8 @@ sensor never leak from pressure and have none.
 
 `adapter-3-4f-1-2f` (¾″ F × ½″ F) is a fitting the first plan did not have. It
 is needed because the ½″ male air vent must reach the manifold's ¾″ male free
-end (see Part forms); no maker's product was found for it, so its rating is the
-derived one in the table. Sealings carry no rating; the pipes' sizes and
+end (see Part forms); no product was researched for it in F04, so its rating
+is the derived one in the table. Sealings carry no rating; the pipes' sizes and
 ratings are ADR 0014's.
 
 ### Loss coefficients
@@ -185,11 +197,35 @@ The reducer's ζ stands for its loss when it is fully open, which no maker
 publishes; the droop figure above is the nearest published value and is
 likely higher. How it holds its setting is the simulation's (F08).
 
+### Thread ends shown, not written
+
+Most products state each end's thread kind in words. For these the gender
+comes from the maker's drawing, photo or mating kit, or from one statement
+for both ends (R8):
+
+- Valtec VT.TM50.D.02 and VT.TM50.DC.02 gauges: the passport photo shows a
+  male stem, and Valtec's kit VT.GP.31 pairs the gauge with a ½″ × ¼″
+  bushing whose ¼″ thread is female.
+- Valtec VTp.789.110.04 meter spacer: the passport photo shows a male thread
+  on both ends.
+- Valtec VT.CAR19.I.04001 arrestor: the passport's dimension drawing shows a
+  male nipple.
+- Neptun Bugatti Pro 12В ½″: the passport's figure 1 draws a female thread on
+  both sides.
+- Gidrolock 11011021 and Giacomini R60Y003: one statement of the thread
+  kind ("Диаметр внутренней резьбы крана, дюйм: 1/2"; "G 1/2"F") covers
+  both ends of a two-port valve of one size.
+- Stout SFT-0029-003412 and SFT-0029-001214: which size is female comes from
+  the columns of the SFT passport's table (G internal, G1 external); the
+  pages say only "внутренняя/наружная".
+
 ### Products and gaps
 
 `products.json` holds 83 verified products of 11 brands in 44 series: Valtec 33,
 Stout 24, Gidrolock 5, Giacomini 4, Unipak 4, Caleffi 3, Neptun 3, Itap 2,
 Loctite 2, Аквасторож 2, Tangit 1.
+The `flax-paste` item's Unipak products are flax alone (Unigarn) or paste
+alone (Multipak), so F06 and F16 must pair them.
 Items with no verifiable product:
 
 - `gauge-16`: Valtec makes scales 0-4, 0-6 and 0-10 only; Stout's SIM-1010
@@ -197,9 +233,21 @@ Items with no verifiable product:
   not be verified (gender not stated or site unreachable).
 - `adapter-3-4f-1-2m`: Valtec's ¾″ × ½″ adapters always have the larger
   thread male; Stout's "ВН 3/4X1/2" does not say which size is female.
+- `adapter-3-4f-1-2f`: not researched in F04.
 - `nut-connector`: Valtec VTr.611.N.0004 matches the form but states no
   rating.
 - `gasket`: none of Unipak, Tangit or Loctite makes one.
+
+The tutorial unit (ADR 0014's list) against Valtec: Valtec has a product for
+the ball valve, Y-strainer, meter, check valve, reducer, 0-10 gauge, tee,
+arrestor, ¾″ elbow, 3-outlet manifold section and manifold cap. It has none
+for the motorized valve (Neptun, Gidrolock), the nut connector, flax with
+paste (Unipak) or the gasket; the nut connector and the gasket have no
+product of any brand. So F04 does not reach the design's aim that at least
+one brand covers the whole unit. Even in the design's narrower sense (line
+parts, fittings and pipes; leak protection and sealing from their own
+brands), Valtec lacks the nut connector: its only match, VTr.611.N.0004,
+states no rating. No researched brand makes a gasket.
 
 Brands without a product for an item, and why:
 

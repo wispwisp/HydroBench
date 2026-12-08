@@ -419,7 +419,8 @@ the needle.
   - pump to 1.5× working pressure (9 bar by default);
   - the test reports which sections reached that pressure, for example
     "below the reducer: 3 bar";
-  - hold for 30 simulated minutes;
+  - hold for 30 simulated minutes at the test pressure, then at least 30 at
+    working pressure (SP 40-102-2000, cl. 8.5);
   - plastic pipes stretch in the first minutes and need a top-up;
   - any leak lowers the needle.
 - **The result:** pass or fail, with the leaking joints shown at the end.
