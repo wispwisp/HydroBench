@@ -8,6 +8,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 
 #include <array>
 #include <cstdint>
@@ -58,7 +59,13 @@ public:
     explicit Project(const Catalog &catalog, QObject *parent = nullptr);
     [[nodiscard]] const Catalog &catalog() const;
     [[nodiscard]] const QList<PlacedPart> &lineParts(Line line) const; // top to bottom
-    [[nodiscard]] const PlacedPart *part(QStringView id) const;        // nullptr if absent
+    [[nodiscard]] const QList<PlacedPart> &manifold(Line line) const;  // sections, left to right
+    [[nodiscard]] const PlacedPart *manifoldEnd(Line line) const; // cap or vent; nullptr if none
+    [[nodiscard]] const PlacedPart *
+    sidePart(QStringView hostId) const;                         // nullptr if the port is free
+    [[nodiscard]] const PlacedPart *controller() const;         // nullptr if none
+    [[nodiscard]] const QList<PlacedPart> &sensors() const;     // in the order placed
+    [[nodiscard]] const PlacedPart *part(QStringView id) const; // nullptr if absent
     [[nodiscard]] std::optional<Spot> spot(QStringView id) const;
     // Whether the type fits at the spot, with movingId (and what it carries) taken off first.
     [[nodiscard]] Placement placement(const QString &type, const Spot &spot,
@@ -71,6 +78,9 @@ public:
     // The picture rect the type would get at the spot, with movingId taken off first.
     [[nodiscard]] QRectF rectIfPlaced(const QString &type, const Spot &spot,
                                       QStringView movingId = {}) const;
+    // Hosts whose free side port lies within SideHostReach of the point, nearest first; a side
+    // port held by movingId counts as free.
+    [[nodiscard]] QStringList sideHostsNear(QPointF point, QStringView movingId = {}) const;
 signals:
     void changed(); // after every successful mutation
 
@@ -78,8 +88,25 @@ private:
     using Parts = QList<PlacedPart>;
     [[nodiscard]] Parts lineWithout(Line line, QStringView movingId) const;
     [[nodiscard]] double lineTop(const Parts &parts, int index) const;
+    [[nodiscard]] double lineBottom(const Parts &parts) const;
+    // The left edge of the manifold slot at index, counted over the sections given.
+    [[nodiscard]] double sectionLeft(Line line, const Parts &sections, int index) const;
+    // The side part's picture, hanging on a host whose picture is hostRect.
+    [[nodiscard]] QRectF sideRect(const PartType &side, const PlacedPart &host,
+                                  const QRectF &hostRect) const;
+    // The lowest point of a line's parts as given, with its manifold, cap and side parts.
+    [[nodiscard]] double lowestPoint(Line line, const Parts &parts, QStringView movingId) const;
+    void insert(PlacedPart part, const Spot &spot);
+    void take(QStringView id, const Spot &from); // removes without cascades
+    void dropOrphanedEnds();                     // a cap goes with its line's last section
 
     const Catalog &m_catalog;
-    std::array<Parts, 2> m_lines; // by Line
-    int m_nextId = 1;             // only grows, so an id is never reused
+    std::array<Parts, 2> m_lines;                  // by Line
+    std::array<Parts, 2> m_manifolds;              // by Line
+    std::array<PlacedPart, 2> m_ends;              // by Line; an empty id: none
+    QList<std::pair<QString, PlacedPart>> m_sides; // host id, side part
+    std::optional<PlacedPart> m_controller;
+    Parts m_sensors;
+    QList<double> m_sensorX; // parallel to m_sensors
+    int m_nextId = 1;        // only grows, so an id is never reused
 };

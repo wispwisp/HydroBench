@@ -15,6 +15,32 @@ QString add(Project &project, const QString &type, Line line, int index)
                            { .line = line, .index = index });
 }
 
+QString addAt(Project &project, const QString &type, const Spot &spot)
+{
+    return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+QString addManifold(Project &project, const QString &type, Line line, int index)
+{
+    return addAt(project, type, { .line = line, .index = index });
+}
+
+// The tutorial's cold line; returns the reducer's and the tee's ids.
+std::pair<QString, QString> tutorialLine(Project &project, Line line = Line::Cold)
+{
+    QString reducer, tee;
+    int i = 0;
+    for (const char *type : { "ball-valve", "motorized-valve", "y-strainer", "meter", "check-valve",
+                              "reducer", "tee" }) {
+        const QString id = add(project, QString::fromLatin1(type), line, i++);
+        if (QLatin1StringView(type) == "reducer")
+            reducer = id;
+        if (QLatin1StringView(type) == "tee")
+            tee = id;
+    }
+    return { reducer, tee };
+}
+
 } // namespace
 
 class TstProject : public QObject
@@ -29,6 +55,20 @@ private slots:
     void refusesBadIndexAndTypes();
     void idsAreNeverReused();
     void emitsChangedOncePerEdit();
+    void placesManifoldSections();
+    void fitsTheDesignManifolds();
+    void closesTheManifoldEnd();
+    void hangsSidePartsOnFreePorts();
+    void hostCarriesItsSidePart();
+    void removingCascades();
+    void limitCountsManifoldAndSideParts();
+    void oneControllerAtItsPlace();
+    void sensorsLieOnTheFloor();
+    void acceptsWrongOrders();
+    void mountsMustMatchTheSpot();
+    void refusedMoveChangesNothing();
+    void movesInsideAFullLine();
+    void refusesDuplicateIds();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -168,6 +208,267 @@ void TstProject::emitsChangedOncePerEdit()
     QVERIFY(!project.removePart(id));
     QVERIFY(!project.movePart(id, { .line = Line::Cold }));
     QCOMPARE(spy.count(), 3);
+}
+
+void TstProject::placesManifoldSections()
+{
+    Project project(embeddedCatalog());
+    const QString tee = tutorialLine(project).second;
+    const QString first = addManifold(project, u"manifold-3"_s, Line::Cold, 0);
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(project.portPosition(first, u"in"), QPointF(160, project.partRect(tee).bottom() + 30));
+    const QString second = addManifold(project, u"manifold-3"_s, Line::Cold, 1);
+    QVERIFY(!second.isEmpty());
+    QCOMPARE(project.portPosition(second, u"in").x(), project.portPosition(first, u"out").x() + 30);
+    QCOMPARE(project.portPosition(second, u"in").y(), project.portPosition(first, u"in").y());
+    QCOMPARE(project.manifold(Line::Cold).size(), 2);
+    QCOMPARE(project.placement(u"manifold-4"_s, { .line = Line::Cold, .index = 2 }),
+             Placement::ManifoldTooWide);
+    QVERIFY(addManifold(project, u"manifold-4"_s, Line::Cold, 2).isEmpty());
+}
+
+void TstProject::fitsTheDesignManifolds()
+{
+    Project project(embeddedCatalog());
+    QVERIFY(!addManifold(project, u"manifold-4"_s, Line::Cold, 0).isEmpty());
+    QVERIFY(!addManifold(project, u"manifold-4"_s, Line::Cold, 1).isEmpty());
+    const QString cap = addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
+    QVERIFY(!cap.isEmpty());
+    QCOMPARE(project.partRect(cap).right(), 576.0);
+
+    QVERIFY(!addManifold(project, u"manifold-4"_s, Line::Hot, 0).isEmpty());
+    QVERIFY(!addManifold(project, u"manifold-3"_s, Line::Hot, 1).isEmpty());
+    QVERIFY(!addManifold(project, u"manifold-cap"_s, Line::Hot, 0).isEmpty());
+    QCOMPARE(project.partRect(project.manifoldEnd(Line::Hot)->id).right(), 1120.0);
+
+    Project tooWide(embeddedCatalog());
+    QVERIFY(!addManifold(tooWide, u"manifold-4"_s, Line::Hot, 0).isEmpty());
+    QVERIFY(!addManifold(tooWide, u"manifold-4"_s, Line::Hot, 1).isEmpty());
+    QCOMPARE(tooWide.placement(u"manifold-cap"_s, { .line = Line::Hot }),
+             Placement::ManifoldTooWide);
+
+    // A section may not push an existing cap past the limit either.
+    Project capped(embeddedCatalog());
+    addManifold(capped, u"manifold-4"_s, Line::Hot, 0);
+    addManifold(capped, u"manifold-cap"_s, Line::Hot, 0);
+    QCOMPARE(capped.placement(u"manifold-4"_s, { .line = Line::Hot, .index = 1 }),
+             Placement::ManifoldTooWide);
+    QCOMPARE(capped.placement(u"manifold-3"_s, { .line = Line::Hot, .index = 1 }), Placement::Fits);
+}
+
+void TstProject::closesTheManifoldEnd()
+{
+    Project project(embeddedCatalog());
+    QCOMPARE(project.placement(u"manifold-cap"_s, { .line = Line::Cold }), Placement::NoManifold);
+    QVERIFY(addManifold(project, u"manifold-cap"_s, Line::Cold, 0).isEmpty());
+    const QString section = addManifold(project, u"manifold-2"_s, Line::Cold, 0);
+    const QString cap = addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
+    QVERIFY(!cap.isEmpty());
+    QCOMPARE(project.manifoldEnd(Line::Cold)->id, cap);
+    QCOMPARE(project.portPosition(cap, u"in"),
+             project.portPosition(section, u"out") + QPointF(30, 0));
+    QCOMPARE(project.placement(u"manifold-cap"_s, { .line = Line::Cold }), Placement::EndClosed);
+    QCOMPARE(project.placement(u"air-vent"_s, { .line = Line::Cold }), Placement::EndClosed);
+    QVERIFY(project.removePart(cap));
+    const QString vent = addManifold(project, u"air-vent"_s, Line::Cold, 0);
+    QVERIFY(!vent.isEmpty());
+    QCOMPARE(project.portPosition(vent, u"in").y(), project.portPosition(section, u"in").y());
+}
+
+void TstProject::hangsSidePartsOnFreePorts()
+{
+    Project project(embeddedCatalog());
+    const auto [reducer, tee] = tutorialLine(project);
+    const QString gauge = addAt(project, u"gauge-10"_s, { .host = reducer });
+    QVERIFY(!gauge.isEmpty());
+    QCOMPARE(project.portPosition(gauge, u"in"),
+             project.portPosition(reducer, u"side") + QPointF(30, 0));
+    QCOMPARE(project.sidePart(reducer)->id, gauge);
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = reducer }), Placement::PortTaken);
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[0].id }),
+             Placement::NoSidePort);
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = u"nobody"_s }), Placement::NoSidePort);
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = gauge }), Placement::NoSidePort);
+    QVERIFY(!addAt(project, u"arrestor"_s, { .host = tee }).isEmpty());
+
+    const QPointF port = project.portPosition(reducer, u"side");
+    QCOMPARE(project.sideHostsNear(port + QPointF(10, 10), gauge), QStringList{ reducer });
+    QCOMPARE(project.sideHostsNear(port), QStringList());
+    QCOMPARE(project.sideHostsNear(port + QPointF(500, 0), gauge), QStringList());
+    QVERIFY(project.removePart(gauge));
+    QCOMPARE(project.sideHostsNear(port), QStringList{ reducer });
+    const QStringList both = project.sideHostsNear(port + QPointF(0, 20));
+    QVERIFY(both.contains(reducer));
+}
+
+void TstProject::hostCarriesItsSidePart()
+{
+    Project project(embeddedCatalog());
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 0);
+    const QString gauge = addAt(project, u"gauge-10"_s, { .host = reducer });
+    const QRectF before = project.partRect(gauge);
+    QVERIFY(project.movePart(reducer, { .line = Line::Hot }));
+    QCOMPARE(project.partRect(gauge), before.translated(Board::HotAxis - Board::ColdAxis, 0));
+    QCOMPARE(project.sidePart(reducer)->id, gauge);
+    QVERIFY(project.movePart(gauge, { .host = reducer }));
+}
+
+void TstProject::removingCascades()
+{
+    Project project(embeddedCatalog());
+    const QString tee = add(project, u"tee"_s, Line::Cold, 0);
+    const QString arrestor = addAt(project, u"arrestor"_s, { .host = tee });
+    QVERIFY(project.removePart(tee));
+    QVERIFY(!project.part(arrestor));
+    QVERIFY(!project.sidePart(tee));
+
+    const QString only = addManifold(project, u"manifold-2"_s, Line::Cold, 0);
+    addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
+    QVERIFY(project.removePart(only));
+    QVERIFY(!project.manifoldEnd(Line::Cold));
+
+    const QString a = addManifold(project, u"manifold-2"_s, Line::Cold, 0);
+    const QString b = addManifold(project, u"manifold-2"_s, Line::Cold, 1);
+    const QString cap = addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
+    QVERIFY(project.removePart(b));
+    QCOMPARE(project.manifoldEnd(Line::Cold)->id, cap);
+    QCOMPARE(project.portPosition(cap, u"in").x(), project.portPosition(a, u"out").x() + 30);
+
+    QVERIFY(project.movePart(a, { .line = Line::Hot }));
+    QVERIFY(!project.manifoldEnd(Line::Cold));
+    QVERIFY(!project.part(cap));
+}
+
+void TstProject::limitCountsManifoldAndSideParts()
+{
+    Project project(embeddedCatalog());
+    addManifold(project, u"manifold-2"_s, Line::Cold, 0);
+    int count = 0;
+    while (project.placement(u"meter"_s, { .line = Line::Cold, .index = count }) == Placement::Fits)
+        QVERIFY(!add(project, u"meter"_s, Line::Cold, count++).isEmpty());
+    QVERIFY(count > 1);
+    QCOMPARE(project.placement(u"meter"_s, { .line = Line::Cold, .index = count }),
+             Placement::PastBoardBottom);
+    const QString manifold = project.manifold(Line::Cold)[0].id;
+    QVERIFY(project.partRect(manifold).bottom() <= Board::BottomLimit);
+    // Without the manifold, one more meter would fit.
+    QVERIFY(project.removePart(manifold));
+    QCOMPARE(project.placement(u"meter"_s, { .line = Line::Cold, .index = count }),
+             Placement::Fits);
+
+    // A side part sticking out below its host counts too: the gauge hangs 10 below its tee.
+    Project sides(embeddedCatalog());
+    const QString tee = add(sides, u"tee"_s, Line::Cold, 0);
+    const QString gauge = addAt(sides, u"gauge-10"_s, { .host = tee });
+    for (int i = 0; i < 9; ++i)
+        QVERIFY(!add(sides, u"tee"_s, Line::Cold, 0).isEmpty());
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(!add(sides, u"check-valve"_s, Line::Cold, 0).isEmpty());
+    // The line would end exactly on the limit, the gauge 10 below it.
+    QCOMPARE(sides.placement(u"check-valve"_s, { .line = Line::Cold }), Placement::PastBoardBottom);
+    QVERIFY(sides.removePart(gauge));
+    QCOMPARE(sides.placement(u"check-valve"_s, { .line = Line::Cold }), Placement::Fits);
+}
+
+void TstProject::oneControllerAtItsPlace()
+{
+    Project project(embeddedCatalog());
+    QVERIFY(!project.controller());
+    const QString id = addAt(project, u"leak-controller"_s, {});
+    QVERIFY(!id.isEmpty());
+    QCOMPARE(project.controller()->id, id);
+    QCOMPARE(project.partRect(id), QRectF(920, 70, 100, 76));
+    QCOMPARE(project.placement(u"leak-controller"_s, {}), Placement::SecondController);
+    QVERIFY(addAt(project, u"leak-controller"_s, {}).isEmpty());
+    QCOMPARE(project.placement(u"leak-controller"_s, {}, id), Placement::Fits);
+    QVERIFY(project.removePart(id));
+    QVERIFY(!project.controller());
+}
+
+void TstProject::sensorsLieOnTheFloor()
+{
+    Project project(embeddedCatalog());
+    const QString first = addAt(project, u"floor-sensor"_s, { .x = 0 });
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(project.partRect(first), QRectF(0, 1400 - 36, 70, 36));
+    QCOMPARE(project.placement(u"floor-sensor"_s, { .x = 40 }), Placement::OnSensor);
+    QCOMPARE(project.placement(u"floor-sensor"_s, { .x = -40 }), Placement::OnSensor);
+    const QString second = addAt(project, u"floor-sensor"_s, { .x = 70 });
+    QVERIFY(!second.isEmpty());
+    QCOMPARE(project.placement(u"floor-sensor"_s, { .x = -301 }), Placement::OffFloor);
+    QCOMPARE(project.placement(u"floor-sensor"_s, { .x = 1460 - 69 }), Placement::OffFloor);
+    QCOMPARE(project.placement(u"floor-sensor"_s, { .x = 1460 - 70 }), Placement::Fits);
+    QCOMPARE(project.sensors().size(), 2);
+    QCOMPARE(project.sensors()[0].id, first);
+
+    QVERIFY(!project.movePart(first, { .x = 50 }));
+    QVERIFY(project.movePart(first, { .x = 300 }));
+    QCOMPARE(project.partRect(first).left(), 300.0);
+    QCOMPARE(project.sensors()[0].id, first);
+    QCOMPARE(project.spot(first), (Spot{ .x = 300 }));
+    QVERIFY(project.movePart(first, { .x = 290 })); // overlaps only itself
+}
+
+void TstProject::acceptsWrongOrders()
+{
+    Project project(embeddedCatalog());
+    QVERIFY(!addManifold(project, u"manifold-3"_s, Line::Cold, 0).isEmpty());
+    QVERIFY(!add(project, u"meter"_s, Line::Hot, 0).isEmpty());
+    QVERIFY(!add(project, u"meter"_s, Line::Hot, 1).isEmpty());
+    const QString check = add(project, u"check-valve"_s, Line::Hot, 2);
+    QVERIFY(!check.isEmpty());
+    PlacedPart flipped = partFromType(*project.catalog().part(u"check-valve"_s));
+    flipped.flipped = true;
+    QVERIFY(!project.addPart(flipped, { .line = Line::Hot, .index = 3 }).isEmpty());
+}
+
+void TstProject::mountsMustMatchTheSpot()
+{
+    Project project(embeddedCatalog());
+    const Spot odd{ .line = Line::Cold, .index = 0, .host = u"p1"_s, .x = 500 };
+    const QString section = addAt(project, u"manifold-3"_s, odd);
+    QCOMPARE(project.manifold(Line::Cold).size(), 1);
+    QCOMPARE(project.spot(section), (Spot{ .line = Line::Cold, .index = 0 }));
+    const QString valve = addAt(project, u"ball-valve"_s, odd);
+    QCOMPARE(project.lineParts(Line::Cold).first().id, valve);
+    QCOMPARE(project.manifold(Line::Cold).size(), 1);
+}
+
+void TstProject::refusedMoveChangesNothing()
+{
+    Project project(embeddedCatalog());
+    int count = 0;
+    while (project.placement(u"meter"_s, { .line = Line::Hot, .index = count }) == Placement::Fits)
+        add(project, u"meter"_s, Line::Hot, count++);
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QList<PlacedPart> hot = project.lineParts(Line::Hot);
+    QVERIFY(!project.movePart(valve, { .line = Line::Hot }));
+    QVERIFY(!project.movePart(valve, { .line = Line::Cold, .index = 5 }));
+    QCOMPARE(project.lineParts(Line::Hot), hot);
+    QCOMPARE(project.lineParts(Line::Cold).size(), 1);
+    QCOMPARE(project.spot(valve), (Spot{ .line = Line::Cold, .index = 0 }));
+}
+
+void TstProject::movesInsideAFullLine()
+{
+    Project project(embeddedCatalog());
+    int count = 0;
+    while (project.placement(u"meter"_s, { .line = Line::Cold, .index = count }) == Placement::Fits)
+        add(project, u"meter"_s, Line::Cold, count++);
+    const QString last = project.lineParts(Line::Cold).last().id;
+    QVERIFY(project.movePart(last, { .line = Line::Cold, .index = 0 }));
+    QCOMPARE(project.lineParts(Line::Cold).first().id, last);
+    QCOMPARE(project.lineParts(Line::Cold).size(), count);
+}
+
+void TstProject::refusesDuplicateIds()
+{
+    Project project(embeddedCatalog());
+    const QString id = add(project, u"ball-valve"_s, Line::Cold, 0);
+    PlacedPart again = partFromType(*project.catalog().part(u"meter"_s));
+    again.id = id;
+    QVERIFY(project.addPart(again, { .line = Line::Hot }).isEmpty());
+    QCOMPARE(project.lineParts(Line::Hot).size(), 0);
 }
 
 QTEST_APPLESS_MAIN(TstProject)
