@@ -488,42 +488,192 @@
         <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
         <translation>Труба из сшитого полиэтилена наружным диаметром 16 мм. Соединяется гильзой, надвигаемой вдоль трубы.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="178"/>
+        <source>Valves</source>
+        <translation>Краны</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="179"/>
+        <source>shuts off the line</source>
+        <translation>перекрывает линию</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="180"/>
+        <source>shuts off, comes apart</source>
+        <translation>перекрывает, разбирается</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="181"/>
+        <source>lets water flow one way</source>
+        <translation>пропускает воду в одну сторону</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="182"/>
+        <source>Filter and meter</source>
+        <translation>Фильтр и счётчик</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="183"/>
+        <source>catches sand and rust</source>
+        <translation>ловит песок и ржавчину</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="184"/>
+        <source>counts the water used</source>
+        <translation>считает расход воды</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="185"/>
+        <source>stands in for the meter</source>
+        <translation>заменяет счётчик</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="186"/>
+        <source>Pressure</source>
+        <translation>Давление</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="187"/>
+        <source>lowers the pressure</source>
+        <translation>снижает давление</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="188"/>
+        <source>shows the pressure</source>
+        <translation>показывает давление</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="189"/>
+        <source>softens water hammer</source>
+        <translation>смягчает гидроудар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="190"/>
+        <source>Tees and manifolds</source>
+        <translation>Тройники и коллекторы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="191"/>
+        <source>adds a side branch</source>
+        <translation>даёт боковое ответвление</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="192"/>
+        <source>shares water among lines</source>
+        <translation>делит воду на линии</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="193"/>
+        <source>closes the last section</source>
+        <translation>закрывает последнюю секцию</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="194"/>
+        <source>lets trapped air out</source>
+        <translation>выпускает воздух</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="195"/>
+        <source>closes an unused ½″ port</source>
+        <translation>закрывает ненужный выход ½″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="196"/>
+        <source>closes an unused ¼″ port</source>
+        <translation>закрывает ненужный выход ¼″</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="197"/>
+        <source>Leak protection</source>
+        <translation>Защита от протечек</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="198"/>
+        <source>shuts by electric drive</source>
+        <translation>закрывается электроприводом</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="199"/>
+        <source>shuts water on a leak</source>
+        <translation>перекрывает воду при протечке</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="200"/>
+        <source>feels water on the floor</source>
+        <translation>чувствует воду на полу</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="201"/>
+        <source>Fixtures</source>
+        <translation>Сантехприборы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="202"/>
+        <source>kitchen sink tap</source>
+        <translation>кран для кухонной мойки</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="203"/>
+        <source>basin tap</source>
+        <translation>кран для раковины</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="204"/>
+        <source>bath and shower tap</source>
+        <translation>кран для ванны и душа</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="205"/>
+        <source>toilet flush tank</source>
+        <translation>бачок унитаза</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="206"/>
+        <source>washes clothes</source>
+        <translation>стирает бельё</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="207"/>
+        <source>washes dishes</source>
+        <translation>моет посуду</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="105"/>
+        <location filename="../src/app/mainwindow.cpp" line="107"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="106"/>
+        <location filename="../src/app/mainwindow.cpp" line="108"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="107"/>
+        <location filename="../src/app/mainwindow.cpp" line="109"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="108"/>
+        <location filename="../src/app/mainwindow.cpp" line="110"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="109"/>
+        <location filename="../src/app/mainwindow.cpp" line="111"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="110"/>
+        <location filename="../src/app/mainwindow.cpp" line="112"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="86"/>
-        <location filename="../src/app/mainwindow.cpp" line="111"/>
+        <location filename="../src/app/mainwindow.cpp" line="88"/>
+        <location filename="../src/app/mainwindow.cpp" line="113"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>

@@ -488,42 +488,192 @@
         <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
         <translation>Сыртқы диаметрі 16 мм тігілген полиэтилен құбыр. Құбыр бойымен жылжытылатын төлкемен жалғанады.</translation>
     </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="178"/>
+        <source>Valves</source>
+        <translation>Крандар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="179"/>
+        <source>shuts off the line</source>
+        <translation>желіні жабады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="180"/>
+        <source>shuts off, comes apart</source>
+        <translation>жабады, ажыратылады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="181"/>
+        <source>lets water flow one way</source>
+        <translation>суды бір бағытта өткізеді</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="182"/>
+        <source>Filter and meter</source>
+        <translation>Сүзгі және есептегіш</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="183"/>
+        <source>catches sand and rust</source>
+        <translation>құм мен тоттан тазартады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="184"/>
+        <source>counts the water used</source>
+        <translation>су шығынын санайды</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="185"/>
+        <source>stands in for the meter</source>
+        <translation>есептегіштің орнын басады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="186"/>
+        <source>Pressure</source>
+        <translation>Қысым</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="187"/>
+        <source>lowers the pressure</source>
+        <translation>қысымды төмендетеді</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="188"/>
+        <source>shows the pressure</source>
+        <translation>қысымды көрсетеді</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="189"/>
+        <source>softens water hammer</source>
+        <translation>гидросоққыны жұмсартады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="190"/>
+        <source>Tees and manifolds</source>
+        <translation>Үштіктер мен коллекторлар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="191"/>
+        <source>adds a side branch</source>
+        <translation>бүйірлік тармақ береді</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="192"/>
+        <source>shares water among lines</source>
+        <translation>суды желілерге бөледі</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="193"/>
+        <source>closes the last section</source>
+        <translation>соңғы секцияны жабады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="194"/>
+        <source>lets trapped air out</source>
+        <translation>ауаны шығарады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="195"/>
+        <source>closes an unused ½″ port</source>
+        <translation>керексіз ½″ шығысты жабады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="196"/>
+        <source>closes an unused ¼″ port</source>
+        <translation>керексіз ¼″ шығысты жабады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="197"/>
+        <source>Leak protection</source>
+        <translation>Ағудан қорғау</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="198"/>
+        <source>shuts by electric drive</source>
+        <translation>электр жетекпен жабылады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="199"/>
+        <source>shuts water on a leak</source>
+        <translation>ағу кезінде суды жабады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="200"/>
+        <source>feels water on the floor</source>
+        <translation>еденде суды сезеді</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="201"/>
+        <source>Fixtures</source>
+        <translation>Сантехникалық құралдар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="202"/>
+        <source>kitchen sink tap</source>
+        <translation>асүй шұңғылшасының краны</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="203"/>
+        <source>basin tap</source>
+        <translation>қолжуғыш краны</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="204"/>
+        <source>bath and shower tap</source>
+        <translation>ванна мен душ краны</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="205"/>
+        <source>toilet flush tank</source>
+        <translation>унитаз бакі</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="206"/>
+        <source>washes clothes</source>
+        <translation>кір жуады</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="207"/>
+        <source>washes dishes</source>
+        <translation>ыдыс жуады</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="105"/>
+        <location filename="../src/app/mainwindow.cpp" line="107"/>
         <source>Settings</source>
         <translation>Баптаулар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="106"/>
+        <location filename="../src/app/mainwindow.cpp" line="108"/>
         <source>Theme</source>
         <translation>Тақырып</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="107"/>
+        <location filename="../src/app/mainwindow.cpp" line="109"/>
         <source>Dark</source>
         <translation>Қараңғы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="108"/>
+        <location filename="../src/app/mainwindow.cpp" line="110"/>
         <source>Light</source>
         <translation>Ашық</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="109"/>
+        <location filename="../src/app/mainwindow.cpp" line="111"/>
         <source>Language</source>
         <translation>Тіл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="110"/>
+        <location filename="../src/app/mainwindow.cpp" line="112"/>
         <source>Components</source>
         <translation>Компоненттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="86"/>
-        <location filename="../src/app/mainwindow.cpp" line="111"/>
+        <location filename="../src/app/mainwindow.cpp" line="88"/>
+        <location filename="../src/app/mainwindow.cpp" line="113"/>
         <source>Ready</source>
         <translation>Дайын</translation>
     </message>

@@ -1,4 +1,147 @@
 {
     "schemaVersion": 1,
-    "groups": []
+    "groups": [
+        {
+            "name": "Valves",
+            "entries": [
+                {
+                    "part": "ball-valve",
+                    "purpose": "shuts off the line"
+                },
+                {
+                    "part": "ball-valve-union",
+                    "purpose": "shuts off, comes apart"
+                },
+                {
+                    "part": "check-valve",
+                    "purpose": "lets water flow one way"
+                }
+            ]
+        },
+        {
+            "name": "Filter and meter",
+            "entries": [
+                {
+                    "part": "y-strainer",
+                    "purpose": "catches sand and rust"
+                },
+                {
+                    "part": "meter",
+                    "purpose": "counts the water used"
+                },
+                {
+                    "part": "meter-spacer",
+                    "purpose": "stands in for the meter"
+                }
+            ]
+        },
+        {
+            "name": "Pressure",
+            "entries": [
+                {
+                    "part": "reducer",
+                    "purpose": "lowers the pressure"
+                },
+                {
+                    "part": "gauge-6",
+                    "purpose": "shows the pressure"
+                },
+                {
+                    "part": "gauge-10",
+                    "purpose": "shows the pressure"
+                },
+                {
+                    "part": "gauge-16",
+                    "purpose": "shows the pressure"
+                },
+                {
+                    "part": "arrestor",
+                    "purpose": "softens water hammer"
+                }
+            ]
+        },
+        {
+            "name": "Tees and manifolds",
+            "entries": [
+                {
+                    "part": "tee",
+                    "purpose": "adds a side branch"
+                },
+                {
+                    "part": "manifold-2",
+                    "purpose": "shares water among lines"
+                },
+                {
+                    "part": "manifold-3",
+                    "purpose": "shares water among lines"
+                },
+                {
+                    "part": "manifold-4",
+                    "purpose": "shares water among lines"
+                },
+                {
+                    "part": "manifold-cap",
+                    "purpose": "closes the last section"
+                },
+                {
+                    "part": "air-vent",
+                    "purpose": "lets trapped air out"
+                },
+                {
+                    "part": "plug-1-2",
+                    "purpose": "closes an unused ½″ port"
+                },
+                {
+                    "part": "plug-1-4",
+                    "purpose": "closes an unused ¼″ port"
+                }
+            ]
+        },
+        {
+            "name": "Leak protection",
+            "entries": [
+                {
+                    "part": "motorized-valve",
+                    "purpose": "shuts by electric drive"
+                },
+                {
+                    "part": "leak-controller",
+                    "purpose": "shuts water on a leak"
+                },
+                {
+                    "part": "floor-sensor",
+                    "purpose": "feels water on the floor"
+                }
+            ]
+        },
+        {
+            "name": "Fixtures",
+            "entries": [
+                {
+                    "fixture": "kitchen-mixer",
+                    "purpose": "kitchen sink tap"
+                },
+                {
+                    "fixture": "washbasin-mixer",
+                    "purpose": "basin tap"
+                },
+                {
+                    "fixture": "bath-mixer",
+                    "purpose": "bath and shower tap"
+                },
+                {
+                    "fixture": "toilet-cistern",
+                    "purpose": "toilet flush tank"
+                },
+                {
+                    "fixture": "washing-machine",
+                    "purpose": "washes clothes"
+                },
+                {
+                    "fixture": "dishwasher",
+                    "purpose": "washes dishes"
+                }
+            ]
+        }
+    ]
 }

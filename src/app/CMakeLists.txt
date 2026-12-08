@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp language.cpp qtstrings.cpp settings.cpp languagedialog.cpp
-    svgpixmap.cpp)
+    svgpixmap.cpp palettewidget.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"

@@ -2,8 +2,10 @@
 #include "app/mainwindow.h"
 
 #include "app/language.h"
+#include "app/palettewidget.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "core/catalog.h"
 
 #include <QActionGroup>
 #include <QDockWidget>
@@ -41,7 +43,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_palette = new QDockWidget(this);
     m_palette->setObjectName(QStringLiteral("paletteDock"));
     m_palette->setFeatures(QDockWidget::DockWidgetMovable);
-    m_palette->setWidget(new QWidget(m_palette));
+    m_palette->setWidget(new PaletteWidget(embeddedCatalog(), m_palette));
     addDockWidget(Qt::LeftDockWidgetArea, m_palette);
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
 
