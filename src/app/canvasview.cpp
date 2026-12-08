@@ -24,6 +24,8 @@ CanvasView::CanvasView(EditorScene *scene, QWidget *parent)
     setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing
                    | QPainter::SmoothPixmapTransform);
     setResizeAnchor(AnchorViewCenter);
+    // Moves without a button reach the scene, so that a move whose release went elsewhere ends.
+    viewport()->setMouseTracking(true);
 }
 
 void CanvasView::fitToBoard()

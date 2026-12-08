@@ -21,9 +21,11 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QTest>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -78,6 +80,9 @@ private slots:
     void undoOfPlacementClearsSelection();
     void undoDuringAMoveCancelsIt();
     void escapeCancelsAMove();
+    void refusedMovesSayWhy();
+    void lostReleaseCancelsTheMove();
+    void clickGivesTheCanvasFocusForDelete();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -86,6 +91,7 @@ private:
     [[nodiscard]] PartItem *item(const QString &id) const;
     [[nodiscard]] QList<PartItem *> partItems() const;
     [[nodiscard]] QStringList coldTypes() const;
+    [[nodiscard]] bool nothingLifted() const; // every part item placed, untinted, on its rect
     template<typename T>
     [[nodiscard]] T *named(const QString &name) const
     {
@@ -131,6 +137,19 @@ QList<PartItem *> TestEditing::partItems() const
 QStringList TestEditing::coldTypes() const
 {
     return types(window->project().lineParts(Line::Cold));
+}
+
+bool TestEditing::nothingLifted() const
+{
+    const QList<PartItem *> items = partItems();
+    return std::ranges::all_of(items,
+                               [&](const PartItem *part) {
+                                   return part->zValue() == PartItem::PlacedZ && !part->isRefused()
+                                           && part->sceneBoundingRect()
+                                           == window->project().partRect(
+                                                   part->data(PartItem::IdKey).toString());
+                               })
+            && items.size() == window->project().partIds().size();
 }
 
 void TestEditing::initTestCase()
@@ -439,6 +458,90 @@ void TestEditing::escapeCancelsAMove()
     QCOMPARE(project.partIds(), before);
     QCOMPARE(changes.size(), 0);
     QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestEditing::refusedMovesSayWhy()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 1 });
+    const QString gauge = add(project, u"gauge-10"_s, { .host = reducer });
+    const QString sensor = add(project, u"floor-sensor"_s, { .x = 200 });
+    QVERIFY(!reducer.isEmpty() && !gauge.isEmpty() && !sensor.isEmpty());
+    const std::optional<Spot> sensorSpot = project.spot(sensor);
+
+    // On the board, away from any side port.
+    mouseDrag(canvas->viewport(), centreOf(gauge), at({ 900, 600 }));
+    QCOMPARE(window->undoStack().count(), 0);
+    QVERIFY(project.sidePart(reducer));
+    QCOMPARE(project.sidePart(reducer)->id, gauge);
+    QCOMPARE(window->statusBar()->currentMessage(),
+             u"Gauges, arrestors and plugs go on a tee or on the reducer's gauge port."_s);
+    QVERIFY(nothingLifted());
+
+    mouseDrag(canvas->viewport(), centreOf(sensor), at({ 400, 600 }));
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(project.spot(sensor), sensorSpot);
+    QCOMPARE(window->statusBar()->currentMessage(), u"Floor sensors go on the floor."_s);
+    QVERIFY(nothingLifted());
+}
+
+// A release that went elsewhere, to a popup say, leaves no part lifted once the mouse moves
+// without the button or the context menu opens.
+void TestEditing::lostReleaseCancelsTheMove()
+{
+    Project &project = window->project();
+    QStringList ids;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s })
+        ids << add(project, type, { .line = Line::Cold, .index = index++ });
+    QVERIFY(!ids.contains(QString()));
+    const QString &strainer = ids[1];
+    const QString &meter = ids[2];
+    QSignalSpy changes(&project, &Project::changed);
+    QWidget *viewport = canvas->viewport();
+    const QPoint to = at({ Board::ColdAxis, project.partRect(meter).bottom() + 15 });
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    QCOMPARE(item(strainer)->zValue(), PartItem::LiftedZ);
+    QMouseEvent hover(QEvent::MouseMove, to, viewport->mapToGlobal(to), Qt::NoButton, Qt::NoButton,
+                      Qt::NoModifier);
+    QApplication::sendEvent(viewport, &hover);
+    QVERIFY(nothingLifted());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to); // QTest's own button state
+    QVERIFY(nothingLifted());
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    QCOMPARE(item(strainer)->zValue(), PartItem::LiftedZ);
+    const QPoint onMeter = centreOf(meter);
+    QMouseEvent rightPress(QEvent::MouseButtonPress, onMeter, viewport->mapToGlobal(onMeter),
+                           Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+    QApplication::sendEvent(viewport, &rightPress);
+    auto *menu = named<QMenu>(u"partContextMenu"_s);
+    QVERIFY(menu);
+    QTRY_VERIFY(menu->isVisible());
+    QVERIFY(nothingLifted());
+    menu->close();
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+    QVERIFY(nothingLifted());
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(window->undoStack().count(), 0);
+}
+
+// The user's path: a click on a part gives the canvas focus, so Delete reaches its shortcut.
+void TestEditing::clickGivesTheCanvasFocusForDelete()
+{
+    Project &project = window->project();
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 0 });
+    QVERIFY(!meter.isEmpty());
+    palette->setFocus();
+    QVERIFY(palette->hasFocus());
+
+    click(meter);
+    QCOMPARE(scene->selectedPartId(), meter);
+    QCOMPARE(QApplication::focusWidget(), canvas);
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Delete);
+    QVERIFY(project.partIds().isEmpty());
 }
 
 QTEST_MAIN(TestEditing)

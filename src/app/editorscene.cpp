@@ -197,6 +197,7 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     // The menu takes the mouse, so with the left button held a move would never see its release.
     if (event->button() == Qt::RightButton && !(event->buttons() & Qt::LeftButton)
         && !id.isEmpty()) {
+        cancelMove(); // one still running lost its release
         select(id);
         showContextMenu(event);
         event->accept();
@@ -227,8 +228,12 @@ void EditorScene::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 void EditorScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 {
     QGraphicsScene::mouseMoveEvent(event);
-    if (m_movingId.isEmpty() || !(event->buttons() & Qt::LeftButton))
+    if (m_movingId.isEmpty())
         return;
+    if (!(event->buttons() & Qt::LeftButton)) { // the release went elsewhere, to a popup say
+        cancelMove();
+        return;
+    }
     if (!m_lifted
         && (event->screenPos() - m_pressScreenPos).manhattanLength()
                 < QApplication::startDragDistance())
@@ -249,9 +254,12 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
     if (!lifted)
         return;
     const QString type = m_project.part(id)->type;
-    const std::optional<Spot> spot = spotAt(type, event->scenePos() - m_grabOffset, id);
+    Placement whyNot = Placement::Invalid;
+    const std::optional<Spot> spot = spotAt(type, event->scenePos() - m_grabOffset, id, &whyNot);
     // Compared by rect rather than spot: a sensor's spot also holds its place in the order.
-    if (spot && m_project.rectIfPlaced(type, *spot, id) != m_project.partRect(id))
+    if (!spot)
+        m_editor.refuse(whyNot);
+    else if (m_project.rectIfPlaced(type, *spot, id) != m_project.partRect(id))
         m_editor.move(id, *spot);
 }
 
