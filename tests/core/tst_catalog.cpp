@@ -112,6 +112,7 @@ private slots:
     void leakProtectionBrandsCoverTheKit();
     void sealingHasProducts();
     void premiumPicksArePresentOrRecorded();
+    void noProductIsRatedBelowItsItem();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -120,7 +121,7 @@ void TestCatalog::loadsValidCatalog()
     QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
     const Catalog &c = load.catalog;
 
-    const PartType *part = c.part(u"x");
+    const PartType *part = c.part(u"x"_s);
     QVERIFY(part);
     QCOMPARE(part->name, u"Ball valve"_s);
     QCOMPARE(part->description, u"Shuts off the line."_s);
@@ -131,25 +132,25 @@ void TestCatalog::loadsValidCatalog()
     QCOMPARE(part->scale, std::optional(10.0));
     QCOMPARE(part->loss, 2.5);
     QCOMPARE(part->ports.size(), 3);
-    const PortSpec *in = part->port(u"in");
+    const PortSpec *in = part->port(u"in"_s);
     QVERIFY(in);
     QCOMPARE(in->position, QPointF(10, 0));
     QCOMPARE(in->end, (EndSpec{ u"1/2"_s, Gender::Female, true, true }));
-    QCOMPARE(part->port(u"out")->end, (EndSpec{ u"3/4"_s, Gender::Male, false, false }));
+    QCOMPARE(part->port(u"out"_s)->end, (EndSpec{ u"3/4"_s, Gender::Male, false, false }));
     QCOMPARE(part->ports.at(2).name, u"side"_s);
-    QVERIFY(!part->port(u"nope"));
-    QVERIFY(!c.part(u"nope"));
+    QVERIFY(!part->port(u"nope"_s));
+    QVERIFY(!c.part(u"nope"_s));
 
-    const FixtureType *fixture = c.fixture(u"y");
-    QVERIFY(fixture);
-    QCOMPARE(fixture->name, u"Basin"_s);
-    QCOMPARE(fixture->picture, u"y.svg"_s);
-    QCOMPARE(fixture->size, QSizeF(30, 50));
-    QCOMPARE(fixture->flow, 6.5);
-    QCOMPARE(fixture->minPressure, 0.5);
-    QCOMPARE(fixture->ports.size(), 1);
-    QCOMPARE(fixture->ports.first().name, u"cold"_s);
-    QVERIFY(!c.fixture(u"nope"));
+    const FixtureType *basin = c.fixture(u"y"_s);
+    QVERIFY(basin);
+    QCOMPARE(basin->name, u"Basin"_s);
+    QCOMPARE(basin->picture, u"y.svg"_s);
+    QCOMPARE(basin->size, QSizeF(30, 50));
+    QCOMPARE(basin->flow, 6.5);
+    QCOMPARE(basin->minPressure, 0.5);
+    QCOMPARE(basin->ports.size(), 1);
+    QCOMPARE(basin->ports.first().name, u"cold"_s);
+    QVERIFY(!c.fixture(u"nope"_s));
 
     QCOMPARE(c.fittings.size(), 1);
     const FittingType &fitting = c.fittings.first();
@@ -398,6 +399,14 @@ void TestCatalog::rejectsInvalidProducts_data()
             [](CatalogSources &s) { replace(s.products, R"j(["valtec.ru"])j", "[]"); },
             u"needs domains"_s);
     row(
+            "empty domain",
+            [](CatalogSources &s) { replace(s.products, R"j(["valtec.ru"])j", R"j([""])j"); },
+            u"bad domain \"\""_s);
+    row(
+            "dotless domain",
+            [](CatalogSources &s) { replace(s.products, R"j(["valtec.ru"])j", R"j(["ru"])j"); },
+            u"bad domain \"ru\""_s);
+    row(
             "duplicate brand",
             [](CatalogSources &s) {
                 replace(s.products, R"("brands": [)",
@@ -437,6 +446,13 @@ void TestCatalog::rejectsInvalidProducts_data()
             "shop",
             [](CatalogSources &s) {
                 replace(s.products, "https://valtec.ru/catalog.pdf", "https://market.yandex.ru/x");
+            },
+            u"not on"_s);
+    row(
+            "userinfo",
+            [](CatalogSources &s) {
+                replace(s.products, "https://valtec.ru/catalog.pdf",
+                        "https://valtec.ru@evil.com/x");
             },
             u"not on"_s);
     row(
@@ -611,58 +627,58 @@ void TestCatalog::partsMatchSpec()
     const QList<PartType> &parts = embeddedCatalog().parts;
     const QList<ExpectedPart> expected = expectedParts();
     QStringList ids, expectedIds;
-    for (const PartType &part : parts)
-        ids << part.id;
-    for (const ExpectedPart &part : expected)
-        expectedIds << part.id;
+    for (const PartType &type : parts)
+        ids << type.id;
+    for (const ExpectedPart &want : expected)
+        expectedIds << want.id;
     QCOMPARE(ids, expectedIds);
 
     for (qsizetype i = 0; i < parts.size(); ++i) {
-        const PartType &part = parts.at(i);
+        const PartType &type = parts.at(i);
         const ExpectedPart &want = expected.at(i);
-        const QByteArray where = part.id.toUtf8();
-        QVERIFY2(part.name == want.name, where);
-        QVERIFY2(part.picture == want.picture, where);
-        QVERIFY2(part.ports.size() == want.ports.size(), where);
-        for (qsizetype p = 0; p < part.ports.size(); ++p) {
+        const QByteArray where = type.id.toUtf8();
+        QVERIFY2(type.name == want.name, where);
+        QVERIFY2(type.picture == want.picture, where);
+        QVERIFY2(type.ports.size() == want.ports.size(), where);
+        for (qsizetype p = 0; p < type.ports.size(); ++p) {
             const QByteArray portWhere = where + ' ' + want.ports.at(p).name.toUtf8();
-            QVERIFY2(part.ports.at(p).name == want.ports.at(p).name, portWhere);
-            QVERIFY2(part.ports.at(p).end == want.ports.at(p).end, portWhere);
+            QVERIFY2(type.ports.at(p).name == want.ports.at(p).name, portWhere);
+            QVERIFY2(type.ports.at(p).end == want.ports.at(p).end, portWhere);
         }
-        QVERIFY2(part.directional == want.directional, where);
-        QVERIFY2(part.scale == want.scale, where);
-        QVERIFY2(part.ratedPressure.has_value() == want.rated, where);
+        QVERIFY2(type.directional == want.directional, where);
+        QVERIFY2(type.scale == want.scale, where);
+        QVERIFY2(type.ratedPressure.has_value() == want.rated, where);
     }
-    QCOMPARE(embeddedCatalog().part(u"meter")->size.height(), 110.0);
-    QCOMPARE(embeddedCatalog().part(u"meter-spacer")->size.height(), 110.0);
+    QCOMPARE(embeddedCatalog().part(u"meter"_s)->size.height(), 110.0);
+    QCOMPARE(embeddedCatalog().part(u"meter-spacer"_s)->size.height(), 110.0);
 }
 
 void TestCatalog::partsFollowOrientation()
 {
     const QList<PartType> &parts = embeddedCatalog().parts;
     QVERIFY(!parts.isEmpty());
-    for (const PartType &part : parts) {
-        const QByteArray where = part.id.toUtf8();
-        const QSizeF size = part.size;
-        const PortSpec *in = part.port(u"in");
-        const PortSpec *out = part.port(u"out");
-        if (part.port(u"outlet-1")) {
+    for (const PartType &type : parts) {
+        const QByteArray where = type.id.toUtf8();
+        const QSizeF size = type.size;
+        const PortSpec *in = type.port(u"in"_s);
+        const PortSpec *out = type.port(u"out"_s);
+        if (type.port(u"outlet-1"_s)) {
             // A manifold section lies across the line.
             QVERIFY2(in && in->position.x() == 0, where);
             QVERIFY2(out && out->position.x() == size.width(), where);
-            for (const PortSpec &p : part.ports) {
-                if (p.name.startsWith(u"outlet-"))
+            for (const PortSpec &p : type.ports) {
+                if (p.name.startsWith(u"outlet-"_s))
                     QVERIFY2(p.position.y() == size.height(), where + ' ' + p.name.toUtf8());
             }
         } else if (in && out) {
             QVERIFY2(in->position.y() == 0, where);
             QVERIFY2(out->position.y() == size.height(), where);
-        } else if (part.ports.size() == 1) {
-            QVERIFY2(part.ports.first().position.x() == 0, where);
+        } else if (type.ports.size() == 1) {
+            QVERIFY2(type.ports.first().position.x() == 0, where);
         } else {
-            QVERIFY2(part.ports.isEmpty(), where);
+            QVERIFY2(type.ports.isEmpty(), where);
         }
-        if (const PortSpec *side = part.port(u"side"))
+        if (const PortSpec *side = type.port(u"side"_s))
             QVERIFY2(side->position.x() == size.width(), where);
     }
 }
@@ -687,31 +703,31 @@ void TestCatalog::fixturesMatchSpec()
     };
     const QList<FixtureType> &fixtures = embeddedCatalog().fixtures;
     QStringList ids, expectedIds;
-    for (const FixtureType &fixture : fixtures)
-        ids << fixture.id;
-    for (const ExpectedFixture &fixture : expected)
-        expectedIds << fixture.id;
+    for (const FixtureType &type : fixtures)
+        ids << type.id;
+    for (const ExpectedFixture &want : expected)
+        expectedIds << want.id;
     QCOMPARE(ids, expectedIds);
 
     const EndSpec halfInchFemale{ u"1/2"_s, Gender::Female };
     for (qsizetype i = 0; i < fixtures.size(); ++i) {
-        const FixtureType &fixture = fixtures.at(i);
+        const FixtureType &type = fixtures.at(i);
         const ExpectedFixture &want = expected.at(i);
-        const QByteArray where = fixture.id.toUtf8();
-        QVERIFY2(fixture.name == want.name, where);
-        QVERIFY2(fixture.picture == want.picture, where);
+        const QByteArray where = type.id.toUtf8();
+        QVERIFY2(type.name == want.name, where);
+        QVERIFY2(type.picture == want.picture, where);
         QStringList names;
-        for (const PortSpec &port : fixture.ports) {
-            names << port.name;
-            const QByteArray portWhere = where + ' ' + port.name.toUtf8();
-            QVERIFY2(port.end == halfInchFemale, portWhere);
-            QVERIFY2(port.position.y() == 0, portWhere);
+        for (const PortSpec &p : type.ports) {
+            names << p.name;
+            const QByteArray portWhere = where + ' ' + p.name.toUtf8();
+            QVERIFY2(p.end == halfInchFemale, portWhere);
+            QVERIFY2(p.position.y() == 0, portWhere);
         }
         QVERIFY2(names == want.ports, where);
         if (names == mixer)
-            QVERIFY2(fixture.ports.at(0).position.x() < fixture.ports.at(1).position.x(), where);
-        QVERIFY2(qFuzzyCompare(fixture.flow, want.flow), where);
-        QVERIFY2(qFuzzyCompare(fixture.minPressure, want.minPressure), where);
+            QVERIFY2(type.ports.at(0).position.x() < type.ports.at(1).position.x(), where);
+        QVERIFY2(qFuzzyCompare(type.flow, want.flow), where);
+        QVERIFY2(qFuzzyCompare(type.minPressure, want.minPressure), where);
     }
 }
 
@@ -832,10 +848,10 @@ void TestCatalog::catalogStringsAreRegisteredForTranslation()
 {
     const Catalog &c = embeddedCatalog();
     QStringList texts;
-    for (const PartType &part : c.parts)
-        texts << part.name << part.description;
-    for (const FixtureType &fixture : c.fixtures)
-        texts << fixture.name << fixture.description;
+    for (const PartType &type : c.parts)
+        texts << type.name << type.description;
+    for (const FixtureType &type : c.fixtures)
+        texts << type.name << type.description;
     for (const FittingType &fitting : c.fittings)
         texts << fitting.name << fitting.description;
     for (const SealingType &sealing : c.sealings)
@@ -928,6 +944,27 @@ void TestCatalog::premiumPicksArePresentOrRecorded()
     for (const auto &[brand, model] : picks)
         QVERIFY2(hasProduct(brand, {}, model) || gaps.contains(brand + u' ' + model),
                  qPrintable(brand + u' ' + model));
+}
+
+void TestCatalog::noProductIsRatedBelowItsItem()
+{
+    // An item's default rating is conservative (ADR 0013): at most the lowest of its products'.
+    const Catalog &c = embeddedCatalog();
+    QHash<QString, double> itemRating;
+    for (const PartType &type : c.parts) {
+        if (type.ratedPressure)
+            itemRating.insert(type.id, *type.ratedPressure);
+    }
+    for (const FittingType &fitting : c.fittings)
+        itemRating.insert(fitting.id, fitting.ratedPressure);
+    for (const PipeType &pipe : c.pipes)
+        itemRating.insert(pipe.id, pipe.ratedPressure);
+    for (const Product &product : c.products) {
+        if (product.ratedPressure)
+            QVERIFY2(itemRating.contains(product.item)
+                             && *product.ratedPressure >= itemRating.value(product.item),
+                     qPrintable(product.brand + u' ' + product.model));
+    }
 }
 
 QTEST_APPLESS_MAIN(TestCatalog)

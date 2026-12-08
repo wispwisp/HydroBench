@@ -147,7 +147,7 @@ void TestPalette::showsGroupsAndEntriesWithTooltips()
     QTreeWidgetItem *ball = entryItem(tree, "ball-valve");
     QVERIFY(ball);
     QCOMPARE(ball->text(0), QStringLiteral("Ball valve\nshuts off the line"));
-    const PartType *part = embeddedCatalog().part(u"ball-valve");
+    const PartType *part = embeddedCatalog().part(QStringLiteral("ball-valve"));
     QVERIFY(ball->toolTip(0).contains("Ball valve"));
     QVERIFY(ball->toolTip(0).contains(part->description));
     hover(tree, ball);

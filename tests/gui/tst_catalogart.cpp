@@ -181,7 +181,7 @@ void TestCatalogArt::picturesMatchCatalog()
             QVERIFY2(r.elementExists(u"handle"_s), where(u"handle"_s));
         // A manifold section has a ball valve on each outlet.
         for (const PortSpec &port : part.ports) {
-            if (port.name.startsWith(u"outlet-")) {
+            if (port.name.startsWith(u"outlet-"_s)) {
                 const QString id = u"handle-"_s + port.name.mid(qsizetype(7));
                 QVERIFY2(r.elementExists(id), where(id));
             }
@@ -208,7 +208,7 @@ void TestCatalogArt::rendersAtDevicePixelRatio()
     const QPixmap pixmap = svgPixmap(partPicturePath(u"meter.svg"_s), 44, 2.0);
     QCOMPARE(pixmap.devicePixelRatio(), 2.0);
     QCOMPARE(pixmap.height(), 88);
-    const QSizeF meter = embeddedCatalog().part(u"meter")->size;
+    const QSizeF meter = embeddedCatalog().part(u"meter"_s)->size;
     QCOMPARE(pixmap.deviceIndependentSize().width(), qRound(44 * meter.width() / meter.height()));
     QVERIFY(svgPixmap(partPicturePath(u"nope.svg"_s), 44).isNull());
 }

@@ -8,6 +8,7 @@
 #include <QEvent>
 #include <QPainter>
 #include <QSvgRenderer>
+#include <QtMath>
 
 namespace {
 constexpr QSize kIconCell(40, 44);

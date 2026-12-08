@@ -153,7 +153,7 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
         parseCommon(o, part, where, errors);
         checkUnique(ids, part.id, errors);
         part.directional = o.value("directional").toBool(false);
-        if (part.directional && (!part.port(u"in") || !part.port(u"out")))
+        if (part.directional && (!part.port(u"in"_s) || !part.port(u"out"_s)))
             errors << u"%1: a directional part needs ports in and out"_s.arg(where);
         if (o.contains("ratedPressure")) {
             part.ratedPressure = o.value("ratedPressure").toDouble();
@@ -353,9 +353,16 @@ void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors
         if (brandNames.contains(brand.name))
             errors << u"%1: duplicate brand"_s.arg(where);
         brandNames.insert(brand.name);
-        for (const auto &dv : o.value("domains").toArray())
-            brand.domains << dv.toString().toLower();
-        if (brand.domains.isEmpty())
+        const QJsonArray domains = o.value("domains").toArray();
+        for (const auto &dv : domains) {
+            const QString domain = dv.toString().toLower();
+            // "" or "ru" would accept any host, or every shop under a top-level domain.
+            if (domain.contains(u'.'))
+                brand.domains << domain;
+            else
+                errors << u"%1: bad domain \"%2\""_s.arg(where, domain);
+        }
+        if (domains.isEmpty())
             errors << u"%1: needs domains"_s.arg(where);
         catalog.brands << brand;
     }
