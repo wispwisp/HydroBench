@@ -187,7 +187,9 @@ likely higher. How it holds its setting is the simulation's (F08).
 
 ### Products and gaps
 
-The research found 83 verifiable products of 11 brands for `products.json`.
+`products.json` holds 83 verified products of 11 brands in 44 series: Valtec 33,
+Stout 24, Gidrolock 5, Giacomini 4, Unipak 4, Caleffi 3, Neptun 3, Itap 2,
+Loctite 2, Аквасторож 2, Tangit 1.
 Items with no verifiable product:
 
 - `gauge-16`: Valtec makes scales 0-4, 0-6 and 0-10 only; Stout's SIM-1010
@@ -201,6 +203,9 @@ Items with no verifiable product:
 
 Brands without a product for an item, and why:
 
+- **Premium picks not in the data**: Resideo D04FM, Caleffi 5330 and Itap
+  Europa (the three reasons are on the Resideo, Caleffi and Itap lines
+  below); Caleffi 525 is a product.
 - **Tim**: no maker site, only marketplaces.
 - **Bugatti**: the maker's site was unreachable; nothing verified.
 - **Far**: its check valve, ball valves and reducer do not match the forms
@@ -214,8 +219,9 @@ Brands without a product for an item, and why:
   plain or union ball valve (BALLSTOP has a built-in check).
 - **Giacomini**: no union ball valve or arrestor; R60Y033 left out (page and
   data sheet disagree on the code).
-- **Аквасторож**: sells only an electric drive for other makers' valves, so
-  no motorized valve; its controller and sensor have no article on the site.
+- **Аквасторож**: no motorized valve (it sells only an electric drive for
+  other makers' valves); its controller and sensor are model-only products
+  because the site gives no article.
 - **Gidrolock**: its other ½″ valves lack a verified article or ends.
 - **Valtec**: no `gauge-16`, no `manifold-4` (no 4-outlet VTc.580 article),
   no ¾″ female air vent, no ¾″ F × ½″ M adapter;

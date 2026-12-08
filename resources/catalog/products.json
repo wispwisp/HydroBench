@@ -1,5 +1,1315 @@
 {
     "schemaVersion": 1,
-    "brands": [],
-    "series": []
+    "brands": [
+        {
+            "name": "Valtec",
+            "domains": [
+                "valtec.ru"
+            ]
+        },
+        {
+            "name": "Stout",
+            "domains": [
+                "stout.ru"
+            ]
+        },
+        {
+            "name": "Caleffi",
+            "domains": [
+                "caleffi.com"
+            ]
+        },
+        {
+            "name": "Itap",
+            "domains": [
+                "itap.it"
+            ]
+        },
+        {
+            "name": "Giacomini",
+            "domains": [
+                "giacomini.com"
+            ]
+        },
+        {
+            "name": "Gidrolock",
+            "domains": [
+                "gidrolock.ru"
+            ]
+        },
+        {
+            "name": "Unipak",
+            "domains": [
+                "unipak.dk"
+            ]
+        },
+        {
+            "name": "Tangit",
+            "domains": [
+                "tangit.de",
+                "tangit.ae"
+            ]
+        },
+        {
+            "name": "Loctite",
+            "domains": [
+                "henkel-adhesives.com"
+            ]
+        },
+        {
+            "name": "Neptun",
+            "domains": [
+                "teploluxe.ru"
+            ]
+        },
+        {
+            "name": "Аквасторож",
+            "domains": [
+                "аквасторож.рф"
+            ]
+        }
+    ],
+    "series": [
+        {
+            "brand": "Valtec",
+            "series": "STANDART nickel ball valves",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/truboprovodnaya_armatura/sharovye_krany_serii_gost_standart/sharovoj_kran_valtec_standart_gost_c_vnutrennej_narujnoj_rezboj_i_ruchkoj_babochkoj_vt123n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/truboprovodnaya_armatura/sharovye_krany_serii_gost_standart/sharovoj_kran_valtec_standart_gost_c_vnutrennej_narujnoj_rezboj_i_rukoyatkoj_rychajnogo_flajkovogo_tipa_vt121n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/truboprovodnaya_armatura/sharovye_krany_serii_gost_standart/sharovoj_kran_valtec_standart_gost_c_nakidnoj_gajkoj_s_rezbovym_polusgonom_vt127n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.STANDART_PN40-0424.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.123.N",
+                    "article": "VT.123.N.04",
+                    "item": "ball-valve",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VT.121.N",
+                    "article": "VT.121.N.04",
+                    "item": "ball-valve",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VT.127.N",
+                    "article": "VT.127.N.04",
+                    "item": "ball-valve-union",
+                    "ratedPressure": 40
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Spring check valves VT.161",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/reguliruyuschaya_armatura/obratnye_klapany/obratnyj_klapan_nikelirovannyj_vt161n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.161-0525.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.161.N",
+                    "article": "VT.161.N.04",
+                    "item": "check-valve",
+                    "ratedPressure": 40
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Oblique strainers VT.190-192",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/filtry/filtry_kosye/filtr_mehanicheskoj_ochistki_kosoj_vt192n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.190-191-192-0825.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.192.N",
+                    "article": "VT.192.N.04",
+                    "item": "y-strainer",
+                    "ratedPressure": 20
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Water meters VLF",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/pribory_ucheta/schetchiki_dlya_vody/vodoschetchik_universalnyj_novyj_bez_sgonov.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VLF-0824.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VLF-15U-L",
+                    "article": "VLF-15U-L.110",
+                    "item": "meter",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pressure reducers VT.089",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/reguliruyuschaya_armatura/reduktory_davleniya_dlya_vody/reduktor_davleniya_reguliruemyj_membrannyj_vt089n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.089-0926.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.089.N",
+                    "article": "VT.089.N.04",
+                    "item": "reducer",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Threaded brass fittings VTr",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_nippel_vtr582n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_udlinitel_vtr197n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_perehodnik_vtr592n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_futorka_vtr581n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_ugolnik_s_perehodom_na_narujnuyu_rezbu_vtr092n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/fiting_rezbovoj_trojnik_vtr130n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/probka_rezbovaya_vtr583n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/rezbovye_i_remontnye_soedineniya_dlya_truboprovodov/rezbovye_fitingi/zaglushka_rezbovaya_vtr590n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTr-1025.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTr.582.N",
+                    "article": "VTr.582.N.0004",
+                    "item": "nipple",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.197.N",
+                    "article": "VTr.197.N.0410",
+                    "item": "extension",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.592.N 3/4x1/2",
+                    "article": "VTr.592.N.0504",
+                    "item": "adapter-3-4m-1-2f",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.581.N 3/4x1/2",
+                    "article": "VTr.581.N.0504",
+                    "item": "adapter-3-4m-1-2f",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.581.N 1/2x1/4",
+                    "article": "VTr.581.N.0402",
+                    "item": "bushing-1-2m-1-4f",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.592.N 1/2x1/4",
+                    "article": "VTr.592.N.0402",
+                    "item": "bushing-1-2m-1-4f",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.092.N",
+                    "article": "VTr.092.N.0005",
+                    "item": "elbow-3-4",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.130.N",
+                    "article": "VTr.130.N.0004",
+                    "item": "tee",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.583.N",
+                    "article": "VTr.583.N.0004",
+                    "item": "plug-1-2",
+                    "ratedPressure": 40
+                },
+                {
+                    "model": "VTr.590.N",
+                    "article": "VTr.590.N.0005",
+                    "item": "manifold-cap",
+                    "ratedPressure": 40
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "PP-R pipes and fittings",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_fitingi/fiting_polipropilenovyj_s_perehodom_na_narujnuyu_rezbu_vtp7010.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_fitingi/fiting_polipropilenovyj_s_perehodom_na_vnutrennyuyu_rezbu_vtp7020.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTp.700-fitingi-0626.pdf",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_valtec_ppr_pn_20_vtp7000020.html",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTp.701.0",
+                    "article": "VTp.701.0.02004",
+                    "item": "ppr-20-male",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "VTp.702.0",
+                    "article": "VTp.702.0.02004",
+                    "item": "ppr-20-female",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Compression fittings VTm.300",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/obzhimnye_fitingi/fiting_objimnoj_s_perehodom_na_narujnuyu_rezbu_vtm301n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/obzhimnye_fitingi/fiting_objimnoj_s_perehodom_na_vnutrennyuyu_rezbu_vtm302n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTm.300-0522.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTm.301.N",
+                    "article": "VTm.301.N.001604",
+                    "item": "mp-16-male",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "VTm.302.N",
+                    "article": "VTm.302.N.001604",
+                    "item": "mp-16-female",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Axial fittings VTm.400.G",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/aksialnye_fitingi/fiting_aksialnyj_fiting_nadvijnoj_s_perehodom_na_narujnuyu_rezbu.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/aksialnye_fitingi/fiting_aksialnyj_fiting_nadvijnoj_s_perehodom_na_vnutrennyuyu_rezbu.html",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTm.401.G",
+                    "article": "VTm.401.G.001604",
+                    "item": "pex-16-male",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "VTm.402.G",
+                    "article": "VTm.402.G.001604",
+                    "item": "pex-16-female",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SVB full-bore ball valves",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/truboprovodnaya-armatura/zapornye-sharovye-krany/polnoprokhodnye-sharovye-krany/stout-kran-sharovoy-polnoprokhodnoy-vrnr-ruchka-rychag-12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/truboprovodnaya-armatura/zapornye-sharovye-krany/polnoprokhodnye-sharovye-krany/stout-kran-sharovoy-polnoprokhodnoy-vrnr-ruchka-babochka-12-amerikanka/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/792/1a2e7gnztr5ndf5kxij29qes0ee4kr38/%D0%A8%D0%B0%D1%80%D0%BE%D0%B2%D0%BE%D0%B9%20%D0%BA%D1%80%D0%B0%D0%BD%20SV%D0%92%20%D0%BF%D0%BE%D0%BB%D0%BD%D0%BE%D0%BF%D1%80%D0%BE%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B9%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2017.05.2021.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Кран шаровой STOUT полнопроходной, ВР/НР, ручка рычаг 1/2",
+                    "article": "SVB-0003-000015",
+                    "item": "ball-valve",
+                    "ratedPressure": 50
+                },
+                {
+                    "model": "Кран шаровой полнопроходной STOUT ВР/НР, ручка бабочка 1/2, американка",
+                    "article": "SVB-0007-000015",
+                    "item": "ball-valve-union",
+                    "ratedPressure": 50
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SVC-0011 spring check valves",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/truboprovodnaya-armatura/predohranitelnaya-armatura/obratnye-klapany/stout-12-klapan-obratnyy-pruzhinnyy-muftovyy-s-metallicheskim-sedlom/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/352/xn8t73xpkdz2jonftd2x2i0z2xm3smyr/%D0%9E%D0%B1%D1%80%D0%B0%D1%82%D0%BD%D1%8B%D0%B9%20%D0%BA%D0%BB%D0%B0%D0%BF%D0%B0%D0%BD%20%D1%82%D0%B8%D0%BF%20SVC-0011%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2017.05.2021.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Клапан обратный пружинный муфтовый STOUT 1/2 с металлическим седлом",
+                    "article": "SVC-0011-000015",
+                    "item": "check-valve",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SFW-0011 Y-strainers",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/truboprovodnaya-armatura/filtry/setchatye-filtry/stout-sfw-12-filtr-setchatyy-500-mkr/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/28d/c9ye55w8u3wjjf7fu15qekp9d2ulg4h1/%D0%A4%D0%B8%D0%BB%D1%8C%D1%82%D1%80%20%D1%81%D0%B5%D1%82%D1%87%D0%B0%D1%82%D1%8B%D0%B9%20%D1%82%D0%B8%D0%BF%20SFW-0011%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2017.05.2021.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Фильтр сетчатый косой STOUT SFW 1/2 500 мкр",
+                    "article": "SFW-0011-000015",
+                    "item": "y-strainer",
+                    "ratedPressure": 20
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SVS-10xx pressure reducers",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/truboprovodnaya-armatura/reduktory-davleniya/stout-reduktor-davleniya-pn16-vnvn-12-s-vykhodom-pod-manometr/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/fc6/z4icaa1ffvf5axzc4mrkrqdw1cd35j5e/%D0%A2%D0%B5%D1%85.%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%20%D1%80%D0%B5%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D1%80%20%D0%B4%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20SVS-10xx-0000xx.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Редуктор давления STOUT PN16 вн/вн 1/2 с выходом под манометр",
+                    "article": "SVS-1010-000015",
+                    "item": "reducer",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SFT threaded brass fittings",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-nippel-hh-nikelirovannyy-12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-razemnoe-soedinenie-amerikanka-vn-nikelirovannoe-uplotnenie-pod-gaykoy-oring-koltso-12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-udlinitel-12x50/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-futorka-nikelirovannaya-34x12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-perekhodnik-vn-nikelirovannyy-34x12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-futorka-nikelirovannaya-12x14/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-ugolnik-nv-34/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-troynik-vv-12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-zaglushka-nr-nikelirovannaya-12/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-zaglushka-nr-nikelirovannaya-14/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/3c5/57115p7np2f8gkp4k2ec2d9yr7ygb0v4/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D0%BB%D0%B0%D1%82%D1%83%D0%BD%D0%BD%D1%8B%D0%B5%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%D1%82%D0%B8%D0%BF%20SF%D0%A2%20%D0%A2%D0%B5%D1%85%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%2013.02.2025.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Ниппель HH STOUT никелированный 1/2",
+                    "article": "SFT-0004-001212",
+                    "item": "nipple",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Разъемное соединение STOUT американка ВН 1/2 никелированное, уплотнение под гайкой o-ring кольцо",
+                    "article": "SFT-0041-000012",
+                    "item": "union",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Удлинитель STOUT 1/2X50",
+                    "article": "SFT-0001-001250",
+                    "item": "extension",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Футорка STOUT никелированная 3/4X1/2",
+                    "article": "SFT-0029-003412",
+                    "item": "adapter-3-4m-1-2f",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Футорка STOUT никелированная 1/2X1/4",
+                    "article": "SFT-0029-001214",
+                    "item": "bushing-1-2m-1-4f",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Угольник STOUT НВ 3/4",
+                    "article": "SFT-0011-000034",
+                    "item": "elbow-3-4",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Тройник STOUT ВВ 1/2",
+                    "article": "SFT-0019-000012",
+                    "item": "tee",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Заглушка STOUT НР никелированная 1/2",
+                    "article": "SFT-0025-000012",
+                    "item": "plug-1-2",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Заглушка STOUT НР никелированная 1/4",
+                    "article": "SFT-0025-000014",
+                    "item": "plug-1-4",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SFA axial fittings for PEX",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/cistemy-polietilenovyh-trub-i-fitingov/fitingi-aksialnye/stout-perekhodnik-s-naruzhnoy-rezboy-16xr-12-dlya-trub-iz-sshitogo-polietilena-aksialnyy/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/cistemy-polietilenovyh-trub-i-fitingov/fitingi-aksialnye/stout-perekhodnik-s-vnutrenney-rezboy-16xg-12-dlya-trub-iz-sshitogo-polietilena-aksialnyy/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/fdd/hvj277qtm083mxtvljoifoi0r5uki0aa/2026_10_21_9553735737166_Fitingi_latunnye_aksialnye_STOUT_tip_SFA_Tekhnicheskiy_pasport.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Переходник с наружной резьбой STOUT 16xR 1/2 для труб из сшитого полиэтилена аксиальный",
+                    "article": "SFA-0001-001612",
+                    "item": "pex-16-male",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "Переходник с внутренней резьбой STOUT 16xG 1/2 для труб из сшитого полиэтилена аксиальный",
+                    "article": "SFA-0002-001612",
+                    "item": "pex-16-female",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SFS screw fittings for metal-plastic pipe",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/sistema-metalloplastikovykh-trub-i-fitingov/fitingi-vintovye/stout-perekhodnik-s-naruzhnoy-rezboy-12kh16-dlya-metalloplastikovykh-trub-vintovoy/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/sistema-metalloplastikovykh-trub-i-fitingov/fitingi-vintovye/stout-perekhodnik-s-vnutrenney-rezboy-12kh16-dlya-metalloplastikovykh-trub-vintovoy/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/a67/buz5l398vqpxz1wino6wcnn4ol8xfvaj/fitingi_vintovye_tip_sfs_teh_pasport_17_05_2021.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Переходник с наружной резьбой STOUT 1/2х16 для металлопластиковых труб винтовой",
+                    "article": "SFS-0001-001216",
+                    "item": "mp-16-male",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Переходник с внутренней резьбой STOUT 1/2х16 для металлопластиковых труб винтовой",
+                    "article": "SFS-0002-001216",
+                    "item": "mp-16-female",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Itap",
+            "series": "Ideal ball valves 091 and 093",
+            "sources": [
+                {
+                    "url": "https://www.itap.it/en/products/valves/ball-valves-and-gate-valves/091/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.itap.it/en/products/valves/ball-valves-and-gate-valves/093/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "091 Ideal",
+                    "article": "0910012",
+                    "item": "ball-valve",
+                    "ratedPressure": 50
+                },
+                {
+                    "model": "093 Ideal",
+                    "article": "0930012",
+                    "item": "ball-valve",
+                    "ratedPressure": 50
+                }
+            ]
+        },
+        {
+            "brand": "Caleffi",
+            "series": "525 water hammer arrestor",
+            "sources": [
+                {
+                    "url": "https://www.caleffi.com/en-int/node/6233",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "525",
+                    "article": "525040",
+                    "item": "arrestor",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Caleffi",
+            "series": "3047 check valve",
+            "sources": [
+                {
+                    "url": "https://www.caleffi.com/international/en-int/catalogue/check-valve-non-controllable-female-connections-304740",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "3047",
+                    "article": "304740",
+                    "item": "check-valve",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Giacomini",
+            "series": "R153 pressure reducers",
+            "sources": [
+                {
+                    "url": "https://www.giacomini.com/product/R153M",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.giacomini.com/product/R153P",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "R153M",
+                    "article": "R153MY003",
+                    "item": "reducer",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "R153P",
+                    "article": "R153PX003",
+                    "item": "reducer",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Giacomini",
+            "series": "R60 disc check valve",
+            "sources": [
+                {
+                    "url": "https://www.giacomini.com/product/R60",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://dam.giacomini.com/giacomini.com/product_documentations/datasheets/R60.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "R60",
+                    "article": "R60Y003",
+                    "item": "check-valve",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Gidrolock",
+            "series": "ULTIMATE 12V BUGATTI valve",
+            "sources": [
+                {
+                    "url": "https://gidrolock.ru/catalog/sharovye_krany_s_elektroprivodom/shep-ultimate-12v-bugatti-/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "ШЭП ULTIMATE 12V BUGATTI 1/2\"",
+                    "article": "11011021",
+                    "item": "motorized-valve",
+                    "ratedPressure": 40
+                }
+            ]
+        },
+        {
+            "brand": "Gidrolock",
+            "series": "Control units",
+            "sources": [
+                {
+                    "url": "https://gidrolock.ru/catalog/bloki_upravleniya/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "STANDARD",
+                    "article": "20500132",
+                    "item": "leak-controller"
+                },
+                {
+                    "model": "STANDARD RADIO",
+                    "article": "20800131",
+                    "item": "leak-controller"
+                }
+            ]
+        },
+        {
+            "brand": "Gidrolock",
+            "series": "Leak sensors",
+            "sources": [
+                {
+                    "url": "https://gidrolock.ru/catalog/datchiki_protechki_/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "WSP (3 м)",
+                    "article": "40100111",
+                    "item": "floor-sensor"
+                },
+                {
+                    "model": "WSR (радио) белый",
+                    "article": "40600210",
+                    "item": "floor-sensor"
+                }
+            ]
+        },
+        {
+            "brand": "Unipak",
+            "series": "Unigarn flax",
+            "sources": [
+                {
+                    "url": "https://unipak.dk/katalog/gevindtaetning/unigarn/100g-n%C3%B8gle",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Unigarn 100 g",
+                    "article": "1500950",
+                    "item": "flax-paste"
+                }
+            ]
+        },
+        {
+            "brand": "Unipak",
+            "series": "Multipak paste",
+            "sources": [
+                {
+                    "url": "https://unipak.dk/katalog/gevindtaetning/paksalve/multipak",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Multipak 50 g tube",
+                    "article": "5520005",
+                    "item": "flax-paste"
+                },
+                {
+                    "model": "Multipak 200 g tube",
+                    "article": "5520020",
+                    "item": "flax-paste"
+                }
+            ]
+        },
+        {
+            "brand": "Unipak",
+            "series": "PTFE tape",
+            "sources": [
+                {
+                    "url": "https://unipak.dk/katalog/gevindtaetning/gevindtape/ptfe-tape",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "P.T.F.E. Tape 10 m x 12 mm",
+                    "article": "1000202",
+                    "item": "ptfe-tape"
+                }
+            ]
+        },
+        {
+            "brand": "Tangit",
+            "series": "Uni-Lock",
+            "sources": [
+                {
+                    "url": "https://www.tangit.de/products/central-pdp.html/tangit-unilock-160m/SAP_0201EBT00ABS/variation/2959278.html",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Uni-Lock 160 m",
+                    "article": "2959278",
+                    "item": "sealing-thread"
+                }
+            ]
+        },
+        {
+            "brand": "Loctite",
+            "series": "Thread sealants",
+            "sources": [
+                {
+                    "url": "https://next.henkel-adhesives.com/uk/en/products/industrial-sealants/central-pdp.html/loctite-55/BP000000168432.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://next.henkel-adhesives.com/us/en/products/industrial-sealants/central-pdp.html/loctite-577/BP000000168431.html",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "LOCTITE 55 160 m",
+                    "article": "2959421",
+                    "item": "sealing-thread"
+                },
+                {
+                    "model": "LOCTITE 577 50 ml",
+                    "article": "2068749",
+                    "item": "anaerobic-gel"
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Spring pressure gauges VT.TM50 (radial, 50 mm, G 1/4)",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/document/technical/VT.TM.40_50-1124.pdf",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/uzly_dlya_gorizontalnyh_sistem_otopleniya/komplektuyushie/komplekt_manometrov_dlya_etajnyh_uzlov.html",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.TM50.D",
+                    "article": "VT.TM50.D.02",
+                    "item": "gauge-10"
+                },
+                {
+                    "model": "VT.TM50.DC",
+                    "article": "VT.TM50.DC.02",
+                    "item": "gauge-6"
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Water-hammer arrestors",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/armatura_bezopasnosti/gasiteli_gidroudarov/kvartirnyj_gasitel_gidroudarov_vtcar19i.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.CAR19-0523.pdf",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/armatura_bezopasnosti/gasiteli_gidroudarov/gasitel_gidroudarov_porshnevoj_vt198n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.198.N-0226.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.CAR19.I",
+                    "article": "VT.CAR19.I.04001",
+                    "item": "arrestor",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pipes (metal-plastic)",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/metallopolimernye_metalloplastikovye_truby/metalloplastikovaya_metallopolimernaya_truba_valtec_16_h_20_mm_v1620.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/PEX-AL-PEX-1026.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "V1620",
+                    "article": "V1620.100",
+                    "item": "mp-16",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pipes (PEX-a)",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/truby_iz_sshitogo_polietilena/truba_iz_sshitogo_polietilena_pexa_evoh_16.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/PEXa-EVOH-0519.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VA1622.3.C",
+                    "article": "VA1622.3.C.100",
+                    "item": "pex-16",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pipes (PP-R fibre)",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_armirovannaya_steklovoloknom_valtec_pp_fiber_pn_20_vtp700fb20.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTp.700.FB20-1026.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTp.700.FB20",
+                    "article": "VTp.700.FB20.20",
+                    "item": "ppr-20",
+                    "ratedPressure": 20
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Meter repair insert VTp.789",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/pribory_ucheta/komplektuyuschie_dlya_priborov_ucheta/vstavka_remontnaya_dlya_schetchika_vody_110_mm_vtp789110.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTp.789-1224.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTp.789.110",
+                    "article": "VTp.789.110.04",
+                    "item": "meter-spacer",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Neptun",
+            "series": "Bugatti Pro ball valve with electric drive",
+            "sources": [
+                {
+                    "url": "https://teploluxe.ru/catalog/zashchita-ot-protechek-vody/sharovye-krany-s-elektroprivodom/product/neptun-bugatti-pro-sharovoy-kran-s-elektroprivodom/",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://teploluxe.ru/upload/iblock/d7f/1vqxguocxghb4sespa3sk3urru7rdga2.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Neptun Bugatti Pro 12В 1/2\"",
+                    "article": "",
+                    "item": "motorized-valve",
+                    "ratedPressure": 40
+                }
+            ]
+        },
+        {
+            "brand": "Neptun",
+            "series": "Control module",
+            "sources": [
+                {
+                    "url": "https://teploluxe.ru/catalog/zashchita-ot-protechek-vody/moduli-upravleniya/product/modul_upravleniya_neptun_base/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Модуль управления Neptun Base",
+                    "article": "100035500000",
+                    "item": "leak-controller"
+                }
+            ]
+        },
+        {
+            "brand": "Neptun",
+            "series": "Wired leak sensor",
+            "sources": [
+                {
+                    "url": "https://teploluxe.ru/catalog/zashchita-ot-protechek-vody/datchiki-protechki-vody/product/datchik_kontrolya_protechki_vody_sw007/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "NEPTUN SW007",
+                    "article": "100035557600",
+                    "item": "floor-sensor"
+                }
+            ]
+        },
+        {
+            "brand": "Caleffi",
+            "series": "5334 pressure reducer with gauge connection",
+            "sources": [
+                {
+                    "url": "https://www.caleffi.com/en-int/inclined-pressure-reducing-valve-with-pressure-gauge-connection-5334-caleffi-533441",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://www.caleffi.com/sites/default/files/media/external-file/01024_EN.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "5334",
+                    "article": "533441",
+                    "item": "reducer",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Automatic air vents VT.502",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/armatura_bezopasnosti/vozduhootvodchiki/vozduhootvodchik_avtomaticheskij_novyj_vt502nh.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.502.NH-NV-NA-0626.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.502.NH",
+                    "article": "VT.502.NH.04",
+                    "item": "air-vent",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Аквасторож",
+            "series": "Классика+ leak protection",
+            "sources": [
+                {
+                    "url": "https://аквасторож.рф/assets/pdfs/classicaplus.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Классика+",
+                    "article": "",
+                    "item": "leak-controller"
+                },
+                {
+                    "model": "Классика",
+                    "article": "",
+                    "item": "floor-sensor"
+                }
+            ]
+        },
+        {
+            "brand": "Giacomini",
+            "series": "R254W ball valve",
+            "sources": [
+                {
+                    "url": "https://www.giacomini.com/product/R254W",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://dam.giacomini.com/giacomini.com/product_documentations/datasheets/R254W.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "R254W",
+                    "article": "R254WX023",
+                    "item": "ball-valve",
+                    "ratedPressure": 42
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Brass manifolds with ball valves VTc.580.N (3/4, outlets 1/2 male cone)",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/kollektornye_sistemy/kollektory_dlya_vody/kollektor_s_otsekayushimi_kranami_vtc580n.html",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTc.580.pdf",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Коллектор с отсекающими кранами VTc.580.N, 3/4, 2 выхода",
+                    "article": "VTc.580.N.0502",
+                    "item": "manifold-2",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с отсекающими кранами VTc.580.N, 3/4, 3 выхода",
+                    "article": "VTc.580.N.0503",
+                    "item": "manifold-3",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "Distribution manifolds with ball valves SMB-62xx (3/4, outlets 1/2 male)",
+            "sources": [
+                {
+                    "url": "https://stout.ru/upload/iblock/013/246j390ngefgg4jg3ylv4z69ipkhlpxt/kollektory_tip_smb_62hh_teh_pasport_17_05_2021.pdf",
+                    "accessed": "2026-12-07"
+                },
+                {
+                    "url": "https://stout.ru/catalog/kollektory-i-nasosno-smesitelnye-uzly/kollektory-dlya-vodosnabzheniya/",
+                    "accessed": "2026-12-07"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 2 отвода 1/2 (красные ручки)",
+                    "article": "SMB-6200-341202",
+                    "item": "manifold-2",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 2 отвода 1/2 (синие ручки)",
+                    "article": "SMB-6201-341202",
+                    "item": "manifold-2",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 3 отвода 1/2 (красные ручки)",
+                    "article": "SMB-6200-341203",
+                    "item": "manifold-3",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 3 отвода 1/2 (синие ручки)",
+                    "article": "SMB-6201-341203",
+                    "item": "manifold-3",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 4 отвода 1/2 (красные ручки)",
+                    "article": "SMB-6200-341204",
+                    "item": "manifold-4",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Коллектор с шаровыми кранами STOUT 3/4, 4 отвода 1/2 (синие ручки)",
+                    "article": "SMB-6201-341204",
+                    "item": "manifold-4",
+                    "ratedPressure": 10
+                }
+            ]
+        }
+    ]
 }

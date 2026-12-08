@@ -108,6 +108,10 @@ private slots:
     void fixturesMatchSpec();
     void connectionsMatchSpec();
     void catalogStringsAreRegisteredForTranslation();
+    void valtecCoversTheUnit();
+    void leakProtectionBrandsCoverTheKit();
+    void sealingHasProducts();
+    void premiumPicksArePresentOrRecorded();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -846,6 +850,84 @@ void TestCatalog::catalogStringsAreRegisteredForTranslation()
     const QStringList sources = catalogTranslationSources();
     for (const QString &text : std::as_const(texts))
         QVERIFY2(sources.contains(text), qPrintable(text));
+}
+
+namespace {
+
+bool hasProduct(const QString &brand, const QString &item, const QString &model = {})
+{
+    const QList<Product> &products = embeddedCatalog().products;
+    return std::any_of(products.begin(), products.end(), [&](const Product &p) {
+        return p.brand == brand && (item.isEmpty() || p.item == item) && p.model.contains(model);
+    });
+}
+
+// The ADR's "Products and gaps" section, whitespace collapsed so wrapped lines match.
+QString adrGapsSection()
+{
+    QFile file(QT_TESTCASE_SOURCEDIR "/../docs/adr/0013-component-catalog.md");
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QString text = QString::fromUtf8(file.readAll());
+    const qsizetype start = text.indexOf(u"### Products and gaps"_s);
+    if (start < 0)
+        return {};
+    const qsizetype end = text.indexOf(u"\n#"_s, start + 1);
+    return text.mid(start, end < 0 ? -1 : end - start).simplified();
+}
+
+} // namespace
+
+void TestCatalog::valtecCoversTheUnit()
+{
+    const QStringList items = { u"ball-valve"_s, u"check-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                u"reducer"_s,    u"gauge-10"_s,    u"arrestor"_s,   u"tee"_s,
+                                u"manifold-3"_s, u"nipple"_s,      u"mp-16"_s };
+    for (const QString &item : items)
+        QVERIFY2(hasProduct(u"Valtec"_s, item), qPrintable(item));
+}
+
+void TestCatalog::leakProtectionBrandsCoverTheKit()
+{
+    // A brand may lack an item only if the ADR's gaps section says so on that brand's line,
+    // spelling the item with a space ("motorized valve").
+    const QString gaps = adrGapsSection().simplified();
+    QVERIFY(!gaps.isEmpty());
+    for (const QString &brand : { u"Neptun"_s, u"Gidrolock"_s, u"Аквасторож"_s }) {
+        const qsizetype at = gaps.indexOf(u"- **%1**"_s.arg(brand));
+        const QString line
+                = at < 0 ? QString() : gaps.mid(at, gaps.indexOf(u" - **"_s, at + 1) - at);
+        for (const QString &item :
+             { u"motorized-valve"_s, u"leak-controller"_s, u"floor-sensor"_s }) {
+            QString spaced = item;
+            spaced.replace(u'-', u' ');
+            QVERIFY2(hasProduct(brand, item) || line.contains(spaced),
+                     qPrintable(brand + u' ' + item));
+        }
+    }
+}
+
+void TestCatalog::sealingHasProducts()
+{
+    for (const QString &item : { u"flax-paste"_s, u"sealing-thread"_s, u"anaerobic-gel"_s }) {
+        const QList<Product> &products = embeddedCatalog().products;
+        QVERIFY2(std::any_of(products.begin(), products.end(),
+                             [&](const Product &p) { return p.item == item; }),
+                 qPrintable(item));
+    }
+}
+
+void TestCatalog::premiumPicksArePresentOrRecorded()
+{
+    const QString gaps = adrGapsSection();
+    QVERIFY(!gaps.isEmpty());
+    const QList<QPair<QString, QString>> picks = { { u"Resideo"_s, u"D04FM"_s },
+                                                   { u"Caleffi"_s, u"5330"_s },
+                                                   { u"Caleffi"_s, u"525"_s },
+                                                   { u"Itap"_s, u"Europa"_s } };
+    for (const auto &[brand, model] : picks)
+        QVERIFY2(hasProduct(brand, {}, model) || gaps.contains(brand + u' ' + model),
+                 qPrintable(brand + u' ' + model));
 }
 
 QTEST_APPLESS_MAIN(TestCatalog)
