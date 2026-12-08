@@ -105,4 +105,9 @@ QColor hotWaterColor()
     return { 0xe5, 0x53, 0x4b };
 }
 
+QColor refusedColor()
+{
+    return { 220, 40, 40 };
+}
+
 } // namespace Theme

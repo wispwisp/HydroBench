@@ -31,6 +31,7 @@ class PartItem : public QGraphicsItem
 {
 public:
     static constexpr int IdKey = 0;
+    static constexpr qreal LiftedZ = 1; // the drag preview, above the placed parts
     static constexpr int DesignationPixelSize = 14;
     static constexpr qreal DesignationGap = 4; // between a line part and its designation
 
@@ -38,6 +39,8 @@ public:
     void setFlipped(bool flipped);
     [[nodiscard]] bool isFlipped() const;
     void setSelectedLook(bool selected); // an outline in the palette's Highlight colour
+    void setRefused(bool refused);       // a red tint: the part can't go where it is shown
+    [[nodiscard]] bool isRefused() const;
     // Right-aligned left of the picture when beside, else centred above it.
     void setDesignation(const QString &text, bool beside);
 
@@ -48,9 +51,12 @@ private:
     QString m_path;
     QSizeF m_size;
     TextItem *m_designation;
-    QImage m_image; // the picture as drawn, mirrored if flipped, at the last device size and ratio
+    // The picture as drawn, mirrored if flipped and tinted if refused, at the last device size and
+    // ratio.
+    QImage m_image;
     bool m_flipped = false;
     bool m_selected = false;
+    bool m_refused = false;
 };
 
 // The cabinet board with the risers and their labels, a dashed guide down each empty line, and the

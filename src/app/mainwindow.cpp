@@ -23,6 +23,7 @@ namespace {
 constexpr QSize kDefaultSize(1280, 800);
 constexpr QSize kFrameAllowance(20, 60);
 constexpr int kPaletteWidth = 300;
+constexpr int kHintTimeout = 6000; // ms
 } // namespace
 
 bool startsMaximized(const QSize &availableScreenSize)
@@ -101,6 +102,8 @@ MainWindow::MainWindow(QWidget *parent)
         if (message.isEmpty())
             statusBar()->showMessage(tr("Ready"));
     });
+    connect(m_editor, &Editor::hint, this,
+            [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
 
     retranslateUi();
 

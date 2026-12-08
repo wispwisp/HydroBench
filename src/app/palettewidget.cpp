@@ -4,11 +4,17 @@
 #include "app/svgpixmap.h"
 #include "core/catalog.h"
 
+#include <QApplication>
 #include <QCoreApplication>
+#include <QDrag>
 #include <QEvent>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QtMath>
+
+#include <utility>
 
 namespace {
 constexpr QSize kIconCell(40, 44);
@@ -100,4 +106,57 @@ void PaletteWidget::changeEvent(QEvent *event)
     if (event->type() == QEvent::LanguageChange)
         retranslate();
     QTreeWidget::changeEvent(event);
+}
+
+QStringList PaletteWidget::mimeTypes() const
+{
+    return { QString::fromLatin1(PartMimeType) };
+}
+
+QMimeData *PaletteWidget::mimeData(const QList<QTreeWidgetItem *> &items) const
+{
+    for (const QTreeWidgetItem *item : items) {
+        const QString id = item->data(0, ItemIdRole).toString();
+        if (!m_catalog.part(id))
+            continue;
+        auto *mime = new QMimeData;
+        mime->setData(QString::fromLatin1(PartMimeType), id.toUtf8());
+        return mime;
+    }
+    return nullptr;
+}
+
+// Rows aren't selectable and QAbstractItemView only drags selected items, so the palette starts
+// the drag itself (ADR 0019).
+void PaletteWidget::mousePressEvent(QMouseEvent *event)
+{
+    m_pressedItem = nullptr;
+    if (event->button() == Qt::LeftButton) {
+        m_pressPos = event->position().toPoint();
+        QTreeWidgetItem *item = itemAt(m_pressPos);
+        if (item && m_catalog.part(item->data(0, ItemIdRole).toString()))
+            m_pressedItem = item;
+    }
+    QTreeWidget::mousePressEvent(event);
+}
+
+void PaletteWidget::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_pressedItem && (event->buttons() & Qt::LeftButton)
+        && (event->position().toPoint() - m_pressPos).manhattanLength()
+                >= QApplication::startDragDistance()) {
+        dragItem(std::exchange(m_pressedItem, nullptr));
+        event->accept();
+        return;
+    }
+    QTreeWidget::mouseMoveEvent(event);
+}
+
+void PaletteWidget::dragItem(QTreeWidgetItem *item)
+{
+    auto *drag = new QDrag(this);
+    drag->setMimeData(mimeData({ item }));
+    drag->setPixmap(item->icon(0).pixmap(iconSize(), devicePixelRatioF()));
+    drag->setHotSpot(QPoint(iconSize().width(), iconSize().height()) / 2);
+    drag->exec(Qt::CopyAction);
 }

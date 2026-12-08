@@ -20,5 +20,6 @@ Mode currentMode();
 // The same in both themes.
 QColor coldWaterColor();
 QColor hotWaterColor();
+QColor refusedColor(); // a part shown where it can't go
 
 } // namespace Theme

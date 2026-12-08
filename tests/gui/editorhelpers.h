@@ -7,9 +7,12 @@
 #include <QString>
 #include <Qt>
 
+class PaletteWidget;
 class QGraphicsItem;
 class QGraphicsScene;
 class QGraphicsView;
+class QTreeWidget;
+class QTreeWidgetItem;
 class QWidget;
 
 QPoint viewportPoint(QGraphicsView *view, QPointF scenePos);
@@ -20,3 +23,14 @@ void mouseDrag(QWidget *viewport, QPoint from, QPoint to, Qt::MouseButton button
                Qt::KeyboardModifiers modifiers = {});
 void wheel(QWidget *viewport, QPoint pos, int angleDeltaY);
 bool fullyVisible(QGraphicsView *view, const QRectF &sceneRect);
+// The palette row of a part or fixture, or nullptr.
+QTreeWidgetItem *paletteItem(QTreeWidget *tree, const QString &id);
+// Offscreen drags end at once (ADR 0019), so these send the canvas viewport the events Qt delivers
+// while a part is dragged from the palette: enter and move at viewportPos, with the palette's own
+// drag data, the copy action and the left button.
+void dragPartOver(QGraphicsView *view, PaletteWidget *palette, const QString &partId,
+                  QPoint viewportPos);
+void leaveDrag(QGraphicsView *view);
+// Enter, move and drop at viewportPos.
+void dropPart(QGraphicsView *view, PaletteWidget *palette, const QString &partId,
+              QPoint viewportPos);

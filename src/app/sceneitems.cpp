@@ -15,6 +15,7 @@
 
 namespace {
 constexpr qreal kSelectionWidth = 4;
+constexpr int kRefusedAlpha = 170;
 constexpr int kRiserLabelPixelSize = 16;
 constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
 constexpr qreal kRiserWidth = 6;
@@ -106,6 +107,20 @@ void PartItem::setSelectedLook(bool selected)
     update();
 }
 
+void PartItem::setRefused(bool refused)
+{
+    if (refused == m_refused)
+        return;
+    m_refused = refused;
+    m_image = {};
+    update();
+}
+
+bool PartItem::isRefused() const
+{
+    return m_refused;
+}
+
 void PartItem::setDesignation(const QString &text, bool beside)
 {
     m_designation->setText(text);
@@ -135,6 +150,12 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
         image.fill(Qt::transparent);
         QPainter imagePainter(&image);
         svgRenderer(m_path).render(&imagePainter, QRectF(image.rect()));
+        if (m_refused) { // over the picture only, not the transparent rest of the rect
+            QColor tint = Theme::refusedColor();
+            tint.setAlpha(kRefusedAlpha);
+            imagePainter.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+            imagePainter.fillRect(image.rect(), tint);
+        }
         imagePainter.end();
         m_image = m_flipped ? image.flipped(Qt::Vertical) : image;
         m_image.setDevicePixelRatio(ratio);

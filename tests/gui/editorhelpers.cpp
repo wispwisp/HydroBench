@@ -1,15 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editorhelpers.h"
 
+#include "app/palettewidget.h"
+
 #include <QApplication>
+#include <QDragEnterEvent>
 #include <QGraphicsItem>
 #include <QGraphicsScene>
 #include <QGraphicsView>
+#include <QMimeData>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QTest>
+#include <QTreeWidget>
 #include <QWheelEvent>
 
 #include <algorithm>
+
+namespace {
+// The data of the drag in progress. Qt keeps it until the drag ends, and the view hands it to the
+// scene again on leave; owned by the view, so it goes away with a window closed mid-drag.
+QPointer<QMimeData> dragData;
+
+void dropDragged(QGraphicsView *view, QPoint viewportPos)
+{
+    QDropEvent drop(viewportPos, Qt::CopyAction, dragData, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(view->viewport(), &drop);
+    delete dragData;
+}
+} // namespace
 
 QPoint viewportPoint(QGraphicsView *view, QPointF scenePos)
 {
@@ -48,4 +67,47 @@ void wheel(QWidget *viewport, QPoint pos, int angleDeltaY)
 bool fullyVisible(QGraphicsView *view, const QRectF &sceneRect)
 {
     return view->viewport()->rect().contains(view->mapFromScene(sceneRect).boundingRect());
+}
+
+QTreeWidgetItem *paletteItem(QTreeWidget *tree, const QString &id)
+{
+    for (int g = 0; g < tree->topLevelItemCount(); ++g) {
+        QTreeWidgetItem *group = tree->topLevelItem(g);
+        for (int i = 0; i < group->childCount(); ++i) {
+            if (group->child(i)->data(0, PaletteWidget::ItemIdRole).toString() == id)
+                return group->child(i);
+        }
+    }
+    return nullptr;
+}
+
+void dragPartOver(QGraphicsView *view, PaletteWidget *palette, const QString &partId,
+                  QPoint viewportPos)
+{
+    delete dragData;
+    QTreeWidgetItem *item = paletteItem(palette, partId);
+    QVERIFY2(item, "no such palette item");
+    dragData = palette->mimeData({ item });
+    QVERIFY2(dragData, "the item has no drag data");
+    dragData->setParent(view);
+    QDragEnterEvent enter(QPointF(viewportPos), Qt::CopyAction, dragData, Qt::LeftButton,
+                          Qt::NoModifier);
+    QApplication::sendEvent(view->viewport(), &enter);
+    QDragMoveEvent move(QPointF(viewportPos), Qt::CopyAction, dragData, Qt::LeftButton,
+                        Qt::NoModifier);
+    QApplication::sendEvent(view->viewport(), &move);
+}
+
+void leaveDrag(QGraphicsView *view)
+{
+    QDragLeaveEvent leave;
+    QApplication::sendEvent(view->viewport(), &leave);
+    delete dragData;
+}
+
+void dropPart(QGraphicsView *view, PaletteWidget *palette, const QString &partId,
+              QPoint viewportPos)
+{
+    dragPartOver(view, palette, partId, viewportPos);
+    dropDragged(view, viewportPos);
 }
