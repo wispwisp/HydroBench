@@ -69,7 +69,7 @@ F05 also sets up three things that every later feature leans on:
 | Part | Goes | How it sits |
 |---|---|---|
 | Ball valves, motorized valve, Y-strainer, meter, meter spacer, check valve, reducer, tee | On a line, between two neighbours, above the line's manifold if it has one | Ports on the line's axis, `in` up (or down when flipped) |
-| Manifold sections (2, 3, 4 outlets) | At the bottom of a line, joined end to end to the right | Horizontal, outlets down. The first section's `in` is one joint gap right of the line's axis and level with the bottom of the line, where F06 puts the ¾″ elbow |
+| Manifold sections (2, 3, 4 outlets) | At the bottom of a line, joined end to end to the right | Horizontal, outlets down. The first section's `in` is one joint gap right of the line's axis and one joint gap below the bottom of the line, where F06 puts the ¾″ elbow |
 | Manifold cap, air vent | On the free right end of a line's manifold, one per line | Thread on the left, one joint gap right of the last section's `out` |
 | Gauges, arrestor, plugs | On a free side port: a tee's branch or the reducer's gauge port | Thread on the left, one joint gap right of the port, sticking out to the right |
 | Leak controller | Its fixed place on the board, top right, clear of both lines. One per project | Upright |
