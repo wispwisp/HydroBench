@@ -22,3 +22,5 @@ decision, and update the index in the same commit. The template is
 | [0014](0014-plumbing-reference-data.md) | Plumbing reference data | Pressures, fixture flows and minimums, pipe sizes checked against the norms, tutorial unit. | Accepted |
 | [0015](0015-plumbing-model.md) | Plumbing model | Lines as ordered lists, spots, computed layout and `Board` constants, catalog `mount` and `setPoint`; the model refuses only what can't be built. | Accepted |
 | [0016](0016-placed-parts-and-designations.md) | Placed parts and designations | Ids `p<n>`, what a placed part stores, designations worked out in board order from the catalog prefix. | Accepted |
+| [0017](0017-undo-and-redo.md) | Undo and redo | Commands for edits only, the scene follows `changed()`, commands capture what a cascade removes, plain texts, Redo on Ctrl+Shift+Z and Ctrl+Y, Delete as a canvas shortcut. | Accepted |
+| [0018](0018-user-actions-and-the-gate.md) | User actions and the gate | `UserAction` in core, `ActionGate` in the app, the `Editor` as the single path for edits, no gate means everything passes. | Accepted |

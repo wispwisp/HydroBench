@@ -640,6 +640,64 @@
     </message>
 </context>
 <context>
+    <name>Editor</name>
+    <message>
+        <location filename="../src/app/editor.cpp" line="131"/>
+        <source>No room: the line would run past the bottom of the board.</source>
+        <translation>Нет места: линия выйдет за нижний край щита.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="133"/>
+        <source>No room: the manifold would run into the other line or off the board.</source>
+        <translation>Нет места: коллектор упрётся в другую линию или выйдет за щит.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="135"/>
+        <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
+        <translation>Манометры, гасители гидроудара и заглушки ставятся на тройник или на порт манометра редуктора.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="137"/>
+        <source>That port is taken.</source>
+        <translation>Этот порт занят.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="139"/>
+        <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
+        <translation>Заглушка или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="142"/>
+        <source>This manifold&apos;s end is already closed.</source>
+        <translation>Конец этого коллектора уже закрыт.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="144"/>
+        <source>The unit already has a leak controller.</source>
+        <translation>В узле уже есть контроллер протечек.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="146"/>
+        <source>Floor sensors go on the floor.</source>
+        <translation>Датчики на пол ставятся на пол.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="148"/>
+        <source>Another sensor is already there.</source>
+        <translation>Там уже стоит другой датчик.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="150"/>
+        <source>Drop parts onto the cabinet board.</source>
+        <translation>Перетащите детали на щит шкафа.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="152"/>
+        <source>This part can&apos;t go there.</source>
+        <translation>Сюда эту деталь поставить нельзя.</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
         <location filename="../src/app/mainwindow.cpp" line="107"/>
