@@ -101,6 +101,8 @@ const QList<PlacedPart> &Project::sensors() const
 
 const PlacedPart *Project::part(QStringView id) const
 {
+    if (id.isEmpty()) // an unused cap slot has an empty id
+        return nullptr;
     const auto isIt = [&](const PlacedPart &part) { return part.id == id; };
     for (std::size_t i = 0; i < m_lines.size(); ++i) {
         for (const Parts *list : { &m_lines[i], &m_manifolds[i] })
@@ -120,6 +122,8 @@ const PlacedPart *Project::part(QStringView id) const
 
 std::optional<Spot> Project::spot(QStringView id) const
 {
+    if (id.isEmpty())
+        return std::nullopt;
     for (std::size_t i = 0; i < m_lines.size(); ++i) {
         const Line line = lineOf(i);
         for (int n = 0; n < m_lines[i].size(); ++n)
@@ -138,7 +142,7 @@ std::optional<Spot> Project::spot(QStringView id) const
         return Spot{};
     for (int n = 0; n < m_sensors.size(); ++n)
         if (m_sensors[n].id == id)
-            return Spot{ .x = m_sensorX[n] };
+            return Spot{ .index = n, .x = m_sensorX[n] };
     return std::nullopt;
 }
 
@@ -223,8 +227,12 @@ Placement Project::placement(const QString &type, const Spot &spot, QStringView 
         Parts parts = lineWithout(spot.line, movingId);
         if (spot.index < 0 || spot.index > parts.size())
             return Placement::Invalid;
+        // The candidate stands in for the moving part, so a host keeps its side part.
         PlacedPart candidate;
         candidate.type = type;
+        candidate.id = movingId.toString();
+        if (const PlacedPart *moving = part(movingId))
+            candidate.flipped = moving->flipped;
         parts.insert(spot.index, std::move(candidate));
         return lowestPoint(spot.line, parts, movingId) > Board::BottomLimit
                 ? Placement::PastBoardBottom
@@ -261,6 +269,8 @@ Placement Project::placement(const QString &type, const Spot &spot, QStringView 
         const PlacedPart *host = part(spot.host);
         if (!host || !m_catalog.part(host->type)->port(u"side"))
             return Placement::NoSidePort;
+        if (rectIfPlaced(type, spot, movingId).bottom() > Board::BottomLimit)
+            return Placement::PastBoardBottom;
         const PlacedPart *held = sidePart(spot.host);
         return held && held->id != movingId ? Placement::PortTaken : Placement::Fits;
     }

@@ -66,6 +66,10 @@ private slots:
     void sensorsLieOnTheFloor();
     void acceptsWrongOrders();
     void mountsMustMatchTheSpot();
+    void laterSensorsAreAddressedByTheirOwnIndex();
+    void emptyIdsMatchNothing();
+    void movedHostKeepsItsSidePartInTheBottomCheck();
+    void sidePartsStopAtTheBottom();
     void refusedMoveChangesNothing();
     void movesInsideAFullLine();
     void refusesDuplicateIds();
@@ -285,7 +289,7 @@ void TstProject::hangsSidePartsOnFreePorts()
              project.portPosition(reducer, u"side") + QPointF(30, 0));
     QCOMPARE(project.sidePart(reducer)->id, gauge);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = reducer }), Placement::PortTaken);
-    QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[0].id }),
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[4].id }),
              Placement::NoSidePort);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = u"nobody"_s }), Placement::NoSidePort);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = gauge }), Placement::NoSidePort);
@@ -469,6 +473,73 @@ void TstProject::refusesDuplicateIds()
     again.id = id;
     QVERIFY(project.addPart(again, { .line = Line::Hot }).isEmpty());
     QCOMPARE(project.lineParts(Line::Hot).size(), 0);
+}
+
+namespace {
+
+// A line of nine tees and four check valves; one more tee would end exactly on the limit.
+void fillNearTheBottom(Project &project, Line line)
+{
+    for (int i = 0; i < 9; ++i)
+        QVERIFY(!add(project, u"tee"_s, line, 0).isEmpty());
+    for (int i = 0; i < 4; ++i)
+        QVERIFY(!add(project, u"check-valve"_s, line, 0).isEmpty());
+}
+
+} // namespace
+
+void TstProject::laterSensorsAreAddressedByTheirOwnIndex()
+{
+    Project project(embeddedCatalog());
+    const QString a = addAt(project, u"floor-sensor"_s, { .x = 0 });
+    const QString b = addAt(project, u"floor-sensor"_s, { .x = 100 });
+    const QString c = addAt(project, u"floor-sensor"_s, { .x = 200 });
+    QVERIFY(project.movePart(b, { .x = 400 }));
+    QCOMPARE(project.partRect(a).left(), 0.0);
+    QCOMPARE(project.partRect(b).left(), 400.0);
+    QCOMPARE(project.partRect(c).left(), 200.0);
+    QVERIFY(project.removePart(b));
+    QCOMPARE(project.sensors().size(), 2);
+    QCOMPARE(project.sensors()[0].id, a);
+    QCOMPARE(project.sensors()[1].id, c);
+    QCOMPARE(project.partRect(a).left(), 0.0);
+    QCOMPARE(project.partRect(c).left(), 200.0);
+}
+
+void TstProject::emptyIdsMatchNothing()
+{
+    Project project(embeddedCatalog());
+    QVERIFY(project.part(u"") == nullptr);
+    QVERIFY(!project.spot(u""));
+    QVERIFY(!project.removePart(u""));
+    QVERIFY(project.portPosition(u"", u"in").isNull());
+    QCOMPARE(project.placement(u"gauge-10"_s, {}), Placement::NoSidePort);
+    QVERIFY(addAt(project, u"gauge-10"_s, {}).isEmpty());
+}
+
+void TstProject::movedHostKeepsItsSidePartInTheBottomCheck()
+{
+    Project project(embeddedCatalog());
+    const QString tee = add(project, u"tee"_s, Line::Cold, 0);
+    QVERIFY(!addAt(project, u"gauge-10"_s, { .host = tee }).isEmpty());
+    fillNearTheBottom(project, Line::Hot);
+    const Spot last{ .line = Line::Hot, .index = 13 };
+    QCOMPARE(project.placement(u"tee"_s, last), Placement::Fits);
+    QCOMPARE(project.placement(u"tee"_s, last, tee), Placement::PastBoardBottom);
+    QVERIFY(!project.movePart(tee, last));
+    QCOMPARE(project.spot(tee), (Spot{ .line = Line::Cold, .index = 0 }));
+}
+
+void TstProject::sidePartsStopAtTheBottom()
+{
+    Project project(embeddedCatalog());
+    fillNearTheBottom(project, Line::Cold);
+    const QString tee = add(project, u"tee"_s, Line::Cold, 13);
+    QVERIFY(!tee.isEmpty());
+    QCOMPARE(project.placement(u"gauge-10"_s, { .host = tee }), Placement::PastBoardBottom);
+    QVERIFY(addAt(project, u"gauge-10"_s, { .host = tee }).isEmpty());
+    QVERIFY(!addAt(project, u"gauge-10"_s, { .host = project.lineParts(Line::Cold)[4].id })
+                     .isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TstProject)
