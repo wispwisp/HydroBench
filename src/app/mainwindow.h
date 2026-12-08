@@ -19,6 +19,7 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
     [[nodiscard]] Project &project();
     [[nodiscard]] QUndoStack &undoStack();
     void setActionGate(ActionGate *gate); // nullptr lets every edit through
@@ -34,6 +35,11 @@ private:
     Editor *m_editor = nullptr;
     EditorScene *m_scene = nullptr;
     QDockWidget *m_palette = nullptr;
+    QMenu *m_editMenu = nullptr;
+    QAction *m_undoAction = nullptr;
+    QAction *m_redoAction = nullptr;
+    QAction *m_flipAction = nullptr;
+    QAction *m_deleteAction = nullptr;
     QMenu *m_viewMenu = nullptr;
     QAction *m_fitAction = nullptr;
     QMenu *m_settingsMenu = nullptr;

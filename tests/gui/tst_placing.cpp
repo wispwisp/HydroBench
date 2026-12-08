@@ -12,17 +12,24 @@
 #include "core/catalog.h"
 #include "core/project.h"
 #include "editorhelpers.h"
+#include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
+#include <QGraphicsView>
+#include <QImage>
+#include <QMenu>
 #include <QMimeData>
+#include <QPainter>
 #include <QStatusBar>
 #include <QTest>
 #include <QTreeWidget>
 #include <QUndoStack>
+#include <QtMath>
 
 #include <memory>
 
@@ -48,6 +55,23 @@ QStringList types(const QList<PlacedPart> &parts)
     for (const PlacedPart &part : parts)
         result << part.type;
     return result;
+}
+
+// The selected part's picture over the rect, at the size the canvas shows it, so that the part
+// draws the image it cached for the canvas rather than a fresh one at another size. Without the
+// selection outline, which lies within 4 units of the picture's edge and is never mirrored: the
+// crop is the same at the top and the bottom.
+QImage shownPicture(QGraphicsView *canvas, const QRectF &rect)
+{
+    const qreal scale = canvas->viewportTransform().m11();
+    const QSizeF size = rect.size() * scale;
+    QImage image(size.toSize(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    canvas->scene()->render(&painter, QRectF(QPointF(), size), rect, Qt::IgnoreAspectRatio);
+    painter.end();
+    const int margin = qCeil(4 * scale) + 1;
+    return image.copy(margin, margin, image.width() - 2 * margin, image.height() - 2 * margin);
 }
 } // namespace
 
@@ -173,7 +197,7 @@ void TestPlacing::paletteProvidesPartDragData()
     QVERIFY(window->project().partIds().isEmpty());
 }
 
-// The roadmap's scenario; Task 8 goes on with flip, undo, redo and delete.
+// The roadmap's scenario.
 void TestPlacing::buildsTheColdLine()
 {
     Project &project = window->project();
@@ -204,6 +228,44 @@ void TestPlacing::buildsTheColdLine()
     QCOMPARE(project.designation(project.lineParts(Line::Cold)[3].id), u"PRV1"_s);
     QVERIFY(previews().isEmpty());
     QVERIFY(saveScreenshot(*window, u"f05"_s, u"scenario-2-reducer"_s));
+
+    const QString meter = cold[2].id;
+    const QString reducer = cold[3].id;
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at(project.partRect(meter).center()));
+    QCOMPARE(scene->selectedPartId(), meter);
+    const QRectF meterRect = sceneItem(scene, meter)->sceneBoundingRect();
+    const QImage upright = shownPicture(canvas, meterRect);
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    auto *flip = window->findChild<QAction *>(u"flipAction"_s);
+    QVERIFY(editMenu && flip);
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, flip);
+    QVERIFY(project.part(meter)->flipped);
+    // The item's cached picture is drawn again, mirrored.
+    QCOMPARE(shownPicture(canvas, meterRect), upright.flipped(Qt::Vertical));
+    QVERIFY(saveScreenshot(*window, u"f05"_s, u"scenario-3-flipped"_s));
+
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(!project.part(meter)->flipped);
+    QCOMPARE(shownPicture(canvas, meterRect), upright);
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(project.part(meter)->flipped);
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(!project.part(meter)->flipped);
+    QTest::keyClick(window.get(), Qt::Key_Y, Qt::ControlModifier);
+    QVERIFY(project.part(meter)->flipped);
+
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.partRect(reducer).center()));
+    QCOMPARE(scene->selectedPartId(), reducer);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!project.part(reducer));
+    QCOMPARE(coldTypes(),
+             (QStringList{ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s }));
+    QCOMPARE(project.partRect(cold[3].id).top(),
+             project.partRect(meter).bottom() + Board::JointGap);
+    QVERIFY(previews().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f05"_s, u"scenario-4-deleted"_s));
 }
 
 void TestPlacing::previewShowsWhereThePartLands()

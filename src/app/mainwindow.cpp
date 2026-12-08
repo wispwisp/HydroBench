@@ -54,6 +54,47 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::LeftDockWidgetArea, m_palette);
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
 
+    m_undoAction = new QAction(this);
+    m_undoAction->setObjectName(QStringLiteral("undoAction"));
+    m_undoAction->setShortcut(QKeySequence::Undo);
+    m_undoAction->setEnabled(false);
+    connect(m_undoStack, &QUndoStack::canUndoChanged, m_undoAction, &QAction::setEnabled);
+    connect(m_undoAction, &QAction::triggered, m_editor, &Editor::undo);
+    m_redoAction = new QAction(this);
+    m_redoAction->setObjectName(QStringLiteral("redoAction"));
+    m_redoAction->setShortcuts(
+            { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z), QKeySequence(Qt::CTRL | Qt::Key_Y) });
+    m_redoAction->setEnabled(false);
+    connect(m_undoStack, &QUndoStack::canRedoChanged, m_redoAction, &QAction::setEnabled);
+    connect(m_redoAction, &QAction::triggered, m_editor, &Editor::redo);
+
+    m_flipAction = new QAction(this);
+    m_flipAction->setObjectName(QStringLiteral("flipAction"));
+    m_flipAction->setEnabled(false);
+    connect(m_flipAction, &QAction::triggered, this,
+            [this] { m_editor->flip(m_scene->selectedPartId()); });
+    // A canvas shortcut, so that Delete in a text field never deletes a part (ADR 0017).
+    m_deleteAction = new QAction(this);
+    m_deleteAction->setObjectName(QStringLiteral("deleteAction"));
+    m_deleteAction->setShortcut(QKeySequence::Delete);
+    m_deleteAction->setShortcutContext(Qt::WidgetShortcut);
+    m_deleteAction->setEnabled(false);
+    canvas->addAction(m_deleteAction);
+    connect(m_deleteAction, &QAction::triggered, this,
+            [this] { m_editor->remove(m_scene->selectedPartId()); });
+    connect(m_scene, &EditorScene::selectionChangedTo, this, [this](const QString &id) {
+        const PlacedPart *part = m_project->part(id);
+        m_deleteAction->setEnabled(part != nullptr);
+        m_flipAction->setEnabled(part && m_project->catalog().part(part->type)->directional);
+    });
+    m_scene->setPartContextActions({ m_flipAction, m_deleteAction });
+
+    m_editMenu = menuBar()->addMenu(QString());
+    m_editMenu->setObjectName(QStringLiteral("editMenu"));
+    m_editMenu->addActions({ m_undoAction, m_redoAction });
+    m_editMenu->addSeparator();
+    m_editMenu->addActions({ m_flipAction, m_deleteAction });
+
     m_fitAction = new QAction(this);
     m_fitAction->setObjectName(QStringLiteral("fitAction"));
     m_fitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
@@ -112,6 +153,15 @@ MainWindow::MainWindow(QWidget *parent)
         setWindowState(Qt::WindowMaximized);
 }
 
+// The commands, the editor and the scene refer to the project, which as the older child would
+// otherwise be deleted first.
+MainWindow::~MainWindow()
+{
+    delete m_scene;
+    delete m_editor;
+    delete m_undoStack;
+}
+
 Project &MainWindow::project()
 {
     return *m_project;
@@ -136,6 +186,11 @@ void MainWindow::changeEvent(QEvent *event)
 
 void MainWindow::retranslateUi()
 {
+    m_editMenu->setTitle(tr("Edit"));
+    m_undoAction->setText(tr("Undo"));
+    m_redoAction->setText(tr("Redo"));
+    m_flipAction->setText(tr("Flip"));
+    m_deleteAction->setText(tr("Delete"));
     m_viewMenu->setTitle(tr("View"));
     m_fitAction->setText(tr("Fit to window"));
     m_settingsMenu->setTitle(tr("Settings"));

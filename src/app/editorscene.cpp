@@ -7,8 +7,12 @@
 #include "app/svgpixmap.h"
 #include "core/board.h"
 
+#include <QApplication>
 #include <QGraphicsSceneDragDropEvent>
+#include <QGraphicsSceneMouseEvent>
+#include <QKeyEvent>
 #include <QLineF>
+#include <QMenu>
 #include <QMimeData>
 
 #include <algorithm>
@@ -154,6 +158,11 @@ void EditorScene::retranslate()
     m_board->setRiserLabels(tr("Cold"), tr("Hot"));
 }
 
+void EditorScene::setPartContextActions(const QList<QAction *> &actions)
+{
+    m_contextActions = actions;
+}
+
 void EditorScene::sync()
 {
     QHash<QString, PartItem *> previous = std::exchange(m_parts, {});
@@ -176,6 +185,137 @@ void EditorScene::sync()
     if (!m_selectedId.isEmpty() && !m_parts.contains(m_selectedId)) {
         m_selectedId.clear();
         emit selectionChangedTo(m_selectedId);
+    }
+    // A change during a move, an undo or a delete say, cancels the move: the part may be gone.
+    if (!m_movingId.isEmpty())
+        cancelMove();
+}
+
+void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
+{
+    const QString id = partAt(event->scenePos());
+    // The menu takes the mouse, so with the left button held a move would never see its release.
+    if (event->button() == Qt::RightButton && !(event->buttons() & Qt::LeftButton)
+        && !id.isEmpty()) {
+        select(id);
+        showContextMenu(event);
+        event->accept();
+        return;
+    }
+    // Other buttons pressed during a move leave it running.
+    if (event->button() != Qt::LeftButton) {
+        QGraphicsScene::mousePressEvent(event);
+        return;
+    }
+    cancelMove(); // one still running lost its release (to a popup, say)
+    select(id);
+    event->accept();
+    // The controller has one place.
+    if (id.isEmpty() || m_project.catalog().part(m_project.part(id)->type)->mount == Mount::Board)
+        return;
+    m_movingId = id;
+    m_pressScreenPos = event->screenPos();
+    m_grabOffset = event->scenePos() - m_project.partRect(id).center();
+}
+
+// The press of a quick second click or drag arrives as a double click.
+void EditorScene::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
+{
+    mousePressEvent(event);
+}
+
+void EditorScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
+{
+    QGraphicsScene::mouseMoveEvent(event);
+    if (m_movingId.isEmpty() || !(event->buttons() & Qt::LeftButton))
+        return;
+    if (!m_lifted
+        && (event->screenPos() - m_pressScreenPos).manhattanLength()
+                < QApplication::startDragDistance())
+        return;
+    m_lifted = true;
+    liftTo(event->scenePos() - m_grabOffset);
+}
+
+void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
+{
+    QGraphicsScene::mouseReleaseEvent(event);
+    if (event->button() != Qt::LeftButton || m_movingId.isEmpty())
+        return;
+    const QString id = m_movingId;
+    const bool lifted = m_lifted;
+    // Back where the model has it; a move that goes through then syncs it to its new place.
+    cancelMove();
+    if (!lifted)
+        return;
+    const QString type = m_project.part(id)->type;
+    const std::optional<Spot> spot = spotAt(type, event->scenePos() - m_grabOffset, id);
+    // Compared by rect rather than spot: a sensor's spot also holds its place in the order.
+    if (spot && m_project.rectIfPlaced(type, *spot, id) != m_project.partRect(id))
+        m_editor.move(id, *spot);
+}
+
+// Esc cancels a move.
+void EditorScene::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() != Qt::Key_Escape || m_movingId.isEmpty()) {
+        QGraphicsScene::keyPressEvent(event);
+        return;
+    }
+    cancelMove();
+    event->accept();
+}
+
+QString EditorScene::partAt(QPointF scenePos) const
+{
+    const QList<QGraphicsItem *> hits = items(scenePos);
+    for (const QGraphicsItem *hit : hits) {
+        const QString id = hit->data(PartItem::IdKey).toString();
+        if (m_parts.value(id) == hit)
+            return id;
+    }
+    return {};
+}
+
+void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
+{
+    if (!m_contextMenu) {
+        m_contextMenu = new QMenu(event->widget());
+        m_contextMenu->setObjectName(QStringLiteral("partContextMenu"));
+        m_contextMenu->addActions(m_contextActions);
+    }
+    m_contextMenu->popup(event->screenPos());
+}
+
+void EditorScene::liftTo(QPointF centre)
+{
+    const QString type = m_project.part(m_movingId)->type;
+    const std::optional<Spot> spot = spotAt(type, centre, m_movingId);
+    const QRectF rect = spot ? m_project.rectIfPlaced(type, *spot, m_movingId) : QRectF();
+    const QRectF from = m_project.partRect(m_movingId);
+    const QPointF shift
+            = (rect.isNull() ? centre - from.center() : rect.topLeft() - from.topLeft());
+    const bool refused = !spot || rect.isNull()
+            || m_project.placement(type, *spot, m_movingId) != Placement::Fits;
+    QStringList ids{ m_movingId };
+    if (const PlacedPart *side = m_project.sidePart(m_movingId))
+        ids << side->id;
+    for (const QString &id : ids) {
+        PartItem *item = m_parts.value(id);
+        item->setZValue(PartItem::LiftedZ);
+        item->setPos(m_project.partRect(id).topLeft() + shift);
+        item->setRefused(refused);
+    }
+}
+
+void EditorScene::cancelMove()
+{
+    m_movingId.clear();
+    m_lifted = false;
+    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
+        it.value()->setZValue(PartItem::PlacedZ);
+        it.value()->setRefused(false);
+        it.value()->setPos(m_project.partRect(it.key()).topLeft());
     }
 }
 
