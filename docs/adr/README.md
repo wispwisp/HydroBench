@@ -21,3 +21,4 @@ decision, and update the index in the same commit. The template is
 | [0013](0013-component-catalog.md) | Component catalog | Five embedded JSON files, one id space, upright pictures with `port-<name>` elements, palette as data. | Accepted |
 | [0014](0014-plumbing-reference-data.md) | Plumbing reference data | Pressures, fixture flows and minimums, pipe sizes checked against the norms, tutorial unit. | Accepted |
 | [0015](0015-plumbing-model.md) | Plumbing model | Lines as ordered lists, spots, computed layout and `Board` constants, catalog `mount` and `setPoint`; the model refuses only what can't be built. | Accepted |
+| [0016](0016-placed-parts-and-designations.md) | Placed parts and designations | Ids `p<n>`, what a placed part stores, designations worked out in board order from the catalog prefix. | Accepted |

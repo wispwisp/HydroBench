@@ -73,6 +73,14 @@ public:
     QString addPart(PlacedPart part, const Spot &spot); // keeps a non-empty id; "" if refused
     bool removePart(QStringView id);
     bool movePart(QStringView id, const Spot &to);
+    // Replaces flipped and setPoint of the part with that id; false if it is unknown, flipped
+    // without an arrow, or has a set point outside [MinSetPoint, MaxSetPoint] (non-zero on a type
+    // without one). One changed() if anything differs.
+    bool updatePart(const PlacedPart &update);
+    [[nodiscard]] QStringList partIds() const; // every part, in board order
+    // "BV1": the type's prefix and its number among that prefix's parts in board order; "" if
+    // the id is absent.
+    [[nodiscard]] QString designation(QStringView id) const;
     [[nodiscard]] QRectF partRect(QStringView id) const; // the picture, mm; empty if absent
     [[nodiscard]] QPointF portPosition(QStringView id, QStringView port) const;
     // The picture rect the type would get at the spot, with movingId taken off first.

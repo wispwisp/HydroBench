@@ -73,6 +73,10 @@ private slots:
     void refusedMoveChangesNothing();
     void movesInsideAFullLine();
     void refusesDuplicateIds();
+    void flipsOnlyArrowedParts();
+    void setPointHasItsRange();
+    void designatesInBoardOrder();
+    void designationsRenumberAfterEdits();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -540,6 +544,146 @@ void TstProject::sidePartsStopAtTheBottom()
     QVERIFY(addAt(project, u"gauge-10"_s, { .host = tee }).isEmpty());
     QVERIFY(!addAt(project, u"gauge-10"_s, { .host = project.lineParts(Line::Cold)[4].id })
                      .isEmpty());
+}
+
+void TstProject::flipsOnlyArrowedParts()
+{
+    Project project(embeddedCatalog());
+    const QString meter = add(project, u"meter"_s, Line::Cold, 0);
+    const QRectF rect = project.partRect(meter);
+    const QPointF in = project.portPosition(meter, u"in");
+    const QPointF out = project.portPosition(meter, u"out");
+    QCOMPARE(in.y(), rect.top());
+    QCOMPARE(out.y(), rect.bottom());
+    PlacedPart update = *project.part(meter);
+    update.flipped = true;
+    QVERIFY(project.updatePart(update));
+    QVERIFY(project.part(meter)->flipped);
+    QCOMPARE(project.partRect(meter), rect);
+    QCOMPARE(project.portPosition(meter, u"in").y(), rect.bottom());
+    QCOMPARE(project.portPosition(meter, u"out").y(), rect.top());
+
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 1);
+    const QRectF reducerRect = project.partRect(reducer);
+    const QPointF side = project.portPosition(reducer, u"side");
+    update = *project.part(reducer);
+    update.flipped = true;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(project.partRect(reducer), reducerRect);
+    const QPointF flippedSide = project.portPosition(reducer, u"side");
+    QCOMPARE(flippedSide.x(), side.x());
+    QCOMPARE(flippedSide.y(), reducerRect.top() + reducerRect.bottom() - side.y());
+
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 2);
+    update = *project.part(valve);
+    update.flipped = true;
+    QVERIFY(!project.updatePart(update));
+    QVERIFY(!project.part(valve)->flipped);
+}
+
+void TstProject::setPointHasItsRange()
+{
+    Project project(embeddedCatalog());
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 0);
+    QCOMPARE(project.part(reducer)->setPoint, 3.0);
+    PlacedPart update = *project.part(reducer);
+    for (const double ok : { 1.5, 6.0 }) {
+        update.setPoint = ok;
+        QVERIFY(project.updatePart(update));
+        QCOMPARE(project.part(reducer)->setPoint, ok);
+    }
+    for (const double bad : { 1.4, 6.1, std::nan("") }) {
+        update.setPoint = bad;
+        QVERIFY(!project.updatePart(update));
+    }
+    QCOMPARE(project.part(reducer)->setPoint, 6.0);
+
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 1);
+    PlacedPart valveUpdate = *project.part(valve);
+    valveUpdate.setPoint = 3.0;
+    QVERIFY(!project.updatePart(valveUpdate));
+
+    QSignalSpy spy(&project, &Project::changed);
+    update.setPoint = 6.0;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(spy.count(), 0);
+    update.setPoint = 4.0;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(spy.count(), 1);
+    update.id = u"nobody"_s;
+    QVERIFY(!project.updatePart(update));
+}
+
+namespace {
+
+// The board of the designation tests; returns the ids in board order.
+QStringList designationBoard(Project &project)
+{
+    QStringList ids;
+    const auto put = [&](const QString &type, const Spot &spot) {
+        const QString id = addAt(project, type, spot);
+        ids << id;
+        return id;
+    };
+    put(u"ball-valve"_s, { .index = 0 });
+    put(u"y-strainer"_s, { .index = 1 });
+    put(u"meter"_s, { .index = 2 });
+    put(u"check-valve"_s, { .index = 3 });
+    const QString reducer = put(u"reducer"_s, { .index = 4 });
+    put(u"gauge-10"_s, { .host = reducer });
+    const QString tee = put(u"tee"_s, { .index = 5 });
+    put(u"arrestor"_s, { .host = tee });
+    put(u"manifold-2"_s, { .index = 0 });
+    put(u"manifold-2"_s, { .index = 1 });
+    put(u"manifold-cap"_s, {});
+    put(u"ball-valve"_s, { .line = Line::Hot, .index = 0 });
+    const QString hotReducer = put(u"reducer"_s, { .line = Line::Hot, .index = 1 });
+    put(u"gauge-6"_s, { .host = hotReducer });
+    put(u"manifold-3"_s, { .line = Line::Hot, .index = 0 });
+    put(u"manifold-cap"_s, { .line = Line::Hot });
+    put(u"leak-controller"_s, {});
+    // Placed right to left on purpose: designations follow x, not the order placed.
+    const QString right = addAt(project, u"floor-sensor"_s, { .x = 500 });
+    const QString left = addAt(project, u"floor-sensor"_s, { .x = 0 });
+    ids << left << right;
+    return ids;
+}
+
+} // namespace
+
+void TstProject::designatesInBoardOrder()
+{
+    Project project(embeddedCatalog());
+    const QStringList ids = designationBoard(project);
+    for (const QString &id : ids)
+        QVERIFY(!id.isEmpty());
+    QCOMPARE(project.partIds(), ids);
+    const QStringList expected{ u"BV1"_s, u"F1"_s,  u"WM1"_s,  u"CV1"_s, u"PRV1"_s,
+                                u"PG1"_s, u"T1"_s,  u"WA1"_s,  u"M1"_s,  u"M2"_s,
+                                u"C1"_s,  u"BV2"_s, u"PRV2"_s, u"PG2"_s, u"M3"_s,
+                                u"C2"_s,  u"LC1"_s, u"LS1"_s,  u"LS2"_s };
+    QStringList actual;
+    for (const QString &id : ids)
+        actual << project.designation(id);
+    QCOMPARE(actual, expected);
+    QCOMPARE(project.designation(u"nobody"_s), QString());
+    QCOMPARE(project.designation({}), QString());
+}
+
+void TstProject::designationsRenumberAfterEdits()
+{
+    Project project(embeddedCatalog());
+    const QStringList ids = designationBoard(project);
+    const QString &hotValve = ids[11];
+    QCOMPARE(project.designation(hotValve), u"BV2"_s);
+    QVERIFY(project.removePart(ids[0]));
+    QCOMPARE(project.designation(hotValve), u"BV1"_s);
+
+    const QString &left = ids[17], &right = ids[18];
+    QCOMPARE(project.designation(left), u"LS1"_s);
+    QVERIFY(project.movePart(left, { .x = 800 }));
+    QCOMPARE(project.designation(left), u"LS2"_s);
+    QCOMPARE(project.designation(right), u"LS1"_s);
 }
 
 QTEST_APPLESS_MAIN(TstProject)

@@ -6,6 +6,7 @@
 #include <QLineF>
 
 #include <algorithm>
+#include <numeric>
 
 using namespace Qt::StringLiterals;
 
@@ -444,6 +445,72 @@ QRectF Project::partRect(QStringView id) const
 {
     const auto at = spot(id);
     return at ? rectIfPlaced(part(id)->type, *at, id) : QRectF();
+}
+
+bool Project::updatePart(const PlacedPart &update)
+{
+    const PlacedPart *current = part(update.id);
+    if (!current)
+        return false;
+    const PartType *type = m_catalog.part(current->type);
+    if (update.flipped && !type->directional)
+        return false;
+    if (type->setPoint) {
+        const bool inRange = update.setPoint >= MinSetPoint && update.setPoint <= MaxSetPoint;
+        if (!inRange) // false for NaN too
+            return false;
+    } else if (update.setPoint != 0) {
+        return false;
+    }
+    if (update.flipped == current->flipped && update.setPoint == current->setPoint)
+        return true;
+    auto *stored = const_cast<PlacedPart *>(current); // part() only finds what we own
+    stored->flipped = update.flipped;
+    stored->setPoint = update.setPoint;
+    emit changed();
+    return true;
+}
+
+QStringList Project::partIds() const
+{
+    QStringList ids;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        for (const PlacedPart &part : lineParts(line)) {
+            ids << part.id;
+            if (const PlacedPart *side = sidePart(part.id))
+                ids << side->id;
+        }
+        for (const PlacedPart &section : manifold(line))
+            ids << section.id;
+        if (const PlacedPart *end = manifoldEnd(line))
+            ids << end->id;
+    }
+    if (m_controller)
+        ids << m_controller->id;
+    QList<int> order(m_sensors.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::sort(order, {}, [&](int n) { return m_sensorX[n]; });
+    for (const int n : order)
+        ids << m_sensors[n].id;
+    return ids;
+}
+
+QString Project::designation(QStringView id) const
+{
+    const PlacedPart *placed = part(id);
+    if (!placed)
+        return {};
+    const auto prefixOf
+            = [&](QStringView other) { return m_catalog.part(part(other)->type)->designation; };
+    const QString prefix = prefixOf(id);
+    int number = 0;
+    for (const QString &other : partIds()) {
+        if (prefixOf(other) == prefix)
+            ++number;
+        if (other == id)
+            break;
+    }
+    return prefix + QString::number(number);
 }
 
 QPointF Project::portPosition(QStringView id, QStringView port) const
