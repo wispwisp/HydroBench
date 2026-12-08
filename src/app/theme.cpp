@@ -95,4 +95,14 @@ Mode currentMode()
     return appliedMode;
 }
 
+QColor coldWaterColor()
+{
+    return { 0x3d, 0x8b, 0xfd };
+}
+
+QColor hotWaterColor()
+{
+    return { 0xe5, 0x53, 0x4b };
+}
+
 } // namespace Theme

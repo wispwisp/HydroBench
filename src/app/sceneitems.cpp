@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/sceneitems.h"
+
+#include "app/svgpixmap.h"
+#include "app/theme.h"
+#include "core/board.h"
+
+#include <QApplication>
+#include <QFontMetricsF>
+#include <QPainter>
+#include <QSvgRenderer>
+
+#include <cmath>
+#include <tuple>
+
+namespace {
+constexpr qreal kSelectionWidth = 4;
+constexpr int kRiserLabelPixelSize = 16;
+constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
+constexpr qreal kRiserWidth = 6;
+constexpr qreal kGuideWidth = 3;
+constexpr int kGuideAlpha = 110;
+constexpr qreal kFloorWidth = 3;
+constexpr qreal kHatchStep = 20;
+constexpr qreal kHatchDepth = 12;
+constexpr qreal kHatchWidth = 1.5;
+
+QFont pixelFont(int pixelSize)
+{
+    QFont font = QApplication::font();
+    font.setPixelSize(pixelSize);
+    return font;
+}
+
+// Halfway from the colour to mid grey.
+QColor towardMidTone(const QColor &color)
+{
+    constexpr int mid = 128;
+    return { (color.red() + mid) / 2, (color.green() + mid) / 2, (color.blue() + mid) / 2 };
+}
+
+// Right-aligned a gap left of the riser on the axis, centred on the riser's height.
+void placeRiserLabel(TextItem *label, qreal axis)
+{
+    const QRectF rect = label->boundingRect();
+    label->setPos(axis - kRiserWidth / 2 - kRiserLabelGap - rect.width(),
+                  (Board::RiserBottom - rect.height()) / 2);
+}
+} // namespace
+
+TextItem::TextItem(int pixelSize, QGraphicsItem *parent)
+    : QGraphicsItem(parent)
+    , m_font(pixelFont(pixelSize))
+{
+}
+
+void TextItem::setText(const QString &text)
+{
+    prepareGeometryChange();
+    m_text = text;
+}
+
+QString TextItem::text() const
+{
+    return m_text;
+}
+
+QRectF TextItem::boundingRect() const
+{
+    const QFontMetricsF metrics(m_font);
+    return { 0, 0, metrics.horizontalAdvance(m_text), metrics.height() };
+}
+
+void TextItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    painter->setFont(m_font);
+    painter->setPen(QApplication::palette().color(QPalette::Text));
+    painter->drawText(boundingRect(), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+}
+
+PartItem::PartItem(const QString &path, const QString &id)
+    : m_path(path)
+    , m_size(svgRenderer(path).viewBoxF().size())
+    , m_designation(new TextItem(DesignationPixelSize, this))
+{
+    setData(IdKey, id);
+}
+
+void PartItem::setFlipped(bool flipped)
+{
+    if (flipped == m_flipped)
+        return;
+    m_flipped = flipped;
+    m_image = {};
+    update();
+}
+
+bool PartItem::isFlipped() const
+{
+    return m_flipped;
+}
+
+void PartItem::setSelectedLook(bool selected)
+{
+    m_selected = selected;
+    update();
+}
+
+void PartItem::setDesignation(const QString &text, bool beside)
+{
+    m_designation->setText(text);
+    const QSizeF label = m_designation->boundingRect().size();
+    if (beside)
+        m_designation->setPos(-DesignationGap - label.width(),
+                              (m_size.height() - label.height()) / 2);
+    else
+        m_designation->setPos((m_size.width() - label.width()) / 2, -label.height());
+}
+
+QRectF PartItem::boundingRect() const
+{
+    return { QPointF(0, 0), m_size };
+}
+
+// The view only scales and translates, so the picture's device rect is axis-aligned.
+void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    const qreal ratio = painter->device()->devicePixelRatio();
+    const QRectF device = painter->worldTransform().mapRect(boundingRect());
+    const QSize pixels = (device.size() * ratio).toSize();
+    if (pixels.isEmpty())
+        return;
+    if (m_image.size() != pixels || m_image.devicePixelRatio() != ratio) {
+        QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter imagePainter(&image);
+        svgRenderer(m_path).render(&imagePainter, QRectF(image.rect()));
+        imagePainter.end();
+        m_image = m_flipped ? image.flipped(Qt::Vertical) : image;
+        m_image.setDevicePixelRatio(ratio);
+    }
+    // On the device pixel grid, so the image is copied pixel for pixel instead of resampled.
+    painter->save();
+    painter->resetTransform();
+    painter->drawImage(QPointF(std::round(device.left() * ratio), std::round(device.top() * ratio))
+                               / ratio,
+                       m_image);
+    painter->restore();
+    if (m_selected) {
+        painter->setPen(QPen(QApplication::palette().color(QPalette::Highlight), kSelectionWidth));
+        painter->setBrush(Qt::NoBrush);
+        const qreal inset = kSelectionWidth / 2;
+        painter->drawRect(boundingRect().adjusted(inset, inset, -inset, -inset));
+    }
+}
+
+BoardItem::BoardItem()
+    : m_coldLabel(new TextItem(kRiserLabelPixelSize, this))
+    , m_hotLabel(new TextItem(kRiserLabelPixelSize, this))
+{
+}
+
+void BoardItem::setRiserLabels(const QString &cold, const QString &hot)
+{
+    m_coldLabel->setText(cold);
+    m_hotLabel->setText(hot);
+    placeRiserLabel(m_coldLabel, Board::ColdAxis);
+    placeRiserLabel(m_hotLabel, Board::HotAxis);
+}
+
+void BoardItem::setEmptyLines(bool cold, bool hot)
+{
+    m_coldEmpty = cold;
+    m_hotEmpty = hot;
+    update();
+}
+
+QRectF BoardItem::boundingRect() const
+{
+    return { Board::FloorLeft, 0, Board::FloorRight - Board::FloorLeft, Board::FloorBandBottom };
+}
+
+void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    const QPalette palette = QApplication::palette();
+    painter->fillRect(QRectF(0, 0, Board::Width, Board::Height),
+                      towardMidTone(palette.color(QPalette::Base)));
+
+    for (const auto &[axis, color, empty] :
+         { std::tuple{ Board::ColdAxis, Theme::coldWaterColor(), m_coldEmpty },
+           std::tuple{ Board::HotAxis, Theme::hotWaterColor(), m_hotEmpty } }) {
+        painter->setPen(QPen(color, kRiserWidth, Qt::SolidLine, Qt::FlatCap));
+        painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
+        if (empty) {
+            QColor faint = color;
+            faint.setAlpha(kGuideAlpha);
+            QPen guide(faint, kGuideWidth, Qt::CustomDashLine, Qt::FlatCap);
+            guide.setDashPattern({ 6, 4 }); // in pen widths
+            painter->setPen(guide);
+            painter->drawLine(QPointF(axis, Board::RiserBottom), QPointF(axis, Board::BottomLimit));
+        }
+    }
+
+    const QColor ink = palette.color(QPalette::Text);
+    painter->setPen(QPen(ink, kHatchWidth));
+    for (qreal x = Board::FloorLeft + kHatchStep; x < Board::FloorRight; x += kHatchStep)
+        painter->drawLine(QPointF(x, Board::FloorY),
+                          QPointF(x - kHatchDepth, Board::FloorY + kHatchDepth));
+    painter->setPen(QPen(ink, kFloorWidth, Qt::SolidLine, Qt::FlatCap));
+    painter->drawLine(QPointF(Board::FloorLeft, Board::FloorY),
+                      QPointF(Board::FloorRight, Board::FloorY));
+}

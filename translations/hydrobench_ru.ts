@@ -642,96 +642,119 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../src/app/editor.cpp" line="131"/>
+        <location filename="../src/app/editor.cpp" line="129"/>
         <source>No room: the line would run past the bottom of the board.</source>
         <translation>Нет места: линия выйдет за нижний край щита.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="133"/>
+        <location filename="../src/app/editor.cpp" line="131"/>
         <source>No room: the manifold would run into the other line or off the board.</source>
         <translation>Нет места: коллектор упрётся в другую линию или выйдет за щит.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="135"/>
+        <location filename="../src/app/editor.cpp" line="133"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
         <translation>Манометры, гасители гидроудара и заглушки ставятся на тройник или на порт манометра редуктора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="137"/>
+        <location filename="../src/app/editor.cpp" line="135"/>
         <source>That port is taken.</source>
         <translation>Этот порт занят.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="139"/>
+        <location filename="../src/app/editor.cpp" line="137"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
         <translation>Заглушка или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="142"/>
+        <location filename="../src/app/editor.cpp" line="140"/>
         <source>This manifold&apos;s end is already closed.</source>
         <translation>Конец этого коллектора уже закрыт.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="144"/>
+        <location filename="../src/app/editor.cpp" line="142"/>
         <source>The unit already has a leak controller.</source>
         <translation>В узле уже есть контроллер протечек.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="146"/>
+        <location filename="../src/app/editor.cpp" line="144"/>
         <source>Floor sensors go on the floor.</source>
         <translation>Датчики протечки ставятся на пол.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="148"/>
+        <location filename="../src/app/editor.cpp" line="146"/>
         <source>Another sensor is already there.</source>
         <translation>Там уже стоит другой датчик.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="150"/>
+        <location filename="../src/app/editor.cpp" line="148"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Перетащите детали на щит шкафа.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="152"/>
+        <location filename="../src/app/editor.cpp" line="150"/>
         <source>This part can&apos;t go there.</source>
         <translation>Сюда эту деталь поставить нельзя.</translation>
     </message>
 </context>
 <context>
+    <name>EditorScene</name>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="52"/>
+        <source>Cold</source>
+        <translation>Холодная</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="52"/>
+        <source>Hot</source>
+        <translation>Горячая</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="107"/>
+        <location filename="../src/app/mainwindow.cpp" line="136"/>
+        <source>View</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="137"/>
+        <source>Fit to window</source>
+        <translation>По размеру окна</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="138"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="108"/>
+        <location filename="../src/app/mainwindow.cpp" line="139"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="109"/>
+        <location filename="../src/app/mainwindow.cpp" line="140"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="110"/>
+        <location filename="../src/app/mainwindow.cpp" line="141"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="111"/>
+        <location filename="../src/app/mainwindow.cpp" line="142"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="112"/>
+        <location filename="../src/app/mainwindow.cpp" line="143"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="88"/>
-        <location filename="../src/app/mainwindow.cpp" line="113"/>
+        <location filename="../src/app/mainwindow.cpp" line="102"/>
+        <location filename="../src/app/mainwindow.cpp" line="145"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>

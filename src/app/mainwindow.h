@@ -3,8 +3,13 @@
 
 #include <QMainWindow>
 
+class ActionGate;
+class Editor;
+class EditorScene;
+class Project;
 class QDockWidget;
 class QMenu;
+class QUndoStack;
 
 // True when the default window plus a frame allowance does not fit the available screen area.
 bool startsMaximized(const QSize &availableScreenSize);
@@ -14,6 +19,9 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    [[nodiscard]] Project &project();
+    [[nodiscard]] QUndoStack &undoStack();
+    void setActionGate(ActionGate *gate); // nullptr lets every edit through
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -21,7 +29,13 @@ protected:
 private:
     void retranslateUi();
 
+    Project *m_project = nullptr;
+    QUndoStack *m_undoStack = nullptr;
+    Editor *m_editor = nullptr;
+    EditorScene *m_scene = nullptr;
     QDockWidget *m_palette = nullptr;
+    QMenu *m_viewMenu = nullptr;
+    QAction *m_fitAction = nullptr;
     QMenu *m_settingsMenu = nullptr;
     QMenu *m_themeMenu = nullptr;
     QMenu *m_languageMenu = nullptr;

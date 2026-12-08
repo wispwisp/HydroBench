@@ -17,4 +17,8 @@ void apply(Mode mode);
 // The mode last passed to apply().
 Mode currentMode();
 
+// The same in both themes.
+QColor coldWaterColor();
+QColor hotWaterColor();
+
 } // namespace Theme

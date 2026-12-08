@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/mainwindow.h"
 
+#include "app/canvasview.h"
+#include "app/editor.h"
+#include "app/editorscene.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
 #include "app/settings.h"
 #include "app/theme.h"
 #include "core/catalog.h"
+#include "core/project.h"
 
 #include <QActionGroup>
 #include <QDockWidget>
-#include <QGraphicsScene>
-#include <QGraphicsView>
 #include <QMenu>
 #include <QMenuBar>
 #include <QScreen>
 #include <QStatusBar>
+#include <QUndoStack>
 
 namespace {
 constexpr QSize kDefaultSize(1280, 800);
@@ -35,8 +38,11 @@ MainWindow::MainWindow(QWidget *parent)
     setObjectName(QStringLiteral("mainWindow"));
     setWindowTitle(QStringLiteral("HydroBench"));
 
-    auto *scene = new QGraphicsScene(this);
-    auto *canvas = new QGraphicsView(scene, this);
+    m_project = new Project(embeddedCatalog(), this);
+    m_undoStack = new QUndoStack(this);
+    m_editor = new Editor(*m_project, *m_undoStack, this);
+    m_scene = new EditorScene(*m_project, *m_editor, this);
+    auto *canvas = new CanvasView(m_scene, this);
     canvas->setObjectName(QStringLiteral("canvasView"));
     setCentralWidget(canvas);
 
@@ -46,6 +52,14 @@ MainWindow::MainWindow(QWidget *parent)
     m_palette->setWidget(new PaletteWidget(embeddedCatalog(), m_palette));
     addDockWidget(Qt::LeftDockWidgetArea, m_palette);
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
+
+    m_fitAction = new QAction(this);
+    m_fitAction->setObjectName(QStringLiteral("fitAction"));
+    m_fitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
+    connect(m_fitAction, &QAction::triggered, canvas, &CanvasView::fitToBoard);
+    m_viewMenu = menuBar()->addMenu(QString());
+    m_viewMenu->setObjectName(QStringLiteral("viewMenu"));
+    m_viewMenu->addAction(m_fitAction);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_settingsMenu->setObjectName(QStringLiteral("settingsMenu"));
@@ -95,6 +109,21 @@ MainWindow::MainWindow(QWidget *parent)
         setWindowState(Qt::WindowMaximized);
 }
 
+Project &MainWindow::project()
+{
+    return *m_project;
+}
+
+QUndoStack &MainWindow::undoStack()
+{
+    return *m_undoStack;
+}
+
+void MainWindow::setActionGate(ActionGate *gate)
+{
+    m_editor->setActionGate(gate);
+}
+
 void MainWindow::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange)
@@ -104,11 +133,14 @@ void MainWindow::changeEvent(QEvent *event)
 
 void MainWindow::retranslateUi()
 {
+    m_viewMenu->setTitle(tr("View"));
+    m_fitAction->setText(tr("Fit to window"));
     m_settingsMenu->setTitle(tr("Settings"));
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
     m_lightAction->setText(tr("Light"));
     m_languageMenu->setTitle(tr("Language"));
     m_palette->setWindowTitle(tr("Components"));
+    m_scene->retranslate();
     statusBar()->showMessage(tr("Ready"));
 }
