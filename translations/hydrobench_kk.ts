@@ -346,7 +346,7 @@
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="125"/>
         <source>A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.</source>
-        <translation>Есептегішті құбырға бекітетін ¾″ айналмалы гайка. Төлкемен тығыздалады.</translation>
+        <translation>Есептегішті құбырға бекітетін ¾″ айналмалы гайка. Тығыздамамен тығыздалады.</translation>
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="128"/>
@@ -425,7 +425,7 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="153"/>
-        <source>A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening.</source>
+        <source>A strong synthetic thread wound onto a thread. Seals without paste and can be adjusted after tightening.</source>
         <translation>Бұрандаға оралатын берік синтетикалық жіп. Пастасыз тығыздайды, қатайтқаннан кейін бұруға болады.</translation>
     </message>
     <message>
@@ -626,7 +626,7 @@
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="205"/>
         <source>toilet flush tank</source>
-        <translation>унитаз бакі</translation>
+        <translation>унитаз бакы</translation>
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="206"/>

@@ -161,7 +161,7 @@
         {
             "id": "sealing-thread",
             "name": "Sealing thread",
-            "description": "A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening."
+            "description": "A strong synthetic thread wound onto a thread. Seals without paste and can be adjusted after tightening."
         },
         {
             "id": "ptfe-tape",

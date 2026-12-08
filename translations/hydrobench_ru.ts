@@ -271,7 +271,7 @@
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="107"/>
         <source>Union</source>
-        <translation>Американка (сгон с накидной гайкой)</translation>
+        <translation>Американка (разъёмное соединение)</translation>
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="108"/>
@@ -425,7 +425,7 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="153"/>
-        <source>A strong synthetic thread wound into a thread. Seals without paste and can be adjusted after tightening.</source>
+        <source>A strong synthetic thread wound onto a thread. Seals without paste and can be adjusted after tightening.</source>
         <translation>Прочная синтетическая нить, наматываемая на резьбу. Уплотняет без пасты, допускает доворот.</translation>
     </message>
     <message>

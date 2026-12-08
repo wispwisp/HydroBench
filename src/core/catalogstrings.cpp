@@ -151,7 +151,7 @@ QStringList catalogTranslationSources()
                           "metal threads and can be adjusted after tightening."),
         QT_TRANSLATE_NOOP("Catalog", "Sealing thread"),
         QT_TRANSLATE_NOOP("Catalog",
-                          "A strong synthetic thread wound into a thread. Seals without "
+                          "A strong synthetic thread wound onto a thread. Seals without "
                           "paste and can be adjusted after tightening."),
         QT_TRANSLATE_NOOP("Catalog", "PTFE tape"),
         QT_TRANSLATE_NOOP("Catalog",
