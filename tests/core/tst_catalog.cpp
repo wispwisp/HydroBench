@@ -304,6 +304,12 @@ void TestCatalog::rejectsInvalidCatalog_data()
             },
             u"part x"_s);
     row(
+            "designation with trailing newline",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("designation": "BV")", R"("designation": "BV\n")");
+            },
+            u"part x"_s);
+    row(
             "setPoint below range",
             [](CatalogSources &s) {
                 replace(s.parts, R"("scale": 10)", R"("scale": 10, "setPoint": 1.4)");
@@ -750,7 +756,10 @@ void TestCatalog::partsMatchSpec()
         QVERIFY2(type.designation == want.designation, where);
         QVERIFY2(type.setPoint.has_value() == (type.id == u"reducer"_s), where);
     }
-    QCOMPARE(*embeddedCatalog().part(u"reducer"_s)->setPoint, 3.0);
+    const PartType *reducer = embeddedCatalog().part(u"reducer"_s);
+    QVERIFY(reducer);
+    QVERIFY(reducer->setPoint.has_value());
+    QCOMPARE(reducer->setPoint, std::optional(3.0));
     QCOMPARE(embeddedCatalog().part(u"meter"_s)->size.height(), 110.0);
     QCOMPARE(embeddedCatalog().part(u"meter-spacer"_s)->size.height(), 110.0);
 }
