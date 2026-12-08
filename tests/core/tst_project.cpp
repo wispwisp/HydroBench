@@ -289,7 +289,7 @@ void TstProject::hangsSidePartsOnFreePorts()
              project.portPosition(reducer, u"side") + QPointF(30, 0));
     QCOMPARE(project.sidePart(reducer)->id, gauge);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = reducer }), Placement::PortTaken);
-    QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[4].id }),
+    QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[0].id }),
              Placement::NoSidePort);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = u"nobody"_s }), Placement::NoSidePort);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = gauge }), Placement::NoSidePort);
