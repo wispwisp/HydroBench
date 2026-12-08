@@ -76,9 +76,7 @@ bool Editor::flip(const QString &id)
         return false;
     PlacedPart after = *part;
     after.flipped = !after.flipped;
-    // The model refuses a flip that would push a side part off the board. Applying it first is
-    // the only way to ask; the command's first redo then finds nothing left to change.
-    if (!m_project.updatePart(after)) {
+    if (!m_project.canUpdate(after)) { // directional, so only a side part off the board
         refuse(Placement::PastBoardBottom);
         return false;
     }
@@ -95,7 +93,7 @@ bool Editor::setSetPoint(const QString &id, double bar)
         return false;
     PlacedPart after = *part;
     after.setPoint = bar;
-    if (!m_project.updatePart(after))
+    if (!m_project.canUpdate(after))
         return false;
     m_undoStack.push(new UpdatePartCommand(m_project, after));
     return true;

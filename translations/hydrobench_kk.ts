@@ -679,7 +679,7 @@
     <message>
         <location filename="../src/app/editor.cpp" line="146"/>
         <source>Floor sensors go on the floor.</source>
-        <translation>Еден датчиктері еденге қойылады.</translation>
+        <translation>Ағу датчиктері еденге қойылады.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="148"/>

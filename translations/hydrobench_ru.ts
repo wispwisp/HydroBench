@@ -679,7 +679,7 @@
     <message>
         <location filename="../src/app/editor.cpp" line="146"/>
         <source>Floor sensors go on the floor.</source>
-        <translation>Датчики на пол ставятся на пол.</translation>
+        <translation>Датчики протечки ставятся на пол.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="148"/>

@@ -447,7 +447,7 @@ QRectF Project::partRect(QStringView id) const
     return at ? rectIfPlaced(part(id)->type, *at, id) : QRectF();
 }
 
-bool Project::updatePart(const PlacedPart &update)
+bool Project::canUpdate(const PlacedPart &update) const
 {
     const PlacedPart *current = part(update.id);
     if (!current)
@@ -462,19 +462,27 @@ bool Project::updatePart(const PlacedPart &update)
     } else if (update.setPoint != 0) {
         return false;
     }
+    // A flip mirrors the host's side port, which can carry its side part past the bottom.
+    const std::optional<Spot> at = spot(update.id);
+    if (update.flipped != current->flipped && type->port(u"side") && at) {
+        Parts parts = lineParts(at->line);
+        parts[at->index].flipped = update.flipped;
+        if (lowestPoint(at->line, parts, {}) > Board::BottomLimit)
+            return false;
+    }
+    return true;
+}
+
+bool Project::updatePart(const PlacedPart &update)
+{
+    if (!canUpdate(update))
+        return false;
+    const PlacedPart *current = part(update.id);
     if (update.flipped == current->flipped && update.setPoint == current->setPoint)
         return true;
     auto *stored = const_cast<PlacedPart *>(current); // part() only finds what we own
-    const PlacedPart before = *stored;
     stored->flipped = update.flipped;
     stored->setPoint = update.setPoint;
-    // A flip mirrors the host's side port, which can carry its side part past the bottom.
-    const std::optional<Spot> at = spot(update.id);
-    if (type->port(u"side") && at
-        && lowestPoint(at->line, lineParts(at->line), {}) > Board::BottomLimit) {
-        *stored = before;
-        return false;
-    }
     emit changed();
     return true;
 }

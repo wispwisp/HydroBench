@@ -742,6 +742,7 @@ void TstProject::refusesAFlipThatPushesASidePartOffTheBoard()
     QSignalSpy spy(&project, &Project::changed);
     PlacedPart update = *project.part(host);
     update.flipped = true;
+    QVERIFY(!project.canUpdate(update));
     QVERIFY(!project.updatePart(update));
     QVERIFY(!project.part(host)->flipped);
     QCOMPARE(project.partRect(side), sideRect);

@@ -77,6 +77,8 @@ public:
     // without an arrow, or has a set point outside [MinSetPoint, MaxSetPoint] (non-zero on a type
     // without one). One changed() if anything differs.
     bool updatePart(const PlacedPart &update);
+    // Whether updatePart would accept the update (a no-op counts), without changing anything.
+    [[nodiscard]] bool canUpdate(const PlacedPart &update) const;
     [[nodiscard]] QStringList partIds() const; // every part, in board order
     // "BV1": the type's prefix and its number among that prefix's parts in board order; "" if
     // the id is absent.

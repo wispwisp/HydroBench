@@ -74,6 +74,8 @@ private slots:
     void editorExplainsModelRefusals();
     void editorSkipsNoOps();
     void editorEditsThroughTheStack();
+    void editorUndoesAFlipAndASetPoint();
+    void editorRefusesAFlipOffTheBoard();
 };
 
 void TestEditCommands::addUndoRedo()
@@ -294,12 +296,87 @@ void TestEditCommands::editorEditsThroughTheStack()
     QVERIFY(!project.part(check));
     QVERIFY(editor.undo());
     QVERIFY(project.part(check));
-    QVERIFY(!editor.redo() || !project.part(check));
+    QVERIFY(editor.redo());
+    QVERIFY(!project.part(check));
+    QVERIFY(!editor.redo()); // nothing above the removal
 
     QUndoStack empty;
     Editor idle(project, empty);
     QVERIFY(!idle.undo());
     QVERIFY(!idle.redo());
+}
+
+void TestEditCommands::editorUndoesAFlipAndASetPoint()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString check = add(project, u"check-valve"_s, Line::Cold, 0);
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 1);
+    QSignalSpy changed(&project, &Project::changed);
+
+    QVERIFY(editor.flip(check));
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(project.part(check)->flipped);
+    QVERIFY(editor.undo());
+    QCOMPARE(changed.count(), 2);
+    QVERIFY(!project.part(check)->flipped);
+    QVERIFY(editor.redo());
+    QCOMPARE(changed.count(), 3);
+    QVERIFY(project.part(check)->flipped);
+
+    changed.clear();
+    QVERIFY(editor.setSetPoint(reducer, 4.5));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(project.part(reducer)->setPoint, 4.5);
+    QVERIFY(editor.undo());
+    QCOMPARE(project.part(reducer)->setPoint, 3.0);
+    QVERIFY(editor.redo());
+    QCOMPARE(project.part(reducer)->setPoint, 4.5);
+    QCOMPARE(changed.count(), 3);
+}
+
+void TestEditCommands::editorRefusesAFlipOffTheBoard()
+{
+    CatalogSources sources = embeddedCatalogSources();
+    sources.parts = R"json({
+        "schemaVersion": 1,
+        "parts": [{
+            "id": "host", "name": "Host", "description": "A tall arrowed part.",
+            "picture": "host.svg", "width": 100, "height": 900,
+            "mount": "line", "designation": "H", "directional": true,
+            "ports": [
+                {"name": "in", "x": 50, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "out", "x": 50, "y": 900, "thread": "1/2", "gender": "female"},
+                {"name": "side", "x": 100, "y": 5, "thread": "1/4", "gender": "female"}
+            ]
+        }, {
+            "id": "long", "name": "Long", "description": "A tall side part.",
+            "picture": "long.svg", "width": 50, "height": 200,
+            "mount": "side", "designation": "L",
+            "ports": [{"name": "in", "x": 0, "y": 0, "thread": "1/4", "gender": "male"}]
+        }]
+    })json";
+    sources.palette = R"json({"schemaVersion": 1, "groups": [{"name": "G", "entries": [
+        {"part": "host", "purpose": "p"}, {"part": "long", "purpose": "p"}]}]})json";
+    sources.products = R"json({"schemaVersion": 1, "brands": [], "series": []})json";
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    Project project(load.catalog);
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString host = add(project, u"host"_s, Line::Cold, 0);
+    QVERIFY(!addAt(project, u"long"_s, { .host = host }).isEmpty());
+    const QStringList before = snapshot(project);
+    QSignalSpy hints(&editor, &Editor::hint);
+    QSignalSpy changed(&project, &Project::changed);
+
+    QVERIFY(!editor.flip(host));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.takeFirst().at(0).toString(), Editor::placementHint(Placement::PastBoardBottom));
+    QCOMPARE(stack.count(), 0);
+    QCOMPARE(changed.count(), 0);
+    QCOMPARE(snapshot(project), before);
 }
 
 QTEST_MAIN(TestEditCommands)
