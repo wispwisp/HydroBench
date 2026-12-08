@@ -36,7 +36,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F01 | Project skeleton, test infrastructure, dark main window | ☑ |
 | F02 | CI for Linux and Windows | ☑ |
 | F03 | Languages and settings | ☑ |
-| F04 | Catalog and pictures | ☐ |
+| F04 | Catalog and pictures | ☑ |
 | F05 | Cabinet editor: lines and parts | ☐ |
 | F06 | Joints: fittings and sealing | ☐ |
 | F07 | Pipes and fixtures | ☐ |
@@ -140,6 +140,8 @@ without a restart. Pick the light theme. Restart the window and assert both
 persisted. Screenshots per language.
 
 ## F04. Catalog and pictures
+
+Design: [docs/superpowers/specs/2026-12-07-f04-catalog-and-pictures-design.md](superpowers/specs/2026-12-07-f04-catalog-and-pictures-design.md). Plan: [docs/superpowers/plans/2026-12-07-f04-catalog-and-pictures.md](superpowers/plans/2026-12-07-f04-catalog-and-pictures.md).
 
 **Goal:** the catalog is loaded from embedded JSON, and the palette shows the
 plumbing parts and fixtures with their pictures.
