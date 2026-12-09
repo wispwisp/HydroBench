@@ -49,6 +49,7 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     m_empty = makeLabel("propertiesEmpty", this);
 
     m_setPointLabel = new QLabel(this);
+    m_setPointLabel->setObjectName(QStringLiteral("propertiesSetPointLabel"));
     m_setPoint = new QDoubleSpinBox(this);
     m_setPoint->setObjectName(QStringLiteral("setPointSpin"));
     m_setPoint->setRange(MinSetPoint, MaxSetPoint);

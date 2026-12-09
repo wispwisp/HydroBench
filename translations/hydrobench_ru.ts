@@ -730,7 +730,7 @@
     <message>
         <location filename="../src/app/mainwindow.cpp" line="203"/>
         <source>Flip</source>
-        <translation>Развернуть</translation>
+        <translation>Перевернуть</translation>
     </message>
     <message>
         <location filename="../src/app/mainwindow.cpp" line="204"/>
@@ -819,7 +819,7 @@
     <message>
         <location filename="../src/app/propertiespanel.cpp" line="126"/>
         <source>Set point</source>
-        <translation>Уставка</translation>
+        <translation>Заданное давление</translation>
     </message>
     <message>
         <location filename="../src/app/propertiespanel.cpp" line="127"/>

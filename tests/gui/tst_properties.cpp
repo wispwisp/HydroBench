@@ -66,6 +66,7 @@ private slots:
     void directionFollowsFlip();
     void panelClearsWhenItsPartGoes();
     void panelFollowsLanguage();
+    void russianSetPointIsPlain();
     void windowClosesWithAnEditInProgress();
 
 private:
@@ -252,6 +253,15 @@ void TestProperties::panelFollowsLanguage()
     QCOMPARE(named<QDockWidget>(u"propertiesDock"_s)->windowTitle(), u"Свойства"_s);
     scene->select(add(window->project(), u"reducer"_s, { .line = Line::Cold, .index = 1 }));
     QCOMPARE(named<QDoubleSpinBox>(u"setPointSpin"_s)->suffix(), u" бар"_s);
+}
+
+void TestProperties::russianSetPointIsPlain()
+{
+    chooseLanguage(*window, u"ru"_s);
+    scene->select(add(window->project(), u"reducer"_s, { .line = Line::Cold, .index = 0 }));
+    auto *label = named<QLabel>(u"propertiesSetPointLabel"_s);
+    QVERIFY(label);
+    QCOMPARE(label->text(), u"Заданное давление"_s);
 }
 
 // The spin box emits editingFinished when it loses focus, which can happen while the window is

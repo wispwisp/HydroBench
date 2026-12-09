@@ -77,6 +77,7 @@ private slots:
     void contextMenuFlipsAndDeletes();
     void deleteShortcutOnlyOnCanvas();
     void undoTextsArePlain();
+    void russianFlipReadsAsTurnOver();
     void undoOfPlacementClearsSelection();
     void undoDuringAMoveCancelsIt();
     void escapeCancelsAMove();
@@ -377,6 +378,13 @@ void TestEditing::undoTextsArePlain()
     QCoreApplication::processEvents(); // LanguageChange is posted
     QCOMPARE(undo->text(), u"Отменить"_s);
     QCOMPARE(redo->text(), u"Повторить"_s);
+}
+
+void TestEditing::russianFlipReadsAsTurnOver()
+{
+    installLanguage(Language::Russian);
+    QCoreApplication::processEvents(); // LanguageChange is posted
+    QCOMPARE(named<QAction>(u"flipAction"_s)->text(), u"Перевернуть"_s);
 }
 
 void TestEditing::undoOfPlacementClearsSelection()
