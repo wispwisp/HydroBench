@@ -83,6 +83,10 @@ private slots:
     void refusedMovesSayWhy();
     void lostReleaseCancelsTheMove();
     void clickGivesTheCanvasFocusForDelete();
+    void movedPartLeavesItsGapClosed();
+    void hostCarriesItsSidePartWhileMakingRoom();
+    void undoDuringAShiftingMovePutsEverythingBack();
+    void dragOverItsOwnSlotMovesNothing();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -542,6 +546,109 @@ void TestEditing::clickGivesTheCanvasFocusForDelete()
     QCOMPARE(QApplication::focusWidget(), canvas);
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Delete);
     QVERIFY(project.partIds().isEmpty());
+}
+
+// While a part is moved, the gap it leaves closes and the parts make room where it would land.
+void TestEditing::movedPartLeavesItsGapClosed()
+{
+    Project &project = window->project();
+    QStringList ids;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s })
+        ids << add(project, type, { .line = Line::Cold, .index = index++ });
+    QVERIFY(!ids.contains(QString()));
+    const QString &strainer = ids[1];
+    const QString &meter = ids[2];
+    const QString &check = ids[3];
+    QWidget *viewport = canvas->viewport();
+    const QPoint to = at({ Board::ColdAxis, project.partRect(check).bottom() + 15 });
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    const QHash<QString, QRectF> expected
+            = project.layoutIfMoved(strainer, { .line = Line::Cold, .index = 3 });
+    QVERIFY(!expected.isEmpty());
+    for (const QString &id : project.partIds())
+        QCOMPARE(item(id)->sceneBoundingRect(), expected[id]);
+    QVERIFY(item(meter)->sceneBoundingRect().top() < project.partRect(meter).top());
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"move-closes-gap"_s));
+    QTest::keyClick(canvas, Qt::Key_Escape);
+    QVERIFY(nothingLifted());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+    QCOMPARE(coldTypes(),
+             (QStringList{ u"ball-valve"_s, u"meter"_s, u"check-valve"_s, u"y-strainer"_s }));
+    for (auto it = expected.cbegin(); it != expected.cend(); ++it)
+        QCOMPARE(item(it.key())->sceneBoundingRect(), it.value());
+}
+
+void TestEditing::hostCarriesItsSidePartWhileMakingRoom()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 1 });
+    const QString gauge = add(project, u"gauge-6"_s, { .host = reducer });
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 2 });
+    QVERIFY(!reducer.isEmpty() && !gauge.isEmpty() && !meter.isEmpty());
+    QWidget *viewport = canvas->viewport();
+    const QPoint to = at({ Board::ColdAxis, project.partRect(meter).bottom() + 15 });
+
+    pressAndMove(viewport, centreOf(reducer), to);
+    const QHash<QString, QRectF> expected
+            = project.layoutIfMoved(reducer, { .line = Line::Cold, .index = 2 });
+    QVERIFY(!expected.isEmpty());
+    QCOMPARE(item(gauge)->sceneBoundingRect(), expected[gauge]);
+    QCOMPARE(item(gauge)->zValue(), PartItem::LiftedZ);
+    QVERIFY(item(meter)->sceneBoundingRect().top() < project.partRect(meter).top());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+}
+
+void TestEditing::undoDuringAShiftingMovePutsEverythingBack()
+{
+    Project &project = window->project();
+    const auto lineBottom = [&] {
+        const QList<PlacedPart> &parts = project.lineParts(Line::Cold);
+        return parts.isEmpty() ? Board::RiserBottom : project.partRect(parts.last().id).bottom();
+    };
+    for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s })
+        dropPart(canvas, palette, type, at({ Board::ColdAxis, lineBottom() + 60 }));
+    QCOMPARE(coldTypes(), (QStringList{ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s }));
+    const QString strainer = project.lineParts(Line::Cold)[1].id;
+    const QString meter = project.lineParts(Line::Cold)[2].id;
+    QWidget *viewport = canvas->viewport();
+    const QPoint to = at({ Board::ColdAxis, project.partRect(meter).bottom() + 15 });
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    QVERIFY(item(meter)->sceneBoundingRect().top() < project.partRect(meter).top());
+    // The undo takes away the meter's placement, which cancels the move.
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(nothingLifted());
+    QCOMPARE(coldTypes(), (QStringList{ u"ball-valve"_s, u"y-strainer"_s }));
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+}
+
+void TestEditing::dragOverItsOwnSlotMovesNothing()
+{
+    Project &project = window->project();
+    QStringList ids;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s })
+        ids << add(project, type, { .line = Line::Cold, .index = index++ });
+    QVERIFY(!ids.contains(QString()));
+    const QString &strainer = ids[1];
+    QSignalSpy changes(&project, &Project::changed);
+    QWidget *viewport = canvas->viewport();
+    // Past the start distance, so that the part lifts, and still over its own slot.
+    const QPoint to = centreOf(strainer) + QPoint(0, QApplication::startDragDistance() + 5);
+
+    pressAndMove(viewport, centreOf(strainer), to);
+    QCOMPARE(item(strainer)->zValue(), PartItem::LiftedZ);
+    for (const QString &id : project.partIds())
+        QCOMPARE(item(id)->sceneBoundingRect(), project.partRect(id));
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(changes.size(), 0);
 }
 
 QTEST_MAIN(TestEditing)

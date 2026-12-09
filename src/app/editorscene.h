@@ -20,7 +20,8 @@ class QMenu;
 // The cabinet: the board and one item per placed part with its designation, kept in sync with the
 // project. Scene units are millimetres, with the board's top-left at (0, 0). At most one part is
 // selected, by a click. Parts dragged from the palette show a preview and are placed through the
-// Editor; placed parts are moved by dragging them, also through the Editor.
+// Editor; placed parts are moved by dragging them, also through the Editor. While a part is dragged
+// over a spot where it fits, the other parts make room: they show where the drop would put them.
 class EditorScene : public QGraphicsScene
 {
     Q_OBJECT
@@ -56,11 +57,15 @@ protected:
 private:
     // Every item from the model: one changed() may move, renumber or remove many parts.
     void sync();
+    // Every placed part's item at its rect in the layout, or where the model has it when the layout
+    // is empty.
+    void placeItems(const QHash<QString, QRectF> &layout = {});
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const; // the placed part there; "" if none
     void showContextMenu(QGraphicsSceneMouseEvent *event);
     // Shows the part being moved, with its side part, where a release with the part centred at the
-    // point would put it, tinted where it can't go; where it has no place, under the cursor.
+    // point would put it, and the other parts making room; tinted where it can't go, with the
+    // others where the model has them; where it has no place, under the cursor.
     void liftTo(QPointF centre);
     void cancelMove(); // every item back where the model has it
 

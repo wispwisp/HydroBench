@@ -191,6 +191,12 @@ void EditorScene::sync()
         cancelMove();
 }
 
+void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
+{
+    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it)
+        it.value()->setPos(layout.value(it.key(), m_project.partRect(it.key())).topLeft());
+}
+
 void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
     const QString id = partAt(event->scenePos());
@@ -299,6 +305,10 @@ void EditorScene::liftTo(QPointF centre)
 {
     const QString type = m_project.part(m_movingId)->type;
     const std::optional<Spot> spot = spotAt(type, centre, m_movingId);
+    // Empty where the part can't go: the others then stay where the model has them.
+    const QHash<QString, QRectF> layout
+            = spot ? m_project.layoutIfMoved(m_movingId, *spot) : QHash<QString, QRectF>();
+    placeItems(layout);
     const QRectF rect = spot ? m_project.rectIfPlaced(type, *spot, m_movingId) : QRectF();
     const QRectF from = m_project.partRect(m_movingId);
     const QPointF shift
@@ -311,7 +321,8 @@ void EditorScene::liftTo(QPointF centre)
     for (const QString &id : ids) {
         PartItem *item = m_parts.value(id);
         item->setZValue(PartItem::LiftedZ);
-        item->setPos(m_project.partRect(id).topLeft() + shift);
+        if (layout.isEmpty())
+            item->setPos(m_project.partRect(id).topLeft() + shift);
         item->setRefused(refused);
     }
 }
@@ -351,6 +362,8 @@ void EditorScene::dragMoveEvent(QGraphicsSceneDragDropEvent *event)
         addItem(m_preview);
     }
     const std::optional<Spot> spot = spotAt(type->id, event->scenePos());
+    // The other parts make room where the part fits, and stay where the model has them elsewhere.
+    placeItems(spot ? m_project.layoutIfAdded(type->id, *spot) : QHash<QString, QRectF>());
     // Some spots have no rect, such as a cap's on a line without a manifold.
     const QRectF rect = spot ? m_project.rectIfPlaced(type->id, *spot) : QRectF();
     m_preview->setVisible(!rect.isNull());
@@ -385,4 +398,5 @@ void EditorScene::dropEvent(QGraphicsSceneDragDropEvent *event)
 void EditorScene::removePreview()
 {
     delete std::exchange(m_preview, nullptr);
+    placeItems();
 }

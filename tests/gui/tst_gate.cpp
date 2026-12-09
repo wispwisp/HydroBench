@@ -25,6 +25,7 @@
 #include <QTest>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -91,6 +92,7 @@ private slots:
     void viewingNeverAsks();
     void refusedDropLeavesNoPreview();
     void lettingThroughWorks();
+    void refusedDropPutsShiftedPartsBack();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -100,6 +102,7 @@ private:
     }
     [[nodiscard]] QString message() const { return window->statusBar()->currentMessage(); }
     [[nodiscard]] QList<PartItem *> previews() const; // the part items with an empty id
+    [[nodiscard]] bool nothingShifted() const; // every placed part's item on the model's rect
     // Checks that the gate was asked exactly once, for the kind, and that the status bar says why.
     // Stores the action in *action.
     void askedOnce(UserAction::Kind kind, UserAction *action);
@@ -120,6 +123,14 @@ QList<PartItem *> TestGate::previews() const
             result << part;
     }
     return result;
+}
+
+bool TestGate::nothingShifted() const
+{
+    const Project &project = window->project();
+    return std::ranges::all_of(project.partIds(), [&](const QString &id) {
+        return sceneItem(scene, id)->sceneBoundingRect() == project.partRect(id);
+    });
 }
 
 void TestGate::askedOnce(UserAction::Kind kind, UserAction *action)
@@ -294,6 +305,28 @@ void TestGate::lettingThroughWorks()
     QCOMPARE(window->project().partIds().size(), 1);
     QCOMPARE(window->project().part(window->project().partIds().first())->type, u"meter"_s);
     QCOMPARE(message(), u"Ready"_s);
+}
+
+// The parts made room for the drop, so a refused drop puts them back.
+void TestGate::refusedDropPutsShiftedPartsBack()
+{
+    Project &project = window->project();
+    gate.answer = u"Not now."_s;
+    const QString valve = add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+    QVERIFY(!valve.isEmpty() && !meter.isEmpty());
+    const QStringList before = snapshot(project);
+    const QPoint gap
+            = at({ Board::ColdAxis,
+                   (project.partRect(valve).bottom() + project.partRect(meter).top()) / 2 });
+
+    dragPartOver(canvas, palette, u"check-valve"_s, gap);
+    QVERIFY(sceneItem(scene, meter)->sceneBoundingRect().top() > project.partRect(meter).top());
+    dropPart(canvas, palette, u"check-valve"_s, gap);
+    UserAction action;
+    askedOnce(UserAction::Kind::PlacePart, &action);
+    QCOMPARE(snapshot(project), before);
+    QVERIFY(nothingShifted());
 }
 
 QTEST_MAIN(TestGate)

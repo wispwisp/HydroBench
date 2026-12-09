@@ -26,6 +26,7 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QPainter>
+#include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
 #include <QTreeWidget>
@@ -105,12 +106,17 @@ private slots:
     void successfulEditClearsTheHint();
     void hintsNamePartsAsThePaletteDoes_data();
     void hintsNamePartsAsThePaletteDoes();
+    void partsMakeRoomWhileDragging();
+    void partsGoBackWhereThePartHasNoPlace();
+    void refusedDragMovesNothing();
+    void sectionsMakeRoomAlongTheManifold();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
     [[nodiscard]] QString message() const;
     [[nodiscard]] QList<PartItem *> previews() const; // the part items with an empty id
     [[nodiscard]] QStringList coldTypes() const;
+    [[nodiscard]] bool nothingShifted() const; // every placed part's item on the model's rect
 
     std::unique_ptr<MainWindow> window;
     CanvasView *canvas = nullptr;
@@ -142,6 +148,14 @@ QList<PartItem *> TestPlacing::previews() const
 QStringList TestPlacing::coldTypes() const
 {
     return types(window->project().lineParts(Line::Cold));
+}
+
+bool TestPlacing::nothingShifted() const
+{
+    const Project &project = window->project();
+    return std::ranges::all_of(project.partIds(), [&](const QString &id) {
+        return sceneItem(scene, id)->sceneBoundingRect() == project.partRect(id);
+    });
 }
 
 void TestPlacing::initTestCase()
@@ -608,6 +622,106 @@ void TestPlacing::hintsNamePartsAsThePaletteDoes()
     QCOMPARE(message(), capHint);
     QVERIFY2(capHint.contains(catalogName("Manifold cap")), qPrintable(capHint));
     QVERIFY(window->project().partIds().isEmpty());
+}
+
+// While a part is dragged over a gap, the parts below it move to where the drop would put them and
+// the faded copy sits in the gap; the project doesn't change.
+void TestPlacing::partsMakeRoomWhileDragging()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 2 });
+    QVERIFY(!meter.isEmpty() && !reducer.isEmpty());
+    QVERIFY(!add(project, u"gauge-6"_s, { .host = reducer }).isEmpty());
+    QVERIFY(!add(project, u"tee"_s, { .line = Line::Cold, .index = 3 }).isEmpty());
+    QVERIFY(!add(project, u"manifold-4"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QStringList before = project.partIds();
+    QSignalSpy changes(&project, &Project::changed);
+
+    const double gap = (project.partRect(meter).bottom() + project.partRect(reducer).top()) / 2;
+    dragPartOver(canvas, palette, u"check-valve"_s, at({ Board::ColdAxis, gap }));
+    const QHash<QString, QRectF> expected
+            = project.layoutIfAdded(u"check-valve"_s, { .line = Line::Cold, .index = 2 });
+    QVERIFY(!expected.isEmpty());
+    for (const QString &id : project.partIds())
+        QCOMPARE(sceneItem(scene, id)->sceneBoundingRect(), expected[id]);
+    QVERIFY(sceneItem(scene, reducer)->sceneBoundingRect().top() > project.partRect(reducer).top());
+    QCOMPARE(previews().size(), 1);
+    QCOMPARE(previews().first()->sceneBoundingRect(), expected[QString()]);
+    QCOMPARE(project.partIds(), before);
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(window->undoStack().count(), 0);
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"making-room"_s));
+
+    leaveDrag(canvas);
+    QVERIFY(nothingShifted());
+    QVERIFY(previews().isEmpty());
+}
+
+// Where the part has no spot or no rect, the parts go back to where the model has them.
+void TestPlacing::partsGoBackWhereThePartHasNoPlace()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 2 });
+    QVERIFY(!meter.isEmpty() && !reducer.isEmpty());
+    QVERIFY(!add(project, u"gauge-6"_s, { .host = reducer }).isEmpty());
+    QVERIFY(!add(project, u"tee"_s, { .line = Line::Cold, .index = 3 }).isEmpty());
+    QVERIFY(!add(project, u"manifold-4"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QPoint gap
+            = at({ Board::ColdAxis,
+                   (project.partRect(meter).bottom() + project.partRect(reducer).top()) / 2 });
+    const auto reducerShifted = [&] {
+        return sceneItem(scene, reducer)->sceneBoundingRect().top()
+                > project.partRect(reducer).top();
+    };
+
+    dragPartOver(canvas, palette, u"check-valve"_s, gap);
+    QVERIFY(reducerShifted());
+    moveDrag(canvas, at({ Board::ColdAxis, Board::FloorY }));
+    QVERIFY(nothingShifted());
+    QCOMPARE(previews().size(), 1);
+    QVERIFY(!previews().first()->isVisible());
+    moveDrag(canvas, gap);
+    QVERIFY(reducerShifted());
+    leaveDrag(canvas);
+
+    // The hot line has no manifold, so a cap has no rect there.
+    dragPartOver(canvas, palette, u"manifold-cap"_s, at({ Board::HotAxis + 100, 600 }));
+    QVERIFY(nothingShifted());
+    leaveDrag(canvas);
+}
+
+void TestPlacing::refusedDragMovesNothing()
+{
+    Project &project = window->project();
+    fill(project, Line::Cold);
+    dragPartOver(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 500 }));
+    QCOMPARE(previews().size(), 1);
+    QVERIFY(previews().first()->isRefused());
+    QVERIFY(nothingShifted());
+    leaveDrag(canvas);
+}
+
+void TestPlacing::sectionsMakeRoomAlongTheManifold()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Hot, .index = 0 }).isEmpty());
+    const QString section = add(project, u"manifold-4"_s, { .line = Line::Hot, .index = 0 });
+    const QString cap = add(project, u"manifold-cap"_s, { .line = Line::Hot });
+    QVERIFY(!section.isEmpty() && !cap.isEmpty());
+
+    const QRectF m4 = project.partRect(section);
+    dragPartOver(canvas, palette, u"manifold-2"_s, at({ m4.left() + 10, m4.center().y() }));
+    const QHash<QString, QRectF> expected
+            = project.layoutIfAdded(u"manifold-2"_s, { .line = Line::Hot, .index = 0 });
+    QVERIFY(!expected.isEmpty());
+    for (const QString &id : project.partIds())
+        QCOMPARE(sceneItem(scene, id)->sceneBoundingRect(), expected[id]);
+    QVERIFY(sceneItem(scene, cap)->sceneBoundingRect().left() > project.partRect(cap).left());
+    leaveDrag(canvas);
 }
 
 QTEST_MAIN(TestPlacing)
