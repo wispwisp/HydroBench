@@ -38,6 +38,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F03 | Languages and settings | ☑ |
 | F04 | Catalog and pictures | ☑ |
 | F05 | Cabinet editor: lines and parts | ☑ |
+| F05a | Editor: open questions from F05 (brainstorm) | ☐ |
 | F06 | Joints: fittings and sealing | ☐ |
 | F07 | Pipes and fixtures | ☐ |
 | F08 | Live simulation: pressure and flow | ☐ |
@@ -222,6 +223,32 @@ undo and redo.
 onto the cold line. Assert their order and designations in the model. Drop a
 reducer between the meter and the check valve and assert it is inserted
 there. Flip the meter. Undo and redo. Delete. Screenshots at each step.
+
+## F05a. Editor: open questions from F05 (brainstorm)
+
+**Goal:** settle the questions F05's final review left to the owner, before
+F06 builds on the editor. The session starts with a brainstorm. Whatever is
+decided gets a short design and is built like any feature: red/green tests,
+screenshots, and an ADR if the decision is architectural.
+
+- **Leak controller and the hot manifold.** On an empty or short hot line,
+  the hot manifold's cap or air vent can overlap the leak controller at
+  (920, 70). The overlap goes away once line parts are added. Accept it, or
+  move the controller, or keep the manifold clear of it?
+- **Legibility of the default view.** Fit shows the board and the floor band,
+  including the floor's ±300 mm overhang and the strip down to the floor. At
+  the default 1280×800 window, parts are 10–30 px and designations about
+  5–6 px. Keep this, or zoom the default view in?
+- **Flip in Russian.** The pinned "Развернуть" usually reads as "expand" or
+  "maximize" in Russian interfaces; "Перевернуть" is the usual word. Check
+  the Kazakh "Кері бұру" too.
+- **Native review of the ru and kk texts.** "Уставка" for the set point is
+  jargon for non-experts; the catalog says "заданное давление". Have a native
+  speaker review every F05 hint and panel text.
+- **The preview while inserting.** The drop preview and a part being moved
+  show where the part will land, but the parts below don't shift until the
+  drop, so the preview overlaps the next part. Shift the neighbours during
+  the drag, show an insertion marker instead, or keep it as it is?
 
 ## F06. Joints: fittings and sealing
 
