@@ -226,7 +226,7 @@ there. Flip the meter. Undo and redo. Delete. Screenshots at each step.
 
 ## F05a. Editor: open questions from F05 (brainstorm)
 
-Design: [docs/superpowers/specs/2026-12-09-f05a-editor-questions-design.md](superpowers/specs/2026-12-09-f05a-editor-questions-design.md).
+Design: [docs/superpowers/specs/2026-12-09-f05a-editor-questions-design.md](superpowers/specs/2026-12-09-f05a-editor-questions-design.md). Plan: [docs/superpowers/plans/2026-12-09-f05a-editor-questions.md](superpowers/plans/2026-12-09-f05a-editor-questions.md).
 
 **Goal:** settle the questions F05's final review left to the owner, before
 F06 builds on the editor. The session starts with a brainstorm. Whatever is
