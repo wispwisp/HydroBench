@@ -94,6 +94,7 @@ private slots:
     void refusesWithHints();
     void placesTheOtherKinds();
     void dropBelowTheManifoldGoesAboveIt();
+    void successfulEditClearsTheHint();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -545,6 +546,24 @@ void TestPlacing::dropBelowTheManifoldGoesAboveIt()
              at({ Board::ColdAxis, project.partRect(section).bottom() + 40 }));
     QCOMPARE(coldTypes(), (QStringList{ u"ball-valve"_s, u"check-valve"_s, u"meter"_s }));
     QCOMPARE(project.manifold(Line::Cold).size(), 1);
+}
+
+// A hint explains the last refusal, so an edit that goes through takes it away.
+void TestPlacing::successfulEditClearsTheHint()
+{
+    const QString noSidePort
+            = u"Gauges, arrestors and plugs go on a tee or on the reducer's gauge port."_s;
+    dropPart(canvas, palette, u"gauge-10"_s, at({ 1000, 600 }));
+    QCOMPARE(message(), noSidePort);
+    dropPart(canvas, palette, u"meter"_s, at({ Board::ColdAxis, 300 }));
+    QCOMPARE(window->project().partIds().size(), 1);
+    QCOMPARE(message(), u"Ready"_s);
+
+    dropPart(canvas, palette, u"gauge-10"_s, at({ 1000, 600 }));
+    QCOMPARE(message(), noSidePort);
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(message(), u"Ready"_s);
 }
 
 QTEST_MAIN(TestPlacing)

@@ -47,7 +47,7 @@ starts: `QDrag::exec` returns at once and no drag events reach a widget.
   arrives and the hint can explain the refusal. With a spot, the scene calls
   `Editor::place`, which asks the gate and the model. Without one, it calls
   `Editor::refuse` with the reason. The main window shows each hint in the
-  status bar for 6 seconds.
+  status bar for 6 seconds, or until an edit goes through.
 - **Headless tests send the drag events.** Test helpers send the canvas
   viewport the drag enter, move, leave and drop events Qt delivers during a
   drag, carrying the palette's own `mimeData`. The palette's drag start is

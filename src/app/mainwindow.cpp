@@ -156,6 +156,8 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(m_editor, &Editor::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
+    // A hint explains the last refusal; an edit that went through makes it stale.
+    connect(m_undoStack, &QUndoStack::indexChanged, statusBar(), &QStatusBar::clearMessage);
 
     retranslateUi();
 
