@@ -37,7 +37,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F02 | CI for Linux and Windows | ☑ |
 | F03 | Languages and settings | ☑ |
 | F04 | Catalog and pictures | ☑ |
-| F05 | Cabinet editor: lines and parts | ☐ |
+| F05 | Cabinet editor: lines and parts | ☑ |
 | F06 | Joints: fittings and sealing | ☐ |
 | F07 | Pipes and fixtures | ☐ |
 | F08 | Live simulation: pressure and flow | ☐ |
@@ -188,6 +188,8 @@ SVG at 32 px, dark and light.
 
 ## F05. Cabinet editor: lines and parts
 
+Design: [docs/superpowers/specs/2026-12-08-f05-cabinet-editor-design.md](superpowers/specs/2026-12-08-f05-cabinet-editor-design.md). Plan: [docs/superpowers/plans/2026-12-08-f05-cabinet-editor.md](superpowers/plans/2026-12-08-f05-cabinet-editor.md).
+
 **Goal:** the user drags parts from the palette onto the cold and hot lines
 of the cabinet, top to bottom. Parts can be moved, flipped and deleted, with
 undo and redo.
@@ -212,7 +214,7 @@ undo and redo.
   a wrong unit); undo/redo; placed parts and designations; palette drag and
   drop.
 - **Ports:** `editorscene.*`, `canvasview.*`, `sceneitems.*`, `editcommands.*`,
-  `ringoverlay.*`, `actiongate.h`, `useraction.h`, `propertiespanel.*`, the
+  `actiongate.h`, `useraction.h`, `propertiespanel.*`, the
   `Project` patterns (ids never reused, placement checks), `tst_placing`,
   `tst_editing`, `tst_editcommands`, `tst_gate`.
 
@@ -479,7 +481,7 @@ building their own.
   starts by replaying from an empty project. Progress is kept in
   `QSettings`. Help → Tutorial restarts it, and Skip ends it.
 - **ADR:** tutorial engine and steps.
-- **Ports:** `tutorial.*`, `tutorialstrings.*`, `tutorialcontroller.*`,
+- **Ports:** `tutorial.*`, `ringoverlay.*`, `tutorialstrings.*`, `tutorialcontroller.*`,
   `tutorialpanel.*`, `tutorialtext.*`, `resources/tutorial/`, `tst_tutorial`
   (core and GUI).
 
