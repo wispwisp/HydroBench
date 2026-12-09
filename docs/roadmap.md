@@ -214,9 +214,9 @@ undo and redo.
   a wrong unit); undo/redo; placed parts and designations; palette drag and
   drop.
 - **Ports:** `editorscene.*`, `canvasview.*`, `sceneitems.*`, `editcommands.*`,
-  `actiongate.h`, `useraction.h`, `propertiespanel.*`, the
-  `Project` patterns (ids never reused, placement checks), `tst_placing`,
-  `tst_editing`, `tst_editcommands`, `tst_gate`.
+  `actiongate.h`, `useraction.h`, `propertiespanel.*`, the `Project` patterns
+  (ids never reused, placement checks), `tst_placing`, `tst_editing`,
+  `tst_editcommands`, `tst_gate`.
 
 **Scenario test:** drag a ball valve, a strainer, a meter and a check valve
 onto the cold line. Assert their order and designations in the model. Drop a
@@ -481,9 +481,9 @@ building their own.
   starts by replaying from an empty project. Progress is kept in
   `QSettings`. Help → Tutorial restarts it, and Skip ends it.
 - **ADR:** tutorial engine and steps.
-- **Ports:** `tutorial.*`, `ringoverlay.*`, `tutorialstrings.*`, `tutorialcontroller.*`,
-  `tutorialpanel.*`, `tutorialtext.*`, `resources/tutorial/`, `tst_tutorial`
-  (core and GUI).
+- **Ports:** `tutorial.*`, `ringoverlay.*`, `tutorialstrings.*`,
+  `tutorialcontroller.*`, `tutorialpanel.*`, `tutorialtext.*`,
+  `resources/tutorial/`, `tst_tutorial` (core and GUI).
 
 **Scenario test:** walk the whole tutorial by real clicks and drags,
 asserting each step's completion. A screenshot of every step in Russian, and

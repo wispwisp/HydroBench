@@ -68,8 +68,8 @@ when it was checked: the digits of its "Диапазон регулирован�
 not decode, but a partial factory setting "…,0±0,5 бара" and a table note
 "давлении настройки 3 бара" were read
 (<https://valtec.ru/document/technical/VT.089-0926.pdf>). **The 1.5–6.0 bar
-range is unverified**: it is common for ½″ membrane reducers, but no source
-has confirmed it for the reducer in the catalog. If the passport is later read
+range is unverified**: it was chosen without a source, and no source has
+confirmed it for the reducer in the catalog. If the passport is later read
 and gives another range, change the two constants in `catalog.h`.
 
 ### What the model refuses
@@ -106,7 +106,8 @@ their geometry, not their code.
 - Moving or deleting a part reflows everything below it, by construction.
 - Anything the UI previews uses the model's own `placement` and
   `rectIfPlaced`, so a preview never disagrees with the result.
-- The set point's upper and lower limits stay unverified until the VT.089
-  passport is read; the default of 3 bar is not in question.
+- The 3 bar factory setting is supported by partial readings of the
+  manufacturer's sheet, the VT.089 passport; the 1.5–6.0 bar range stays
+  unverified until the passport is read.
 - The board's size and the gaps are fixed constants; a larger cabinet means a
   new ADR.
