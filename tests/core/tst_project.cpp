@@ -41,6 +41,35 @@ std::pair<QString, QString> tutorialLine(Project &project, Line line = Line::Col
     return { reducer, tee };
 }
 
+QHash<QString, QRectF> rects(const Project &project)
+{
+    QHash<QString, QRectF> all;
+    for (const QString &id : project.partIds())
+        all.insert(id, project.partRect(id));
+    return all;
+}
+
+struct Unit
+{
+    QString reducer, gauge, tee, coldM4, hotValve;
+};
+
+// A cold line with a gauge on the reducer and a manifold, and a hot line with a valve and a
+// manifold.
+Unit buildUnit(Project &project)
+{
+    Unit unit;
+    std::tie(unit.reducer, unit.tee) = tutorialLine(project);
+    unit.gauge = addAt(project, u"gauge-6"_s, { .host = unit.reducer });
+    unit.coldM4 = addManifold(project, u"manifold-4"_s, Line::Cold, 0);
+    addManifold(project, u"manifold-3"_s, Line::Cold, 1);
+    addManifold(project, u"manifold-cap"_s, Line::Cold, 2);
+    unit.hotValve = add(project, u"ball-valve"_s, Line::Hot, 0);
+    addManifold(project, u"manifold-4"_s, Line::Hot, 0);
+    addManifold(project, u"manifold-cap"_s, Line::Hot, 1);
+    return unit;
+}
+
 } // namespace
 
 class TstProject : public QObject
@@ -78,6 +107,10 @@ private slots:
     void setPointHasItsRange();
     void designatesInBoardOrder();
     void designationsRenumberAfterEdits();
+    void layoutIfAddedMatchesTheAdd();
+    void layoutIfMovedMatchesTheMove();
+    void layoutIfChangesNothing();
+    void layoutIfRefusedIsEmpty();
     void hotManifoldClearsTheController();
     void longHotLineKeepsItsManifoldOneGapBelow();
     void flipKeepsSideGaugeAndEmitsOnce();
@@ -806,6 +839,78 @@ void TstProject::refusesAFlipThatPushesASidePartOffTheBoard()
     QVERIFY(!project.part(host)->flipped);
     QCOMPARE(project.partRect(side), sideRect);
     QCOMPARE(spy.count(), 0);
+}
+
+void TstProject::layoutIfAddedMatchesTheAdd()
+{
+    for (int c = 0; c < 6; ++c) {
+        Project project(embeddedCatalog());
+        const Unit unit = buildUnit(project);
+        const std::pair<QString, Spot> cases[] = {
+            { u"check-valve"_s, { .line = Line::Cold, .index = 0 } },
+            { u"check-valve"_s, { .line = Line::Cold, .index = 4 } },
+            { u"check-valve"_s, { .line = Line::Cold, .index = 7 } },
+            { u"ball-valve"_s, { .line = Line::Hot, .index = 0 } },
+            { u"manifold-2"_s, { .line = Line::Hot, .index = 0 } },
+            { u"gauge-10"_s, { .host = unit.tee } },
+        };
+        const auto &[type, spot] = cases[c];
+        const QHash<QString, QRectF> shown = project.layoutIfAdded(type, spot);
+        const QString id = addAt(project, type, spot);
+        QVERIFY(!id.isEmpty());
+        QHash<QString, QRectF> after = rects(project);
+        after.insert(QString(), after.take(id));
+        QCOMPARE(shown, after);
+    }
+}
+
+void TstProject::layoutIfMovedMatchesTheMove()
+{
+    for (int c = 0; c < 5; ++c) {
+        Project project(embeddedCatalog());
+        const Unit unit = buildUnit(project);
+        const std::pair<QString, Spot> cases[] = {
+            { unit.reducer, { .line = Line::Cold, .index = 1 } },
+            { unit.reducer, { .line = Line::Hot, .index = 0 } },
+            { unit.hotValve, { .line = Line::Cold, .index = 0 } },
+            { unit.coldM4, { .line = Line::Cold, .index = 1 } },
+            { unit.gauge, { .host = unit.tee } },
+        };
+        const auto &[id, to] = cases[c];
+        const QHash<QString, QRectF> shown = project.layoutIfMoved(id, to);
+        QVERIFY(project.movePart(id, to));
+        QCOMPARE(shown, rects(project));
+    }
+}
+
+void TstProject::layoutIfChangesNothing()
+{
+    Project project(embeddedCatalog());
+    const Unit unit = buildUnit(project);
+    const QHash<QString, QRectF> before = rects(project);
+    const qsizetype count = project.partIds().size();
+    QSignalSpy changes(&project, &Project::changed);
+    QVERIFY(!project.layoutIfAdded(u"check-valve"_s, { .line = Line::Cold, .index = 2 }).isEmpty());
+    QVERIFY(!project.layoutIfMoved(unit.reducer, { .line = Line::Hot, .index = 0 }).isEmpty());
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(rects(project), before);
+    // The id counter didn't move either.
+    QCOMPARE(addAt(project, u"meter"_s, { .line = Line::Hot, .index = 1 }),
+             u"p%1"_s.arg(count + 1));
+}
+
+void TstProject::layoutIfRefusedIsEmpty()
+{
+    Project project(embeddedCatalog());
+    const Unit unit = buildUnit(project);
+    // Meters at the cold line's bottom until one more is refused.
+    int index = int(project.lineParts(Line::Cold).size());
+    while (!add(project, u"meter"_s, Line::Cold, index).isEmpty())
+        ++index;
+    QVERIFY(project.layoutIfAdded(u"meter"_s, { .line = Line::Cold, .index = index }).isEmpty());
+    QVERIFY(project.layoutIfMoved(unit.hotValve, { .line = Line::Cold, .index = 0 }).isEmpty());
+    QVERIFY(project.layoutIfMoved(u"p999"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    QVERIFY(project.layoutIfAdded(u"no-such-part"_s, { .line = Line::Cold }).isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TstProject)

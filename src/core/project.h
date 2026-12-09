@@ -3,6 +3,7 @@
 
 #include "core/catalog.h"
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QPointF>
@@ -91,6 +92,12 @@ public:
     // Hosts whose free side port lies within SideHostReach of the point, nearest first; a side
     // port held by movingId counts as free.
     [[nodiscard]] QStringList sideHostsNear(QPointF point, QStringView movingId = {}) const;
+    // Every part's picture rect as it would be after adding a part of that type at the spot, the
+    // new part under the key ""; empty if it doesn't fit there. Changes nothing.
+    [[nodiscard]] QHash<QString, QRectF> layoutIfAdded(const QString &type, const Spot &spot) const;
+    // Every part's picture rect as it would be after moving the part there; empty if the move is
+    // refused. Changes nothing.
+    [[nodiscard]] QHash<QString, QRectF> layoutIfMoved(QStringView id, const Spot &to) const;
 signals:
     void changed(); // after every successful mutation
 
@@ -111,7 +118,9 @@ private:
     [[nodiscard]] double lowestPoint(Line line, const Parts &parts, QStringView movingId) const;
     void insert(PlacedPart part, const Spot &spot);
     void take(QStringView id, const Spot &from); // removes without cascades
-    void dropOrphanedEnds();                     // a cap goes with its line's last section
+    void copyStateFrom(const Project &other);    // for the scratch copies of the layoutIf functions
+    [[nodiscard]] QHash<QString, QRectF> layout() const; // partRect of every part
+    void dropOrphanedEnds();                             // a cap goes with its line's last section
 
     const Catalog &m_catalog;
     // Keeps the hot manifold under the controller's place, even when no controller is placed.

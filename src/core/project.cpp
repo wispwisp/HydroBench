@@ -501,6 +501,48 @@ bool Project::updatePart(const PlacedPart &update)
     return true;
 }
 
+QHash<QString, QRectF> Project::layoutIfAdded(const QString &type, const Spot &spot) const
+{
+    const PartType *partType = m_catalog.part(type);
+    if (!partType)
+        return {};
+    Project scratch(m_catalog);
+    scratch.copyStateFrom(*this);
+    const QString id = scratch.addPart(partFromType(*partType), spot);
+    if (id.isEmpty())
+        return {};
+    QHash<QString, QRectF> rects = scratch.layout();
+    rects.insert(QString(), rects.take(id));
+    return rects;
+}
+
+QHash<QString, QRectF> Project::layoutIfMoved(QStringView id, const Spot &to) const
+{
+    Project scratch(m_catalog);
+    scratch.copyStateFrom(*this);
+    return scratch.movePart(id, to) ? scratch.layout() : QHash<QString, QRectF>();
+}
+
+void Project::copyStateFrom(const Project &other)
+{
+    m_lines = other.m_lines;
+    m_manifolds = other.m_manifolds;
+    m_ends = other.m_ends;
+    m_sides = other.m_sides;
+    m_controller = other.m_controller;
+    m_sensors = other.m_sensors;
+    m_sensorX = other.m_sensorX;
+    m_nextId = other.m_nextId;
+}
+
+QHash<QString, QRectF> Project::layout() const
+{
+    QHash<QString, QRectF> rects;
+    for (const QString &id : partIds())
+        rects.insert(id, partRect(id));
+    return rects;
+}
+
 QStringList Project::partIds() const
 {
     QStringList ids;
