@@ -5,6 +5,8 @@
 
 #include <QtTest>
 
+#include <array>
+
 using namespace Qt::StringLiterals;
 
 namespace {
@@ -846,14 +848,14 @@ void TstProject::layoutIfAddedMatchesTheAdd()
     for (int c = 0; c < 6; ++c) {
         Project project(embeddedCatalog());
         const Unit unit = buildUnit(project);
-        const std::pair<QString, Spot> cases[] = {
-            { u"check-valve"_s, { .line = Line::Cold, .index = 0 } },
-            { u"check-valve"_s, { .line = Line::Cold, .index = 4 } },
-            { u"check-valve"_s, { .line = Line::Cold, .index = 7 } },
-            { u"ball-valve"_s, { .line = Line::Hot, .index = 0 } },
-            { u"manifold-2"_s, { .line = Line::Hot, .index = 0 } },
-            { u"gauge-10"_s, { .host = unit.tee } },
-        };
+        const std::array<std::pair<QString, Spot>, 6> cases{ {
+                { u"check-valve"_s, { .line = Line::Cold, .index = 0 } },
+                { u"check-valve"_s, { .line = Line::Cold, .index = 4 } },
+                { u"check-valve"_s, { .line = Line::Cold, .index = 7 } },
+                { u"ball-valve"_s, { .line = Line::Hot, .index = 0 } },
+                { u"manifold-2"_s, { .line = Line::Hot, .index = 0 } },
+                { u"gauge-10"_s, { .host = unit.tee } },
+        } };
         const auto &[type, spot] = cases[c];
         const QHash<QString, QRectF> shown = project.layoutIfAdded(type, spot);
         const QString id = addAt(project, type, spot);
@@ -869,13 +871,13 @@ void TstProject::layoutIfMovedMatchesTheMove()
     for (int c = 0; c < 5; ++c) {
         Project project(embeddedCatalog());
         const Unit unit = buildUnit(project);
-        const std::pair<QString, Spot> cases[] = {
-            { unit.reducer, { .line = Line::Cold, .index = 1 } },
-            { unit.reducer, { .line = Line::Hot, .index = 0 } },
-            { unit.hotValve, { .line = Line::Cold, .index = 0 } },
-            { unit.coldM4, { .line = Line::Cold, .index = 1 } },
-            { unit.gauge, { .host = unit.tee } },
-        };
+        const std::array<std::pair<QString, Spot>, 5> cases{ {
+                { unit.reducer, { .line = Line::Cold, .index = 1 } },
+                { unit.reducer, { .line = Line::Hot, .index = 0 } },
+                { unit.hotValve, { .line = Line::Cold, .index = 0 } },
+                { unit.coldM4, { .line = Line::Cold, .index = 1 } },
+                { unit.gauge, { .host = unit.tee } },
+        } };
         const auto &[id, to] = cases[c];
         const QHash<QString, QRectF> shown = project.layoutIfMoved(id, to);
         QVERIFY(project.movePart(id, to));
