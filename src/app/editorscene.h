@@ -57,8 +57,8 @@ protected:
 private:
     // Every item from the model: one changed() may move, renumber or remove many parts.
     void sync();
-    // Every placed part's item at its rect in the layout, or where the model has it when the layout
-    // is empty.
+    // Every placed part's item at its rect in the layout, hidden if the layout lacks it; every item
+    // shown where the model has it when the layout is empty.
     void placeItems(const QHash<QString, QRectF> &layout = {});
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const; // the placed part there; "" if none

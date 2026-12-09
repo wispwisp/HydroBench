@@ -87,6 +87,7 @@ private slots:
     void hostCarriesItsSidePartWhileMakingRoom();
     void undoDuringAShiftingMovePutsEverythingBack();
     void dragOverItsOwnSlotMovesNothing();
+    void movedLastSectionTakesItsCapAlong();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -649,6 +650,32 @@ void TestEditing::dragOverItsOwnSlotMovesNothing()
     QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
     QCOMPARE(window->undoStack().count(), 0);
     QCOMPARE(changes.size(), 0);
+}
+
+// The drop would remove the cap of a manifold left without sections, so it hides while the move
+// shows where the parts would go.
+void TestEditing::movedLastSectionTakesItsCapAlong()
+{
+    Project &project = window->project();
+    QVERIFY(!add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
+    const QString section = add(project, u"manifold-4"_s, { .line = Line::Cold, .index = 0 });
+    const QString cap = add(project, u"manifold-cap"_s, { .line = Line::Cold });
+    QVERIFY(!section.isEmpty() && !cap.isEmpty());
+    QWidget *viewport = canvas->viewport();
+    const QPoint to = at({ Board::HotAxis + 120, 300 });
+
+    pressAndMove(viewport, centreOf(section), to);
+    const QHash<QString, QRectF> layout
+            = project.layoutIfMoved(section, { .line = Line::Hot, .index = 0 });
+    QVERIFY(!layout.isEmpty());
+    QVERIFY(!layout.contains(cap));
+    QVERIFY(!item(cap)->isVisible());
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"move-takes-cap"_s));
+
+    QTest::keyClick(canvas, Qt::Key_Escape);
+    QVERIFY(nothingLifted());
+    QVERIFY(item(cap)->isVisible());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
 }
 
 QTEST_MAIN(TestEditing)

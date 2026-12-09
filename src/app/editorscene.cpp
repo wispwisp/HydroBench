@@ -193,8 +193,12 @@ void EditorScene::sync()
 
 void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
 {
-    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it)
+    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
+        // The drop would remove a part the layout lacks, such as the cap of a manifold left
+        // without sections.
+        it.value()->setVisible(layout.isEmpty() || layout.contains(it.key()));
         it.value()->setPos(layout.value(it.key(), m_project.partRect(it.key())).topLeft());
+    }
 }
 
 void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
@@ -334,8 +338,8 @@ void EditorScene::cancelMove()
     for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
         it.value()->setZValue(PartItem::PlacedZ);
         it.value()->setRefused(false);
-        it.value()->setPos(m_project.partRect(it.key()).topLeft());
     }
+    placeItems();
 }
 
 void EditorScene::dragEnterEvent(QGraphicsSceneDragDropEvent *event)
