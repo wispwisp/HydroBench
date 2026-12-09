@@ -654,17 +654,17 @@
     <message>
         <location filename="../src/app/editor.cpp" line="133"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
-        <translation>Манометры, гасители гидроудара и заглушки ставятся на тройник или на порт манометра редуктора.</translation>
+        <translation>Манометры, гасители гидроудара и пробки ставятся на тройник или на боковой отвод редуктора.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="135"/>
         <source>That port is taken.</source>
-        <translation>Этот порт занят.</translation>
+        <translation>Этот боковой отвод занят.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="137"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
-        <translation>Заглушка или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
+        <translation>Заглушка коллектора или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="140"/>
@@ -674,7 +674,7 @@
     <message>
         <location filename="../src/app/editor.cpp" line="142"/>
         <source>The unit already has a leak controller.</source>
-        <translation>В узле уже есть контроллер протечек.</translation>
+        <translation>В узле уже есть контроллер защиты от протечек.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="144"/>

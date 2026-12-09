@@ -18,6 +18,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QGraphicsView>
@@ -48,6 +49,13 @@ void fill(Project &project, Line line)
     auto index = int(project.lineParts(line).size());
     while (!add(project, u"meter"_s, { .line = line, .index = index }).isEmpty())
         ++index;
+}
+
+void chooseLanguage(MainWindow &window, const QString &code)
+{
+    auto *menu = window.findChild<QMenu *>(u"languageMenu"_s);
+    clickMenuBarItem(window, menu);
+    clickMenuItem(menu, window.findChild<QAction *>("languageAction_" + code));
 }
 
 QStringList types(const QList<PlacedPart> &parts)
@@ -95,6 +103,8 @@ private slots:
     void placesTheOtherKinds();
     void dropBelowTheManifoldGoesAboveIt();
     void successfulEditClearsTheHint();
+    void hintsNamePartsAsThePaletteDoes_data();
+    void hintsNamePartsAsThePaletteDoes();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -564,6 +574,40 @@ void TestPlacing::successfulEditClearsTheHint()
     QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
     QVERIFY(window->project().partIds().isEmpty());
     QCOMPARE(message(), u"Ready"_s);
+}
+
+void TestPlacing::hintsNamePartsAsThePaletteDoes_data()
+{
+    QTest::addColumn<QString>("code");
+    QTest::newRow("kk") << u"kk"_s;
+    QTest::newRow("ru") << u"ru"_s;
+}
+
+// In Russian and Kazakh the hints name the parts as the palette does.
+void TestPlacing::hintsNamePartsAsThePaletteDoes()
+{
+    QFETCH(QString, code);
+    chooseLanguage(*window, code);
+    const auto catalogName
+            = [](const char *source) { return QCoreApplication::translate("Catalog", source); };
+
+    const char *noSidePort
+            = "Gauges, arrestors and plugs go on a tee or on the reducer's gauge port.";
+    dropPart(canvas, palette, u"gauge-10"_s, at({ 1000, 600 }));
+    const QString hint = QCoreApplication::translate("Editor", noSidePort);
+    QVERIFY(hint != QLatin1StringView(noSidePort));
+    QCOMPARE(message(), hint);
+    QVERIFY2(hint.contains(catalogName("Tee").toLower()), qPrintable(hint));
+    QVERIFY(saveScreenshot(*window, u"f05"_s, "hint-" + code));
+
+    const char *noManifold
+            = "A cap or an air vent closes a manifold's free end. Place a manifold section first.";
+    dropPart(canvas, palette, u"manifold-cap"_s, at({ Board::HotAxis + 100, 600 }));
+    const QString capHint = QCoreApplication::translate("Editor", noManifold);
+    QVERIFY(capHint != QLatin1StringView(noManifold));
+    QCOMPARE(message(), capHint);
+    QVERIFY2(capHint.contains(catalogName("Manifold cap")), qPrintable(capHint));
+    QVERIFY(window->project().partIds().isEmpty());
 }
 
 QTEST_MAIN(TestPlacing)

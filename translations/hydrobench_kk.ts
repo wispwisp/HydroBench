@@ -654,17 +654,17 @@
     <message>
         <location filename="../src/app/editor.cpp" line="133"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
-        <translation>Манометрлер, гидравликалық соққы сөндіргіштер мен тығындар тройникке немесе редуктордың манометр портына қойылады.</translation>
+        <translation>Манометрлер, гидравликалық соққы сөндіргіштер мен тығындар үштікке немесе редуктордың бүйір саңылауына қойылады.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="135"/>
         <source>That port is taken.</source>
-        <translation>Бұл порт бос емес.</translation>
+        <translation>Бұл бүйір саңылауы бос емес.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="137"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
-        <translation>Қалпақша немесе ауа шығарғыш коллектордың бос ұшын жабады. Алдымен коллектор секциясын қойыңыз.</translation>
+        <translation>Коллектор тығыны немесе ауа шығарғыш коллектордың бос ұшын жабады. Алдымен коллектор секциясын қойыңыз.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="140"/>
@@ -674,7 +674,7 @@
     <message>
         <location filename="../src/app/editor.cpp" line="142"/>
         <source>The unit already has a leak controller.</source>
-        <translation>Торапта ағу контроллері бар.</translation>
+        <translation>Торапта ағудан қорғау контроллері бар.</translation>
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="144"/>
