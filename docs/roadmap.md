@@ -226,6 +226,8 @@ there. Flip the meter. Undo and redo. Delete. Screenshots at each step.
 
 ## F05a. Editor: open questions from F05 (brainstorm)
 
+Design: [docs/superpowers/specs/2026-12-09-f05a-editor-questions-design.md](superpowers/specs/2026-12-09-f05a-editor-questions-design.md).
+
 **Goal:** settle the questions F05's final review left to the owner, before
 F06 builds on the editor. The session starts with a brainstorm. Whatever is
 decided gets a short design and is built like any feature: red/green tests,
@@ -647,3 +649,10 @@ more flow than a 16 mm one.
 
 **Scenario test:** open About and assert the license texts and version are
 present. Screenshot. A CI release dry run.
+
+## After F20: native review of the texts
+
+**Goal:** a native speaker reviews every Russian and Kazakh UI text, hint
+and catalog text, after the roadmap closes (owner, 2026-12-09). F05a changed
+only the two Russian words the F05 review named: "Перевернуть" for Flip and
+"Заданное давление" for the set point.
