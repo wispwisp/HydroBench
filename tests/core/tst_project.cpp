@@ -114,16 +114,16 @@ void TstProject::computesLineGeometry()
     const QList<PlacedPart> &cold = project.lineParts(Line::Cold);
     QCOMPARE(project.partRect(cold[0].id), QRectF(130 - 22, 70, 44, 54));
     for (int i = 0; i < cold.size(); ++i) {
-        QCOMPARE(project.portPosition(cold[i].id, u"in").x(), 130.0);
-        QCOMPARE(project.portPosition(cold[i].id, u"out").x(), 130.0);
+        QCOMPARE(project.portPosition(cold[i].id, u"in"_s).x(), 130.0);
+        QCOMPARE(project.portPosition(cold[i].id, u"out"_s).x(), 130.0);
         if (i > 0)
             QCOMPARE(project.partRect(cold[i].id).top(),
                      project.partRect(cold[i - 1].id).bottom() + 30);
     }
     const QString hot = project.lineParts(Line::Hot)[0].id;
-    QCOMPARE(project.portPosition(hot, u"in").x(), 710.0);
-    QCOMPARE(project.portPosition(hot, u"out").x(), 710.0);
-    QCOMPARE(project.portPosition(hot, u"in").y(), 70.0);
+    QCOMPARE(project.portPosition(hot, u"in"_s).x(), 710.0);
+    QCOMPARE(project.portPosition(hot, u"out"_s).x(), 710.0);
+    QCOMPARE(project.portPosition(hot, u"in"_s).y(), 70.0);
 }
 
 void TstProject::removeClosesTheGap()
@@ -193,13 +193,13 @@ void TstProject::idsAreNeverReused()
     QCOMPARE(add(project, u"ball-valve"_s, Line::Cold, 0), u"p1"_s);
     QCOMPARE(add(project, u"ball-valve"_s, Line::Cold, 1), u"p2"_s);
     QCOMPARE(add(project, u"ball-valve"_s, Line::Cold, 2), u"p3"_s);
-    QVERIFY(project.removePart(u"p3"));
+    QVERIFY(project.removePart(u"p3"_s));
     QCOMPARE(add(project, u"ball-valve"_s, Line::Cold, 2), u"p4"_s);
 
     PlacedPart again = partFromType(*project.catalog().part(u"meter"_s));
     again.id = u"p3"_s;
     QCOMPARE(project.addPart(again, { .line = Line::Hot }), u"p3"_s);
-    QVERIFY(project.part(u"p3"));
+    QVERIFY(project.part(u"p3"_s));
 }
 
 void TstProject::emitsChangedOncePerEdit()
@@ -227,11 +227,13 @@ void TstProject::placesManifoldSections()
     const QString tee = tutorialLine(project).second;
     const QString first = addManifold(project, u"manifold-3"_s, Line::Cold, 0);
     QVERIFY(!first.isEmpty());
-    QCOMPARE(project.portPosition(first, u"in"), QPointF(160, project.partRect(tee).bottom() + 30));
+    QCOMPARE(project.portPosition(first, u"in"_s),
+             QPointF(160, project.partRect(tee).bottom() + 30));
     const QString second = addManifold(project, u"manifold-3"_s, Line::Cold, 1);
     QVERIFY(!second.isEmpty());
-    QCOMPARE(project.portPosition(second, u"in").x(), project.portPosition(first, u"out").x() + 30);
-    QCOMPARE(project.portPosition(second, u"in").y(), project.portPosition(first, u"in").y());
+    QCOMPARE(project.portPosition(second, u"in"_s).x(),
+             project.portPosition(first, u"out"_s).x() + 30);
+    QCOMPARE(project.portPosition(second, u"in"_s).y(), project.portPosition(first, u"in"_s).y());
     QCOMPARE(project.manifold(Line::Cold).size(), 2);
     QCOMPARE(project.placement(u"manifold-4"_s, { .line = Line::Cold, .index = 2 }),
              Placement::ManifoldTooWide);
@@ -276,14 +278,14 @@ void TstProject::closesTheManifoldEnd()
     const QString cap = addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
     QVERIFY(!cap.isEmpty());
     QCOMPARE(project.manifoldEnd(Line::Cold)->id, cap);
-    QCOMPARE(project.portPosition(cap, u"in"),
-             project.portPosition(section, u"out") + QPointF(30, 0));
+    QCOMPARE(project.portPosition(cap, u"in"_s),
+             project.portPosition(section, u"out"_s) + QPointF(30, 0));
     QCOMPARE(project.placement(u"manifold-cap"_s, { .line = Line::Cold }), Placement::EndClosed);
     QCOMPARE(project.placement(u"air-vent"_s, { .line = Line::Cold }), Placement::EndClosed);
     QVERIFY(project.removePart(cap));
     const QString vent = addManifold(project, u"air-vent"_s, Line::Cold, 0);
     QVERIFY(!vent.isEmpty());
-    QCOMPARE(project.portPosition(vent, u"in").y(), project.portPosition(section, u"in").y());
+    QCOMPARE(project.portPosition(vent, u"in"_s).y(), project.portPosition(section, u"in"_s).y());
 }
 
 void TstProject::hangsSidePartsOnFreePorts()
@@ -292,8 +294,8 @@ void TstProject::hangsSidePartsOnFreePorts()
     const auto [reducer, tee] = tutorialLine(project);
     const QString gauge = addAt(project, u"gauge-10"_s, { .host = reducer });
     QVERIFY(!gauge.isEmpty());
-    QCOMPARE(project.portPosition(gauge, u"in"),
-             project.portPosition(reducer, u"side") + QPointF(30, 0));
+    QCOMPARE(project.portPosition(gauge, u"in"_s),
+             project.portPosition(reducer, u"side"_s) + QPointF(30, 0));
     QCOMPARE(project.sidePart(reducer)->id, gauge);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = reducer }), Placement::PortTaken);
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = project.lineParts(Line::Cold)[0].id }),
@@ -302,7 +304,7 @@ void TstProject::hangsSidePartsOnFreePorts()
     QCOMPARE(project.placement(u"gauge-6"_s, { .host = gauge }), Placement::NoSidePort);
     QVERIFY(!addAt(project, u"arrestor"_s, { .host = tee }).isEmpty());
 
-    const QPointF port = project.portPosition(reducer, u"side");
+    const QPointF port = project.portPosition(reducer, u"side"_s);
     QCOMPARE(project.sideHostsNear(port + QPointF(10, 10), gauge), QStringList{ reducer });
     QCOMPARE(project.sideHostsNear(port), QStringList());
     QCOMPARE(project.sideHostsNear(port + QPointF(500, 0), gauge), QStringList());
@@ -316,8 +318,8 @@ void TstProject::sideHostsNearestFirst()
 {
     Project project(embeddedCatalog());
     const auto [reducer, tee] = tutorialLine(project);
-    const QPointF reducerPort = project.portPosition(reducer, u"side");
-    const QPointF teePort = project.portPosition(tee, u"side");
+    const QPointF reducerPort = project.portPosition(reducer, u"side"_s);
+    const QPointF teePort = project.portPosition(tee, u"side"_s);
     QVERIFY(QLineF(reducerPort, teePort).length() < Board::SideHostReach);
 
     // A third of the way from one free port to the other, both are in reach.
@@ -360,7 +362,7 @@ void TstProject::removingCascades()
     const QString cap = addManifold(project, u"manifold-cap"_s, Line::Cold, 0);
     QVERIFY(project.removePart(b));
     QCOMPARE(project.manifoldEnd(Line::Cold)->id, cap);
-    QCOMPARE(project.portPosition(cap, u"in").x(), project.portPosition(a, u"out").x() + 30);
+    QCOMPARE(project.portPosition(cap, u"in"_s).x(), project.portPosition(a, u"out"_s).x() + 30);
 
     QVERIFY(project.movePart(a, { .line = Line::Hot }));
     QVERIFY(!project.manifoldEnd(Line::Cold));
@@ -536,7 +538,7 @@ void TstProject::emptyIdsMatchNothing()
     QVERIFY(project.part(u"") == nullptr);
     QVERIFY(!project.spot(u""));
     QVERIFY(!project.removePart(u""));
-    QVERIFY(project.portPosition(u"", u"in").isNull());
+    QVERIFY(project.portPosition(u"", u"in"_s).isNull());
     QCOMPARE(project.placement(u"gauge-10"_s, {}), Placement::NoSidePort);
     QVERIFY(addAt(project, u"gauge-10"_s, {}).isEmpty());
 }
@@ -571,8 +573,8 @@ void TstProject::flipsOnlyArrowedParts()
     Project project(embeddedCatalog());
     const QString meter = add(project, u"meter"_s, Line::Cold, 0);
     const QRectF rect = project.partRect(meter);
-    const QPointF in = project.portPosition(meter, u"in");
-    const QPointF out = project.portPosition(meter, u"out");
+    const QPointF in = project.portPosition(meter, u"in"_s);
+    const QPointF out = project.portPosition(meter, u"out"_s);
     QCOMPARE(in.y(), rect.top());
     QCOMPARE(out.y(), rect.bottom());
     PlacedPart update = *project.part(meter);
@@ -580,17 +582,17 @@ void TstProject::flipsOnlyArrowedParts()
     QVERIFY(project.updatePart(update));
     QVERIFY(project.part(meter)->flipped);
     QCOMPARE(project.partRect(meter), rect);
-    QCOMPARE(project.portPosition(meter, u"in").y(), rect.bottom());
-    QCOMPARE(project.portPosition(meter, u"out").y(), rect.top());
+    QCOMPARE(project.portPosition(meter, u"in"_s).y(), rect.bottom());
+    QCOMPARE(project.portPosition(meter, u"out"_s).y(), rect.top());
 
     const QString reducer = add(project, u"reducer"_s, Line::Cold, 1);
     const QRectF reducerRect = project.partRect(reducer);
-    const QPointF side = project.portPosition(reducer, u"side");
+    const QPointF side = project.portPosition(reducer, u"side"_s);
     update = *project.part(reducer);
     update.flipped = true;
     QVERIFY(project.updatePart(update));
     QCOMPARE(project.partRect(reducer), reducerRect);
-    const QPointF flippedSide = project.portPosition(reducer, u"side");
+    const QPointF flippedSide = project.portPosition(reducer, u"side"_s);
     QCOMPARE(flippedSide.x(), side.x());
     QCOMPARE(flippedSide.y(), reducerRect.top() + reducerRect.bottom() - side.y());
 

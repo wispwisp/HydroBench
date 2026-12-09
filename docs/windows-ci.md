@@ -36,9 +36,11 @@ Its Windows job was red for a long time, and each cause was found after a push.
   non-empty raw `u"…"` literal is passed where a
   `QStringView` is expected. The optimizer proves the end of Qt's length
   loop unreachable, and `/external:W0` doesn't silence warnings raised after
-  inlining. HydroBench hit this in `tst_preferences` (F03). Pass
-  `QStringLiteral("…")` or `u"…"_s` instead, which build a `QString` without
-  that loop.
+  inlining. HydroBench hit this in `tst_preferences` (F03) and `tst_project`
+  (F05). MSVC reports only some of these places: in the same F05 build,
+  identical calls elsewhere compiled, so a green Windows build doesn't clear
+  the rest. Pass `QStringLiteral("…")` or `u"…"_s` instead, which build a
+  `QString` without that loop.
 
 The Build step runs `cmake --build build-release -- -k 0`, so one log lists
 every compile error instead of the first few.
