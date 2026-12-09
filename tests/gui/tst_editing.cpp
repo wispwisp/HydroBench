@@ -151,7 +151,8 @@ bool TestEditing::nothingLifted() const
     const QList<PartItem *> items = partItems();
     return std::ranges::all_of(items,
                                [&](const PartItem *part) {
-                                   return part->zValue() == PartItem::PlacedZ && !part->isRefused()
+                                   return part->isVisible() && part->zValue() == PartItem::PlacedZ
+                                           && !part->isRefused()
                                            && part->sceneBoundingRect()
                                            == window->project().partRect(
                                                    part->data(PartItem::IdKey).toString());
@@ -709,7 +710,7 @@ void TestEditing::f05aScenario()
     const QString meter = coldId(2);
     const QString reducer = coldId(3);
     dropPart(canvas, palette, u"gauge-6"_s,
-             at(project.portPosition(reducer, u"side") + QPointF(40, 0)));
+             at(project.portPosition(reducer, u"side"_s) + QPointF(40, 0)));
     QVERIFY(project.sidePart(reducer));
     const QString gauge = project.sidePart(reducer)->id;
     dropPart(canvas, palette, u"tee"_s, at({ Board::ColdAxis, lineBottom() + 60 }));
@@ -766,7 +767,7 @@ void TestEditing::f05aScenario()
                  at({ Board::ColdAxis,
                       (project.partRect(valve).bottom() + project.partRect(strainer).top()) / 2 }));
     QVERIFY(item(strainer)->sceneBoundingRect().top() > project.partRect(strainer).top());
-    moveDrag(canvas, at({ -200, 600 }));
+    moveDrag(canvas, at({ Board::ColdAxis, Board::FloorY }));
     for (const QString &id : dropped)
         QCOMPARE(item(id)->sceneBoundingRect(), project.partRect(id));
     leaveDrag(canvas);

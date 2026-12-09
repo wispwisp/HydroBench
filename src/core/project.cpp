@@ -64,7 +64,7 @@ Project::Project(const Catalog &catalog, QObject *parent)
         if (type.mount == Mount::Board)
             controllerHeight = std::max(controllerHeight, type.size.height());
         if (type.mount == Mount::Manifold || type.mount == Mount::ManifoldEnd)
-            portDepth = std::max(portDepth, type.port(u"in")->position.y());
+            portDepth = std::max(portDepth, type.port(u"in"_s)->position.y());
     }
     m_hotManifoldPortTop = Board::ControllerY + controllerHeight + Board::JointGap + portDepth;
 }
@@ -212,7 +212,7 @@ double Project::lowestPoint(Line line, const Parts &parts, QStringView movingId)
     };
     // Manifold pictures hang by their "in" port one gap below the line.
     const auto hangingTop = [&](const PartType &type) {
-        return manifoldPortY(line, parts) - type.port(u"in")->position.y();
+        return manifoldPortY(line, parts) - type.port(u"in"_s)->position.y();
     };
     for (const PlacedPart &section : without(m_manifolds[index], movingId))
         lower(section, hangingTop(*m_catalog.part(section.type)));

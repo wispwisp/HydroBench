@@ -152,9 +152,10 @@ controller's place.
   new layout rule goes into `Project` only, and the preview follows it.
 - Each drag move lays out a scratch copy of the project, which is cheap for
   the few dozen parts a sanitary unit has.
-- `Project::copyStateFrom` must copy every piece of state the layout reads; a
+- `Project::copyStateFrom` must copy every piece of edit state (the hot
+  manifold's clearance is derived in the scratch's constructor, not copied); a
   field it misses would make the preview wrong. The core tests compare each
-  layout with the real edit's.
+  layout with the real edit's, with the controller and the sensors placed.
 - On an empty or short hot line the hot manifold hangs lower than the cold
   one. The longer drop from the line to it stays empty in F05a, as joint gaps
   do; F06 draws the pipe piece there.

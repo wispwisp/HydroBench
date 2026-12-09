@@ -53,7 +53,7 @@ QHash<QString, QRectF> rects(const Project &project)
 
 struct Unit
 {
-    QString reducer, gauge, tee, coldM4, hotValve;
+    QString reducer, gauge, tee, coldM4, hotValve, sensor;
 };
 
 // A cold line with a gauge on the reducer and a manifold, and a hot line with a valve and a
@@ -69,6 +69,8 @@ Unit buildUnit(Project &project)
     unit.hotValve = add(project, u"ball-valve"_s, Line::Hot, 0);
     addManifold(project, u"manifold-4"_s, Line::Hot, 0);
     addManifold(project, u"manifold-cap"_s, Line::Hot, 1);
+    addAt(project, u"leak-controller"_s, {});
+    unit.sensor = addAt(project, u"floor-sensor"_s, { .x = 0 });
     return unit;
 }
 
@@ -868,15 +870,16 @@ void TstProject::layoutIfAddedMatchesTheAdd()
 
 void TstProject::layoutIfMovedMatchesTheMove()
 {
-    for (int c = 0; c < 5; ++c) {
+    for (int c = 0; c < 6; ++c) {
         Project project(embeddedCatalog());
         const Unit unit = buildUnit(project);
-        const std::array<std::pair<QString, Spot>, 5> cases{ {
+        const std::array<std::pair<QString, Spot>, 6> cases{ {
                 { unit.reducer, { .line = Line::Cold, .index = 1 } },
                 { unit.reducer, { .line = Line::Hot, .index = 0 } },
                 { unit.hotValve, { .line = Line::Cold, .index = 0 } },
                 { unit.coldM4, { .line = Line::Cold, .index = 1 } },
                 { unit.gauge, { .host = unit.tee } },
+                { unit.sensor, { .x = 300 } },
         } };
         const auto &[id, to] = cases[c];
         const QHash<QString, QRectF> shown = project.layoutIfMoved(id, to);
