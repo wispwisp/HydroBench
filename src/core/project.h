@@ -99,6 +99,9 @@ private:
     [[nodiscard]] Parts lineWithout(Line line, QStringView movingId) const;
     [[nodiscard]] double lineTop(const Parts &parts, int index) const;
     [[nodiscard]] double lineBottom(const Parts &parts) const;
+    // The y of the line's manifold "in" port for the parts given: one gap below them, and on the
+    // hot line never above m_hotManifoldPortTop.
+    [[nodiscard]] double manifoldPortY(Line line, const Parts &parts) const;
     // The left edge of the manifold slot at index, counted over the sections given.
     [[nodiscard]] double sectionLeft(Line line, const Parts &sections, int index) const;
     // The side part's picture, hanging on a host whose picture is hostRect.
@@ -111,6 +114,8 @@ private:
     void dropOrphanedEnds();                     // a cap goes with its line's last section
 
     const Catalog &m_catalog;
+    // Keeps the hot manifold under the controller's place, even when no controller is placed.
+    double m_hotManifoldPortTop = 0;
     std::array<Parts, 2> m_lines;                  // by Line
     std::array<Parts, 2> m_manifolds;              // by Line
     std::array<PlacedPart, 2> m_ends;              // by Line; an empty id: none

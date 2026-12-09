@@ -78,6 +78,8 @@ private slots:
     void setPointHasItsRange();
     void designatesInBoardOrder();
     void designationsRenumberAfterEdits();
+    void hotManifoldClearsTheController();
+    void longHotLineKeepsItsManifoldOneGapBelow();
     void flipKeepsSideGaugeAndEmitsOnce();
     void refusesAFlipThatPushesASidePartOffTheBoard();
 };
@@ -690,6 +692,43 @@ void TstProject::designatesInBoardOrder()
     QCOMPARE(actual, expected);
     QCOMPARE(project.designation(u"nobody"_s), QString());
     QCOMPARE(project.designation({}), QString());
+}
+
+void TstProject::hotManifoldClearsTheController()
+{
+    Project project(embeddedCatalog());
+    const QRectF controller = project.rectIfPlaced(u"leak-controller"_s, {});
+    QCOMPARE(controller, QRectF(920, 70, 100, 76));
+    const QString m4 = addManifold(project, u"manifold-4"_s, Line::Hot, 0);
+    const QString m2 = addManifold(project, u"manifold-2"_s, Line::Hot, 1);
+    QVERIFY(!m4.isEmpty() && !m2.isEmpty());
+    const QPointF port = project.portPosition(m4, u"in"_s);
+    QCOMPARE(port.y(), 238.0);
+    const QString vent = addAt(project, u"air-vent"_s, { .line = Line::Hot });
+    QVERIFY(!vent.isEmpty());
+    // The tallest end picture sits one gap below the controller's place; the sections stay.
+    QCOMPARE(project.partRect(vent).top(), controller.bottom() + Board::JointGap);
+    QCOMPARE(project.portPosition(m4, u"in"_s), port);
+    for (const QString &id : { m4, m2, vent })
+        QVERIFY(!project.partRect(id).intersects(controller));
+    // A short line and a placed controller change nothing.
+    QVERIFY(!add(project, u"ball-valve"_s, Line::Hot, 0).isEmpty());
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    QCOMPARE(project.portPosition(m4, u"in"_s), port);
+    // The cold manifold still hangs one gap below its empty line.
+    const QString cold = addManifold(project, u"manifold-4"_s, Line::Cold, 0);
+    QCOMPARE(project.portPosition(cold, u"in"_s).y(), Board::RiserBottom + Board::JointGap);
+}
+
+void TstProject::longHotLineKeepsItsManifoldOneGapBelow()
+{
+    Project project(embeddedCatalog());
+    tutorialLine(project, Line::Hot);
+    const QString manifold = addManifold(project, u"manifold-3"_s, Line::Hot, 0);
+    QVERIFY(!manifold.isEmpty());
+    const QString last = project.lineParts(Line::Hot).last().id;
+    QCOMPARE(project.portPosition(manifold, u"in"_s).y(),
+             project.partRect(last).bottom() + Board::JointGap);
 }
 
 void TstProject::designationsRenumberAfterEdits()

@@ -59,6 +59,14 @@ Project::Project(const Catalog &catalog, QObject *parent)
     : QObject(parent)
     , m_catalog(catalog)
 {
+    double controllerHeight = 0, portDepth = 0;
+    for (const PartType &type : m_catalog.parts) {
+        if (type.mount == Mount::Board)
+            controllerHeight = std::max(controllerHeight, type.size.height());
+        if (type.mount == Mount::Manifold || type.mount == Mount::ManifoldEnd)
+            portDepth = std::max(portDepth, type.port(u"in")->position.y());
+    }
+    m_hotManifoldPortTop = Board::ControllerY + controllerHeight + Board::JointGap + portDepth;
 }
 
 const Catalog &Project::catalog() const
@@ -188,6 +196,12 @@ QRectF Project::sideRect(const PartType &side, const PlacedPart &host, const QRe
     return { port - in->position, side.size };
 }
 
+double Project::manifoldPortY(Line line, const Parts &parts) const
+{
+    const double y = lineBottom(parts) + Board::JointGap;
+    return line == Line::Hot ? std::max(y, m_hotManifoldPortTop) : y;
+}
+
 double Project::lowestPoint(Line line, const Parts &parts, QStringView movingId) const
 {
     const auto index = static_cast<std::size_t>(line);
@@ -198,7 +212,7 @@ double Project::lowestPoint(Line line, const Parts &parts, QStringView movingId)
     };
     // Manifold pictures hang by their "in" port one gap below the line.
     const auto hangingTop = [&](const PartType &type) {
-        return bottom + Board::JointGap - type.port(u"in")->position.y();
+        return manifoldPortY(line, parts) - type.port(u"in")->position.y();
     };
     for (const PlacedPart &section : without(m_manifolds[index], movingId))
         lower(section, hangingTop(*m_catalog.part(section.type)));
@@ -426,7 +440,7 @@ QRectF Project::rectIfPlaced(const QString &type, const Spot &spot, QStringView 
         if (!in || slot < 0 || slot > sections.size() || (isEnd && sections.isEmpty()))
             return {};
         const QPointF port(sectionLeft(spot.line, sections, slot),
-                           lineBottom(lineParts(spot.line)) + Board::JointGap);
+                           manifoldPortY(spot.line, lineParts(spot.line)));
         return { port - in->position, pt->size };
     }
     case Mount::Side: {
