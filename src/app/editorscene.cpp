@@ -73,7 +73,7 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
 
 QRectF EditorScene::boardRect() const
 {
-    return m_board->sceneBoundingRect();
+    return { 0, 0, Board::Width, Board::FloorBandBottom };
 }
 
 QString EditorScene::selectedPartId() const

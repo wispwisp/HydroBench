@@ -531,7 +531,7 @@ void TestPlacing::placesTheOtherKinds()
     QCOMPARE(project.partRect(project.controller()->id).topLeft(),
              QPointF(Board::ControllerX, Board::ControllerY));
 
-    // The drop lands on the viewport pixel nearest to (200, 1400), within a unit of it.
+    // The drop lands on the viewport pixel nearest to (200, Board::FloorY), within a unit of it.
     const QPoint floor = at({ 200, Board::FloorY });
     dropPart(canvas, palette, u"floor-sensor"_s, floor);
     QCOMPARE(project.sensors().size(), 1);

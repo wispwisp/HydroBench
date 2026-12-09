@@ -422,7 +422,7 @@ void TstProject::sensorsLieOnTheFloor()
     Project project(embeddedCatalog());
     const QString first = addAt(project, u"floor-sensor"_s, { .x = 0 });
     QVERIFY(!first.isEmpty());
-    QCOMPARE(project.partRect(first), QRectF(0, 1400 - 36, 70, 36));
+    QCOMPARE(project.partRect(first), QRectF(0, 1160 - 36, 70, 36));
     QCOMPARE(project.placement(u"floor-sensor"_s, { .x = 40 }), Placement::OnSensor);
     QCOMPARE(project.placement(u"floor-sensor"_s, { .x = -40 }), Placement::OnSensor);
     const QString second = addAt(project, u"floor-sensor"_s, { .x = 70 });

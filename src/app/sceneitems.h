@@ -33,7 +33,7 @@ public:
     static constexpr int IdKey = 0;
     static constexpr qreal PlacedZ = 0;
     static constexpr qreal LiftedZ = 1; // the drag preview and a part being moved, above the rest
-    static constexpr int DesignationPixelSize = 14;
+    static constexpr int DesignationPixelSize = 20;
     static constexpr qreal DesignationGap = 4; // between a line part and its designation
 
     PartItem(const QString &path, const QString &id);

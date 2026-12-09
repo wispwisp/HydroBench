@@ -26,7 +26,8 @@ class EditorScene : public QGraphicsScene
     Q_OBJECT
 public:
     EditorScene(Project &project, Editor &editor, QObject *parent = nullptr);
-    [[nodiscard]] QRectF boardRect() const;       // board, risers and floor band: what Fit shows
+    [[nodiscard]] QRectF boardRect() const; // board, risers and the floor under it, without its
+                                            // side overhang: what Fit shows
     [[nodiscard]] QString selectedPartId() const; // "" if none
     void select(const QString &id);               // "" clears; an id with no part is ignored
     void retranslate();                           // riser labels

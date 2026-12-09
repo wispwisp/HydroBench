@@ -16,7 +16,7 @@
 namespace {
 constexpr qreal kSelectionWidth = 4;
 constexpr int kRefusedAlpha = 170;
-constexpr int kRiserLabelPixelSize = 16;
+constexpr int kRiserLabelPixelSize = 23;
 constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
 constexpr qreal kRiserWidth = 6;
 constexpr qreal kGuideWidth = 3;

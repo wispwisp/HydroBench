@@ -97,6 +97,33 @@ QStringList addCabinet(Project &project)
     return ids;
 }
 
+// The F05a readability unit; returns the cold ball valve's id.
+QString buildUnit(Project &project)
+{
+    QString valve;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        int index = 0;
+        QString reducer, tee;
+        for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s,
+                                     u"reducer"_s, u"tee"_s }) {
+            const QString id = add(project, type, { .line = line, .index = index++ });
+            if (valve.isEmpty())
+                valve = id;
+            if (type == u"reducer"_s)
+                reducer = id;
+            if (type == u"tee"_s)
+                tee = id;
+        }
+        add(project, u"gauge-6"_s, { .host = reducer });
+        add(project, u"arrestor"_s, { .host = tee });
+        add(project, u"manifold-4"_s, { .line = line, .index = 0 });
+        add(project, u"manifold-cap"_s, { .line = line });
+    }
+    add(project, u"leak-controller"_s, {});
+    add(project, u"floor-sensor"_s, { .x = 100 });
+    return valve;
+}
+
 QStringList designations(const Project &project)
 {
     QStringList result;
@@ -163,6 +190,7 @@ private slots:
     void init();
     void drawsTheEmptyBoard();
     void drawsPartsWhereTheModelHasThem();
+    void defaultViewIsReadable();
     void drawsAFlippedPartMirrored();
     void followsTheModel();
     void zoomsAndFits();
@@ -197,9 +225,8 @@ void TestCanvas::drawsTheEmptyBoard()
 
     const QRectF board = scene->boardRect();
     QVERIFY(board.contains(QRectF(0, 0, Board::Width, Board::Height)));
-    QVERIFY(board.contains(QRectF(Board::FloorLeft, Board::FloorBandTop,
-                                  Board::FloorRight - Board::FloorLeft,
-                                  Board::FloorBandBottom - Board::FloorBandTop)));
+    // The board and the floor under it, without the floor's side overhang (F05a).
+    QCOMPARE(board, QRectF(0, 0, Board::Width, Board::FloorBandBottom));
     QVERIFY(fullyVisible(canvas, board));
     // Fitted, not merely visible.
     const QRect shown = canvas->mapFromScene(board).boundingRect();
@@ -209,6 +236,34 @@ void TestCanvas::drawsTheEmptyBoard()
     QCOMPARE(partItemCount(scene), 0);
     QCOMPARE(texts(scene), (QStringList{ u"Cold"_s, u"Hot"_s }));
     QVERIFY(saveScreenshot(window, u"f05"_s, u"empty-board"_s));
+}
+
+// At the default window the cabinet fills the view and its labels can be read (F05a).
+void TestCanvas::defaultViewIsReadable()
+{
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QCOMPARE(window.size(), QSize(1280, 800));
+    CanvasView *canvas = canvasOf(window);
+    EditorScene *scene = sceneOf(window);
+    QVERIFY(canvas && scene);
+    // On each line: ball valve, strainer, meter, check valve, reducer with a 0–6 gauge, tee with
+    // an arrestor; a 4-outlet section and a cap on each; the controller; a sensor at x 100.
+    const QString valve = buildUnit(window.project()); // the cold ball valve's id
+    QVERIFY(canvas->transform().m11() >= 0.55);
+    QVERIFY(fullyVisible(canvas, QRectF(0, 0, Board::Width, Board::Height)));
+    QVERIFY(fullyVisible(canvas, QRectF(0, Board::FloorY - 1, Board::Width, 2)));
+    const QGraphicsItem *label = sceneItem(scene, valve)->childItems().value(0);
+    QVERIFY(label);
+    QVERIFY(canvas->mapFromScene(label->sceneBoundingRect()).boundingRect().height() >= 11);
+    QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-dark"_s));
+    Theme::apply(Theme::Mode::Light);
+    QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-light"_s));
+    Theme::apply(Theme::Mode::Dark);
+    installLanguage(Language::Russian);
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-ru"_s));
 }
 
 void TestCanvas::drawsPartsWhereTheModelHasThem()

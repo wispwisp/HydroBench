@@ -13,10 +13,10 @@ inline constexpr double BottomLimit = 1060; // nothing of a line may go below it
 // Right edge of a manifold with its cap; the cold one is also where the board's cold half ends.
 inline constexpr double ColdManifoldLimit = 590, HotManifoldLimit = 1140;
 inline constexpr double ControllerX = 920, ControllerY = 70; // the leak controller's top-left
-inline constexpr double FloorY = 1400;                       // a sensor's bottom edge lies on it
+inline constexpr double FloorY = 1160; // a sensor's bottom edge lies on it, 80 under the board
 inline constexpr double FloorLeft = -300, FloorRight = 1460;
-inline constexpr double FloorBandTop = 1300,
-                        FloorBandBottom = 1440; // a drop counts as "on the floor"
+inline constexpr double FloorBandTop = 1080,
+                        FloorBandBottom = 1200; // a drop counts as "on the floor"
 // How close a side-part drop (the part's centre) must be to a free side port.
 inline constexpr double SideHostReach = 100;
 } // namespace Board
