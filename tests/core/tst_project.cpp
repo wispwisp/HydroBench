@@ -59,6 +59,7 @@ private slots:
     void fitsTheDesignManifolds();
     void closesTheManifoldEnd();
     void hangsSidePartsOnFreePorts();
+    void sideHostsNearestFirst();
     void hostCarriesItsSidePart();
     void removingCascades();
     void limitCountsManifoldAndSideParts();
@@ -309,6 +310,23 @@ void TstProject::hangsSidePartsOnFreePorts()
     QCOMPARE(project.sideHostsNear(port), QStringList{ reducer });
     const QStringList both = project.sideHostsNear(port + QPointF(0, 20));
     QVERIFY(both.contains(reducer));
+}
+
+void TstProject::sideHostsNearestFirst()
+{
+    Project project(embeddedCatalog());
+    const auto [reducer, tee] = tutorialLine(project);
+    const QPointF reducerPort = project.portPosition(reducer, u"side");
+    const QPointF teePort = project.portPosition(tee, u"side");
+    QVERIFY(QLineF(reducerPort, teePort).length() < Board::SideHostReach);
+
+    // A third of the way from one free port to the other, both are in reach.
+    const QPointF nearReducer = reducerPort + (teePort - reducerPort) / 3;
+    const QPointF nearTee = teePort + (reducerPort - teePort) / 3;
+    QCOMPARE(project.sideHostsNear(nearReducer).size(), 2);
+    QCOMPARE(project.sideHostsNear(nearReducer).first(), reducer);
+    QCOMPARE(project.sideHostsNear(nearTee).size(), 2);
+    QCOMPARE(project.sideHostsNear(nearTee).first(), tee);
 }
 
 void TstProject::hostCarriesItsSidePart()
