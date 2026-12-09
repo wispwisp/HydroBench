@@ -73,6 +73,7 @@ private slots:
     void editorAsksTheGateFirst();
     void editorExplainsModelRefusals();
     void editorSkipsNoOps();
+    void editorNoOpsDontAskTheGate();
     void editorEditsThroughTheStack();
     void editorUndoesAFlipAndASetPoint();
     void editorRefusesAFlipOffTheBoard();
@@ -268,6 +269,42 @@ void TestEditCommands::editorSkipsNoOps()
     QVERIFY(!editor.setSetPoint(reducer, 9.0));
     QCOMPARE(stack.count(), 0);
     QCOMPARE(changed.count(), 0);
+}
+
+// A focus-out of the set point box finishes an edit that changes nothing: a refusing gate must not
+// flash its text for it (ADR 0018).
+void TestEditCommands::editorNoOpsDontAskTheGate()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    gate.answer = u"No."_s;
+    editor.setActionGate(&gate);
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 0);
+    const QString ball = add(project, u"ball-valve"_s, Line::Cold, 1);
+    QSignalSpy hints(&editor, &Editor::hint);
+
+    QVERIFY(!editor.setSetPoint(reducer, 3.0));
+    QVERIFY(gate.asked.isEmpty());
+    QVERIFY(!editor.setSetPoint(ball, 4.0));
+    QVERIFY(gate.asked.isEmpty());
+    QVERIFY(!editor.flip(ball));
+    QVERIFY(gate.asked.isEmpty());
+    QVERIFY(!editor.setSetPoint(u"p999"_s, 4.0));
+    QVERIFY(!editor.flip(u"p999"_s));
+    QVERIFY(!editor.setSetPoint(QString(), 4.0));
+    QVERIFY(!editor.flip(QString()));
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(hints.count(), 0);
+    QCOMPARE(stack.count(), 0);
+
+    // The gate still comes before the model's range check.
+    QVERIFY(!editor.setSetPoint(reducer, 9.0));
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, UserAction::Kind::EditPart);
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.first().at(0).toString(), u"No."_s);
 }
 
 void TestEditCommands::editorEditsThroughTheStack()

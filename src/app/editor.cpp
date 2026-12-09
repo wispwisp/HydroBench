@@ -69,10 +69,10 @@ bool Editor::remove(const QString &id)
 
 bool Editor::flip(const QString &id)
 {
-    if (!allowed({ .kind = UserAction::Kind::FlipPart, .id = id }))
-        return false;
     const PlacedPart *part = m_project.part(id);
     if (!part || !m_project.catalog().part(part->type)->directional)
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::FlipPart, .id = id }))
         return false;
     PlacedPart after = *part;
     after.flipped = !after.flipped;
@@ -86,10 +86,10 @@ bool Editor::flip(const QString &id)
 
 bool Editor::setSetPoint(const QString &id, double bar)
 {
-    if (!allowed({ .kind = UserAction::Kind::EditPart, .id = id }))
-        return false;
     const PlacedPart *part = m_project.part(id);
-    if (!part || part->setPoint == bar)
+    if (!part || !m_project.catalog().part(part->type)->setPoint || part->setPoint == bar)
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditPart, .id = id }))
         return false;
     PlacedPart after = *part;
     after.setPoint = bar;

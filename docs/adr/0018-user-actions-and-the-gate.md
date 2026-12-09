@@ -27,8 +27,9 @@ places: drag and drop, the Edit menu, shortcuts and the properties panel.
 - The UI never changes the model or the undo stack directly. It calls the
   `Editor` and shows `hint` in the status bar.
 - With no gate set, everything passes. The free-editing mode runs without one.
-- An edit that would change nothing (the same set point, a flip of a part with
-  no arrow) pushes no command and says nothing.
+- An edit that would change nothing (a part that isn't there, the same set
+  point, a set point on a part without one, a flip of a part with no arrow)
+  stops before the gate is asked: it pushes no command and says nothing.
 - The tutorial (F13) brings the gate that holds the user to the current step.
 
 ## Rejected alternatives

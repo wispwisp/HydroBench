@@ -19,6 +19,7 @@ public:
     bool place(const QString &type, const Spot &spot);
     bool move(const QString &id, const Spot &to);
     bool remove(const QString &id);
+    // These two return false without asking the gate when they would change nothing (ADR 0018).
     bool flip(const QString &id);                    // toggles flipped
     bool setSetPoint(const QString &id, double bar); // no command if unchanged
     bool undo();
