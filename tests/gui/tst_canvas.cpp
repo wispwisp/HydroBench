@@ -259,8 +259,10 @@ void TestCanvas::defaultViewIsReadable()
     QVERIFY(canvas->mapFromScene(label->sceneBoundingRect()).boundingRect().height() >= 11);
     QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-dark"_s));
     Theme::apply(Theme::Mode::Light);
+    QCoreApplication::processEvents();
     QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-light"_s));
     Theme::apply(Theme::Mode::Dark);
+    QCoreApplication::processEvents();
     installLanguage(Language::Russian);
     QCoreApplication::processEvents();
     QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-ru"_s));
