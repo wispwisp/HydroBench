@@ -535,10 +535,10 @@ void TstProject::laterSensorsAreAddressedByTheirOwnIndex()
 void TstProject::emptyIdsMatchNothing()
 {
     Project project(embeddedCatalog());
-    QVERIFY(project.part(u"") == nullptr);
-    QVERIFY(!project.spot(u""));
-    QVERIFY(!project.removePart(u""));
-    QVERIFY(project.portPosition(u"", u"in"_s).isNull());
+    QVERIFY(project.part(u""_s) == nullptr);
+    QVERIFY(!project.spot(u""_s));
+    QVERIFY(!project.removePart(u""_s));
+    QVERIFY(project.portPosition(u""_s, u"in"_s).isNull());
     QCOMPARE(project.placement(u"gauge-10"_s, {}), Placement::NoSidePort);
     QVERIFY(addAt(project, u"gauge-10"_s, {}).isEmpty());
 }
