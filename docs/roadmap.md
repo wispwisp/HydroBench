@@ -38,7 +38,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F03 | Languages and settings | ☑ |
 | F04 | Catalog and pictures | ☑ |
 | F05 | Cabinet editor: lines and parts | ☑ |
-| F05a | Editor: open questions from F05 (brainstorm) | ☐ |
+| F05a | Editor: open questions from F05 (brainstorm) | ☑ |
 | F06 | Joints: fittings and sealing | ☐ |
 | F07 | Pipes and fixtures | ☐ |
 | F08 | Live simulation: pressure and flow | ☐ |

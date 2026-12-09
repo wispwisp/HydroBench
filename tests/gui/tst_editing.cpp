@@ -89,6 +89,7 @@ private slots:
     void undoDuringAShiftingMovePutsEverythingBack();
     void dragOverItsOwnSlotMovesNothing();
     void movedLastSectionTakesItsCapAlong();
+    void f05aScenario();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -684,6 +685,142 @@ void TestEditing::movedLastSectionTakesItsCapAlong()
     QVERIFY(nothingLifted());
     QVERIFY(item(cap)->isVisible());
     QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+}
+
+// The F05a scenario: parts make room while a part is dragged or moved, land where the preview
+// showed them, go back when nothing lands, and the hot manifold keeps clear of the controller.
+void TestEditing::f05aScenario()
+{
+    Project &project = window->project();
+    QWidget *viewport = canvas->viewport();
+    const auto lineBottom = [&] {
+        const QList<PlacedPart> &parts = project.lineParts(Line::Cold);
+        return parts.isEmpty() ? Board::RiserBottom : project.partRect(parts.last().id).bottom();
+    };
+    const auto coldId = [&](int index) { return project.lineParts(Line::Cold)[index].id; };
+
+    // 1. The cold line, built by drops.
+    for (const QString &type : { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"reducer"_s })
+        dropPart(canvas, palette, type, at({ Board::ColdAxis, lineBottom() + 60 }));
+    QCOMPARE(coldTypes(),
+             (QStringList{ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"reducer"_s }));
+    const QString valve = coldId(0);
+    const QString strainer = coldId(1);
+    const QString meter = coldId(2);
+    const QString reducer = coldId(3);
+    dropPart(canvas, palette, u"gauge-6"_s,
+             at(project.portPosition(reducer, u"side") + QPointF(40, 0)));
+    QVERIFY(project.sidePart(reducer));
+    const QString gauge = project.sidePart(reducer)->id;
+    dropPart(canvas, palette, u"tee"_s, at({ Board::ColdAxis, lineBottom() + 60 }));
+    dropPart(canvas, palette, u"manifold-4"_s, at({ Board::ColdAxis + 120, lineBottom() + 60 }));
+    QCOMPARE(coldTypes(),
+             (QStringList{ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"reducer"_s, u"tee"_s }));
+    QCOMPARE(types(project.manifold(Line::Cold)), QStringList{ u"manifold-4"_s });
+    const QString tee = coldId(4);
+    const QString section = project.manifold(Line::Cold).first().id;
+    QCOMPARE(window->undoStack().count(), 7);
+    QVERIFY(nothingLifted());
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"scenario-1-built"_s));
+
+    // 2. A check valve held between the meter and the reducer: the parts below make room.
+    const QStringList built = project.partIds();
+    QSignalSpy changes(&project, &Project::changed);
+    const QPoint gap
+            = at({ Board::ColdAxis,
+                   (project.partRect(meter).bottom() + project.partRect(reducer).top()) / 2 });
+    dragPartOver(canvas, palette, u"check-valve"_s, gap);
+    const QHash<QString, QRectF> roomMade
+            = project.layoutIfAdded(u"check-valve"_s, { .line = Line::Cold, .index = 3 });
+    QVERIFY(!roomMade.isEmpty());
+    for (const QString &id : { reducer, gauge, tee, section })
+        QCOMPARE(item(id)->sceneBoundingRect(), roomMade[id]);
+    QVERIFY(item(reducer)->sceneBoundingRect().top() > project.partRect(reducer).top());
+    QCOMPARE(project.partIds(), built);
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(window->undoStack().count(), 7);
+    QHash<QString, QRectF> shown; // every item's rect, the faded copy's under ""
+    for (const PartItem *part : partItems())
+        shown.insert(part->data(PartItem::IdKey).toString(), part->sceneBoundingRect());
+    QCOMPARE(shown.size(), built.size() + 1);
+    QCOMPARE(shown[QString()], roomMade[QString()]);
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"scenario-2-making-room"_s));
+
+    // 3. The drop puts every part where the preview showed it.
+    dropPart(canvas, palette, u"check-valve"_s, gap);
+    QCOMPARE(coldTypes(),
+             (QStringList{ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s,
+                           u"reducer"_s, u"tee"_s }));
+    const QString check = coldId(3);
+    QCOMPARE(item(check)->sceneBoundingRect(), shown[QString()]);
+    for (const QString &id : built)
+        QCOMPARE(item(id)->sceneBoundingRect(), shown[id]);
+    QVERIFY(nothingLifted());
+    QCOMPARE(window->undoStack().count(), 8);
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"scenario-3-dropped"_s));
+
+    // 4. A meter dragged over a gap, then off the board and away: everything goes back.
+    const QStringList dropped = project.partIds();
+    changes.clear();
+    dragPartOver(canvas, palette, u"meter"_s,
+                 at({ Board::ColdAxis,
+                      (project.partRect(valve).bottom() + project.partRect(strainer).top()) / 2 }));
+    QVERIFY(item(strainer)->sceneBoundingRect().top() > project.partRect(strainer).top());
+    moveDrag(canvas, at({ -200, 600 }));
+    for (const QString &id : dropped)
+        QCOMPARE(item(id)->sceneBoundingRect(), project.partRect(id));
+    leaveDrag(canvas);
+    QVERIFY(nothingLifted());
+    QCOMPARE(project.partIds(), dropped);
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(window->undoStack().count(), 8);
+
+    // 5. The meter lifted and held over the empty hot line: the cold line closes up; Esc puts it
+    // back.
+    const QPoint overHot = at({ Board::HotAxis, 300 });
+    pressAndMove(viewport, centreOf(meter), overHot);
+    const QHash<QString, QRectF> closedUp
+            = project.layoutIfMoved(meter, { .line = Line::Hot, .index = 0 });
+    QVERIFY(!closedUp.isEmpty());
+    for (const QString &id : { check, reducer, gauge, tee, section })
+        QCOMPARE(item(id)->sceneBoundingRect(), closedUp[id]);
+    QVERIFY(item(reducer)->sceneBoundingRect().top() < project.partRect(reducer).top());
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"scenario-4-cold-closes-up"_s));
+    QTest::keyClick(canvas, Qt::Key_Escape);
+    QVERIFY(nothingLifted());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, overHot);
+    QCOMPARE(project.partIds(), dropped);
+    QCOMPARE(changes.size(), 0);
+    QCOMPARE(window->undoStack().count(), 8);
+
+    // 6. Two sections and a cap on the empty hot line, and the controller: nothing overlaps, and
+    // the hot manifold hangs a joint gap below the controller.
+    dropPart(canvas, palette, u"manifold-4"_s, at({ Board::HotAxis + 120, 300 }));
+    QCOMPARE(project.manifold(Line::Hot).size(), 1);
+    dropPart(canvas, palette, u"manifold-3"_s,
+             at(project.rectIfPlaced(u"manifold-3"_s, { .line = Line::Hot, .index = 1 }).center()));
+    dropPart(canvas, palette, u"manifold-cap"_s,
+             at(project.rectIfPlaced(u"manifold-cap"_s, { .line = Line::Hot }).center()));
+    dropPart(canvas, palette, u"leak-controller"_s, at({ 400, 600 }));
+    QCOMPARE(types(project.manifold(Line::Hot)), (QStringList{ u"manifold-4"_s, u"manifold-3"_s }));
+    QVERIFY(project.manifoldEnd(Line::Hot));
+    QVERIFY(project.controller());
+    QCOMPARE(window->undoStack().count(), 12);
+    const QStringList ids = project.partIds();
+    for (int i = 0; i < ids.size(); ++i) {
+        for (int j = i + 1; j < ids.size(); ++j)
+            QVERIFY2(!project.partRect(ids[i]).intersects(project.partRect(ids[j])),
+                     qPrintable(project.designation(ids[i]) + u" overlaps "_s
+                                + project.designation(ids[j])));
+    }
+    QStringList hotManifold{ project.manifoldEnd(Line::Hot)->id };
+    for (const PlacedPart &part : project.manifold(Line::Hot))
+        hotManifold << part.id;
+    const double controllerBottom = project.partRect(project.controller()->id).bottom();
+    for (const QString &id : hotManifold)
+        QVERIFY(project.partRect(id).top() >= controllerBottom + Board::JointGap);
+    QVERIFY(nothingLifted());
+    QVERIFY(saveScreenshot(*window, u"f05a"_s, u"scenario-5-hot-manifold-clear"_s));
 }
 
 QTEST_MAIN(TestEditing)
