@@ -6,13 +6,14 @@
 class EditorScene;
 
 // The editor canvas: wheel zoom about the cursor, middle-button or Space+left-button pan, and
-// fitting the board into the view, which it redoes on resizes until the user zooms or pans.
+// fitting the board into the view, which it redoes on resizes until the user zooms or pans, and
+// again after the next fit.
 class CanvasView : public QGraphicsView
 {
     Q_OBJECT
 public:
     explicit CanvasView(EditorScene *scene, QWidget *parent = nullptr);
-    // fits the scene's board rect with a margin, keeping the aspect ratio
+    // fits the scene's board rect with a margin, keeping the aspect ratio; resizes refit again
     void fitToBoard();
 
 protected:

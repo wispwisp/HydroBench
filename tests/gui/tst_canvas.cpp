@@ -166,6 +166,7 @@ private slots:
     void drawsAFlippedPartMirrored();
     void followsTheModel();
     void zoomsAndFits();
+    void fitRefitsOnResizeAgain();
     void pansWithMiddleButtonAndSpace();
     void languageSwitchKeepsDesignations();
 };
@@ -382,6 +383,34 @@ void TestCanvas::zoomsAndFits()
     QCOMPARE(canvas->transform().m11(), 0.1);
     QTest::keyClick(&window, Qt::Key_0, Qt::ControlModifier);
     QVERIFY(fullyVisible(canvas, board));
+    QCOMPARE(canvas->transform().m11(), fitted);
+}
+
+// After a zoom, Fit to window turns refitting on resize back on.
+void TestCanvas::fitRefitsOnResizeAgain()
+{
+    MainWindow window;
+    window.show();
+    window.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    CanvasView *canvas = canvasOf(window);
+    EditorScene *scene = sceneOf(window);
+    QVERIFY(canvas && scene);
+    auto *fit = window.findChild<QAction *>(u"fitAction"_s);
+    QVERIFY(fit);
+    const QRectF board = scene->boardRect();
+    const qreal fitted = canvas->transform().m11();
+
+    wheel(canvas->viewport(), canvas->viewport()->rect().center(), 120);
+    QVERIFY(canvas->transform().m11() > fitted);
+    fit->trigger();
+    QCOMPARE(canvas->transform().m11(), fitted);
+    window.resize(900, 560);
+    QTRY_COMPARE(window.size(), QSize(900, 560));
+    QVERIFY(fullyVisible(canvas, board));
+    QVERIFY(canvas->transform().m11() < fitted);
+    window.resize(1280, 800);
+    QTRY_COMPARE(window.size(), QSize(1280, 800));
     QCOMPARE(canvas->transform().m11(), fitted);
 }
 

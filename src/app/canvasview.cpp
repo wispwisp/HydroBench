@@ -30,6 +30,7 @@ CanvasView::CanvasView(EditorScene *scene, QWidget *parent)
 
 void CanvasView::fitToBoard()
 {
+    m_viewChanged = false;
     const QRectF board = static_cast<EditorScene *>(scene())->boardRect();
     fitInView(board.adjusted(-kFitMargin, -kFitMargin, kFitMargin, kFitMargin),
               Qt::KeepAspectRatio);
