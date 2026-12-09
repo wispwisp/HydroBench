@@ -18,6 +18,9 @@
 
 namespace {
 constexpr QSize kIconCell(40, 44);
+constexpr QSize kDragIcon(28, 31);  // the row's icon at 0.7
+constexpr int kDragIconOffset = 20; // px right of and below the cursor
+constexpr qreal kDragIconOpacity = 0.75;
 
 QString catalogText(const QString &source)
 {
@@ -40,6 +43,19 @@ QPixmap iconCell(const QString &path, qreal ratio)
     painter.drawPixmap(QPointF((kIconCell.width() - picture.width() / ratio) / 2,
                                (kIconCell.height() - picture.height() / ratio) / 2),
                        picture);
+    return result;
+}
+
+// The cursor marks the part's centre, where the canvas shows the preview, so the drag icon hangs to
+// the lower right of the cursor, small and translucent, and never hides the preview.
+QPixmap dragPixmap(const QIcon &icon, qreal ratio)
+{
+    QPixmap result((kDragIcon + QSize(kDragIconOffset, kDragIconOffset)) * ratio);
+    result.setDevicePixelRatio(ratio);
+    result.fill(Qt::transparent);
+    QPainter painter(&result);
+    painter.setOpacity(kDragIconOpacity);
+    painter.drawPixmap(QPoint(kDragIconOffset, kDragIconOffset), icon.pixmap(kDragIcon, ratio));
     return result;
 }
 } // namespace
@@ -156,7 +172,7 @@ void PaletteWidget::dragItem(QTreeWidgetItem *item)
 {
     auto *drag = new QDrag(this);
     drag->setMimeData(mimeData({ item }));
-    drag->setPixmap(item->icon(0).pixmap(iconSize(), devicePixelRatioF()));
-    drag->setHotSpot(QPoint(iconSize().width(), iconSize().height()) / 2);
+    drag->setPixmap(dragPixmap(item->icon(0), devicePixelRatioF()));
+    drag->setHotSpot(QPoint(0, 0));
     drag->exec(Qt::CopyAction);
 }

@@ -31,6 +31,7 @@
 #include <QUndoStack>
 #include <QtMath>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -83,6 +84,7 @@ private slots:
     void init();
     void cleanup();
     void paletteProvidesPartDragData();
+    void dragIconStaysOffThePreview();
     void buildsTheColdLine();
     void previewShowsWhereThePartLands();
     void previewGoesAwayOnLeaveAndRefusal();
@@ -195,6 +197,49 @@ void TestPlacing::paletteProvidesPartDragData()
     QVERIFY(!drag->pixmap().isNull());
     QTest::mouseRelease(viewport, Qt::LeftButton, {}, start + QPoint(distance + 10, 0));
     QVERIFY(window->project().partIds().isEmpty());
+}
+
+// The cursor marks the part's centre, where the preview shows, so the drag icon hangs to the lower
+// right of the cursor, small and translucent, and never hides the preview.
+void TestPlacing::dragIconStaysOffThePreview()
+{
+    QTreeWidgetItem *meter = paletteItem(palette, u"meter"_s);
+    QVERIFY(meter);
+    palette->scrollToItem(meter);
+    QWidget *viewport = palette->viewport();
+    const QPoint start = palette->visualItemRect(meter).center();
+    const QPoint end = start + QPoint(QApplication::startDragDistance() + 10, 0);
+    QTest::mousePress(viewport, Qt::LeftButton, {}, start);
+    QTest::mouseMove(viewport, end);
+    auto *drag = palette->findChild<QDrag *>();
+    QVERIFY(drag);
+    const QPoint hotSpot = drag->hotSpot();
+    const QPixmap pixmap = drag->pixmap();
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, end);
+
+    QCOMPARE(hotSpot, QPoint(0, 0));
+    QVERIFY(!pixmap.isNull());
+    const qreal ratio = pixmap.devicePixelRatio();
+    const QImage image = pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+    // Parts show at most about 30 px across at the default fit, so the 15 px right of and below
+    // the cursor stay clear.
+    const int clear = qCeil(15 * ratio);
+    int maxAlpha = 0;
+    QRect shown;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const int alpha = qAlpha(image.pixel(x, y));
+            if (alpha == 0)
+                continue;
+            QVERIFY2(x >= clear && y >= clear, qPrintable(u"pixel at %1, %2"_s.arg(x).arg(y)));
+            maxAlpha = std::max(maxAlpha, alpha);
+            shown |= QRect(x, y, 1, 1);
+        }
+    }
+    QVERIFY(maxAlpha > 0);
+    QVERIFY(maxAlpha < 255);
+    QVERIFY(shown.width() / ratio < palette->iconSize().width());
+    QVERIFY(shown.height() / ratio < palette->iconSize().height());
 }
 
 // The roadmap's scenario.

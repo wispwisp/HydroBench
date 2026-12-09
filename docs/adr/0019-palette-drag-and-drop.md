@@ -20,9 +20,10 @@ starts: `QDrag::exec` returns at once and no drag events reach a widget.
   UTF-8. `PaletteWidget::mimeData` returns it for the first part row it is
   given, and `nullptr` for fixture and group rows.
 - **The palette starts the drag itself.** A left press on a part row, then a
-  move past `QApplication::startDragDistance`, starts a copy `QDrag` with the
-  row's icon as its pixmap and the hot spot at the icon's centre, so the
-  cursor marks the part's centre.
+  move past `QApplication::startDragDistance`, starts a copy `QDrag`. The
+  cursor marks the part's centre, where the preview shows, so the drag icon
+  stays off it: the row's icon at 0.7 of its size and 75 % opacity, 20 px
+  right of and below the hot spot at the pixmap's top-left corner.
 - **Fixtures don't drag until F07.** Their rows start no drag and give no
   data.
 - **Where a part goes** comes from `EditorScene::spotAt(type, centre)`, by
@@ -70,6 +71,7 @@ starts: `QDrag::exec` returns at once and no drag events reach a widget.
 
 - Moving a placed part reuses `spotAt` and the preview's tint.
 - F07 gives fixtures a drag of their own.
-- The offscreen tests don't cover the platform drag itself: the pixmap, the
-  hot spot and the view accepting drops. The scenario test checks that the
-  canvas accepts drops; the rest shows only in the smoke run.
+- The offscreen tests check the drag's pixmap and hot spot, but not the
+  platform drag itself: how the platform shows the pixmap and the view
+  accepting drops. The scenario test checks that the canvas accepts drops;
+  the rest shows only in the smoke run.
