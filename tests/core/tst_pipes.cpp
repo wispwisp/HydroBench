@@ -62,12 +62,10 @@ Project &ordinaryUnit(Project &project, bool reversed = false)
     line(project, Line::Hot, 1);
     addPart(project, u"leak-controller"_s, {});
     addPart(project, u"floor-sensor"_s, { .x = 900 });
-    const QList<std::pair<QString, double>> fixtures = { { u"kitchen-mixer"_s, 20 },
-                                                         { u"washbasin-mixer"_s, 160 },
-                                                         { u"bath-mixer"_s, 300 },
-                                                         { u"toilet-cistern"_s, 480 },
-                                                         { u"washing-machine"_s, 610 },
-                                                         { u"dishwasher"_s, 750 } };
+    const QList<std::pair<QString, double>> fixtures
+            = { { u"kitchen-mixer"_s, 20 },    { u"washbasin-mixer"_s, 160 },
+                { u"bath-mixer"_s, 300 },      { u"toilet-cistern"_s, 480 },
+                { u"washing-machine"_s, 610 }, { u"dishwasher"_s, 750 } };
     QStringList ids;
     for (const auto &[type, x] : fixtures)
         ids << fixtureAt(project, type, x);

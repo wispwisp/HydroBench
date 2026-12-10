@@ -1092,8 +1092,8 @@ QHash<QString, QList<QPointF>> Project::pipeRoutes() const
             if (turns[i] != turns[i - 1])
                 obstacles.append(QRectF(turns[i - 1], turns[i])
                                          .normalized()
-                                         .adjusted(-JointWidth / 2, -JointWidth / 2,
-                                                   JointWidth / 2, JointWidth / 2));
+                                         .adjusted(-JointWidth / 2, -JointWidth / 2, JointWidth / 2,
+                                                   JointWidth / 2));
     }
 
     // Ordered by outlet, so the order the pipes were drawn in never matters.
@@ -1103,9 +1103,9 @@ QHash<QString, QList<QPointF>> Project::pipeRoutes() const
             ordered.append(found);
     QList<RouteRequest> requests;
     for (const Pipe *found : ordered)
-        requests.append(RouteRequest{
-                { portPosition(found->outlet.id, found->outlet.port), Exit::Down },
-                { portPosition(found->inlet.id, found->inlet.port), Exit::Up } });
+        requests.append(
+                RouteRequest{ { portPosition(found->outlet.id, found->outlet.port), Exit::Down },
+                              { portPosition(found->inlet.id, found->inlet.port), Exit::Up } });
 
     const QList<QList<QPointF>> routes = routePipes(obstacles, requests, Board::FloorY);
     QHash<QString, QList<QPointF>> result;
