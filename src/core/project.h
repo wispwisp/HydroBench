@@ -63,6 +63,27 @@ struct PlacedFixture
     friend bool operator==(const PlacedFixture &, const PlacedFixture &) = default;
 };
 
+struct PortRef
+{
+    QString id;   // a manifold section's or a fixture's id
+    QString port; // "outlet-<n>", or a fixture's "cold" or "hot"
+    friend bool operator==(const PortRef &, const PortRef &) = default;
+};
+
+inline constexpr double MinPipeLength = 0.5, MaxPipeLength = 50; // m
+
+struct Pipe
+{
+    QString id;        // stable "pipe<n>"; empty until added
+    PortRef outlet;    // a manifold section's outlet
+    PortRef inlet;     // a fixture's inlet
+    QString system;    // catalog pipe id
+    double length = 0; // m, MinPipeLength..MaxPipeLength
+    friend bool operator==(const Pipe &, const Pipe &) = default;
+};
+
+enum class PipeCheck : std::uint8_t { Fits, OutletTaken, InletTaken, Invalid };
+
 enum class JointKind : std::uint8_t { Riser, Line, Drop, Section, End, Side };
 
 // Where two things on the board screw together, worked out from the parts around it.
@@ -111,6 +132,7 @@ public:
     [[nodiscard]] Placement placement(const QString &type, const Spot &spot,
                                       QStringView movingId = {}) const;
     QString addPart(PlacedPart part, const Spot &spot); // keeps a non-empty id; "" if refused
+    // A manifold section takes the pipes on its outlets with it, in the same changed().
     bool removePart(QStringView id);
     bool movePart(QStringView id, const Spot &to);
     // Replaces flipped and setPoint of the part with that id; false if it is unknown, flipped
@@ -144,14 +166,32 @@ public:
     [[nodiscard]] Placement fixturePlacement(const QString &type, double x,
                                              QStringView movingId = {}) const;
     QString addFixture(PlacedFixture fixture); // keeps a non-empty id; "" if refused
-    bool removeFixture(QStringView id);
+    bool removeFixture(QStringView id); // takes the fixture's pipes with it, in one changed()
     bool moveFixture(QStringView id, double x);
     [[nodiscard]] QRectF fixtureRect(QStringView id) const; // empty if absent
     [[nodiscard]] QRectF fixtureRectIfPlaced(const QString &type, double x) const;
     // 0 when it is the only fixture of its type, else its place among them from left to right,
     // from 1.
     [[nodiscard]] int fixtureNumber(QStringView id) const;
-    [[nodiscard]] QList<Joint> joints() const; // board order
+    [[nodiscard]] const QList<Pipe> &pipes() const;              // in the order added
+    [[nodiscard]] const Pipe *pipe(QStringView id) const;        // nullptr if absent
+    [[nodiscard]] const Pipe *pipeOn(const PortRef &port) const; // nullptr if free
+    // Invalid: not an outlet and an inlet, an unknown system, or a length out of range (NaN too).
+    [[nodiscard]] PipeCheck pipeCheck(const Pipe &pipe) const;
+    QString addPipe(Pipe pipe); // keeps a non-empty id; "" unless pipeCheck is Fits
+    bool removePipe(QStringView id);
+    // Replaces system and length; false if the pipe is unknown, its ends differ, or pipeCheck of
+    // the result isn't Fits apart from its own ports. One changed() if anything differs.
+    bool updatePipe(const Pipe &update);
+    [[nodiscard]] QList<PortRef> outlets() const; // board order: cold sections, then hot, 1..n
+    [[nodiscard]] QList<PortRef> inlets() const;  // fixtures in the order placed, catalog ports
+    [[nodiscard]] bool isOutlet(const PortRef &port) const;
+    [[nodiscard]] bool isInlet(const PortRef &port) const;
+    // The outlet or inlet nearest the point within reach; nullopt if none.
+    [[nodiscard]] std::optional<PortRef> portNear(QPointF point, double reach) const;
+    [[nodiscard]] Line pipeLine(QStringView id) const;               // its outlet's manifold line
+    [[nodiscard]] QStringList pipeEndFittings(QStringView id) const; // outlet end, inlet end
+    [[nodiscard]] QList<Joint> joints() const;                       // board order
     [[nodiscard]] std::optional<Joint> joint(QStringView key) const;
     // Whether a line part can come out for service: the joint above or below it comes apart, or
     // nothing is screwed onto its bottom end. False for other parts and unknown ids.
@@ -204,6 +244,8 @@ private:
     int m_nextId = 1;        // only grows, so an id is never reused
     QList<PlacedFixture> m_fixtures;
     int m_nextFixtureId = 1; // only grows too
+    QList<Pipe> m_pipes;
+    int m_nextPipeId = 1; // only grows too
     // By joint key; never the plain defaults.
     QHash<QString, JointChoice> m_jointChoices;
 };

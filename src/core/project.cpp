@@ -398,6 +398,7 @@ bool Project::removePart(QStringView id)
     if (!at)
         return false;
     take(id, *at);
+    m_pipes.removeIf([&](const Pipe &p) { return p.outlet.id == id; });
     m_sides.removeIf([&](const auto &side) { return side.first == id; });
     dropOrphanedEnds();
     dropEndedChoices();
@@ -544,6 +545,8 @@ void Project::copyStateFrom(const Project &other)
     m_nextId = other.m_nextId;
     m_fixtures = other.m_fixtures;
     m_nextFixtureId = other.m_nextFixtureId;
+    m_pipes = other.m_pipes;
+    m_nextPipeId = other.m_nextPipeId;
     m_jointChoices = other.m_jointChoices;
 }
 
@@ -906,6 +909,7 @@ bool Project::removeFixture(QStringView id)
 {
     if (!m_fixtures.removeIf([&](const PlacedFixture &f) { return f.id == id; }))
         return false;
+    m_pipes.removeIf([&](const Pipe &p) { return p.inlet.id == id; });
     emit changed();
     return true;
 }
@@ -948,4 +952,152 @@ int Project::fixtureNumber(QStringView id) const
             ++before;
     }
     return count > 1 ? before : 0;
+}
+
+const QList<Pipe> &Project::pipes() const
+{
+    return m_pipes;
+}
+
+const Pipe *Project::pipe(QStringView id) const
+{
+    const auto found = std::ranges::find_if(m_pipes, [&](const Pipe &p) { return p.id == id; });
+    return found != m_pipes.end() ? &*found : nullptr;
+}
+
+const Pipe *Project::pipeOn(const PortRef &port) const
+{
+    const auto found = std::ranges::find_if(
+            m_pipes, [&](const Pipe &p) { return p.outlet == port || p.inlet == port; });
+    return found != m_pipes.end() ? &*found : nullptr;
+}
+
+PipeCheck Project::pipeCheck(const Pipe &pipe) const
+{
+    const bool lengthOk
+            = pipe.length >= MinPipeLength && pipe.length <= MaxPipeLength; // false for NaN
+    if (!isOutlet(pipe.outlet) || !isInlet(pipe.inlet) || !lengthOk
+        || std::ranges::none_of(m_catalog.pipes,
+                                [&](const PipeType &t) { return t.id == pipe.system; }))
+        return PipeCheck::Invalid;
+    // A pipe with the id of a stored one is that pipe, which doesn't block its own ports.
+    const auto taken = [&](const PortRef &port) {
+        const Pipe *on = pipeOn(port);
+        return on && on->id != pipe.id;
+    };
+    if (taken(pipe.outlet))
+        return PipeCheck::OutletTaken;
+    return taken(pipe.inlet) ? PipeCheck::InletTaken : PipeCheck::Fits;
+}
+
+QString Project::addPipe(Pipe pipe)
+{
+    if (pipeCheck(pipe) != PipeCheck::Fits)
+        return {};
+    if (pipe.id.isEmpty()) {
+        pipe.id = u"pipe%1"_s.arg(m_nextPipeId++);
+    } else {
+        if (this->pipe(pipe.id))
+            return {};
+        bool ok = false;
+        const int n = QStringView(pipe.id).mid(4).toInt(&ok);
+        if (ok)
+            m_nextPipeId = std::max(m_nextPipeId, n + 1);
+    }
+    const QString id = pipe.id;
+    m_pipes.append(std::move(pipe));
+    emit changed();
+    return id;
+}
+
+bool Project::removePipe(QStringView id)
+{
+    if (!m_pipes.removeIf([&](const Pipe &p) { return p.id == id; }))
+        return false;
+    emit changed();
+    return true;
+}
+
+bool Project::updatePipe(const Pipe &update)
+{
+    const Pipe *found = pipe(update.id);
+    if (!found || found->outlet != update.outlet || found->inlet != update.inlet
+        || pipeCheck(update) != PipeCheck::Fits)
+        return false;
+    if (*found == update)
+        return true;
+    *const_cast<Pipe *>(found) = update; // pipe() only finds what we own
+    emit changed();
+    return true;
+}
+
+QList<PortRef> Project::outlets() const
+{
+    QList<PortRef> result;
+    for (const Parts &sections : m_manifolds)
+        for (const PlacedPart &section : sections)
+            for (const PortSpec &port : m_catalog.part(section.type)->ports)
+                if (port.name.startsWith(u"outlet-"))
+                    result.append({ section.id, port.name });
+    return result;
+}
+
+QList<PortRef> Project::inlets() const
+{
+    QList<PortRef> result;
+    for (const PlacedFixture &placed : m_fixtures)
+        for (const PortSpec &port : m_catalog.fixture(placed.type)->ports)
+            result.append({ placed.id, port.name });
+    return result;
+}
+
+bool Project::isOutlet(const PortRef &port) const
+{
+    return outlets().contains(port);
+}
+
+bool Project::isInlet(const PortRef &port) const
+{
+    return inlets().contains(port);
+}
+
+std::optional<PortRef> Project::portNear(QPointF point, double reach) const
+{
+    std::optional<PortRef> nearest;
+    double best = reach;
+    for (const QList<PortRef> &ports : { outlets(), inlets() })
+        for (const PortRef &port : ports) {
+            const double distance = QLineF(portPosition(port.id, port.port), point).length();
+            if (distance <= best) {
+                best = distance;
+                nearest = port;
+            }
+        }
+    return nearest;
+}
+
+Line Project::pipeLine(QStringView id) const
+{
+    const Pipe *found = pipe(id);
+    const auto at = found ? spot(found->outlet.id) : std::nullopt;
+    return at ? at->line : Line::Cold;
+}
+
+QStringList Project::pipeEndFittings(QStringView id) const
+{
+    const Pipe *found = pipe(id);
+    if (!found)
+        return {};
+    const PlacedPart *section = part(found->outlet.id);
+    const PlacedFixture *placed = fixture(found->inlet.id);
+    if (!section || !placed)
+        return {};
+    const PortSpec *outlet = m_catalog.part(section->type)->port(found->outlet.port);
+    const auto inlet
+            = std::ranges::find_if(m_catalog.fixture(placed->type)->ports,
+                                   [&](const PortSpec &p) { return p.name == found->inlet.port; });
+    if (!outlet || inlet == m_catalog.fixture(placed->type)->ports.end())
+        return {};
+    return { pipeFitting(m_catalog, found->system, outlet->end),
+             pipeFitting(m_catalog, found->system, inlet->end) };
 }
