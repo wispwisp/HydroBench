@@ -203,6 +203,20 @@ void markUsed(Grid &grid, const std::vector<int> &path)
     }
 }
 
+// Lanes the ports' approaches will use: the stub down or up to each end node, and the jog onto
+// the port's x when it is off the grid. Other pipes pay for sharing them; a request's own end
+// nodes are free for it (findPath's ownEnd).
+void reserveApproaches(Grid &grid, const RouteRequest &request)
+{
+    for (const RouteEnd *end : { &request.from, &request.to }) {
+        if (const std::optional<int> node = endNode(grid, *end)) {
+            grid.used[*node] |= bit(Vertical);
+            if (grid.point(*node).x() != end->point.x())
+                grid.used[*node] |= bit(Horizontal);
+        }
+    }
+}
+
 bool collinear(QPointF a, QPointF b, QPointF c)
 {
     return (a.x() == b.x() && b.x() == c.x()) || (a.y() == b.y() && b.y() == c.y());
@@ -242,6 +256,8 @@ QList<QList<QPointF>> routePipes(const QList<QRectF> &obstacles,
     if (requests.isEmpty())
         return routes;
     Grid grid = makeGrid(obstacles, requests, bottom);
+    for (const RouteRequest &request : requests)
+        reserveApproaches(grid, request);
     for (const RouteRequest &request : requests) {
         const std::optional<int> start = endNode(grid, request.from);
         const std::optional<int> goal = endNode(grid, request.to);

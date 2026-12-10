@@ -77,6 +77,7 @@ private slots:
     void routesAroundOwnObstacle();
     void parallelPipesDoNotOverlap();
     void staysAboveTheBottom();
+    void keepsOffAnotherPortsApproach();
     void isDeterministic();
     void fallsBackWhenBoxedIn();
 };
@@ -165,6 +166,23 @@ void TestPipeRouter::staysAboveTheBottom()
     QVERIFY(orthogonal(over));
     QVERIFY(!crossesInside(over, wall));
     QVERIFY(std::ranges::any_of(over, [](QPointF p) { return p.y() < 60; }));
+}
+
+// Both ports lie off the 9 mm grid, as a mixer's two inlets do; the first pipe's cheapest way
+// runs along the row above them, across the second port's approach.
+void TestPipeRouter::keepsOffAnotherPortsApproach()
+{
+    const QRectF body(0, 100, 200, 60);
+    const QList<QList<QPointF>> routes
+            = routePipes({ body },
+                         { request({ 120, 50 }, Exit::Down, { 50, 100 }, Exit::Up),
+                           request({ 10, 50 }, Exit::Down, { 56, 100 }, Exit::Up) });
+    QCOMPARE(routes.size(), 2);
+    QCOMPARE(routes[0].first(), QPointF(120, 50));
+    QCOMPARE(routes[0].last(), QPointF(50, 100));
+    QCOMPARE(routes[1].first(), QPointF(10, 50));
+    QCOMPARE(routes[1].last(), QPointF(56, 100));
+    QVERIFY(!overlaps(routes[0], routes[1]));
 }
 
 void TestPipeRouter::isDeterministic()
