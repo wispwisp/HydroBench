@@ -254,7 +254,7 @@ private:
     [[nodiscard]] QString status() const { return window->statusBar()->currentMessage(); }
     // Lets the status bar's message timeout, if one runs, run out now instead of after the hint
     // timeout; true if one ran.
-    bool timeOutStatus() const;
+    [[nodiscard]] bool timeOutStatus() const;
     [[nodiscard]] QAbstractGraphicsShapeItem *portRing() const
     {
         return dynamic_cast<QAbstractGraphicsShapeItem *>(sceneItem(scene, u"portRing"_s));
@@ -897,8 +897,8 @@ void TestPiping::undoCancelsThePipeInProgress()
     QVERIFY(scene->pipeTool());
 }
 
-// While the tool is on, the status bar keeps its instruction; a refusal shows for the hint
-// timeout, then the instruction comes back.
+// While the tool is on, the status bar keeps its instruction, which has no timeout; a refusal
+// shows for the hint timeout, then the instruction comes back.
 void TestPiping::theInstructionOutlastsHints()
 {
     Project &project = window->project();
@@ -907,12 +907,12 @@ void TestPiping::theInstructionOutlastsHints()
     clickPipeButton();
     const QString start = u"Click a manifold outlet or a fixture inlet to start a pipe."_s;
     QCOMPARE(status(), start);
-    timeOutStatus();
+    QVERIFY(!timeOutStatus());
     QCOMPARE(status(), start);
 
     clickPort(cold[0]);
     QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
-    timeOutStatus();
+    QVERIFY(!timeOutStatus());
     QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
     clickPort(cold[1]);
     QCOMPARE(status(), u"A pipe runs from a manifold outlet to a fixture inlet."_s);
