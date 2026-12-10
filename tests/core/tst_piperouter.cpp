@@ -150,6 +150,21 @@ void TestPipeRouter::staysAboveTheBottom()
     QCOMPARE(route.last(), QPointF(77, 56));
     QVERIFY(!crossesInside(route, DeviceA));
     QVERIFY(!crossesInside(route, DeviceB));
+
+    // A wall between the ports: the cheap way under it lies below `bottom`, so the route must
+    // go over it.
+    const QRectF wall(50, 60, 10, 100);
+    const QList<QPointF> over
+            = routePipes({ wall }, { request({ 41, 130 }, Exit::Down, { 77, 130 }, Exit::Down) },
+                         170)
+                      .value(0);
+    QVERIFY(over.size() >= 3);
+    QVERIFY(std::ranges::all_of(over, [](QPointF p) { return p.y() <= 170; }));
+    QCOMPARE(over.first(), QPointF(41, 130));
+    QCOMPARE(over.last(), QPointF(77, 130));
+    QVERIFY(orthogonal(over));
+    QVERIFY(!crossesInside(over, wall));
+    QVERIFY(std::ranges::any_of(over, [](QPointF p) { return p.y() < 60; }));
 }
 
 void TestPipeRouter::isDeterministic()
