@@ -290,351 +290,361 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="112"/>
+        <source>Coupling</source>
+        <translation>Муфта</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <source>Joins two male ½″ threads, for example a ball valve&apos;s outlet and the meter&apos;s nut connector.</source>
+        <translation>Соединяет две наружные резьбы ½″, например выход шарового крана и накидную гайку счётчика.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="116"/>
         <source>Adapter ¾″ M × ½″ F</source>
         <translation>Переходник ¾″ Н × ½″ В</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <location filename="../src/core/catalogstrings.cpp" line="117"/>
         <source>Joins a ¾″ female thread to a ½″ male thread.</source>
         <translation>Соединяет внутреннюю резьбу ¾″ с наружной резьбой ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="114"/>
+        <location filename="../src/core/catalogstrings.cpp" line="118"/>
         <source>Adapter ¾″ F × ½″ M</source>
         <translation>Переходник ¾″ В × ½″ Н</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="115"/>
+        <location filename="../src/core/catalogstrings.cpp" line="119"/>
         <source>Joins a ¾″ male thread to a ½″ female thread.</source>
         <translation>Соединяет наружную резьбу ¾″ с внутренней резьбой ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="116"/>
+        <location filename="../src/core/catalogstrings.cpp" line="120"/>
         <source>Adapter ¾″ F × ½″ F</source>
         <translation>Переходник ¾″ В × ½″ В</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="117"/>
+        <location filename="../src/core/catalogstrings.cpp" line="121"/>
         <source>Joins a ¾″ male thread to a ½″ male thread, for example the manifold&apos;s free end to an air vent.</source>
         <translation>Соединяет наружную резьбу ¾″ с наружной резьбой ½″, например свободный конец коллектора с воздухоотводчиком.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="120"/>
+        <location filename="../src/core/catalogstrings.cpp" line="124"/>
         <source>Bushing ½″ × ¼″</source>
         <translation>Футорка ½″ × ¼″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="121"/>
+        <location filename="../src/core/catalogstrings.cpp" line="125"/>
         <source>Reduces a ½″ female thread to ¼″, for example for a gauge.</source>
         <translation>Уменьшает внутреннюю резьбу ½″ до ¼″, например для манометра.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="122"/>
+        <location filename="../src/core/catalogstrings.cpp" line="126"/>
         <source>Elbow ¾″</source>
         <translation>Уголок ¾″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="123"/>
+        <location filename="../src/core/catalogstrings.cpp" line="127"/>
         <source>Turns the line through a right angle.</source>
         <translation>Поворачивает линию на прямой угол.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="124"/>
+        <location filename="../src/core/catalogstrings.cpp" line="128"/>
         <source>Meter nut connector</source>
         <translation>Накидная гайка для счётчика</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="125"/>
+        <location filename="../src/core/catalogstrings.cpp" line="129"/>
         <source>A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.</source>
         <translation>Накидная гайка ¾″, которой счётчик крепят к трубе. Уплотняется прокладкой.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="128"/>
+        <location filename="../src/core/catalogstrings.cpp" line="132"/>
         <source>PPR 20 × ½″ M</source>
         <translation>PPR 20 × ½″ Н</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="129"/>
+        <location filename="../src/core/catalogstrings.cpp" line="133"/>
         <source>Joins a PPR 20 pipe by welding to a ½″ male thread.</source>
         <translation>Присоединяет трубу PPR 20 сваркой к наружной резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="130"/>
+        <location filename="../src/core/catalogstrings.cpp" line="134"/>
         <source>PPR 20 × ½″ F</source>
         <translation>PPR 20 × ½″ В</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="131"/>
+        <location filename="../src/core/catalogstrings.cpp" line="135"/>
         <source>Joins a PPR 20 pipe by welding to a ½″ female thread.</source>
         <translation>Присоединяет трубу PPR 20 сваркой к внутренней резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="132"/>
+        <location filename="../src/core/catalogstrings.cpp" line="136"/>
         <source>Metal-plastic 16 × ½″ M</source>
         <translation>Металлопластик 16 × ½″ Н</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="133"/>
+        <location filename="../src/core/catalogstrings.cpp" line="137"/>
         <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ male thread.</source>
         <translation>Присоединяет металлопластиковую трубу 16 мм обжимом к наружной резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="136"/>
+        <location filename="../src/core/catalogstrings.cpp" line="140"/>
         <source>Metal-plastic 16 × ½″ F</source>
         <translation>Металлопластик 16 × ½″ В</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="137"/>
+        <location filename="../src/core/catalogstrings.cpp" line="141"/>
         <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ female thread.</source>
         <translation>Присоединяет металлопластиковую трубу 16 мм обжимом к внутренней резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="140"/>
+        <location filename="../src/core/catalogstrings.cpp" line="144"/>
         <source>PEX 16 × ½″ M</source>
         <translation>PEX 16 × ½″ Н</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="141"/>
+        <location filename="../src/core/catalogstrings.cpp" line="145"/>
         <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male thread.</source>
         <translation>Присоединяет трубу PEX 16 мм надвижной гильзой к наружной резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="144"/>
+        <location filename="../src/core/catalogstrings.cpp" line="148"/>
         <source>PEX 16 × ½″ F</source>
         <translation>PEX 16 × ½″ В</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="145"/>
+        <location filename="../src/core/catalogstrings.cpp" line="149"/>
         <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female thread.</source>
         <translation>Присоединяет трубу PEX 16 мм надвижной гильзой к внутренней резьбе ½″.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="148"/>
+        <location filename="../src/core/catalogstrings.cpp" line="152"/>
         <source>Flax with paste</source>
         <translation>Лён с пастой</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="149"/>
+        <location filename="../src/core/catalogstrings.cpp" line="153"/>
         <source>Flax fibre worked into a thread with a sealing paste. Seals metal threads and can be adjusted after tightening.</source>
         <translation>Льняное волокно, намотанное на резьбу с уплотнительной пастой. Уплотняет металлические резьбы, допускает доворот.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="152"/>
+        <location filename="../src/core/catalogstrings.cpp" line="156"/>
         <source>Sealing thread</source>
         <translation>Герметизирующая нить</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="153"/>
+        <location filename="../src/core/catalogstrings.cpp" line="157"/>
         <source>A strong synthetic thread wound onto a thread. Seals without paste and can be adjusted after tightening.</source>
         <translation>Прочная синтетическая нить, наматываемая на резьбу. Уплотняет без пасты, допускает доворот.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="156"/>
+        <location filename="../src/core/catalogstrings.cpp" line="160"/>
         <source>PTFE tape</source>
         <translation>Фум-лента</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="157"/>
+        <location filename="../src/core/catalogstrings.cpp" line="161"/>
         <source>A thin tape wound onto a thread. Cheap and quick, but easy to over-wind, and the joint must not be turned back.</source>
         <translation>Тонкая лента, наматываемая на резьбу. Дёшево и быстро, но легко намотать лишнего, а соединение нельзя откручивать назад.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="160"/>
+        <location filename="../src/core/catalogstrings.cpp" line="164"/>
         <source>Anaerobic gel</source>
         <translation>Анаэробный герметик</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="161"/>
+        <location filename="../src/core/catalogstrings.cpp" line="165"/>
         <source>A gel that sets in a closed thread. It is applied to the thread and seals without winding.</source>
         <translation>Гель, застывающий в закрытой резьбе. Наносится на резьбу и уплотняет без намотки.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="164"/>
+        <location filename="../src/core/catalogstrings.cpp" line="168"/>
         <source>Gasket</source>
         <translation>Прокладка</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="165"/>
+        <location filename="../src/core/catalogstrings.cpp" line="169"/>
         <source>A flat ring that seals a loose nut. Used instead of a winding.</source>
         <translation>Плоское кольцо, уплотняющее накидную гайку. Применяется вместо намотки.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="168"/>
+        <location filename="../src/core/catalogstrings.cpp" line="172"/>
         <source>PPR pipe 20 (welded)</source>
         <translation>Труба PPR 20 (сварка)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="169"/>
+        <location filename="../src/core/catalogstrings.cpp" line="173"/>
         <source>Polypropylene pipe, 20 mm across. Joined by welding.</source>
         <translation>Полипропиленовая труба наружным диаметром 20 мм. Соединяется сваркой.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="170"/>
+        <location filename="../src/core/catalogstrings.cpp" line="174"/>
         <source>Metal-plastic pipe 16 (compression)</source>
         <translation>Металлопластиковая труба 16 (обжим)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="171"/>
+        <location filename="../src/core/catalogstrings.cpp" line="175"/>
         <source>Plastic pipe with an aluminium layer, 16 mm across. Joined by a compression fitting.</source>
         <translation>Пластиковая труба с алюминиевым слоем наружным диаметром 16 мм. Соединяется обжимным фитингом.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="174"/>
+        <location filename="../src/core/catalogstrings.cpp" line="178"/>
         <source>PEX pipe 16 (axial sleeve)</source>
         <translation>Труба PEX 16 (аксиальная гильза)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="175"/>
+        <location filename="../src/core/catalogstrings.cpp" line="179"/>
         <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
         <translation>Труба из сшитого полиэтилена наружным диаметром 16 мм. Соединяется гильзой, надвигаемой вдоль трубы.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="178"/>
+        <location filename="../src/core/catalogstrings.cpp" line="182"/>
         <source>Valves</source>
         <translation>Краны</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="179"/>
+        <location filename="../src/core/catalogstrings.cpp" line="183"/>
         <source>shuts off the line</source>
         <translation>перекрывает линию</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="180"/>
+        <location filename="../src/core/catalogstrings.cpp" line="184"/>
         <source>shuts off, comes apart</source>
         <translation>перекрывает, разбирается</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="181"/>
+        <location filename="../src/core/catalogstrings.cpp" line="185"/>
         <source>lets water flow one way</source>
         <translation>пропускает воду в одну сторону</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="182"/>
+        <location filename="../src/core/catalogstrings.cpp" line="186"/>
         <source>Filter and meter</source>
         <translation>Фильтр и счётчик</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="183"/>
+        <location filename="../src/core/catalogstrings.cpp" line="187"/>
         <source>catches sand and rust</source>
         <translation>ловит песок и ржавчину</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="184"/>
+        <location filename="../src/core/catalogstrings.cpp" line="188"/>
         <source>counts the water used</source>
         <translation>считает расход воды</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="185"/>
+        <location filename="../src/core/catalogstrings.cpp" line="189"/>
         <source>stands in for the meter</source>
         <translation>заменяет счётчик</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="186"/>
+        <location filename="../src/core/catalogstrings.cpp" line="190"/>
         <source>Pressure</source>
         <translation>Давление</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="187"/>
+        <location filename="../src/core/catalogstrings.cpp" line="191"/>
         <source>lowers the pressure</source>
         <translation>снижает давление</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="188"/>
+        <location filename="../src/core/catalogstrings.cpp" line="192"/>
         <source>shows the pressure</source>
         <translation>показывает давление</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="189"/>
+        <location filename="../src/core/catalogstrings.cpp" line="193"/>
         <source>softens water hammer</source>
         <translation>смягчает гидроудар</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="190"/>
+        <location filename="../src/core/catalogstrings.cpp" line="194"/>
         <source>Tees and manifolds</source>
         <translation>Тройники и коллекторы</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="191"/>
+        <location filename="../src/core/catalogstrings.cpp" line="195"/>
         <source>adds a side branch</source>
         <translation>даёт боковое ответвление</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="192"/>
+        <location filename="../src/core/catalogstrings.cpp" line="196"/>
         <source>shares water among lines</source>
         <translation>делит воду на линии</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="193"/>
+        <location filename="../src/core/catalogstrings.cpp" line="197"/>
         <source>closes the last section</source>
         <translation>закрывает последнюю секцию</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="194"/>
+        <location filename="../src/core/catalogstrings.cpp" line="198"/>
         <source>lets trapped air out</source>
         <translation>выпускает воздух</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="195"/>
+        <location filename="../src/core/catalogstrings.cpp" line="199"/>
         <source>closes an unused ½″ port</source>
         <translation>закрывает ненужный выход ½″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="196"/>
+        <location filename="../src/core/catalogstrings.cpp" line="200"/>
         <source>closes an unused ¼″ port</source>
         <translation>закрывает ненужный выход ¼″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="197"/>
+        <location filename="../src/core/catalogstrings.cpp" line="201"/>
         <source>Leak protection</source>
         <translation>Защита от протечек</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="198"/>
+        <location filename="../src/core/catalogstrings.cpp" line="202"/>
         <source>shuts by electric drive</source>
         <translation>закрывается электроприводом</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="199"/>
+        <location filename="../src/core/catalogstrings.cpp" line="203"/>
         <source>shuts water on a leak</source>
         <translation>перекрывает воду при протечке</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="200"/>
+        <location filename="../src/core/catalogstrings.cpp" line="204"/>
         <source>feels water on the floor</source>
         <translation>чувствует воду на полу</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="201"/>
+        <location filename="../src/core/catalogstrings.cpp" line="205"/>
         <source>Fixtures</source>
         <translation>Сантехприборы</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="202"/>
+        <location filename="../src/core/catalogstrings.cpp" line="206"/>
         <source>kitchen sink tap</source>
         <translation>кран для кухонной мойки</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="203"/>
+        <location filename="../src/core/catalogstrings.cpp" line="207"/>
         <source>basin tap</source>
         <translation>кран для раковины</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="204"/>
+        <location filename="../src/core/catalogstrings.cpp" line="208"/>
         <source>bath and shower tap</source>
         <translation>кран для ванны и душа</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="205"/>
+        <location filename="../src/core/catalogstrings.cpp" line="209"/>
         <source>toilet flush tank</source>
         <translation>бачок унитаза</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="206"/>
+        <location filename="../src/core/catalogstrings.cpp" line="210"/>
         <source>washes clothes</source>
         <translation>стирает бельё</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="207"/>
+        <location filename="../src/core/catalogstrings.cpp" line="211"/>
         <source>washes dishes</source>
         <translation>моет посуду</translation>
     </message>
@@ -713,78 +723,78 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="200"/>
+        <location filename="../src/app/mainwindow.cpp" line="204"/>
         <source>Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="201"/>
+        <location filename="../src/app/mainwindow.cpp" line="205"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="202"/>
+        <location filename="../src/app/mainwindow.cpp" line="206"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="203"/>
+        <location filename="../src/app/mainwindow.cpp" line="207"/>
         <source>Flip</source>
         <translation>Перевернуть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="204"/>
+        <location filename="../src/app/mainwindow.cpp" line="208"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="205"/>
+        <location filename="../src/app/mainwindow.cpp" line="209"/>
         <source>View</source>
         <translation>Вид</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="206"/>
+        <location filename="../src/app/mainwindow.cpp" line="210"/>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="207"/>
+        <location filename="../src/app/mainwindow.cpp" line="211"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="208"/>
+        <location filename="../src/app/mainwindow.cpp" line="212"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="209"/>
+        <location filename="../src/app/mainwindow.cpp" line="213"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="210"/>
+        <location filename="../src/app/mainwindow.cpp" line="214"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="211"/>
+        <location filename="../src/app/mainwindow.cpp" line="215"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="212"/>
+        <location filename="../src/app/mainwindow.cpp" line="216"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="213"/>
+        <location filename="../src/app/mainwindow.cpp" line="217"/>
         <source>Properties</source>
         <translation>Свойства</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="153"/>
-        <location filename="../src/app/mainwindow.cpp" line="215"/>
+        <location filename="../src/app/mainwindow.cpp" line="155"/>
+        <location filename="../src/app/mainwindow.cpp" line="219"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>
@@ -792,37 +802,37 @@
 <context>
     <name>PropertiesPanel</name>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="98"/>
+        <location filename="../src/app/propertiespanel.cpp" line="99"/>
         <source>Select a part to see its properties.</source>
         <translation>Выберите деталь, чтобы увидеть её свойства.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="114"/>
+        <location filename="../src/app/propertiespanel.cpp" line="119"/>
         <source>Rated pressure: %1 bar</source>
         <translation>Номинальное давление: %1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="118"/>
+        <location filename="../src/app/propertiespanel.cpp" line="121"/>
         <source>Scale: 0–%1 bar</source>
         <translation>Шкала: 0–%1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <location filename="../src/app/propertiespanel.cpp" line="123"/>
         <source>Against the flow</source>
         <translation>Против потока</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <location filename="../src/app/propertiespanel.cpp" line="123"/>
         <source>With the flow</source>
         <translation>По потоку</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="126"/>
+        <location filename="../src/app/propertiespanel.cpp" line="125"/>
         <source>Set point</source>
         <translation>Заданное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="127"/>
+        <location filename="../src/app/propertiespanel.cpp" line="126"/>
         <source> bar</source>
         <translation> бар</translation>
     </message>

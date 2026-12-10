@@ -16,7 +16,7 @@
             "name": "Union",
             "description": "Lets a line come apart at the nut without turning the pipes.",
             "ends": [
-                {"thread": "1/2", "gender": "female", "separable": true},
+                {"thread": "1/2", "gender": "female", "nut": true, "separable": true},
                 {"thread": "1/2", "gender": "male"}
             ],
             "ratedPressure": 10
@@ -28,6 +28,16 @@
             "ends": [
                 {"thread": "1/2", "gender": "female"},
                 {"thread": "1/2", "gender": "male"}
+            ],
+            "ratedPressure": 16
+        },
+        {
+            "id": "coupling",
+            "name": "Coupling",
+            "description": "Joins two male ½″ threads, for example a ball valve's outlet and the meter's nut connector.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"},
+                {"thread": "1/2", "gender": "female"}
             ],
             "ratedPressure": 16
         },

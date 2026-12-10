@@ -109,6 +109,7 @@ private slots:
     void partsFollowOrientation();
     void fixturesMatchSpec();
     void connectionsMatchSpec();
+    void couplingHasItsStoutProduct();
     void catalogStringsAreRegisteredForTranslation();
     void valtecCoversTheUnit();
     void leakProtectionBrandsCoverTheKit();
@@ -860,8 +861,9 @@ void TestCatalog::connectionsMatchSpec()
     };
     const QList<ExpectedFitting> fittings{
         { u"nipple"_s, u"Nipple"_s, { m12, m12 }, {} },
-        { u"union"_s, u"Union"_s, { end("1/2", Gender::Female, false, true), m12 }, {} },
+        { u"union"_s, u"Union"_s, { end("1/2", Gender::Female, true, true), m12 }, {} },
         { u"extension"_s, u"Extension"_s, { f12, m12 }, {} },
+        { u"coupling"_s, u"Coupling"_s, { f12, f12 }, {} },
         { u"adapter-3-4m-1-2f"_s, u"Adapter ¾″ M × ½″ F"_s, { m34, f12 }, {} },
         { u"adapter-3-4f-1-2m"_s, u"Adapter ¾″ F × ½″ M"_s, { f34, m12 }, {} },
         { u"adapter-3-4f-1-2f"_s, u"Adapter ¾″ F × ½″ F"_s, { f34, f12 }, {} },
@@ -898,6 +900,7 @@ void TestCatalog::connectionsMatchSpec()
         { u"nipple"_s, 16 },
         { u"union"_s, 10 },
         { u"extension"_s, 16 },
+        { u"coupling"_s, 16 },
         { u"adapter-3-4m-1-2f"_s, 16 },
         { u"adapter-3-4f-1-2m"_s, 10 },
         { u"adapter-3-4f-1-2f"_s, 10 },
@@ -1032,6 +1035,18 @@ void TestCatalog::leakProtectionBrandsCoverTheKit()
                      qPrintable(brand + u' ' + item));
         }
     }
+}
+
+// The coupling's product, verified on the maker's page (F06).
+void TestCatalog::couplingHasItsStoutProduct()
+{
+    const Catalog &c = embeddedCatalog();
+    const auto it = std::find_if(c.products.cbegin(), c.products.cend(),
+                                 [](const Product &p) { return p.item == u"coupling"; });
+    QVERIFY(it != c.products.cend());
+    QCOMPARE(it->brand, u"Stout"_s);
+    QCOMPARE(it->article, u"SFT-0005-001212"_s);
+    QCOMPARE(it->ratedPressure, std::optional<double>(16));
 }
 
 void TestCatalog::sealingHasProducts()

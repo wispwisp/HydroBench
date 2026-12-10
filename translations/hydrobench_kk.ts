@@ -290,351 +290,361 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="112"/>
+        <source>Coupling</source>
+        <translation>Муфта</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <source>Joins two male ½″ threads, for example a ball valve&apos;s outlet and the meter&apos;s nut connector.</source>
+        <translation>Екі ½″ сыртқы бұранданы жалғайды, мысалы шар кранының шығысы мен есептегіштің айналмалы гайкасын.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/catalogstrings.cpp" line="116"/>
         <source>Adapter ¾″ M × ½″ F</source>
         <translation>Ауыстырғыш ¾″ С × ½″ І</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="113"/>
+        <location filename="../src/core/catalogstrings.cpp" line="117"/>
         <source>Joins a ¾″ female thread to a ½″ male thread.</source>
         <translation>¾″ ішкі бұранданы ½″ сыртқы бұрандамен жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="114"/>
+        <location filename="../src/core/catalogstrings.cpp" line="118"/>
         <source>Adapter ¾″ F × ½″ M</source>
         <translation>Ауыстырғыш ¾″ І × ½″ С</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="115"/>
+        <location filename="../src/core/catalogstrings.cpp" line="119"/>
         <source>Joins a ¾″ male thread to a ½″ female thread.</source>
         <translation>¾″ сыртқы бұранданы ½″ ішкі бұрандамен жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="116"/>
+        <location filename="../src/core/catalogstrings.cpp" line="120"/>
         <source>Adapter ¾″ F × ½″ F</source>
         <translation>Ауыстырғыш ¾″ І × ½″ І</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="117"/>
+        <location filename="../src/core/catalogstrings.cpp" line="121"/>
         <source>Joins a ¾″ male thread to a ½″ male thread, for example the manifold&apos;s free end to an air vent.</source>
         <translation>¾″ сыртқы бұранданы ½″ сыртқы бұрандамен жалғайды, мысалы коллектордың бос ұшын ауа шығарғышпен.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="120"/>
+        <location filename="../src/core/catalogstrings.cpp" line="124"/>
         <source>Bushing ½″ × ¼″</source>
         <translation>Футорка ½″ × ¼″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="121"/>
+        <location filename="../src/core/catalogstrings.cpp" line="125"/>
         <source>Reduces a ½″ female thread to ¼″, for example for a gauge.</source>
         <translation>Ішкі ½″ бұранданы ¼″-ге дейін кішірейтеді, мысалы манометр үшін.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="122"/>
+        <location filename="../src/core/catalogstrings.cpp" line="126"/>
         <source>Elbow ¾″</source>
         <translation>Бұрыштама ¾″</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="123"/>
+        <location filename="../src/core/catalogstrings.cpp" line="127"/>
         <source>Turns the line through a right angle.</source>
         <translation>Желіні тік бұрышқа бұрады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="124"/>
+        <location filename="../src/core/catalogstrings.cpp" line="128"/>
         <source>Meter nut connector</source>
         <translation>Есептегіш үшін айналмалы гайка</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="125"/>
+        <location filename="../src/core/catalogstrings.cpp" line="129"/>
         <source>A loose ¾″ nut that holds a meter to the pipe. It seals with a gasket.</source>
         <translation>Есептегішті құбырға бекітетін ¾″ айналмалы гайка. Тығыздамамен тығыздалады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="128"/>
+        <location filename="../src/core/catalogstrings.cpp" line="132"/>
         <source>PPR 20 × ½″ M</source>
         <translation>PPR 20 × ½″ С</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="129"/>
+        <location filename="../src/core/catalogstrings.cpp" line="133"/>
         <source>Joins a PPR 20 pipe by welding to a ½″ male thread.</source>
         <translation>PPR 20 құбырын дәнекерлеп ½″ сыртқы бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="130"/>
+        <location filename="../src/core/catalogstrings.cpp" line="134"/>
         <source>PPR 20 × ½″ F</source>
         <translation>PPR 20 × ½″ І</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="131"/>
+        <location filename="../src/core/catalogstrings.cpp" line="135"/>
         <source>Joins a PPR 20 pipe by welding to a ½″ female thread.</source>
         <translation>PPR 20 құбырын дәнекерлеп ½″ ішкі бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="132"/>
+        <location filename="../src/core/catalogstrings.cpp" line="136"/>
         <source>Metal-plastic 16 × ½″ M</source>
         <translation>Металл-пластик 16 × ½″ С</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="133"/>
+        <location filename="../src/core/catalogstrings.cpp" line="137"/>
         <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ male thread.</source>
         <translation>16 мм металл-пластик құбырын қысып ½″ сыртқы бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="136"/>
+        <location filename="../src/core/catalogstrings.cpp" line="140"/>
         <source>Metal-plastic 16 × ½″ F</source>
         <translation>Металл-пластик 16 × ½″ І</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="137"/>
+        <location filename="../src/core/catalogstrings.cpp" line="141"/>
         <source>Joins a 16 mm metal-plastic pipe by compression to a ½″ female thread.</source>
         <translation>16 мм металл-пластик құбырын қысып ½″ ішкі бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="140"/>
+        <location filename="../src/core/catalogstrings.cpp" line="144"/>
         <source>PEX 16 × ½″ M</source>
         <translation>PEX 16 × ½″ С</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="141"/>
+        <location filename="../src/core/catalogstrings.cpp" line="145"/>
         <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ male thread.</source>
         <translation>16 мм PEX құбырын жылжымалы төлкемен ½″ сыртқы бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="144"/>
+        <location filename="../src/core/catalogstrings.cpp" line="148"/>
         <source>PEX 16 × ½″ F</source>
         <translation>PEX 16 × ½″ І</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="145"/>
+        <location filename="../src/core/catalogstrings.cpp" line="149"/>
         <source>Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female thread.</source>
         <translation>16 мм PEX құбырын жылжымалы төлкемен ½″ ішкі бұрандаға жалғайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="148"/>
+        <location filename="../src/core/catalogstrings.cpp" line="152"/>
         <source>Flax with paste</source>
         <translation>Паста жағылған зығыр</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="149"/>
+        <location filename="../src/core/catalogstrings.cpp" line="153"/>
         <source>Flax fibre worked into a thread with a sealing paste. Seals metal threads and can be adjusted after tightening.</source>
         <translation>Тығыздағыш пастамен бұранда бойына оралған зығыр талшығы. Металл бұрандаларды тығыздайды, қатайтқаннан кейін бұруға болады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="152"/>
+        <location filename="../src/core/catalogstrings.cpp" line="156"/>
         <source>Sealing thread</source>
         <translation>Тығыздағыш жіп</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="153"/>
+        <location filename="../src/core/catalogstrings.cpp" line="157"/>
         <source>A strong synthetic thread wound onto a thread. Seals without paste and can be adjusted after tightening.</source>
         <translation>Бұрандаға оралатын берік синтетикалық жіп. Пастасыз тығыздайды, қатайтқаннан кейін бұруға болады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="156"/>
+        <location filename="../src/core/catalogstrings.cpp" line="160"/>
         <source>PTFE tape</source>
         <translation>ФУМ лентасы</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="157"/>
+        <location filename="../src/core/catalogstrings.cpp" line="161"/>
         <source>A thin tape wound onto a thread. Cheap and quick, but easy to over-wind, and the joint must not be turned back.</source>
         <translation>Бұрандаға оралатын жұқа лента. Арзан және жылдам, бірақ артық орап жіберу оңай, ал қосылысты кері бұруға болмайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="160"/>
+        <location filename="../src/core/catalogstrings.cpp" line="164"/>
         <source>Anaerobic gel</source>
         <translation>Анаэробты герметик</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="161"/>
+        <location filename="../src/core/catalogstrings.cpp" line="165"/>
         <source>A gel that sets in a closed thread. It is applied to the thread and seals without winding.</source>
         <translation>Жабық бұрандада қататын гель. Бұрандаға жағылады және орамай тығыздайды.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="164"/>
+        <location filename="../src/core/catalogstrings.cpp" line="168"/>
         <source>Gasket</source>
         <translation>Тығыздама</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="165"/>
+        <location filename="../src/core/catalogstrings.cpp" line="169"/>
         <source>A flat ring that seals a loose nut. Used instead of a winding.</source>
         <translation>Айналмалы гайканы тығыздайтын жалпақ сақина. Орамның орнына қолданылады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="168"/>
+        <location filename="../src/core/catalogstrings.cpp" line="172"/>
         <source>PPR pipe 20 (welded)</source>
         <translation>PPR құбыры 20 (дәнекерлеу)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="169"/>
+        <location filename="../src/core/catalogstrings.cpp" line="173"/>
         <source>Polypropylene pipe, 20 mm across. Joined by welding.</source>
         <translation>Сыртқы диаметрі 20 мм полипропилен құбыр. Дәнекерлеумен жалғанады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="170"/>
+        <location filename="../src/core/catalogstrings.cpp" line="174"/>
         <source>Metal-plastic pipe 16 (compression)</source>
         <translation>Металл-пластик құбыры 16 (қысып жалғау)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="171"/>
+        <location filename="../src/core/catalogstrings.cpp" line="175"/>
         <source>Plastic pipe with an aluminium layer, 16 mm across. Joined by a compression fitting.</source>
         <translation>Алюминий қабаты бар, сыртқы диаметрі 16 мм пластик құбыр. Қысқыш фитингпен жалғанады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="174"/>
+        <location filename="../src/core/catalogstrings.cpp" line="178"/>
         <source>PEX pipe 16 (axial sleeve)</source>
         <translation>PEX құбыры 16 (аксиалды төлке)</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="175"/>
+        <location filename="../src/core/catalogstrings.cpp" line="179"/>
         <source>Cross-linked polyethylene pipe, 16 mm across. Joined by a sleeve pushed along the pipe.</source>
         <translation>Сыртқы диаметрі 16 мм тігілген полиэтилен құбыр. Құбыр бойымен жылжытылатын төлкемен жалғанады.</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="178"/>
+        <location filename="../src/core/catalogstrings.cpp" line="182"/>
         <source>Valves</source>
         <translation>Крандар</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="179"/>
+        <location filename="../src/core/catalogstrings.cpp" line="183"/>
         <source>shuts off the line</source>
         <translation>желіні жабады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="180"/>
+        <location filename="../src/core/catalogstrings.cpp" line="184"/>
         <source>shuts off, comes apart</source>
         <translation>жабады, ажыратылады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="181"/>
+        <location filename="../src/core/catalogstrings.cpp" line="185"/>
         <source>lets water flow one way</source>
         <translation>суды бір бағытта өткізеді</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="182"/>
+        <location filename="../src/core/catalogstrings.cpp" line="186"/>
         <source>Filter and meter</source>
         <translation>Сүзгі және есептегіш</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="183"/>
+        <location filename="../src/core/catalogstrings.cpp" line="187"/>
         <source>catches sand and rust</source>
         <translation>құм мен тоттан тазартады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="184"/>
+        <location filename="../src/core/catalogstrings.cpp" line="188"/>
         <source>counts the water used</source>
         <translation>су шығынын санайды</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="185"/>
+        <location filename="../src/core/catalogstrings.cpp" line="189"/>
         <source>stands in for the meter</source>
         <translation>есептегіштің орнын басады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="186"/>
+        <location filename="../src/core/catalogstrings.cpp" line="190"/>
         <source>Pressure</source>
         <translation>Қысым</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="187"/>
+        <location filename="../src/core/catalogstrings.cpp" line="191"/>
         <source>lowers the pressure</source>
         <translation>қысымды төмендетеді</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="188"/>
+        <location filename="../src/core/catalogstrings.cpp" line="192"/>
         <source>shows the pressure</source>
         <translation>қысымды көрсетеді</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="189"/>
+        <location filename="../src/core/catalogstrings.cpp" line="193"/>
         <source>softens water hammer</source>
         <translation>гидросоққыны жұмсартады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="190"/>
+        <location filename="../src/core/catalogstrings.cpp" line="194"/>
         <source>Tees and manifolds</source>
         <translation>Үштіктер мен коллекторлар</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="191"/>
+        <location filename="../src/core/catalogstrings.cpp" line="195"/>
         <source>adds a side branch</source>
         <translation>бүйірлік тармақ береді</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="192"/>
+        <location filename="../src/core/catalogstrings.cpp" line="196"/>
         <source>shares water among lines</source>
         <translation>суды желілерге бөледі</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="193"/>
+        <location filename="../src/core/catalogstrings.cpp" line="197"/>
         <source>closes the last section</source>
         <translation>соңғы секцияны жабады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="194"/>
+        <location filename="../src/core/catalogstrings.cpp" line="198"/>
         <source>lets trapped air out</source>
         <translation>ауаны шығарады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="195"/>
+        <location filename="../src/core/catalogstrings.cpp" line="199"/>
         <source>closes an unused ½″ port</source>
         <translation>керексіз ½″ шығысты жабады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="196"/>
+        <location filename="../src/core/catalogstrings.cpp" line="200"/>
         <source>closes an unused ¼″ port</source>
         <translation>керексіз ¼″ шығысты жабады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="197"/>
+        <location filename="../src/core/catalogstrings.cpp" line="201"/>
         <source>Leak protection</source>
         <translation>Ағудан қорғау</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="198"/>
+        <location filename="../src/core/catalogstrings.cpp" line="202"/>
         <source>shuts by electric drive</source>
         <translation>электр жетекпен жабылады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="199"/>
+        <location filename="../src/core/catalogstrings.cpp" line="203"/>
         <source>shuts water on a leak</source>
         <translation>ағу кезінде суды жабады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="200"/>
+        <location filename="../src/core/catalogstrings.cpp" line="204"/>
         <source>feels water on the floor</source>
         <translation>еденде суды сезеді</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="201"/>
+        <location filename="../src/core/catalogstrings.cpp" line="205"/>
         <source>Fixtures</source>
         <translation>Сантехникалық құралдар</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="202"/>
+        <location filename="../src/core/catalogstrings.cpp" line="206"/>
         <source>kitchen sink tap</source>
         <translation>асүй шұңғылшасының краны</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="203"/>
+        <location filename="../src/core/catalogstrings.cpp" line="207"/>
         <source>basin tap</source>
         <translation>қолжуғыш краны</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="204"/>
+        <location filename="../src/core/catalogstrings.cpp" line="208"/>
         <source>bath and shower tap</source>
         <translation>ванна мен душ краны</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="205"/>
+        <location filename="../src/core/catalogstrings.cpp" line="209"/>
         <source>toilet flush tank</source>
         <translation>унитаз бакы</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="206"/>
+        <location filename="../src/core/catalogstrings.cpp" line="210"/>
         <source>washes clothes</source>
         <translation>кір жуады</translation>
     </message>
     <message>
-        <location filename="../src/core/catalogstrings.cpp" line="207"/>
+        <location filename="../src/core/catalogstrings.cpp" line="211"/>
         <source>washes dishes</source>
         <translation>ыдыс жуады</translation>
     </message>
@@ -713,78 +723,78 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="200"/>
+        <location filename="../src/app/mainwindow.cpp" line="204"/>
         <source>Edit</source>
         <translation>Өңдеу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="201"/>
+        <location filename="../src/app/mainwindow.cpp" line="205"/>
         <source>Undo</source>
         <translation>Болдырмау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="202"/>
+        <location filename="../src/app/mainwindow.cpp" line="206"/>
         <source>Redo</source>
         <translation>Қайталау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="203"/>
+        <location filename="../src/app/mainwindow.cpp" line="207"/>
         <source>Flip</source>
         <translation>Кері бұру</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="204"/>
+        <location filename="../src/app/mainwindow.cpp" line="208"/>
         <source>Delete</source>
         <translation>Жою</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="205"/>
+        <location filename="../src/app/mainwindow.cpp" line="209"/>
         <source>View</source>
         <translation>Көрініс</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="206"/>
+        <location filename="../src/app/mainwindow.cpp" line="210"/>
         <source>Fit to window</source>
         <translation>Терезе өлшеміне сыйғызу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="207"/>
+        <location filename="../src/app/mainwindow.cpp" line="211"/>
         <source>Settings</source>
         <translation>Баптаулар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="208"/>
+        <location filename="../src/app/mainwindow.cpp" line="212"/>
         <source>Theme</source>
         <translation>Тақырып</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="209"/>
+        <location filename="../src/app/mainwindow.cpp" line="213"/>
         <source>Dark</source>
         <translation>Қараңғы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="210"/>
+        <location filename="../src/app/mainwindow.cpp" line="214"/>
         <source>Light</source>
         <translation>Ашық</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="211"/>
+        <location filename="../src/app/mainwindow.cpp" line="215"/>
         <source>Language</source>
         <translation>Тіл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="212"/>
+        <location filename="../src/app/mainwindow.cpp" line="216"/>
         <source>Components</source>
         <translation>Компоненттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="213"/>
+        <location filename="../src/app/mainwindow.cpp" line="217"/>
         <source>Properties</source>
         <translation>Қасиеттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="153"/>
-        <location filename="../src/app/mainwindow.cpp" line="215"/>
+        <location filename="../src/app/mainwindow.cpp" line="155"/>
+        <location filename="../src/app/mainwindow.cpp" line="219"/>
         <source>Ready</source>
         <translation>Дайын</translation>
     </message>
@@ -792,37 +802,37 @@
 <context>
     <name>PropertiesPanel</name>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="98"/>
+        <location filename="../src/app/propertiespanel.cpp" line="99"/>
         <source>Select a part to see its properties.</source>
         <translation>Қасиеттерін көру үшін бөлшекті таңдаңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="114"/>
+        <location filename="../src/app/propertiespanel.cpp" line="119"/>
         <source>Rated pressure: %1 bar</source>
         <translation>Номиналды қысым: %1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="118"/>
+        <location filename="../src/app/propertiespanel.cpp" line="121"/>
         <source>Scale: 0–%1 bar</source>
         <translation>Шкала: 0–%1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <location filename="../src/app/propertiespanel.cpp" line="123"/>
         <source>Against the flow</source>
         <translation>Ағысқа қарсы</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="122"/>
+        <location filename="../src/app/propertiespanel.cpp" line="123"/>
         <source>With the flow</source>
         <translation>Ағыс бағытымен</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="126"/>
+        <location filename="../src/app/propertiespanel.cpp" line="125"/>
         <source>Set point</source>
         <translation>Орнатылған мән</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="127"/>
+        <location filename="../src/app/propertiespanel.cpp" line="126"/>
         <source> bar</source>
         <translation> бар</translation>
     </message>

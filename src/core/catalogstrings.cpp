@@ -109,6 +109,10 @@ QStringList catalogTranslationSources()
                           "Lets a line come apart at the nut without turning the pipes."),
         QT_TRANSLATE_NOOP("Catalog", "Extension"),
         QT_TRANSLATE_NOOP("Catalog", "Moves a ½″ thread further out along the line."),
+        QT_TRANSLATE_NOOP("Catalog", "Coupling"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins two male ½″ threads, for example a ball valve's outlet and the "
+                          "meter's nut connector."),
         QT_TRANSLATE_NOOP("Catalog", "Adapter ¾″ M × ½″ F"),
         QT_TRANSLATE_NOOP("Catalog", "Joins a ¾″ female thread to a ½″ male thread."),
         QT_TRANSLATE_NOOP("Catalog", "Adapter ¾″ F × ½″ M"),

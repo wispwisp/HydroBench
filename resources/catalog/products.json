@@ -511,6 +511,10 @@
                     "accessed": "2026-12-07"
                 },
                 {
+                    "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-bez-pokrytiya/stout-mufta-vv-12/",
+                    "accessed": "2026-12-10"
+                },
+                {
                     "url": "https://www.stout.ru/catalog/rezbovye-fitingi/rezbovye-fitingi-latunnye-nikelirovannye/stout-futorka-nikelirovannaya-34x12/",
                     "accessed": "2026-12-07"
                 },
@@ -556,6 +560,12 @@
                     "model": "Удлинитель STOUT 1/2X50",
                     "article": "SFT-0001-001250",
                     "item": "extension",
+                    "ratedPressure": 16
+                },
+                {
+                    "model": "Муфта STOUT ВВ 1/2",
+                    "article": "SFT-0005-001212",
+                    "item": "coupling",
                     "ratedPressure": 16
                 },
                 {
