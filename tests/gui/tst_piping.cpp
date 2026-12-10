@@ -152,6 +152,7 @@ private slots:
     void thePortRingFollowsTheCursor();
     void refusedEndsSayWhy();
     void escapeAndCancel();
+    void doubleClickingAPort();
     void underTheToolNothingMovesOrSelects();
     void undoCancelsThePipeInProgress();
     void toolbarFollowsLanguage();
@@ -179,6 +180,9 @@ private:
     }
     void clickPipeButton() const;
     void clickPort(const PortRef &port, Qt::MouseButton button = Qt::LeftButton) const;
+    // As the platform sends a double click: a click, then a press that arrives as a double click,
+    // and its release.
+    void doubleClickPort(const PortRef &port) const;
     // A mouse move with no button held, which the view's mouse tracking delivers.
     void hover(QPointF scenePos) const;
     [[nodiscard]] QString status() const { return window->statusBar()->currentMessage(); }
@@ -226,6 +230,14 @@ void TestPiping::clickPort(const PortRef &port, Qt::MouseButton button) const
 {
     QTest::mouseClick(canvas->viewport(), button, {},
                       at(window->project().portPosition(port.id, port.port)));
+}
+
+void TestPiping::doubleClickPort(const PortRef &port) const
+{
+    const QPoint pos = at(window->project().portPosition(port.id, port.port));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, pos);
+    QTest::mouseDClick(canvas->viewport(), Qt::LeftButton, {}, pos);
+    QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, {}, pos);
 }
 
 void TestPiping::hover(QPointF scenePos) const
@@ -636,6 +648,28 @@ void TestPiping::escapeAndCancel()
     QVERIFY(!scene->pipeStart());
     QVERIFY(!pipePreview()->isVisible());
     QVERIFY(project.pipes().isEmpty());
+}
+
+// The first press of a double click already did what a click does; the second does nothing more.
+void TestPiping::doubleClickingAPort()
+{
+    Project &project = window->project();
+    unpipe(project);
+    const PortRef outlet = outletsOf(project, Line::Cold).first();
+    const PortRef inlet{ project.fixtures().first().id, u"cold"_s };
+    clickPipeButton();
+
+    doubleClickPort(outlet);
+    QCOMPARE(scene->pipeStart(), std::optional<PortRef>(outlet));
+    QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
+
+    doubleClickPort(inlet);
+    QCOMPARE(project.pipes().size(), 1);
+    QCOMPARE(project.pipes().first().outlet, outlet);
+    QCOMPARE(project.pipes().first().inlet, inlet);
+    QCOMPARE(window->undoStack().count(), 1);
+    QVERIFY(!scene->pipeStart());
+    QCOMPARE(status(), u"Click a manifold outlet or a fixture inlet to start a pipe."_s);
 }
 
 void TestPiping::underTheToolNothingMovesOrSelects()

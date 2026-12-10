@@ -466,9 +466,14 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     m_grabOffset = event->scenePos() - modelRect(id).center();
 }
 
-// The press of a quick second click or drag arrives as a double click.
+// The press of a quick second click or drag arrives as a double click. Under the pipe tool the
+// first press already acted, and a second would cancel the pipe it started or refuse the port.
 void EditorScene::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 {
+    if (m_pipeTool) {
+        event->accept();
+        return;
+    }
     mousePressEvent(event);
 }
 
