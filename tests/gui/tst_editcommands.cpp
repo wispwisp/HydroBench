@@ -106,7 +106,10 @@ QString idByDesignation(const Project &project, const QString &designation)
 
 Joint jointOf(const Project &project, const QString &key)
 {
-    return *project.joint(key);
+    const std::optional<Joint> joint = project.joint(key);
+    if (!joint)
+        qFatal("no such joint");
+    return *joint;
 }
 
 } // namespace
@@ -498,7 +501,7 @@ void TestEditCommands::addUndoRestoresTheJointItSplit()
     const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
     QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
     const QHash<QString, JointChoice> before = project.jointChoices();
-    const int tee = spotOf(project, project.joint(key)->b).index;
+    const int tee = spotOf(project, jointOf(project, key).b).index;
 
     stack.push(new AddPartCommand(project, partFromType(*project.catalog().part(u"check-valve"_s)),
                                   { Line::Cold, tee }));
@@ -532,7 +535,7 @@ void TestEditCommands::moveUndoRestoresJointChoices()
     QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
     const QHash<QString, JointChoice> before = project.jointChoices();
 
-    stack.push(new MovePartCommand(project, project.joint(key)->b, { Line::Hot, 0 }));
+    stack.push(new MovePartCommand(project, jointOf(project, key).b, { Line::Hot, 0 }));
     QVERIFY(project.jointChoices().isEmpty());
     stack.undo();
     QCOMPARE(project.jointChoices(), before);
@@ -573,7 +576,7 @@ void TestEditCommands::editorJointNoOpsDontAskTheGate()
     coldUnit(project);
     const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
     const QString sections = keyOf(project, u"M1"_s, u"M2"_s);
-    const int seals = jointOf(project, key).seals.size();
+    const int seals = static_cast<int>(jointOf(project, key).seals.size());
     const QString current = jointOf(project, key).seals.first().sealing;
     QSignalSpy hints(&editor, &Editor::hint);
 

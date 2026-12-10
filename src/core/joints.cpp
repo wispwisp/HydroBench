@@ -130,10 +130,10 @@ EndSpec riserEnd()
 std::optional<QList<LinkedFitting>> findFittings(const Catalog &catalog, const JointSide &a,
                                                  const JointSide &b, FittingWay way, bool elbow)
 {
-    const auto plain = search(catalog, a, b, {}, elbow);
+    auto plain = search(catalog, a, b, {}, elbow);
     if (way == FittingWay::Plain || !plain)
         return plain;
-    const auto result = search(catalog, a, b, way == FittingWay::Union ? Union : Extension, elbow);
+    auto result = search(catalog, a, b, way == FittingWay::Union ? Union : Extension, elbow);
     if (!result || sizeChanges(catalog, *result) > sizeChanges(catalog, *plain))
         return std::nullopt;
     return result;

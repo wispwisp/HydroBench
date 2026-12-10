@@ -1128,12 +1128,16 @@ void TstProject::editsThatEndAJointDropItsChoice()
     QVERIFY(project.jointChoices().contains(key));
 
     const QHash<QString, JointChoice> saved = project.jointChoices();
-    const QString check = add(project, u"check-valve"_s, Line::Cold, project.spot(tee)->index);
+    const std::optional<Spot> teeSpot = project.spot(tee);
+    if (!teeSpot)
+        QFAIL("no spot for the tee");
+    const QString check = add(project, u"check-valve"_s, Line::Cold, teeSpot->index);
     QVERIFY(!check.isEmpty());
     QVERIFY(project.jointChoices().isEmpty());
     for (const QString &newKey : { reducer + u'|' + check, check + u'|' + tee }) {
         const std::optional<Joint> joint = project.joint(newKey);
-        QVERIFY(joint);
+        if (!joint)
+            QFAIL("no joint for the new key");
         QCOMPARE(joint->way, FittingWay::Plain);
     }
 

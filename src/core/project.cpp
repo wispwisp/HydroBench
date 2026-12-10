@@ -737,7 +737,7 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
             seals[i].sealing = choice.sealings[i];
         joint.seals = seals;
     } else {
-        joint.fittings = *chains[0];
+        joint.fittings = chains[0].value_or(QList<LinkedFitting>());
         joint.seals = sealsOf(catalog, a, b, joint.fittings);
     }
     joint.comesApart = comesApart(catalog, a, b, joint.fittings);
