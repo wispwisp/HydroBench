@@ -1,6 +1,6 @@
 # F06: joints, fittings and sealing (design)
 
-Date: 2026-12-10 · Roadmap: [F06](../../roadmap.md#f06-joints-fittings-and-sealing).
+Date: 2026-12-10 · Approved by the owner on 2026-12-10 · Roadmap: [F06](../../roadmap.md#f06-joints-fittings-and-sealing).
 Product design: [HydroBench](2026-12-04-hydrobench-design.md), "Joints (approach C)".
 Builds on: [F05](2026-12-08-f05-cabinet-editor-design.md),
 [F05a](2026-12-09-f05a-editor-questions-design.md).
