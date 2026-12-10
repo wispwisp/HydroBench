@@ -213,10 +213,11 @@ section moved to the other line turns its pipes the other colour.
   `addPipe(outlet, inlet, system)` (with the inlet's fixture's default
   length), `removePipe`, `setPipeSystem` and `setPipeLength`. Each asks the
   gate, then the model, then pushes one command: one undo step with no text of
-  its own. A change that changes nothing (the same system or length, an
-  unknown pipe or system) stops before the gate. A refused pipe end explains
-  itself: "That outlet already has a pipe." or "That inlet already has a
-  pipe."
+  its own. An edit that changes nothing (the same system or length, or an
+  unknown pipe or system) stops before the gate. `removeFixture` and
+  `removePipe` ask the gate first and then refuse an unknown id, as the older
+  `remove` does for parts. A refused pipe end explains itself: "That outlet
+  already has a pipe." or "That inlet already has a pipe."
 - The commands are `AddFixtureCommand`, `MoveFixtureCommand`,
   `RemoveFixtureCommand`, `AddPipeCommand`, `RemovePipeCommand` and
   `UpdatePipeCommand`. `RemoveFixtureCommand` captures the fixture's pipes and
@@ -252,14 +253,25 @@ explained, as for parts.
   start or the end; an end of the same kind as the start ("A pipe runs from a
   manifold outlet to a fixture inlet."). A refused end keeps the pipe in
   progress.
+- While the tool is on, the status bar keeps showing what it asks for next
+  (`EditorScene::pipeInstruction`): to click a port to start a pipe, or an
+  inlet or an outlet to end it. A refusal shows for the hint timeout, and
+  then the instruction comes back; an undo or redo brings it back too, and a
+  language switch shows it in the new language. Turning the tool off brings
+  back "Ready".
 - **Esc** cancels the pipe in progress, or with none turns the tool off. It is
   a window shortcut enabled only while the tool is on, so it works wherever
   the focus is, while open menus and drop-downs still take it first; with the
   tool off, Esc still cancels a move. A click on the start port again, a
   right-click, or the Pipe button also cancel the pipe in progress. An undo or
   redo that removes its start port cancels it too.
-- With the tool on, clicks on anything but a port do nothing: no selection,
-  and parts and fixtures don't move. Drops from the palette still work.
+- With the tool on, a left click on anything but a port does nothing: no
+  selection, and parts and fixtures don't move. The second press of a double
+  click does nothing either, since the first already acted. A right press
+  cancels a pipe in progress and does nothing else; with none in progress it
+  goes through as with the tool off: on a part, a fixture or a pipe it selects
+  it and opens the context menu, and on a joint it selects the joint. Drops
+  from the palette still work.
 
 ### The properties panel
 
