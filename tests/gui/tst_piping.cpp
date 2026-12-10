@@ -32,8 +32,11 @@
 #include <QTest>
 #include <QToolBar>
 #include <QUndoStack>
+#include <QWheelEvent>
 
+#include <algorithm>
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -142,6 +145,7 @@ private slots:
     void cleanup();
     void pipesAreDrawnOnTheirRoutes();
     void clickingAPipeSelectsIt();
+    void aClickNearTwoPipesSelectsTheNearer();
     void deletingAPipe();
     void pipesHideWhileDragging();
     void pipesFollowAMovedFixture();
@@ -331,6 +335,51 @@ void TestPiping::clickingAPipeSelectsIt()
     QCOMPARE(scene->selectedPipeId(), pipe);
     QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at({ 1100, 150 }));
     QCOMPARE(scene->selectedPipeId(), QString());
+}
+
+// Neighbouring pipes run 9 mm apart, closer than their 14 mm click areas are wide: a click where
+// both areas reach selects the pipe whose centre line is nearer, whichever is drawn on top.
+void TestPiping::aClickNearTwoPipesSelectsTheNearer()
+{
+    const Project &project = window->project();
+    const auto routes = project.pipeRoutes();
+    QString upper, lower;
+    QPointF onUpper; // on the upper pipe's centre line, where the two run side by side
+    for (const Pipe &a : project.pipes()) {
+        for (const Pipe &b : project.pipes()) {
+            if (a.id == b.id)
+                continue;
+            const QList<QPointF> &ra = routes.value(a.id);
+            const QList<QPointF> &rb = routes.value(b.id);
+            for (qsizetype i = 1; i < ra.size() && upper.isEmpty(); ++i) {
+                for (qsizetype j = 1; j < rb.size() && upper.isEmpty(); ++j) {
+                    if (ra[i].y() != ra[i - 1].y() || rb[j].y() != rb[j - 1].y()
+                        || rb[j].y() != ra[i].y() + 9)
+                        continue;
+                    const double left = std::max(std::min(ra[i].x(), ra[i - 1].x()),
+                                                 std::min(rb[j].x(), rb[j - 1].x()));
+                    const double right = std::min(std::max(ra[i].x(), ra[i - 1].x()),
+                                                  std::max(rb[j].x(), rb[j - 1].x()));
+                    if (right - left < 40)
+                        continue;
+                    upper = a.id;
+                    lower = b.id;
+                    onUpper = QPointF((left + right) / 2, ra[i].y());
+                }
+            }
+        }
+    }
+    QVERIFY(!upper.isEmpty());
+    // Zoomed in, so that a click lands within a fraction of a millimetre of where it is aimed.
+    wheel(canvas->viewport(), at(onUpper), 10 * QWheelEvent::DefaultDeltasPerStep);
+    QVERIFY(canvas->transform().m11() > 2);
+    for (const auto &[offset, nearer] : { std::pair{ 4.0, upper }, std::pair{ 5.0, lower } }) {
+        const QPointF click = canvas->mapToScene(at(onUpper + QPointF(0, offset)));
+        QVERIFY(pipeItem(upper)->contains(click));
+        QVERIFY(pipeItem(lower)->contains(click));
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at(click));
+        QCOMPARE(scene->selectedPipeId(), nearer);
+    }
 }
 
 void TestPiping::deletingAPipe()

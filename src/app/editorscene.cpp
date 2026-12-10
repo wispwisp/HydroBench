@@ -19,6 +19,7 @@
 #include <QMimeData>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace {
@@ -56,6 +57,22 @@ const FixtureType *draggedFixture(const Catalog &catalog, const QMimeData *data)
     if (!data || !data->hasFormat(format))
         return nullptr;
     return catalog.fixture(QString::fromUtf8(data->data(format)));
+}
+
+// From the point to the nearest point of the polyline.
+double distanceToRoute(const QList<QPointF> &route, QPointF point)
+{
+    double nearest = std::numeric_limits<double>::infinity();
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF from = route[i - 1];
+        const QPointF along = route[i] - from;
+        const double lengthSquared = QPointF::dotProduct(along, along);
+        const double t = lengthSquared > 0
+                ? std::clamp(QPointF::dotProduct(point - from, along) / lengthSquared, 0.0, 1.0)
+                : 0.0;
+        nearest = std::min(nearest, QLineF(point, from + along * t).length());
+    }
+    return nearest;
 }
 
 // The host of the nearest taken side port within reach, so that the model can say the port is
@@ -558,15 +575,24 @@ QString EditorScene::jointAt(QPointF scenePos) const
     return {};
 }
 
+// Neighbouring pipes' click areas overlap, so the nearest centre line wins.
 QString EditorScene::pipeAt(QPointF scenePos) const
 {
+    QString nearest;
+    double nearestDistance = std::numeric_limits<double>::infinity();
     const QList<QGraphicsItem *> hits = items(scenePos);
     for (const QGraphicsItem *hit : hits) {
         const QString id = hit->data(PartItem::IdKey).toString();
-        if (m_pipes.value(id) == hit)
-            return id;
+        const PipeItem *pipe = m_pipes.value(id);
+        if (pipe != hit)
+            continue;
+        if (const double distance = distanceToRoute(pipe->route(), scenePos);
+            distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = id;
+        }
     }
-    return {};
+    return nearest;
 }
 
 void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
