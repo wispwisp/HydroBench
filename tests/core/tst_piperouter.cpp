@@ -4,6 +4,7 @@
 #include <QtTest>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -78,6 +79,7 @@ private slots:
     void parallelPipesDoNotOverlap();
     void staysAboveTheBottom();
     void keepsOffAnotherPortsApproach();
+    void keepsOutOfTheColumnAboveAnotherInlet();
     void isDeterministic();
     void fallsBackWhenBoxedIn();
 };
@@ -183,6 +185,46 @@ void TestPipeRouter::keepsOffAnotherPortsApproach()
     QCOMPARE(routes[1].first(), QPointF(10, 50));
     QCOMPARE(routes[1].last(), QPointF(56, 100));
     QVERIFY(!overlaps(routes[0], routes[1]));
+}
+
+// The F07 scenario's layout: two manifold sections, a kitchen mixer and a washing machine on the
+// floor. The second section's first outlet stands right above the mixer's cold inlet; the pipe from
+// it must not run down the column the first pipe drops into the inlet from, or the two would read
+// as one pipe, crossed by the other.
+void TestPipeRouter::keepsOutOfTheColumnAboveAnotherInlet()
+{
+    const QRectF m1(160, 137, 134, 71);
+    const QRectF m2(324, 137, 134, 71);
+    const QRectF mixer(245, 1120, 110, 120);
+    const QRectF machine(645, 1110, 110, 130);
+    const QPointF coldInlet(343, 1120);
+    const QList<QList<QPointF>> routes
+            = routePipes({ m1, m2, mixer, machine },
+                         { request({ 218, 208 }, Exit::Down, coldInlet, Exit::Up),
+                           request({ 346, 208 }, Exit::Down, { 733, 1110 }, Exit::Up) },
+                         1240);
+    QCOMPARE(routes.size(), 2);
+    QCOMPARE(routes[0].first(), QPointF(218, 208));
+    QCOMPARE(routes[0].last(), coldInlet);
+    QCOMPARE(routes[1].first(), QPointF(346, 208));
+    QCOMPARE(routes[1].last(), QPointF(733, 1110));
+    QVERIFY(orthogonal(routes[0]));
+    QVERIFY(orthogonal(routes[1]));
+    QVERIFY(!overlaps(routes[0], routes[1]));
+    // The second route's first segment is the stub from its own outlet, which stands 3 mm right of
+    // the inlet's x; past it, nothing of that route runs vertically within half a pitch of the
+    // inlet's x above the inlet.
+    for (qsizetype i = 2; i < routes[1].size(); ++i) {
+        const QPointF a = routes[1][i - 1];
+        const QPointF b = routes[1][i];
+        const bool inColumn = a.x() == b.x() && std::abs(a.x() - coldInlet.x()) <= 4.5;
+        QVERIFY2(!inColumn || std::min(a.y(), b.y()) >= coldInlet.y(),
+                 qPrintable(QStringLiteral("(%1, %2) to (%3, %4)")
+                                    .arg(a.x())
+                                    .arg(a.y())
+                                    .arg(b.x())
+                                    .arg(b.y())));
+    }
 }
 
 void TestPipeRouter::isDeterministic()

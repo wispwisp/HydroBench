@@ -133,11 +133,19 @@ section moved to the other line turns its pipes the other colour.
     stretch;
   - the obstacles are every rect of `layout()` (parts, sensors, the
     controller, fixtures) and every joint's piece, 8 mm wide;
-  - before routing, every pipe's two end approaches (the stub from the port to
-    its grid node, and the jog onto the grid for an off-grid port) are
-    reserved as used lanes, so other pipes pay the shared-lane cost to run
-    over them. Without this, a pipe ran along the row just over another
-    fixture's inlet. It is a cost, never a block;
+  - before routing, every pipe's two port approaches are reserved as used
+    lanes: the stub from the port to its grid node, the jog onto the grid for
+    an off-grid port, and the port's approach column, the vertical lane on
+    from that node away from the port (up from an inlet, down from an outlet)
+    to the first blocked node. Other pipes pay the shared-lane cost to run
+    along them; a pipe is routed with its own reservations taken off and put
+    back after. Without the stub and the jog, a pipe ran along the row just
+    over another fixture's inlet; without the column, a pipe from an outlet
+    right above another pipe's inlet ran down that inlet's column and turned
+    off just above where the other pipe drops in, so the two read as one pipe
+    crossed by the other. Such a pipe now leaves the column at once, under its
+    manifold, and the inlet's own pipe may take a small step into its inlet
+    rather than bend in the outlet's column. It is a cost, never a block;
   - no grid row lies below `Board::FloorY`: routes stay above the floor line;
   - a pipe with no way through gets a straight fallback, down from the outlet
     and across to the inlet, so every pipe is drawn.

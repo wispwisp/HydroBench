@@ -9,6 +9,7 @@
 #include <limits>
 #include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 #include <queue>
 
@@ -38,8 +39,20 @@ struct Grid
     int rows = 0;
     std::vector<bool> blocked;
     std::vector<std::uint8_t> used; // per node, bit(axis) for each axis earlier routes ran along
+    // Per node and axis, how many requests reserve it for their ports' approaches.
+    std::vector<std::array<int, 2>> reserved;
 
     [[nodiscard]] int nodeCount() const { return columns * rows; }
+    // used, with the reserved axes added.
+    [[nodiscard]] std::uint8_t taken(int node) const
+    {
+        std::uint8_t bits = used[node];
+        for (const Axis axis : { Horizontal, Vertical }) {
+            if (reserved[node][axis] > 0)
+                bits |= bit(axis);
+        }
+        return bits;
+    }
     [[nodiscard]] bool contains(int column, int row) const
     {
         return column >= 0 && column < columns && row >= 0 && row < rows;
@@ -93,6 +106,7 @@ Grid makeGrid(const QList<QRectF> &obstacles, const QList<RouteRequest> &request
     grid.rows = int(std::floor(std::min(bounds.bottom(), bottom) / Pitch)) - grid.firstRow + 1;
     grid.blocked.assign(grid.nodeCount(), false);
     grid.used.assign(grid.nodeCount(), 0);
+    grid.reserved.assign(grid.nodeCount(), { 0, 0 });
     for (const QRectF &obstacle : obstacles) {
         const QRectF grown = obstacle.adjusted(-Clearance, -Clearance, Clearance, Clearance);
         for (int node = 0; node < grid.nodeCount(); ++node) {
@@ -176,13 +190,13 @@ std::vector<int> findPath(const Grid &grid, int start, int goal)
             double g = cost[state] + Pitch;
             if (step.axis != axis) {
                 g += BendCost;
-                if (grid.used[node] != 0 && !ownEnd(node))
+                if (grid.taken(node) != 0 && !ownEnd(node))
                     g += SharedLaneCost;
             }
             if (!ownEnd(next)) {
-                if ((grid.used[next] & bit(step.axis)) != 0)
+                if ((grid.taken(next) & bit(step.axis)) != 0)
                     g += SharedLaneCost;
-                else if (grid.used[next] != 0)
+                else if (grid.taken(next) != 0)
                     g += CrossingCost;
             }
             const int nextState = next * 2 + step.axis;
@@ -203,18 +217,33 @@ void markUsed(Grid &grid, const std::vector<int> &path)
     }
 }
 
-// Lanes the ports' approaches will use: the stub down or up to each end node, and the jog onto
-// the port's x when it is off the grid. Other pipes pay for sharing them; a request's own end
-// nodes are free for it (findPath's ownEnd).
-void reserveApproaches(Grid &grid, const RouteRequest &request)
+// A request's ports' approaches, as (node, axis): the stub to each end node and the jog onto the
+// port's x when it is off the grid, and the column on from the end node away from the port up to
+// the first blocked node, the way the eye follows a pipe into its port.
+using Approaches = std::vector<std::pair<int, Axis>>;
+
+Approaches approaches(const Grid &grid, const RouteRequest &request)
 {
+    Approaches result;
     for (const RouteEnd *end : { &request.from, &request.to }) {
-        if (const std::optional<int> node = endNode(grid, *end)) {
-            grid.used[*node] |= bit(Vertical);
-            if (grid.point(*node).x() != end->point.x())
-                grid.used[*node] |= bit(Horizontal);
-        }
+        const std::optional<int> node = endNode(grid, *end);
+        if (!node)
+            continue;
+        if (grid.point(*node).x() != end->point.x())
+            result.emplace_back(*node, Horizontal);
+        const int column = *node % grid.columns;
+        const int step = end->exit == Exit::Up ? -1 : 1;
+        for (int row = *node / grid.columns;
+             grid.contains(column, row) && !grid.blocked[grid.node(column, row)]; row += step)
+            result.emplace_back(grid.node(column, row), Vertical);
     }
+    return result;
+}
+
+void reserve(Grid &grid, const Approaches &lanes, int count)
+{
+    for (const auto &[node, axis] : lanes)
+        grid.reserved[node][axis] += count;
 }
 
 bool collinear(QPointF a, QPointF b, QPointF c)
@@ -256,13 +285,20 @@ QList<QList<QPointF>> routePipes(const QList<QRectF> &obstacles,
     if (requests.isEmpty())
         return routes;
     Grid grid = makeGrid(obstacles, requests, bottom);
-    for (const RouteRequest &request : requests)
-        reserveApproaches(grid, request);
+    // Other pipes pay for running along these lanes; a request routes with its own taken off.
+    std::vector<Approaches> reservations;
     for (const RouteRequest &request : requests) {
+        reservations.push_back(approaches(grid, request));
+        reserve(grid, reservations.back(), 1);
+    }
+    for (qsizetype i = 0; i < requests.size(); ++i) {
+        const RouteRequest &request = requests[i];
         const std::optional<int> start = endNode(grid, request.from);
         const std::optional<int> goal = endNode(grid, request.to);
+        reserve(grid, reservations[i], -1);
         const std::vector<int> path
                 = start && goal ? findPath(grid, *start, *goal) : std::vector<int>();
+        reserve(grid, reservations[i], 1);
         if (path.empty()) {
             routes << simplified({ request.from.point,
                                    QPointF(request.from.point.x(), request.to.point.y()),
