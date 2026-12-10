@@ -471,6 +471,8 @@ void TestProperties::jointPanelFollowsLanguage()
     QCOMPARE(shown(u"jointTitle"_s), u"Соединение PRV1 – T1"_s);
     QCOMPARE(chosen(u"jointWayCombo"_s), u"Простое"_s);
     QCOMPARE(chosen(u"sealCombo_0"_s), u"Лён с пастой"_s);
+    QCOMPARE(shown(u"sealLabel_0"_s), u"PRV1 – Ниппель"_s);
+    QCOMPARE(shown(u"sealLabel_1"_s), u"Ниппель – T1"_s);
     QVERIFY(saveScreenshot(*window, u"f06"_s, u"panel-ru"_s));
 
     scene->select(idOf(project, u"PRV1"_s));

@@ -131,6 +131,7 @@ private slots:
     void editorUndoesAFlipAndASetPoint();
     void editorRefusesAFlipOffTheBoard();
     void jointChoiceUndoRedo();
+    void jointChoiceUndoRestoresAStaleChoice();
     void addUndoRestoresTheJointItSplit();
     void removeUndoRestoresJointChoices();
     void moveUndoRestoresJointChoices();
@@ -493,6 +494,24 @@ void TestEditCommands::jointChoiceUndoRedo()
     QCOMPARE(jointOf(project, key).way, FittingWay::Union);
 }
 
+void TestEditCommands::jointChoiceUndoRestoresAStaleChoice()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    // Two sealings for a way with three seals: the joint shows plain, the choice stays stored.
+    project.restoreJointChoices(
+            { { key, { FittingWay::Union, { u"flax-paste"_s, u"flax-paste"_s } } } });
+    const QHash<QString, JointChoice> before = project.jointChoices();
+    QCOMPARE(jointOf(project, key).way, FittingWay::Plain);
+
+    stack.push(new JointChoiceCommand(
+            project, key, { FittingWay::Plain, { u"sealing-thread"_s, u"flax-paste"_s } }));
+    stack.undo();
+    QCOMPARE(project.jointChoices(), before);
+}
+
 void TestEditCommands::addUndoRestoresTheJointItSplit()
 {
     Project project(embeddedCatalog());
@@ -521,7 +540,7 @@ void TestEditCommands::removeUndoRestoresJointChoices()
     QCOMPARE(before.size(), 2);
 
     stack.push(new RemovePartCommand(project, idByDesignation(project, u"PRV1"_s)));
-    QVERIFY(project.jointChoices() != before);
+    QVERIFY(project.jointChoices().isEmpty());
     stack.undo();
     QCOMPARE(project.jointChoices(), before);
 }

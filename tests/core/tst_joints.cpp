@@ -71,6 +71,8 @@ private slots:
             { side(f12), side(m14), false, u"bushing-1-2m-1-4f"_s },
             { side(f14), side(m14), false, u"direct"_s },
             { side(f14), side(m12), false, u"none"_s },
+            { meterEnd(), side(f34), false, u"nut-connector adapter-3-4m-1-2f(r)"_s },
+            { side(f34), meterEnd(), false, u"adapter-3-4m-1-2f nut-connector(r)"_s },
         };
         for (const Row &row : rows) {
             QCOMPARE(chain(findFittings(embeddedCatalog(), row.a, row.b, FittingWay::Plain,
@@ -175,6 +177,19 @@ private slots:
         QVERIFY(apart(side(m12), side(f12), FittingWay::Union));
         QVERIFY(apart(side(unionOut), side(f12), FittingWay::Plain));
         QVERIFY(!apart(side(m12), side(f12), FittingWay::Plain));
+    }
+
+    void fittingsComeApartOnlyThroughAFitting()
+    {
+        const Catalog &c = embeddedCatalog();
+        const auto apart = [&c](const JointSide &a, const JointSide &b, FittingWay way) {
+            return fittingsComeApart(c, fittingsOf(a, b, way, false));
+        };
+        QVERIFY(!apart(side(f12), side(f12), FittingWay::Plain));      // a nipple
+        QVERIFY(apart(side(f12), meterEnd(), FittingWay::Plain));      // a nut connector
+        QVERIFY(apart(side(m12), side(f12), FittingWay::Union));       // a union
+        QVERIFY(!apart(side(unionOut), side(f12), FittingWay::Plain)); // the side's own union
+        QVERIFY(!fittingsComeApart(c, {}));
     }
 
     void riserEndIsHalfInchMale() { QCOMPARE(riserEnd(), (EndSpec{ u"1/2"_s, Gender::Male })); }

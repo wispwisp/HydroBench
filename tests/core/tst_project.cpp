@@ -1191,6 +1191,7 @@ void TstProject::servicingCheck()
 
     for (const QString &name : { u"PG1"_s, u"M1"_s, u"M2"_s })
         QVERIFY2(!project.canComeOutForService(idOf(project, name)), qPrintable(name));
+    QVERIFY(!project.canComeOutForService(idOf(project, u"C1"_s)));
     QVERIFY(!project.canComeOutForService(u"nope"_s));
 
     Project bare(embeddedCatalog());

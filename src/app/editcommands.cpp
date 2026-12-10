@@ -126,18 +126,13 @@ JointChoiceCommand::JointChoiceCommand(Project &project, QString key, JointChoic
     : m_project(project)
     , m_key(std::move(key))
     , m_after(std::move(after))
+    , m_before(project.jointChoices())
 {
-    const std::optional<Joint> joint = m_project.joint(m_key);
-    Q_ASSERT(joint);
-    m_before.way = joint->way;
-    for (const Seal &seal : joint->seals)
-        m_before.sealings << seal.sealing;
 }
 
 void JointChoiceCommand::undo()
 {
-    [[maybe_unused]] const bool set = m_project.setJointChoice(m_key, m_before);
-    Q_ASSERT(set);
+    m_project.restoreJointChoices(m_before);
 }
 
 void JointChoiceCommand::redo()

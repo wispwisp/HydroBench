@@ -159,7 +159,8 @@ PRV–gauge and T–arrestor direct.
 
 - Each joint is a `JointItem` drawn in code in its gap, above the board and
   below the parts: a short pipe piece, an L with its corner at the elbow for
-  the drop, a hex nut across the piece where it comes apart, and a break in
+  the drop, a hex nut across the piece where a fitting in it comes apart (a part's
+  own union shows in the part's picture), and a break in
   red where it doesn't fit. Its click area is 24 mm across, wider than the
   piece.
 - **Wrong sealing is never shown before water.** `JointItem` takes no sealing
@@ -222,7 +223,7 @@ PRV–gauge and T–arrestor direct.
 
 - A joint's choice can't go stale: it lives exactly while its two sides are
   neighbours. The price is that `joints()` runs the search again on every
-  call, up to three times per joint, which is cheap for the few dozen parts a
+  call, up to five times per joint, which is cheap for the few dozen parts a
   unit has.
 - A new edit that changes who neighbours whom must drop the ended choices in
   `Project`, and its command must capture them for undo.

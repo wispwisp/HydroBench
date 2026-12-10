@@ -50,3 +50,5 @@ struct Seal
 // Whether a fitting in it, or a side, has a separable end.
 [[nodiscard]] bool comesApart(const Catalog &catalog, const JointSide &a, const JointSide &b,
                               const QList<LinkedFitting> &fittings);
+// Whether a fitting in the chain has a separable end.
+[[nodiscard]] bool fittingsComeApart(const Catalog &catalog, const QList<LinkedFitting> &fittings);

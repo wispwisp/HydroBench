@@ -210,7 +210,7 @@ void EditorScene::sync()
             addItem(item);
         }
         item->setJoint(joint.from, joint.to, joint.kind == JointKind::Drop, joint.fits,
-                       joint.comesApart);
+                       joint.fittingComesApart);
         m_joints.insert(joint.key, item);
     }
     qDeleteAll(previousJoints);

@@ -1042,7 +1042,7 @@ void TestCatalog::couplingHasItsStoutProduct()
 {
     const Catalog &c = embeddedCatalog();
     const auto it = std::find_if(c.products.cbegin(), c.products.cend(),
-                                 [](const Product &p) { return p.item == u"coupling"; });
+                                 [](const Product &p) { return p.item == u"coupling"_s; });
     QVERIFY(it != c.products.cend());
     QCOMPARE(it->brand, u"Stout"_s);
     QCOMPARE(it->article, u"SFT-0005-001212"_s);

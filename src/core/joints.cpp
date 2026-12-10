@@ -96,7 +96,9 @@ std::optional<QList<LinkedFitting>> search(const Catalog &catalog, const JointSi
     for (const FittingType &f : catalog.fittings)
         if (f.pipe.isEmpty() && f.ends.size() == 2)
             s.candidates.append(&f);
-    for (s.length = 0; s.length <= MaxFittings; ++s.length) {
+    // A side that takes a nut connector always gets one, so it never joins directly.
+    s.length = a.takesNutConnector || b.takesNutConnector ? 1 : 0;
+    for (; s.length <= MaxFittings; ++s.length) {
         s.chain.clear();
         if (s.extend(a.end))
             return s.chain;
@@ -179,8 +181,11 @@ SealingFault sealingFault(const Seal &seal)
 bool comesApart(const Catalog &catalog, const JointSide &a, const JointSide &b,
                 const QList<LinkedFitting> &fittings)
 {
-    if (a.end.separable || b.end.separable)
-        return true;
+    return a.end.separable || b.end.separable || fittingsComeApart(catalog, fittings);
+}
+
+bool fittingsComeApart(const Catalog &catalog, const QList<LinkedFitting> &fittings)
+{
     return std::ranges::any_of(fittings, [&catalog](const LinkedFitting &l) {
         const FittingType *f = fittingById(catalog, l.fitting);
         return f && std::ranges::any_of(f->ends, &EndSpec::separable);

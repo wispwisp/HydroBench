@@ -741,6 +741,7 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
         joint.seals = sealsOf(catalog, a, b, joint.fittings);
     }
     joint.comesApart = comesApart(catalog, a, b, joint.fittings);
+    joint.fittingComesApart = fittingsComeApart(catalog, joint.fittings);
     return joint;
 }
 

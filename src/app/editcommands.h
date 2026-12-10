@@ -79,6 +79,6 @@ public:
 private:
     Project &m_project;
     QString m_key;
-    JointChoice m_before;
     JointChoice m_after;
+    QHash<QString, JointChoice> m_before; // every stored choice, even stale ones
 };

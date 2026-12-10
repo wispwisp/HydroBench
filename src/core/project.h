@@ -71,6 +71,7 @@ struct Joint
     QList<LinkedFitting> fittings; // from a to b
     QList<Seal> seals;             // from a to b, with their sealings
     bool comesApart = false;
+    bool fittingComesApart = false; // a fitting in it has a separable end: drawn as a hex nut
 };
 
 struct JointChoice

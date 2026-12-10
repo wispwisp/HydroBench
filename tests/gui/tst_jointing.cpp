@@ -120,6 +120,7 @@ private slots:
     void selectedJointThatEndsIsCleared();
     void jointsHideWhileDragging();
     void deleteWithAJointSelectedDoesNothing();
+    void noNutUnderABallValveWithUnion();
     void f06Scenario();
 
 private:
@@ -266,7 +267,25 @@ void TestJointing::drawsEveryJoint()
 
     QVERIFY(saveScreenshot(*window, u"f06"_s, u"joints-dark"_s));
     Theme::apply(Theme::Mode::Light);
+    QCoreApplication::processEvents();
     QVERIFY(saveScreenshot(*window, u"f06"_s, u"joints-light"_s));
+}
+
+void TestJointing::noNutUnderABallValveWithUnion()
+{
+    Project &project = window->project();
+    const QString valve = add(project, u"ball-valve-union"_s, { .line = Line::Cold, .index = 0 });
+    const QString motor = add(project, u"motorized-valve"_s, { .line = Line::Cold, .index = 1 });
+    QVERIFY(!valve.isEmpty() && !motor.isEmpty());
+
+    const Joint joint = project.joint(valve + u'|' + motor).value_or(Joint{});
+    QVERIFY(joint.fits);
+    QVERIFY(joint.comesApart);
+    QVERIFY(!joint.fittingComesApart);
+    const JointItem *item = jointItem(joint.key);
+    QVERIFY(item);
+    QVERIFY(!item->comesApart());
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"no-nut-under-union-valve"_s));
 }
 
 void TestJointing::jointNoFittingCanMakeIsDrawnBroken()
