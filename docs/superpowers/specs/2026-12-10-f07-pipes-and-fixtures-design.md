@@ -1,6 +1,6 @@
 # F07: pipes and fixtures (design)
 
-Date: 2026-12-10 · Roadmap: [F07](../../roadmap.md#f07-pipes-and-fixtures).
+Date: 2026-12-10 · Approved by the owner on 2026-12-10 · Roadmap: [F07](../../roadmap.md#f07-pipes-and-fixtures).
 Product design: [HydroBench](2026-12-04-hydrobench-design.md), "Pipes and fixtures".
 Builds on: [F05](2026-12-08-f05-cabinet-editor-design.md),
 [F05a](2026-12-09-f05a-editor-questions-design.md),
