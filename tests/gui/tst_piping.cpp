@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
 #include "app/canvasview.h"
+#include "app/editor.h"
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
@@ -20,8 +21,10 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QGraphicsLineItem>
 #include <QGraphicsView>
+#include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QSignalSpy>
@@ -152,6 +155,7 @@ private slots:
     void underTheToolNothingMovesOrSelects();
     void undoCancelsThePipeInProgress();
     void toolbarFollowsLanguage();
+    void scenario();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -252,7 +256,9 @@ void TestPiping::init()
     QVERIFY(scene);
     palette = window->findChild<PaletteWidget *>(u"paletteTree"_s);
     QVERIFY(palette);
-    ordinaryUnit(window->project());
+    // The scenario builds its own unit through the UI.
+    if (qstrcmp(QTest::currentTestFunction(), "scenario") != 0)
+        ordinaryUnit(window->project());
 }
 
 void TestPiping::cleanup()
@@ -696,6 +702,178 @@ void TestPiping::toolbarFollowsLanguage()
     QCOMPARE(combo->currentData().toString(), u"pex-16"_s);
     QCOMPARE(scene->pipeSystem(), u"pex-16"_s);
     QCOMPARE(pipeAction()->text(), u"Труба"_s);
+}
+
+// The design's scenario: the manifolds built, a kitchen mixer and a washing machine dropped on the
+// floor, three pipes drawn, a taken outlet refused, a pipe changed in the panel, deleted and
+// brought back, and the mixer moved along the floor with its pipes.
+void TestPiping::scenario()
+{
+    Project &project = window->project();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+    const auto shown = [this](const QString &name) {
+        const auto *label = window->findChild<QLabel *>(name);
+        return label && label->isVisible() ? label->text() : QString();
+    };
+    auto *panelSystem = window->findChild<QComboBox *>(u"pipeSystemCombo"_s);
+    auto *panelLength = window->findChild<QDoubleSpinBox *>(u"pipeLengthSpin"_s);
+    QVERIFY(panelSystem && panelLength);
+
+    // 1. The tutorial's two manifolds, built through the editor, with a ball valve above each.
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        QVERIFY(editor->place(u"ball-valve"_s, { .line = line, .index = 0 }));
+        const int sections = line == Line::Cold ? 2 : 1;
+        for (int i = 0; i < sections; ++i)
+            QVERIFY(editor->place(u"manifold-3"_s, { .line = line, .index = i }));
+        QVERIFY(editor->place(u"manifold-cap"_s, { .line = line }));
+    }
+    const QList<PortRef> cold = outletsOf(project, Line::Cold);
+    const QList<PortRef> hot = outletsOf(project, Line::Hot);
+    QCOMPARE(cold.size(), 6);
+    QCOMPARE(hot.size(), 3);
+    // Settle the view's zoom, so that every step is drawn at the same one.
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-1-manifolds"_s));
+
+    // 2. A kitchen mixer and a washing machine dragged from the palette stand on the floor, centred
+    // on the drop's x; both are 110 mm wide.
+    const QPoint mixerDrop = at({ 300, Board::FloorY - 60 });
+    const QPoint machineDrop = at({ 700, Board::FloorY - 60 });
+    dropPart(canvas, palette, u"kitchen-mixer"_s, mixerDrop);
+    dropPart(canvas, palette, u"washing-machine"_s, machineDrop);
+    QCOMPARE(project.fixtures().size(), 2);
+    const PlacedFixture mixer = project.fixtures()[0];
+    const PlacedFixture machine = project.fixtures()[1];
+    QCOMPARE(mixer.type, u"kitchen-mixer"_s);
+    QCOMPARE(machine.type, u"washing-machine"_s);
+    QCOMPARE(mixer.x, canvas->mapToScene(mixerDrop).x() - 55);
+    QCOMPARE(machine.x, canvas->mapToScene(machineDrop).x() - 55);
+    QCOMPARE(project.fixtureRect(mixer.id).bottom(), Board::FloorY);
+    QCOMPARE(project.fixtureRect(machine.id).bottom(), Board::FloorY);
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-2-fixtures"_s));
+
+    // 3. The Pipe button, then a cold outlet and the mixer's cold inlet, a hot outlet and its hot
+    // inlet, another cold outlet and the machine's inlet.
+    clickPipeButton();
+    QVERIFY(scene->pipeTool());
+    clickPort(cold[1]);
+    clickPort({ mixer.id, u"cold"_s });
+    clickPort(hot[1]);
+    clickPort({ mixer.id, u"hot"_s });
+    clickPort(cold[3]);
+    clickPort({ machine.id, u"cold"_s });
+    QCOMPARE(project.pipes().size(), 3);
+    const QList<Pipe> drawn = project.pipes();
+    QCOMPARE(drawn[0].outlet, cold[1]);
+    QCOMPARE(drawn[0].inlet, PortRef({ mixer.id, u"cold"_s }));
+    QCOMPARE(drawn[1].outlet, hot[1]);
+    QCOMPARE(drawn[1].inlet, PortRef({ mixer.id, u"hot"_s }));
+    QCOMPARE(drawn[2].outlet, cold[3]);
+    QCOMPARE(drawn[2].inlet, PortRef({ machine.id, u"cold"_s }));
+    for (const Pipe &pipe : drawn)
+        QCOMPARE(pipe.system, u"ppr-20"_s);
+    QCOMPARE(drawn[0].length, 8.0);
+    QCOMPARE(drawn[1].length, 8.0);
+    QCOMPARE(drawn[2].length, 3.0);
+    const QString machinePipe = drawn[2].id;
+    QCOMPARE(scene->selectedPipeId(), machinePipe);
+    QCOMPARE(shown(u"pipeTitle"_s), u"Pipe"_s);
+    QCOMPARE(shown(u"pipeEnds"_s), u"M2 outlet 1 → Washing machine, cold"_s);
+    QCOMPARE(panelSystem->currentText(), u"PPR pipe 20 (welded)"_s);
+    QCOMPARE(panelLength->value(), 3.0);
+    QCOMPARE(window->undoStack().count(), 7 + 2 + 3); // the placements, the drops, the pipes
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-3-piped"_s));
+
+    // 4. An outlet that has a pipe is ringed in red, and a click on it is refused with its hint.
+    const int edits = window->undoStack().count();
+    hover(project.portPosition(cold[1].id, cold[1].port));
+    QVERIFY(portRing()->isVisible());
+    QCOMPARE(portRing()->pen().color(), Theme::refusedColor());
+    clickPort(cold[1]);
+    QCOMPARE(status(), u"That outlet already has a pipe."_s);
+    QVERIFY(!scene->pipeStart());
+    QCOMPARE(project.pipes(), drawn);
+    QCOMPARE(window->undoStack().count(), edits);
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-4-refused"_s));
+
+    // 5. Esc twice, the first cancelling a pipe in progress: the tool is off. Then the machine's
+    // pipe gets PEX 16 and 5 m in the panel.
+    clickPort(cold[0]);
+    QCOMPARE(scene->pipeStart(), std::optional<PortRef>(cold[0]));
+    QTest::keyClick(window.get(), Qt::Key_Escape);
+    QVERIFY(!scene->pipeStart());
+    QVERIFY(scene->pipeTool());
+    QTest::keyClick(window.get(), Qt::Key_Escape);
+    QVERIFY(!scene->pipeTool());
+    QVERIFY(!pipeAction()->isChecked());
+    clickPipe(machinePipe);
+    QCOMPARE(scene->selectedPipeId(), machinePipe);
+    chooseComboItem(panelSystem, u"PEX pipe 16 (axial sleeve)"_s);
+    panelLength->setFocus();
+    panelLength->selectAll();
+    QTest::keyClicks(panelLength, u"5"_s);
+    QTest::keyClick(panelLength, Qt::Key_Return);
+    QCOMPARE(project.pipe(machinePipe)->system, u"pex-16"_s);
+    QCOMPARE(project.pipe(machinePipe)->length, 5.0);
+    QCOMPARE(project.pipeEndFittings(machinePipe),
+             QStringList({ u"pex-16-female"_s, u"pex-16-male"_s }));
+    QCOMPARE(shown(u"pipeFittings"_s), u"End fittings: PEX 16 × ½″ F, PEX 16 × ½″ M"_s);
+    QCOMPARE(window->undoStack().count(), edits + 2);
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-5-pex"_s));
+
+    // 6. Delete on the canvas takes the pipe off; Ctrl+Z brings it back, still PEX 16 and 5 m.
+    clickPipe(machinePipe);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QCOMPARE(project.pipes().size(), 2);
+    QVERIFY(!project.pipe(machinePipe));
+    QVERIFY(!pipeItem(machinePipe));
+    QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(project.pipes().size(), 3);
+    const Pipe *back = project.pipe(machinePipe);
+    QVERIFY(back);
+    QCOMPARE(back->outlet, cold[3]);
+    QCOMPARE(back->inlet, PortRef({ machine.id, u"cold"_s }));
+    QCOMPARE(back->system, u"pex-16"_s);
+    QCOMPARE(back->length, 5.0);
+    QVERIFY(pipeItem(machinePipe));
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-6-undone"_s));
+
+    // 7. The mixer dragged along the floor: its pipes end at its inlets' new places.
+    const QHash<QString, QPointF> inletsBefore
+            = { { u"cold"_s, project.portPosition(mixer.id, u"cold"_s) },
+                { u"hot"_s, project.portPosition(mixer.id, u"hot"_s) } };
+    const QPoint press = at(project.fixtureRect(mixer.id).center());
+    mouseDrag(canvas->viewport(), press, press + QPoint(100, 0));
+    const double shift = project.fixture(mixer.id)->x - mixer.x;
+    QVERIFY2(shift > 100, qPrintable(QString::number(shift)));
+    QCOMPARE(project.fixtureRect(mixer.id).bottom(), Board::FloorY);
+    const auto routes = project.pipeRoutes();
+    for (const Pipe &pipe : { drawn[0], drawn[1] }) {
+        const QPointF inlet = project.portPosition(mixer.id, pipe.inlet.port);
+        QCOMPARE(inlet, inletsBefore.value(pipe.inlet.port) + QPointF(shift, 0));
+        QCOMPARE(routes.value(pipe.id).last(), inlet);
+        QCOMPARE(routes.value(pipe.id).first(),
+                 project.portPosition(pipe.outlet.id, pipe.outlet.port));
+        QVERIFY(pipeItem(pipe.id));
+        QVERIFY(pipeItem(pipe.id)->isVisible());
+        QCOMPARE(pipeItem(pipe.id)->route(), routes.value(pipe.id));
+    }
+    QCOMPARE(project.pipes().size(), 3);
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"scenario-7-moved"_s));
+
+    // The ordinary unit, its six fixtures piped, in both themes.
+    window = std::make_unique<MainWindow>();
+    ordinaryUnit(window->project());
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"all-six-dark"_s));
+    Theme::apply(Theme::Mode::Light);
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"all-six-light"_s));
+    Theme::apply(Theme::Mode::Dark);
+    QCoreApplication::processEvents();
 }
 
 QTEST_MAIN(TestPiping)

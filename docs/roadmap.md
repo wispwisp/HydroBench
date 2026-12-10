@@ -40,7 +40,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F05 | Cabinet editor: lines and parts | ☑ |
 | F05a | Editor: open questions from F05 (brainstorm) | ☑ |
 | F06 | Joints: fittings and sealing | ☑ |
-| F07 | Pipes and fixtures | ☐ |
+| F07 | Pipes and fixtures | ☑ |
 | F08 | Live simulation: pressure and flow | ☐ |
 | F09 | Leaks and leak protection | ☐ |
 | F10 | Project files | ☐ |
@@ -283,6 +283,8 @@ come out for service. Change the joint below it to a union and assert it can.
 Undo. Screenshots.
 
 ## F07. Pipes and fixtures
+
+Design: [docs/superpowers/specs/2026-12-10-f07-pipes-and-fixtures-design.md](superpowers/specs/2026-12-10-f07-pipes-and-fixtures-design.md). Plan: [docs/superpowers/plans/2026-12-10-f07-pipes-and-fixtures.md](superpowers/plans/2026-12-10-f07-pipes-and-fixtures.md).
 
 **Goal:** the user places fixture pictures below and around the cabinet and
 runs pipes from manifold outlets to them.
