@@ -96,8 +96,10 @@ void EditorScene::select(const QString &id)
 {
     if (id == m_selectedId || (!id.isEmpty() && !m_parts.contains(id)))
         return;
-    if (!id.isEmpty())
+    if (!id.isEmpty()) {
         selectJoint({});
+        selectPipe({});
+    }
     if (PartItem *previous = m_parts.value(m_selectedId))
         previous->setSelectedLook(false);
     m_selectedId = id;
@@ -115,14 +117,37 @@ void EditorScene::selectJoint(const QString &key)
 {
     if (key == m_selectedJoint || (!key.isEmpty() && !m_joints.contains(key)))
         return;
-    if (!key.isEmpty())
+    if (!key.isEmpty()) {
         select({});
+        selectPipe({});
+    }
     if (JointItem *previous = m_joints.value(m_selectedJoint))
         previous->setSelectedLook(false);
     m_selectedJoint = key;
     if (JointItem *item = m_joints.value(key))
         item->setSelectedLook(true);
     emit jointSelectionChangedTo(key);
+}
+
+QString EditorScene::selectedPipeId() const
+{
+    return m_selectedPipe;
+}
+
+void EditorScene::selectPipe(const QString &id)
+{
+    if (id == m_selectedPipe || (!id.isEmpty() && !m_pipes.contains(id)))
+        return;
+    if (!id.isEmpty()) {
+        select({});
+        selectJoint({});
+    }
+    if (PipeItem *previous = m_pipes.value(m_selectedPipe))
+        previous->setSelectedLook(false);
+    m_selectedPipe = id;
+    if (PipeItem *item = m_pipes.value(id))
+        item->setSelectedLook(true);
+    emit pipeSelectionChangedTo(id);
 }
 
 std::optional<Spot> EditorScene::spotAt(const QString &type, QPointF centre, QStringView movingId,
@@ -245,6 +270,19 @@ void EditorScene::sync()
         m_joints.insert(joint.key, item);
     }
     qDeleteAll(previousJoints);
+    QHash<QString, PipeItem *> previousPipes = std::exchange(m_pipes, {});
+    const QHash<QString, QList<QPointF>> routes = m_project.pipeRoutes();
+    for (const Pipe &pipe : m_project.pipes()) {
+        PipeItem *item = previousPipes.take(pipe.id);
+        if (!item) {
+            item = new PipeItem(pipe.id);
+            item->setZValue(PipeItem::PipeZ);
+            addItem(item);
+        }
+        item->setRoute(routes.value(pipe.id), m_project.pipeLine(pipe.id));
+        m_pipes.insert(pipe.id, item);
+    }
+    qDeleteAll(previousPipes);
     m_board->setEmptyLines(m_project.lineParts(Line::Cold).isEmpty(),
                            m_project.lineParts(Line::Hot).isEmpty());
     if (!m_selectedId.isEmpty() && !m_parts.contains(m_selectedId)) {
@@ -254,6 +292,10 @@ void EditorScene::sync()
     if (!m_selectedJoint.isEmpty() && !m_joints.contains(m_selectedJoint)) {
         m_selectedJoint.clear();
         emit jointSelectionChangedTo(m_selectedJoint);
+    }
+    if (!m_selectedPipe.isEmpty() && !m_pipes.contains(m_selectedPipe)) {
+        m_selectedPipe.clear();
+        emit pipeSelectionChangedTo(m_selectedPipe);
     }
     // A change during a move, an undo or a delete say, cancels the move: the part may be gone.
     if (!m_movingId.isEmpty())
@@ -271,12 +313,14 @@ void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
     showJoints();
 }
 
-// The joints are drawn where the model has the parts, so they would hang loose while the parts
-// stand elsewhere.
+// The joints and the pipes are drawn where the model has the parts, so they would hang loose while
+// the parts stand elsewhere.
 void EditorScene::showJoints()
 {
     const bool shown = !m_preview && !m_lifted;
     for (JointItem *item : std::as_const(m_joints))
+        item->setVisible(shown);
+    for (PipeItem *item : std::as_const(m_pipes))
         item->setVisible(shown);
 }
 
@@ -284,6 +328,7 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
     const QString id = partAt(event->scenePos());
     const QString joint = id.isEmpty() ? jointAt(event->scenePos()) : QString();
+    const QString pipe = id.isEmpty() && joint.isEmpty() ? pipeAt(event->scenePos()) : QString();
     const bool rightAlone
             = event->button() == Qt::RightButton && !(event->buttons() & Qt::LeftButton);
     // The menu takes the mouse, so with the left button held a move would never see its release.
@@ -301,6 +346,20 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         event->accept();
         return;
     }
+    if (rightAlone && !pipe.isEmpty()) {
+        cancelMove(); // one still running lost its release
+        selectPipe(pipe);
+        showContextMenu(event);
+        event->accept();
+        return;
+    }
+    // A pipe doesn't move.
+    if (event->button() == Qt::LeftButton && !pipe.isEmpty()) {
+        cancelMove(); // one still running lost its release
+        selectPipe(pipe);
+        event->accept();
+        return;
+    }
     // Other buttons pressed during a move leave it running.
     if (event->button() != Qt::LeftButton) {
         QGraphicsScene::mousePressEvent(event);
@@ -308,8 +367,10 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     }
     cancelMove(); // one still running lost its release (to a popup, say)
     select(id);
-    if (id.isEmpty())
+    if (id.isEmpty()) {
         selectJoint({});
+        selectPipe({});
+    }
     event->accept();
     // The controller has one place.
     const PlacedPart *part = m_project.part(id);
@@ -399,6 +460,17 @@ QString EditorScene::jointAt(QPointF scenePos) const
         const QString key = hit->data(PartItem::IdKey).toString();
         if (m_joints.value(key) == hit)
             return key;
+    }
+    return {};
+}
+
+QString EditorScene::pipeAt(QPointF scenePos) const
+{
+    const QList<QGraphicsItem *> hits = items(scenePos);
+    for (const QGraphicsItem *hit : hits) {
+        const QString id = hit->data(PartItem::IdKey).toString();
+        if (m_pipes.value(id) == hit)
+            return id;
     }
     return {};
 }

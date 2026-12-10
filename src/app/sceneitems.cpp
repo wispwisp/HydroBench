@@ -358,3 +358,76 @@ QLineF JointItem::firstLeg() const
     const QList<QPointF> points = corners();
     return { points[0], points[1] };
 }
+
+PipeItem::PipeItem(const QString &id)
+{
+    setData(PartItem::IdKey, id);
+}
+
+void PipeItem::setRoute(const QList<QPointF> &route, Line line)
+{
+    prepareGeometryChange();
+    m_route = route;
+    m_line = line;
+    m_shape = {};
+    if (route.size() >= 2) {
+        QPainterPath centre(route.first());
+        for (qsizetype i = 1; i < route.size(); ++i)
+            centre.lineTo(route[i]);
+        QPainterPathStroker stroker;
+        stroker.setWidth(ClickWidth);
+        stroker.setCapStyle(Qt::FlatCap);
+        stroker.setJoinStyle(Qt::MiterJoin);
+        // Simplified, so that the bends leave no inner edges for the selection outline.
+        m_shape = stroker.createStroke(centre).simplified();
+    }
+    update();
+}
+
+void PipeItem::setSelectedLook(bool selected)
+{
+    m_selected = selected;
+    update();
+}
+
+QList<QPointF> PipeItem::route() const
+{
+    return m_route;
+}
+
+Line PipeItem::line() const
+{
+    return m_line;
+}
+
+bool PipeItem::isSelectedLook() const
+{
+    return m_selected;
+}
+
+QRectF PipeItem::boundingRect() const
+{
+    return m_shape.boundingRect();
+}
+
+QPainterPath PipeItem::shape() const
+{
+    return m_shape;
+}
+
+void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    if (m_route.size() < 2)
+        return;
+    const QColor water = m_line == Line::Cold ? Theme::coldWaterColor() : Theme::hotWaterColor();
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+    painter->drawPolyline(m_route.constData(), static_cast<int>(m_route.size()));
+    if (m_selected) {
+        // Clipped to the shape, so that the outline lies inside it, as a part's inside its picture.
+        painter->setClipPath(m_shape, Qt::IntersectClip);
+        painter->setPen(
+                QPen(QApplication::palette().color(QPalette::Highlight), 2 * kSelectionWidth));
+        painter->drawPath(m_shape);
+    }
+}

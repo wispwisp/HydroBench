@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/project.h"
+
 #include <QFont>
 #include <QGraphicsItem>
 #include <QImage>
@@ -113,6 +115,31 @@ private:
     bool m_drop = false;
     bool m_fits = false;
     bool m_comesApart = false;
+    bool m_selected = false;
+    QPainterPath m_shape;
+};
+
+// A pipe (F07): its route as a polyline in its line's water colour, read at paint time; a
+// selection outline. Its shape, which takes clicks, is ClickWidth wide along the route.
+class PipeItem : public QGraphicsItem
+{
+public:
+    static constexpr qreal PipeZ = -0.4;    // above the joints, below the parts
+    static constexpr qreal Width = 6;       // mm
+    static constexpr qreal ClickWidth = 14; // mm
+    explicit PipeItem(const QString &id);   // data(PartItem::IdKey) is the id
+    void setRoute(const QList<QPointF> &route, Line line);
+    void setSelectedLook(bool selected);
+    [[nodiscard]] QList<QPointF> route() const;
+    [[nodiscard]] Line line() const;
+    [[nodiscard]] bool isSelectedLook() const;
+    [[nodiscard]] QRectF boundingRect() const override;
+    [[nodiscard]] QPainterPath shape() const override;
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+
+private:
+    QList<QPointF> m_route;
+    Line m_line = Line::Cold;
     bool m_selected = false;
     QPainterPath m_shape;
 };

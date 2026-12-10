@@ -93,6 +93,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_deleteAction->setEnabled(false);
     canvas->addAction(m_deleteAction);
     connect(m_deleteAction, &QAction::triggered, this, [this] {
+        if (const QString pipe = m_scene->selectedPipeId(); !pipe.isEmpty()) {
+            m_editor->removePipe(pipe);
+            return;
+        }
         const QString id = m_scene->selectedPartId();
         if (m_project->fixture(id))
             m_editor->removeFixture(id);
@@ -103,6 +107,10 @@ MainWindow::MainWindow(QWidget *parent)
         const PlacedPart *part = m_project->part(id);
         m_deleteAction->setEnabled(part || m_project->fixture(id));
         m_flipAction->setEnabled(part && m_project->catalog().part(part->type)->directional);
+    });
+    connect(m_scene, &EditorScene::pipeSelectionChangedTo, this, [this](const QString &id) {
+        m_deleteAction->setEnabled(!id.isEmpty());
+        m_flipAction->setEnabled(false);
     });
     m_scene->setPartContextActions({ m_flipAction, m_deleteAction });
 

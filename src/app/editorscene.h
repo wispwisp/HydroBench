@@ -15,15 +15,17 @@ class BoardItem;
 class Editor;
 class JointItem;
 class PartItem;
+class PipeItem;
 class QAction;
 class QMenu;
 
 // The cabinet: the board, one item per placed part with its designation, one per fixture standing
-// on the floor and one per joint, kept in sync with the project. Scene units are millimetres, with
-// the board's top-left at (0, 0). At most one part, fixture or joint is selected, by a click. Parts
-// and fixtures dragged from the palette show a preview and are placed through the Editor; placed
-// ones are moved by dragging them, also through the Editor. While a part is dragged over a spot
-// where it fits, the other parts make room: they show where the drop would put them.
+// on the floor, one per joint and one per pipe, kept in sync with the project. Scene units are
+// millimetres, with the board's top-left at (0, 0). At most one part, fixture, joint or pipe is
+// selected, by a click. Parts and fixtures dragged from the palette show a preview and are placed
+// through the Editor; placed ones are moved by dragging them, also through the Editor. While a part
+// is dragged over a spot where it fits, the other parts make room: they show where the drop would
+// put them.
 class EditorScene : public QGraphicsScene
 {
     Q_OBJECT
@@ -39,6 +41,9 @@ public:
     // clears the part, and selecting a part (select) clears the joint; the cleared one's signal
     // comes first, with "".
     void selectJoint(const QString &key);
+    [[nodiscard]] QString selectedPipeId() const; // "" if none
+    // "" clears; an id with no pipe is ignored. Like selectJoint: one thing is selected at a time.
+    void selectPipe(const QString &id);
     void retranslate(); // riser labels
     // Right-clicking a part selects it and shows these.
     void setPartContextActions(const QList<QAction *> &actions);
@@ -53,6 +58,7 @@ public:
 signals:
     void selectionChangedTo(const QString &id);
     void jointSelectionChangedTo(const QString &key);
+    void pipeSelectionChangedTo(const QString &id);
 
 protected:
     void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
@@ -72,10 +78,11 @@ private:
     // shown where the model has it when the layout is empty. The joints hide while a part is
     // dragged or lifted.
     void placeItems(const QHash<QString, QRectF> &layout = {});
-    void showJoints(); // unless a part is dragged over the scene or lifted
+    void showJoints(); // and the pipes, unless a part is dragged over the scene or lifted
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const;  // the part or fixture there; "" if none
     [[nodiscard]] QString jointAt(QPointF scenePos) const; // the joint there; "" if none
+    [[nodiscard]] QString pipeAt(QPointF scenePos) const;  // the pipe there; "" if none
     void showContextMenu(QGraphicsSceneMouseEvent *event);
     // Shows the part being moved, with its side part, where a release with the part centred at the
     // point would put it, and the other parts making room; tinted where it can't go, with the
@@ -93,6 +100,8 @@ private:
     QString m_selectedId;
     QHash<QString, JointItem *> m_joints; // by key
     QString m_selectedJoint;
+    QHash<QString, PipeItem *> m_pipes; // by id
+    QString m_selectedPipe;
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
