@@ -447,18 +447,20 @@ void TestGate::refusedPipeEditPutsThePanelBack()
     chooseComboItem(combo, u"PEX pipe 16 (axial sleeve)"_s);
     QCOMPARE(project.pipe(pipe)->system, u"ppr-20"_s);
     QCOMPARE(combo->currentText(), u"PPR pipe 20 (welded)"_s);
+    QCOMPARE(message(), u"Not now."_s);
     UserAction action;
     askedOnce(UserAction::Kind::EditPipe, &action);
     QCOMPARE(action.id, pipe);
 
-    window->statusBar()->clearMessage();
     gate.asked.clear();
+    window->statusBar()->clearMessage();
     spin->setFocus();
     spin->selectAll();
     QTest::keyClicks(spin, u"5"_s);
     QTest::keyClick(spin, Qt::Key_Return);
     QCOMPARE(project.pipe(pipe)->length, 8.0);
     QCOMPARE(spin->value(), 8.0);
+    QCOMPARE(message(), u"Not now."_s);
     askedOnce(UserAction::Kind::EditPipe, &action);
     QCOMPARE(action.id, pipe);
     QCOMPARE(window->undoStack().count(), 0);

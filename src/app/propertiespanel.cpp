@@ -108,9 +108,6 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     m_pipeLength->setRange(MinPipeLength, MaxPipeLength);
     m_pipeLength->setSingleStep(0.1);
     m_pipeLength->setDecimals(1);
-    auto *systemRow = new QHBoxLayout;
-    systemRow->addWidget(m_pipeSystemLabel);
-    systemRow->addWidget(m_pipeSystem, 1);
     auto *lengthRow = new QHBoxLayout;
     lengthRow->addWidget(m_pipeLengthLabel);
     lengthRow->addWidget(m_pipeLength);
@@ -154,7 +151,8 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     layout->addWidget(m_fixtureInlets);
     layout->addWidget(m_pipeTitle);
     layout->addWidget(m_pipeEnds);
-    layout->addLayout(systemRow);
+    layout->addWidget(m_pipeSystemLabel);
+    layout->addWidget(m_pipeSystem);
     layout->addLayout(lengthRow);
     layout->addWidget(m_pipeFittings);
     layout->addWidget(m_empty);
@@ -322,6 +320,7 @@ void PropertiesPanel::refreshPipe()
     for (const PipeType &type : m_project.catalog().pipes)
         m_pipeSystem->addItem(catalogText(type.name), type.id);
     m_pipeSystem->setCurrentIndex(m_pipeSystem->findData(pipe->system));
+    m_pipeSystem->setToolTip(m_pipeSystem->currentText());
     m_pipeLengthLabel->setText(tr("Length"));
     m_pipeLength->setSuffix(tr(" m"));
     m_pipeLength->setValue(pipe->length);
