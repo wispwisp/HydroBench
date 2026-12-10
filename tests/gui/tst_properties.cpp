@@ -609,7 +609,7 @@ void TestProperties::showsAFixture()
 {
     Project &project = window->project();
     const QStringList fixtures = ordinaryUnit(project);
-    const QString washbasin = fixtures[1];
+    const QString &washbasin = fixtures[1];
     scene->select(washbasin);
     QCOMPARE(shown(u"propertiesName"_s), u"Washbasin mixer"_s);
     QVERIFY(named<QLabel>(u"propertiesPicture"_s)->isVisible());
@@ -625,7 +625,7 @@ void TestProperties::showsAFixture()
     project.addFixture({ {}, u"washbasin-mixer"_s, 1000 });
     QCOMPARE(shown(u"propertiesName"_s), u"Washbasin mixer 1"_s);
 
-    const QString toilet = fixtures[3];
+    const QString &toilet = fixtures[3];
     QVERIFY(project.removePipe(project.pipeOn({ toilet, u"cold"_s })->id));
     scene->select(toilet);
     QCOMPARE(shown(u"propertiesName"_s), u"Toilet cistern"_s);

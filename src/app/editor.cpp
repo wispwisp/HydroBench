@@ -215,7 +215,8 @@ bool Editor::setPipeSystem(const QString &id, const QString &system)
 bool Editor::setPipeLength(const QString &id, double metres)
 {
     const Pipe *pipe = m_project.pipe(id);
-    if (!pipe || pipe->length == metres || !(metres >= MinPipeLength && metres <= MaxPipeLength))
+    const bool lengthOk = metres >= MinPipeLength && metres <= MaxPipeLength; // false for NaN
+    if (!pipe || pipe->length == metres || !lengthOk)
         return false;
     if (!allowed({ .kind = UserAction::Kind::EditPipe, .id = id }))
         return false;
