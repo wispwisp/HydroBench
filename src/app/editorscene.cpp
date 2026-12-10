@@ -87,6 +87,7 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
 {
     m_board->setZValue(-1);
     addItem(m_board);
+    setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
     m_pipeSystem = m_project.catalog().pipes.value(0).id;
     m_portRing = new QGraphicsEllipseItem(-kPortRingRadius, -kPortRingRadius, 2 * kPortRingRadius,
                                           2 * kPortRingRadius);
@@ -324,8 +325,6 @@ void EditorScene::sync()
         m_parts.insert(fixture.id, item);
     }
     qDeleteAll(previous);
-    // Fit frames the fixtures too, so the room to pan around follows them.
-    setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
     QHash<QString, JointItem *> previousJoints = std::exchange(m_joints, {});
     for (const Joint &joint : m_project.joints()) {
         JointItem *item = previousJoints.take(joint.key);
