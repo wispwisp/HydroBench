@@ -29,7 +29,6 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
 #include <QTimer>
