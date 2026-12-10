@@ -74,6 +74,65 @@ Unit buildUnit(Project &project)
     return unit;
 }
 
+// The tutorial's cold line with a gauge on the reducer, an arrestor on the tee, two sections and
+// a cap.
+void coldUnit(Project &project)
+{
+    const auto [reducer, tee] = tutorialLine(project);
+    addAt(project, u"gauge-10"_s, { .host = reducer });
+    addAt(project, u"arrestor"_s, { .host = tee });
+    addManifold(project, u"manifold-3"_s, Line::Cold, 0);
+    addManifold(project, u"manifold-3"_s, Line::Cold, 1);
+    addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+}
+
+// The designation, or the riser's id.
+QString nameOf(const Project &project, const QString &id)
+{
+    const QString designation = project.designation(id);
+    return designation.isEmpty() ? id : designation;
+}
+
+QString idOf(const Project &project, const QString &designation)
+{
+    for (const QString &id : project.partIds())
+        if (project.designation(id) == designation)
+            return id;
+    return {};
+}
+
+QString chainOf(const Joint &joint)
+{
+    if (!joint.fits)
+        return u"none"_s;
+    if (joint.fittings.isEmpty())
+        return u"direct"_s;
+    QStringList parts;
+    for (const LinkedFitting &f : joint.fittings)
+        parts << (f.reversed ? f.fitting + u"(r)"_s : f.fitting);
+    return parts.join(u' ');
+}
+
+// One line per joint: "<kind> <nameA>-<nameB> <chain>".
+QStringList jointSummary(const Project &project)
+{
+    const QStringList kinds{ u"riser"_s, u"line"_s, u"drop"_s, u"section"_s, u"end"_s, u"side"_s };
+    QStringList lines;
+    for (const Joint &joint : project.joints())
+        lines << u"%1 %2-%3 %4"_s.arg(kinds[int(joint.kind)], nameOf(project, joint.a),
+                                      nameOf(project, joint.b), chainOf(joint));
+    return lines;
+}
+
+// The joint between the sides so named; an empty Joint if there is none.
+Joint jointBetween(const Project &project, const QString &nameA, const QString &nameB)
+{
+    for (const Joint &joint : project.joints())
+        if (nameOf(project, joint.a) == nameA && nameOf(project, joint.b) == nameB)
+            return joint;
+    return {};
+}
+
 } // namespace
 
 class TstProject : public QObject
@@ -119,6 +178,14 @@ private slots:
     void longHotLineKeepsItsManifoldOneGapBelow();
     void flipKeepsSideGaugeAndEmitsOnce();
     void refusesAFlipThatPushesASidePartOffTheBoard();
+    void jointsOfTheTutorialLine();
+    void jointPositions();
+    void emptyLineWithAManifold();
+    void jointNoFittingCanMake();
+    void waysOffered();
+    void setJointChoiceChangesTheJoint();
+    void editsThatEndAJointDropItsChoice();
+    void flipKeepsJointChoices();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -916,6 +983,189 @@ void TstProject::layoutIfRefusedIsEmpty()
     QVERIFY(project.layoutIfMoved(unit.hotValve, { .line = Line::Cold, .index = 0 }).isEmpty());
     QVERIFY(project.layoutIfMoved(u"p999"_s, { .line = Line::Cold, .index = 0 }).isEmpty());
     QVERIFY(project.layoutIfAdded(u"no-such-part"_s, { .line = Line::Cold }).isEmpty());
+}
+
+void TstProject::jointsOfTheTutorialLine()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    QCOMPARE(jointSummary(project),
+             (QStringList{
+                     u"riser cold-riser-BV1 direct"_s,
+                     u"line BV1-MV1 direct"_s,
+                     u"line MV1-F1 nipple"_s,
+                     u"line F1-WM1 nut-connector(r)"_s,
+                     u"line WM1-CV1 nut-connector"_s,
+                     u"line CV1-PRV1 nipple"_s,
+                     u"side PRV1-PG1 direct"_s,
+                     u"line PRV1-T1 nipple"_s,
+                     u"side T1-WA1 direct"_s,
+                     u"drop T1-M1 nipple adapter-3-4m-1-2f(r) elbow-3-4"_s,
+                     u"section M1-M2 direct"_s,
+                     u"end M2-C1 direct"_s,
+             }));
+    for (const Joint &joint : project.joints()) {
+        QVERIFY(joint.fits);
+        QCOMPARE(joint.way, FittingWay::Plain);
+        QCOMPARE(joint.seals,
+                 sealsOf(project.catalog(), { .end = joint.endA }, { .end = joint.endB },
+                         joint.fittings));
+        QCOMPARE(joint.key, joint.a + u'|' + joint.b);
+    }
+}
+
+void TstProject::jointPositions()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const auto id = [&](const QString &designation) { return idOf(project, designation); };
+
+    const Joint riser = jointBetween(project, u"cold-riser"_s, u"BV1"_s);
+    QCOMPARE(riser.from, QPointF(130, 40));
+    QCOMPARE(riser.to, QPointF(130, 70));
+    const Joint nipple = jointBetween(project, u"MV1"_s, u"F1"_s);
+    QCOMPARE(nipple.from, project.portPosition(id(u"MV1"_s), u"out"_s));
+    QCOMPARE(nipple.to, project.portPosition(id(u"F1"_s), u"in"_s));
+    const Joint side = jointBetween(project, u"PRV1"_s, u"PG1"_s);
+    QCOMPARE(side.from, project.portPosition(id(u"PRV1"_s), u"side"_s));
+    QCOMPARE(side.to, project.portPosition(id(u"PG1"_s), u"in"_s));
+    const Joint drop = jointBetween(project, u"T1"_s, u"M1"_s);
+    QCOMPARE(drop.from, project.portPosition(id(u"T1"_s), u"out"_s));
+    QCOMPARE(drop.to, project.portPosition(id(u"M1"_s), u"in"_s));
+}
+
+void TstProject::emptyLineWithAManifold()
+{
+    Project project(embeddedCatalog());
+    QVERIFY(!addManifold(project, u"manifold-2"_s, Line::Cold, 0).isEmpty());
+    QCOMPARE(jointSummary(project),
+             QStringList{ u"drop cold-riser-M1 adapter-3-4m-1-2f(r) elbow-3-4"_s });
+}
+
+void TstProject::jointNoFittingCanMake()
+{
+    Project project(embeddedCatalog());
+    const QString reducer = add(project, u"reducer"_s, Line::Cold, 0);
+    const QString arrestor = addAt(project, u"arrestor"_s, { .host = reducer });
+    QVERIFY(!arrestor.isEmpty());
+    const Joint joint = jointBetween(project, u"PRV1"_s, u"WA1"_s);
+    QCOMPARE(joint.key, reducer + u'|' + arrestor);
+    QCOMPARE(joint.kind, JointKind::Side);
+    QVERIFY(!joint.fits);
+    QVERIFY(joint.ways.isEmpty());
+    QVERIFY(joint.fittings.isEmpty());
+    QVERIFY(joint.seals.isEmpty());
+    QVERIFY(!joint.comesApart);
+}
+
+void TstProject::waysOffered()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const QList<FittingWay> all{ FittingWay::Plain, FittingWay::Union, FittingWay::Extension };
+    for (const auto &[a, b] : { std::pair{ u"CV1"_s, u"PRV1"_s },
+                                { u"T1"_s, u"WA1"_s },
+                                { u"cold-riser"_s, u"BV1"_s },
+                                { u"T1"_s, u"M1"_s } })
+        QCOMPARE(jointBetween(project, a, b).ways, all);
+    for (const auto &[a, b] :
+         { std::pair{ u"M1"_s, u"M2"_s }, { u"M2"_s, u"C1"_s }, { u"PRV1"_s, u"PG1"_s } })
+        QCOMPARE(jointBetween(project, a, b).ways, QList<FittingWay>{ FittingWay::Plain });
+}
+
+void TstProject::setJointChoiceChangesTheJoint()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const QString key = jointBetween(project, u"PRV1"_s, u"T1"_s).key;
+    const QString flax = u"flax-paste"_s, gasket = u"gasket"_s;
+    QSignalSpy spy(&project, &Project::changed);
+
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+    QCOMPARE(spy.count(), 1);
+    const Joint joint = project.joint(key).value_or(Joint{});
+    QCOMPARE(joint.way, FittingWay::Union);
+    QCOMPARE(chainOf(joint), u"nipple union"_s);
+    QCOMPARE(joint.seals.size(), 3);
+    QCOMPARE(joint.seals[0].kind, SealKind::Thread);
+    QCOMPARE(joint.seals[1].kind, SealKind::Nut);
+    QCOMPARE(joint.seals[1].sealing, gasket);
+    QCOMPARE(joint.seals[2].kind, SealKind::Thread);
+    QVERIFY(joint.comesApart);
+    QCOMPARE(project.jointChoices(),
+             (QHash<QString, JointChoice>{
+                     { key, { FittingWay::Union, { flax, gasket, flax } } } }));
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+    QCOMPARE(spy.count(), 1);
+
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, { flax, flax, flax } }));
+    const Joint wound = project.joint(key).value_or(Joint{});
+    QCOMPARE(wound.seals.size(), 3);
+    QCOMPARE(sealingFault(wound.seals[1]), SealingFault::WindingOnNut);
+    QVERIFY(project.setJointChoice(key, { FittingWay::Plain, {} }));
+    QVERIFY(project.jointChoices().isEmpty());
+
+    const qsizetype count = spy.count();
+    QVERIFY(!project.setJointChoice(u"nobody|nothing"_s, {}));
+    QVERIFY(!project.setJointChoice(jointBetween(project, u"M1"_s, u"M2"_s).key,
+                                    { FittingWay::Union, {} }));
+    QVERIFY(!project.setJointChoice(key, { FittingWay::Plain, { flax, flax, flax } }));
+    QVERIFY(!project.setJointChoice(jointBetween(project, u"MV1"_s, u"F1"_s).key,
+                                    { FittingWay::Plain, { flax, u"glue"_s } }));
+    QCOMPARE(spy.count(), count);
+}
+
+void TstProject::editsThatEndAJointDropItsChoice()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const QString reducer = idOf(project, u"PRV1"_s), tee = idOf(project, u"T1"_s);
+    const QString key = reducer + u'|' + tee;
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+
+    QVERIFY(project.movePart(idOf(project, u"WM1"_s), { .line = Line::Hot, .index = 0 }));
+    QVERIFY(project.jointChoices().contains(key));
+
+    const QHash<QString, JointChoice> saved = project.jointChoices();
+    const QString check = add(project, u"check-valve"_s, Line::Cold, project.spot(tee)->index);
+    QVERIFY(!check.isEmpty());
+    QVERIFY(project.jointChoices().isEmpty());
+    for (const QString &newKey : { reducer + u'|' + check, check + u'|' + tee }) {
+        const std::optional<Joint> joint = project.joint(newKey);
+        QVERIFY(joint);
+        QCOMPARE(joint->way, FittingWay::Plain);
+    }
+
+    QVERIFY(project.removePart(check));
+    QSignalSpy spy(&project, &Project::changed);
+    project.restoreJointChoices(saved);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(project.jointChoices(), saved);
+    QCOMPARE(project.joint(key).value_or(Joint{}).way, FittingWay::Union);
+
+    const QString sideKey = tee + u'|' + idOf(project, u"WA1"_s);
+    QVERIFY(project.setJointChoice(sideKey, { FittingWay::Union, {} }));
+    QVERIFY(project.removePart(tee));
+    QVERIFY(!project.jointChoices().contains(sideKey));
+}
+
+void TstProject::flipKeepsJointChoices()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const QString key = jointBetween(project, u"WM1"_s, u"CV1"_s).key;
+    QVERIFY(project.setJointChoice(key,
+                                   { FittingWay::Plain, { u"gasket"_s, u"sealing-thread"_s } }));
+    const QHash<QString, JointChoice> before = project.jointChoices();
+    QCOMPARE(before.size(), 1);
+
+    PlacedPart update = *project.part(idOf(project, u"WM1"_s));
+    update.flipped = true;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(project.jointChoices(), before);
+    const Joint joint = project.joint(key).value_or(Joint{});
+    QCOMPARE(joint.seals.size(), 2);
+    QCOMPARE(joint.seals[1].sealing, u"sealing-thread"_s);
 }
 
 QTEST_APPLESS_MAIN(TstProject)

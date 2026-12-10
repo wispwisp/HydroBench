@@ -4,8 +4,10 @@
 #include "core/board.h"
 
 #include <QLineF>
+#include <QSet>
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 
 using namespace Qt::StringLiterals;
@@ -381,6 +383,7 @@ QString Project::addPart(PlacedPart part, const Spot &spot)
     }
     const QString id = part.id;
     insert(std::move(part), spot);
+    dropEndedChoices();
     emit changed();
     return id;
 }
@@ -393,6 +396,7 @@ bool Project::removePart(QStringView id)
     take(id, *at);
     m_sides.removeIf([&](const auto &side) { return side.first == id; });
     dropOrphanedEnds();
+    dropEndedChoices();
     emit changed();
     return true;
 }
@@ -410,6 +414,7 @@ bool Project::movePart(QStringView id, const Spot &to)
         take(id, *from);
         insert(std::move(moved), to);
         dropOrphanedEnds();
+        dropEndedChoices();
     }
     emit changed();
     return true;
@@ -533,6 +538,7 @@ void Project::copyStateFrom(const Project &other)
     m_sensors = other.m_sensors;
     m_sensorX = other.m_sensorX;
     m_nextId = other.m_nextId;
+    m_jointChoices = other.m_jointChoices;
 }
 
 QHash<QString, QRectF> Project::layout() const
@@ -611,4 +617,204 @@ QStringList Project::sideHostsNear(QPointF point, QStringView movingId) const
     for (const auto &entry : near)
         hosts << entry.second;
     return hosts;
+}
+
+// Joints are worked out on demand from the parts around them; only the user's choices are stored.
+
+namespace {
+
+// Where a joint sits: its two sides and the ports facing each other; a riser's port is "".
+struct JointPlace
+{
+    JointKind kind;
+    Line line;
+    QString a, aPort, b, bPort;
+    [[nodiscard]] QString key() const { return a + u'|' + b; }
+};
+
+QString topPort(const PlacedPart &part)
+{
+    return part.flipped ? u"out"_s : u"in"_s;
+}
+
+QString bottomPort(const PlacedPart &part)
+{
+    return part.flipped ? u"in"_s : u"out"_s;
+}
+
+// Every joint's place, in board order; no fitting search, so it is cheap.
+QList<JointPlace> jointPlaces(const Project &project)
+{
+    QList<JointPlace> places;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        // What the next part screws onto: the riser, then each part's bottom port.
+        QString above = riserId(line), abovePort;
+        JointKind kind = JointKind::Riser;
+        for (const PlacedPart &part : project.lineParts(line)) {
+            places.append({ kind, line, above, abovePort, part.id, topPort(part) });
+            if (const PlacedPart *side = project.sidePart(part.id))
+                places.append({ JointKind::Side, line, part.id, u"side"_s, side->id, u"in"_s });
+            above = part.id;
+            abovePort = bottomPort(part);
+            kind = JointKind::Line;
+        }
+        const QList<PlacedPart> &sections = project.manifold(line);
+        if (sections.isEmpty())
+            continue;
+        places.append({ JointKind::Drop, line, above, abovePort, sections.first().id, u"in"_s });
+        for (qsizetype i = 1; i < sections.size(); ++i)
+            places.append({ JointKind::Section, line, sections[i - 1].id, u"out"_s, sections[i].id,
+                            u"in"_s });
+        if (const PlacedPart *end = project.manifoldEnd(line))
+            places.append({ JointKind::End, line, sections.last().id, u"out"_s, end->id, u"in"_s });
+    }
+    return places;
+}
+
+std::optional<JointPlace> jointPlace(const Project &project, QStringView key)
+{
+    for (const JointPlace &place : jointPlaces(project))
+        if (place.key() == key)
+            return place;
+    return std::nullopt;
+}
+
+JointSide jointSide(const Project &project, const QString &id, const QString &port)
+{
+    if (port.isEmpty())
+        return { .end = riserEnd() };
+    const PartType &type = *project.catalog().part(project.part(id)->type);
+    const PortSpec *spec = type.port(port);
+    const EndSpec end = spec ? spec->end : EndSpec{};
+    const bool takesNutConnector // the meter's kit goes on a line part's ¾″ male end
+            = type.mount == Mount::Line && end.thread == u"3/4"_s && end.gender == Gender::Male;
+    return { end, takesNutConnector };
+}
+
+QPointF jointEnd(const Project &project, Line line, const QString &id, const QString &port)
+{
+    return port.isEmpty() ? QPointF(axisOf(line), Board::RiserBottom)
+                          : project.portPosition(id, port);
+}
+
+// The joint at the place, made the chosen way if that way is offered and the sealings, when
+// given, are one per seal; otherwise plain with the default sealings.
+Joint makeJoint(const Project &project, const JointPlace &place, const JointChoice &choice)
+{
+    const Catalog &catalog = project.catalog();
+    const JointSide a = jointSide(project, place.a, place.aPort);
+    const JointSide b = jointSide(project, place.b, place.bPort);
+    Joint joint;
+    joint.key = place.key();
+    joint.kind = place.kind;
+    joint.line = place.line;
+    joint.a = place.a;
+    joint.b = place.b;
+    joint.endA = a.end;
+    joint.endB = b.end;
+    joint.from = jointEnd(project, place.line, place.a, place.aPort);
+    joint.to = jointEnd(project, place.line, place.b, place.bPort);
+
+    const bool elbow = place.kind == JointKind::Drop;
+    std::array<std::optional<QList<LinkedFitting>>, 3> chains; // by FittingWay
+    for (const FittingWay way : { FittingWay::Plain, FittingWay::Union, FittingWay::Extension }) {
+        std::optional<QList<LinkedFitting>> &chain = chains[static_cast<std::size_t>(way)];
+        chain = findFittings(catalog, a, b, way, elbow);
+        if (chain)
+            joint.ways << way;
+    }
+    joint.fits = chains[0].has_value();
+    if (!joint.fits)
+        return joint;
+
+    const std::optional<QList<LinkedFitting>> &chosen
+            = chains[static_cast<std::size_t>(choice.way)];
+    QList<Seal> seals = chosen ? sealsOf(catalog, a, b, *chosen) : QList<Seal>();
+    if (chosen && (choice.sealings.isEmpty() || choice.sealings.size() == seals.size())) {
+        joint.way = choice.way;
+        joint.fittings = *chosen;
+        for (qsizetype i = 0; i < choice.sealings.size(); ++i)
+            seals[i].sealing = choice.sealings[i];
+        joint.seals = seals;
+    } else {
+        joint.fittings = *chains[0];
+        joint.seals = sealsOf(catalog, a, b, joint.fittings);
+    }
+    joint.comesApart = comesApart(catalog, a, b, joint.fittings);
+    return joint;
+}
+
+} // namespace
+
+QString riserId(Line line)
+{
+    return line == Line::Cold ? u"cold-riser"_s : u"hot-riser"_s;
+}
+
+QList<Joint> Project::joints() const
+{
+    QList<Joint> all;
+    for (const JointPlace &place : jointPlaces(*this))
+        all << makeJoint(*this, place, m_jointChoices.value(place.key()));
+    return all;
+}
+
+std::optional<Joint> Project::joint(QStringView key) const
+{
+    const std::optional<JointPlace> place = jointPlace(*this, key);
+    if (!place)
+        return std::nullopt;
+    return makeJoint(*this, *place, m_jointChoices.value(place->key()));
+}
+
+const QHash<QString, JointChoice> &Project::jointChoices() const
+{
+    return m_jointChoices;
+}
+
+bool Project::setJointChoice(const QString &key, const JointChoice &choice)
+{
+    const std::optional<JointPlace> place = jointPlace(*this, key);
+    if (!place)
+        return false;
+    // The way with its default sealings, to check the choice against.
+    const Joint made = makeJoint(*this, *place, { choice.way, {} });
+    if (!made.ways.contains(choice.way))
+        return false;
+    QStringList defaults;
+    for (const Seal &seal : made.seals)
+        defaults << seal.sealing;
+    const QStringList sealings = choice.sealings.isEmpty() ? defaults : choice.sealings;
+    const auto known = [this](const QString &id) {
+        return std::ranges::find(m_catalog.sealings, id, &SealingType::id)
+                != m_catalog.sealings.end();
+    };
+    if (sealings.size() != defaults.size() || !std::ranges::all_of(sealings, known))
+        return false;
+    QHash<QString, JointChoice> choices = m_jointChoices;
+    if (choice.way == FittingWay::Plain && sealings == defaults)
+        choices.remove(key);
+    else
+        choices.insert(key, { choice.way, sealings });
+    restoreJointChoices(choices);
+    return true;
+}
+
+void Project::restoreJointChoices(const QHash<QString, JointChoice> &choices)
+{
+    if (choices == m_jointChoices)
+        return;
+    m_jointChoices = choices;
+    emit changed();
+}
+
+void Project::dropEndedChoices()
+{
+    if (m_jointChoices.isEmpty())
+        return;
+    QSet<QString> keys;
+    for (const JointPlace &place : jointPlaces(*this))
+        keys.insert(place.key());
+    m_jointChoices.removeIf(
+            [&](QHash<QString, JointChoice>::iterator it) { return !keys.contains(it.key()); });
 }

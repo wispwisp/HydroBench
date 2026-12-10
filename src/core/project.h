@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/catalog.h"
+#include "core/joints.h"
 
 #include <QHash>
 #include <QList>
@@ -53,6 +54,34 @@ enum class Placement : std::uint8_t {
     Invalid  // unknown type, a fixture, or an index outside the list
 };
 
+enum class JointKind : std::uint8_t { Riser, Line, Drop, Section, End, Side };
+
+// Where two things on the board screw together, worked out from the parts around it.
+struct Joint
+{
+    QString key; // a + "|" + b
+    JointKind kind = JointKind::Line;
+    Line line = Line::Cold;
+    QString a, b;           // part ids, a above or left of b; a riser is riserId(line)
+    EndSpec endA, endB;     // the threads facing each other
+    QPointF from, to;       // a's and b's port, mm; the drop turns at (from.x(), to.y())
+    bool fits = false;      // a plain way exists
+    QList<FittingWay> ways; // the ways offered, Plain first; empty when it doesn't fit
+    FittingWay way = FittingWay::Plain;
+    QList<LinkedFitting> fittings; // from a to b
+    QList<Seal> seals;             // from a to b, with their sealings
+    bool comesApart = false;
+};
+
+struct JointChoice
+{
+    FittingWay way = FittingWay::Plain;
+    QStringList sealings; // one sealing id per seal of that way, from a to b; empty: the defaults
+    friend bool operator==(const JointChoice &, const JointChoice &) = default;
+};
+
+[[nodiscard]] QString riserId(Line line); // "cold-riser" or "hot-riser"
+
 class Project : public QObject
 {
     Q_OBJECT
@@ -98,6 +127,17 @@ public:
     // Every part's picture rect as it would be after moving the part there; empty if the move is
     // refused. Changes nothing.
     [[nodiscard]] QHash<QString, QRectF> layoutIfMoved(QStringView id, const Spot &to) const;
+    [[nodiscard]] QList<Joint> joints() const; // board order
+    [[nodiscard]] std::optional<Joint> joint(QStringView key) const;
+    // The choices of the joints the user changed, by key.
+    [[nodiscard]] const QHash<QString, JointChoice> &jointChoices() const;
+    // False if the joint is unknown, the way isn't offered, or the sealings aren't one known
+    // sealing id per seal of that way (empty means the defaults). A choice equal to the plain
+    // defaults is not stored; a stored one always lists every sealing. One changed() if anything
+    // differs.
+    bool setJointChoice(const QString &key, const JointChoice &choice);
+    // Puts back the stored choices as they were, for undo; one changed() if anything differs.
+    void restoreJointChoices(const QHash<QString, JointChoice> &choices);
 signals:
     void changed(); // after every successful mutation
 
@@ -121,6 +161,8 @@ private:
     void copyStateFrom(const Project &other);    // for the scratch copies of the layoutIf functions
     [[nodiscard]] QHash<QString, QRectF> layout() const; // partRect of every part
     void dropOrphanedEnds();                             // a cap goes with its line's last section
+    // Forgets the choices of joints whose two sides are no longer neighbours.
+    void dropEndedChoices();
 
     const Catalog &m_catalog;
     // Keeps the hot manifold under the controller's place, even when no controller is placed.
@@ -133,4 +175,6 @@ private:
     Parts m_sensors;
     QList<double> m_sensorX; // parallel to m_sensors
     int m_nextId = 1;        // only grows, so an id is never reused
+    // By joint key; never the plain defaults.
+    QHash<QString, JointChoice> m_jointChoices;
 };
