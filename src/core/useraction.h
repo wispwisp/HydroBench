@@ -17,11 +17,13 @@ struct UserAction
         DeletePart,
         FlipPart,
         EditPart,
+        EditJoint,
         Undo,
         Redo
     };
     Kind kind = Kind::PlacePart;
-    QString type{}; // PlacePart: the catalog part id
-    QString id{};   // MovePart, DeletePart, FlipPart, EditPart
-    Spot spot{};    // PlacePart, MovePart
+    QString type{};  // PlacePart: the catalog part id
+    QString id{};    // MovePart, DeletePart, FlipPart, EditPart
+    Spot spot{};     // PlacePart, MovePart
+    QString joint{}; // EditJoint: the joint's key
 };

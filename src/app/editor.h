@@ -22,6 +22,9 @@ public:
     // These two return false without asking the gate when they would change nothing (ADR 0018).
     bool flip(const QString &id);                    // toggles flipped
     bool setSetPoint(const QString &id, double bar); // no command if unchanged
+    bool setJointWay(const QString &key,
+                     FittingWay way); // the joint's seals go back to their defaults
+    bool setSealing(const QString &key, int seal, const QString &sealing);
     bool undo();
     bool redo();
     void refuse(Placement reason); // emits hint(placementHint(reason))

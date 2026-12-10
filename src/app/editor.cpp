@@ -6,6 +6,8 @@
 
 #include <QUndoStack>
 
+#include <algorithm>
+
 Editor::Editor(Project &project, QUndoStack &undoStack, QObject *parent)
     : QObject(parent)
     , m_project(project)
@@ -96,6 +98,35 @@ bool Editor::setSetPoint(const QString &id, double bar)
     if (!m_project.canUpdate(after))
         return false;
     m_undoStack.push(new UpdatePartCommand(m_project, after));
+    return true;
+}
+
+bool Editor::setJointWay(const QString &key, FittingWay way)
+{
+    const std::optional<Joint> joint = m_project.joint(key);
+    if (!joint || joint->way == way || !joint->ways.contains(way))
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditJoint, .joint = key }))
+        return false;
+    m_undoStack.push(new JointChoiceCommand(m_project, key, { way, {} }));
+    return true;
+}
+
+bool Editor::setSealing(const QString &key, int seal, const QString &sealing)
+{
+    const std::optional<Joint> joint = m_project.joint(key);
+    if (!joint || seal < 0 || seal >= joint->seals.size() || joint->seals[seal].sealing == sealing)
+        return false;
+    const auto &known = m_project.catalog().sealings;
+    if (std::ranges::none_of(known, [&](const SealingType &s) { return s.id == sealing; }))
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditJoint, .joint = key }))
+        return false;
+    JointChoice after{ joint->way, {} };
+    for (const Seal &s : joint->seals)
+        after.sealings << s.sealing;
+    after.sealings[seal] = sealing;
+    m_undoStack.push(new JointChoiceCommand(m_project, key, after));
     return true;
 }
 

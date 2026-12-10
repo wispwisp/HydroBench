@@ -5,6 +5,7 @@ AddPartCommand::AddPartCommand(Project &project, PlacedPart part, Spot spot)
     : m_project(project)
     , m_part(std::move(part))
     , m_spot(std::move(spot))
+    , m_choices(project.jointChoices())
 {
 }
 
@@ -17,6 +18,7 @@ void AddPartCommand::undo()
 {
     [[maybe_unused]] const bool removed = m_project.removePart(m_part.id);
     Q_ASSERT(removed);
+    m_project.restoreJointChoices(m_choices);
 }
 
 void AddPartCommand::redo()
@@ -28,6 +30,7 @@ void AddPartCommand::redo()
 
 RemovePartCommand::RemovePartCommand(Project &project, const QString &id)
     : m_project(project)
+    , m_choices(project.jointChoices())
 {
     const PlacedPart *part = project.part(id);
     const std::optional<Spot> spot = project.spot(id);
@@ -56,6 +59,7 @@ void RemovePartCommand::undo()
         id = m_project.addPart(m_cap, { .line = m_spot.line });
         Q_ASSERT(id == m_cap.id);
     }
+    m_project.restoreJointChoices(m_choices);
 }
 
 void RemovePartCommand::redo()
@@ -68,6 +72,7 @@ MovePartCommand::MovePartCommand(Project &project, const QString &id, Spot to)
     : m_project(project)
     , m_id(id)
     , m_to(std::move(to))
+    , m_choices(project.jointChoices())
 {
     const std::optional<Spot> from = project.spot(id);
     Q_ASSERT(from);
@@ -87,6 +92,7 @@ void MovePartCommand::undo()
         [[maybe_unused]] const QString id = m_project.addPart(m_cap, { .line = m_from.line });
         Q_ASSERT(id == m_cap.id);
     }
+    m_project.restoreJointChoices(m_choices);
 }
 
 void MovePartCommand::redo()
@@ -114,4 +120,28 @@ void UpdatePartCommand::redo()
 {
     [[maybe_unused]] const bool updated = m_project.updatePart(m_after);
     Q_ASSERT(updated);
+}
+
+JointChoiceCommand::JointChoiceCommand(Project &project, QString key, JointChoice after)
+    : m_project(project)
+    , m_key(std::move(key))
+    , m_after(std::move(after))
+{
+    const std::optional<Joint> joint = m_project.joint(m_key);
+    Q_ASSERT(joint);
+    m_before.way = joint->way;
+    for (const Seal &seal : joint->seals)
+        m_before.sealings << seal.sealing;
+}
+
+void JointChoiceCommand::undo()
+{
+    [[maybe_unused]] const bool set = m_project.setJointChoice(m_key, m_before);
+    Q_ASSERT(set);
+}
+
+void JointChoiceCommand::redo()
+{
+    [[maybe_unused]] const bool set = m_project.setJointChoice(m_key, m_after);
+    Q_ASSERT(set);
 }

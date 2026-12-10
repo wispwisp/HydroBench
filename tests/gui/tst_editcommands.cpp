@@ -3,6 +3,7 @@
 #include "app/editcommands.h"
 #include "app/editor.h"
 #include "core/catalog.h"
+#include "core/joints.h"
 #include "core/project.h"
 
 #include <QSignalSpy>
@@ -59,6 +60,55 @@ public:
     }
 };
 
+std::pair<QString, QString> tutorialLine(Project &project)
+{
+    QString reducer, tee;
+    int i = 0;
+    for (const char *type : { "ball-valve", "motorized-valve", "y-strainer", "meter", "check-valve",
+                              "reducer", "tee" }) {
+        const QString id = add(project, QString::fromLatin1(type), Line::Cold, i++);
+        if (QLatin1StringView(type) == "reducer")
+            reducer = id;
+        if (QLatin1StringView(type) == "tee")
+            tee = id;
+    }
+    return { reducer, tee };
+}
+
+// The tutorial's cold line with a gauge, an arrestor, two sections and a cap.
+void coldUnit(Project &project)
+{
+    const auto [reducer, tee] = tutorialLine(project);
+    addAt(project, u"gauge-10"_s, { .host = reducer });
+    addAt(project, u"arrestor"_s, { .host = tee });
+    addAt(project, u"manifold-3"_s, { Line::Cold, 0 });
+    addAt(project, u"manifold-3"_s, { Line::Cold, 1 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+}
+
+// The key of the joint between the parts with these designations.
+QString keyOf(const Project &project, const QString &a, const QString &b)
+{
+    for (const Joint &joint : project.joints())
+        if (project.designation(joint.a) == a && project.designation(joint.b) == b)
+            return joint.key;
+    qFatal("no such joint");
+    return {};
+}
+
+QString idByDesignation(const Project &project, const QString &designation)
+{
+    for (const QString &id : project.partIds())
+        if (project.designation(id) == designation)
+            return id;
+    return {};
+}
+
+Joint jointOf(const Project &project, const QString &key)
+{
+    return *project.joint(key);
+}
+
 } // namespace
 
 class TestEditCommands : public QObject
@@ -77,6 +127,14 @@ private slots:
     void editorEditsThroughTheStack();
     void editorUndoesAFlipAndASetPoint();
     void editorRefusesAFlipOffTheBoard();
+    void jointChoiceUndoRedo();
+    void addUndoRestoresTheJointItSplit();
+    void removeUndoRestoresJointChoices();
+    void moveUndoRestoresJointChoices();
+    void editorJointEditsAskTheGate();
+    void editorJointNoOpsDontAskTheGate();
+    void editorSetsASealingWithUndo();
+    void editorWayResetsSeals();
 };
 
 void TestEditCommands::addUndoRedo()
@@ -414,6 +472,152 @@ void TestEditCommands::editorRefusesAFlipOffTheBoard()
     QCOMPARE(stack.count(), 0);
     QCOMPARE(changed.count(), 0);
     QCOMPARE(snapshot(project), before);
+}
+
+void TestEditCommands::jointChoiceUndoRedo()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+
+    stack.push(new JointChoiceCommand(project, key, { FittingWay::Union, {} }));
+    QCOMPARE(jointOf(project, key).way, FittingWay::Union);
+    stack.undo();
+    QCOMPARE(jointOf(project, key).way, FittingWay::Plain);
+    QVERIFY(project.jointChoices().isEmpty());
+    stack.redo();
+    QCOMPARE(jointOf(project, key).way, FittingWay::Union);
+}
+
+void TestEditCommands::addUndoRestoresTheJointItSplit()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+    const QHash<QString, JointChoice> before = project.jointChoices();
+    const int tee = spotOf(project, project.joint(key)->b).index;
+
+    stack.push(new AddPartCommand(project, partFromType(*project.catalog().part(u"check-valve"_s)),
+                                  { Line::Cold, tee }));
+    QVERIFY(project.jointChoices().isEmpty());
+    stack.undo();
+    QCOMPARE(project.jointChoices(), before);
+}
+
+void TestEditCommands::removeUndoRestoresJointChoices()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    coldUnit(project);
+    QVERIFY(project.setJointChoice(keyOf(project, u"PRV1"_s, u"T1"_s), { FittingWay::Union, {} }));
+    QVERIFY(project.setJointChoice(keyOf(project, u"CV1"_s, u"PRV1"_s), { FittingWay::Union, {} }));
+    const QHash<QString, JointChoice> before = project.jointChoices();
+    QCOMPARE(before.size(), 2);
+
+    stack.push(new RemovePartCommand(project, idByDesignation(project, u"PRV1"_s)));
+    QVERIFY(project.jointChoices() != before);
+    stack.undo();
+    QCOMPARE(project.jointChoices(), before);
+}
+
+void TestEditCommands::moveUndoRestoresJointChoices()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+    const QHash<QString, JointChoice> before = project.jointChoices();
+
+    stack.push(new MovePartCommand(project, project.joint(key)->b, { Line::Hot, 0 }));
+    QVERIFY(project.jointChoices().isEmpty());
+    stack.undo();
+    QCOMPARE(project.jointChoices(), before);
+}
+
+void TestEditCommands::editorJointEditsAskTheGate()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    editor.setActionGate(&gate);
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    QSignalSpy hints(&editor, &Editor::hint);
+
+    QVERIFY(editor.setJointWay(key, FittingWay::Union));
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, UserAction::Kind::EditJoint);
+    QCOMPARE(gate.asked.first().joint, key);
+
+    gate.answer = u"No"_s;
+    const int count = stack.count();
+    QVERIFY(!editor.setSealing(key, 0, u"sealing-thread"_s));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.first().at(0).toString(), u"No"_s);
+    QCOMPARE(stack.count(), count);
+}
+
+void TestEditCommands::editorJointNoOpsDontAskTheGate()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    gate.answer = u"No"_s;
+    editor.setActionGate(&gate);
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    const QString sections = keyOf(project, u"M1"_s, u"M2"_s);
+    const int seals = jointOf(project, key).seals.size();
+    const QString current = jointOf(project, key).seals.first().sealing;
+    QSignalSpy hints(&editor, &Editor::hint);
+
+    QVERIFY(!editor.setJointWay(key, FittingWay::Plain));
+    QVERIFY(!editor.setJointWay(sections, FittingWay::Union));
+    QVERIFY(!editor.setJointWay(u"nope|nope"_s, FittingWay::Union));
+    QVERIFY(!editor.setSealing(key, 0, current));
+    QVERIFY(!editor.setSealing(key, -1, u"flax-paste"_s));
+    QVERIFY(!editor.setSealing(key, seals, u"flax-paste"_s));
+    QVERIFY(!editor.setSealing(key, 0, u"no-such-sealing"_s));
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(hints.count(), 0);
+    QCOMPARE(stack.count(), 0);
+}
+
+void TestEditCommands::editorSetsASealingWithUndo()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString key = keyOf(project, u"F1"_s, u"WM1"_s);
+
+    QVERIFY(editor.setSealing(key, 1, u"flax-paste"_s));
+    QCOMPARE(jointOf(project, key).seals.at(1).sealing, u"flax-paste"_s);
+    stack.undo();
+    QCOMPARE(jointOf(project, key).seals.at(1).sealing, u"gasket"_s);
+}
+
+void TestEditCommands::editorWayResetsSeals()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+
+    QVERIFY(editor.setSealing(key, 0, u"sealing-thread"_s));
+    QVERIFY(editor.setJointWay(key, FittingWay::Union));
+    const Joint joint = jointOf(project, key);
+    QCOMPARE(joint.way, FittingWay::Union);
+    QCOMPARE(joint.seals,
+             sealsOf(project.catalog(), { .end = joint.endA }, { .end = joint.endB },
+                     joint.fittings));
 }
 
 QTEST_MAIN(TestEditCommands)

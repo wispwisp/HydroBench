@@ -3,6 +3,7 @@
 
 #include "core/project.h"
 
+#include <QHash>
 #include <QString>
 #include <QUndoCommand>
 
@@ -20,6 +21,7 @@ private:
     Project &m_project;
     PlacedPart m_part; // gets its id on the first redo
     Spot m_spot;
+    QHash<QString, JointChoice> m_choices; // the joints' choices before; undo puts them back
 };
 
 class RemovePartCommand : public QUndoCommand
@@ -35,6 +37,7 @@ private:
     Spot m_spot;
     PlacedPart m_side; // the host's side part; an empty id: none
     PlacedPart m_cap;  // the cap that goes with the last section; an empty id: none
+    QHash<QString, JointChoice> m_choices; // the joints' choices before; undo puts them back
 };
 
 class MovePartCommand : public QUndoCommand
@@ -50,6 +53,7 @@ private:
     Spot m_from;
     Spot m_to;
     PlacedPart m_cap; // the cap of the line the part leaves; put back if the move dropped it
+    QHash<QString, JointChoice> m_choices; // the joints' choices before; undo puts them back
 };
 
 class UpdatePartCommand : public QUndoCommand
@@ -63,4 +67,18 @@ private:
     Project &m_project;
     PlacedPart m_before;
     PlacedPart m_after;
+};
+
+class JointChoiceCommand : public QUndoCommand
+{
+public:
+    JointChoiceCommand(Project &project, QString key, JointChoice after);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    QString m_key;
+    JointChoice m_before;
+    JointChoice m_after;
 };
