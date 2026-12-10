@@ -8,6 +8,8 @@
 #include <QApplication>
 #include <QFontMetricsF>
 #include <QPainter>
+#include <QPainterPathStroker>
+#include <QPolygonF>
 #include <QSvgRenderer>
 
 #include <cmath>
@@ -25,6 +27,11 @@ constexpr qreal kFloorWidth = 3;
 constexpr qreal kHatchStep = 20;
 constexpr qreal kHatchDepth = 12;
 constexpr qreal kHatchWidth = 1.5;
+constexpr QColor kNoFitColor(0xE0, 0x40, 0x40); // a joint no fitting can make
+constexpr qreal kBreakLength = 8;               // the gap in the middle of such a joint
+constexpr qreal kNutAcross = 16;
+constexpr qreal kNutAlong = 8;
+constexpr qreal kNutOutlineWidth = 2;
 
 QFont pixelFont(int pixelSize)
 {
@@ -230,4 +237,124 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
     painter->setPen(QPen(ink, kFloorWidth, Qt::SolidLine, Qt::FlatCap));
     painter->drawLine(QPointF(Board::FloorLeft, Board::FloorY),
                       QPointF(Board::FloorRight, Board::FloorY));
+}
+
+JointItem::JointItem(const QString &key)
+{
+    setData(PartItem::IdKey, key);
+}
+
+void JointItem::setJoint(QPointF from, QPointF to, bool drop, bool fits, bool comesApart)
+{
+    prepareGeometryChange();
+    m_from = from;
+    m_to = to;
+    m_drop = drop;
+    m_fits = fits;
+    m_comesApart = comesApart;
+    const QList<QPointF> points = corners();
+    QPainterPath centre(points.first());
+    for (qsizetype i = 1; i < points.size(); ++i)
+        centre.lineTo(points[i]);
+    QPainterPathStroker stroker;
+    stroker.setWidth(ClickWidth);
+    stroker.setCapStyle(Qt::FlatCap);
+    stroker.setJoinStyle(Qt::MiterJoin);
+    // Simplified, so that the drop's corner leaves no inner edge for the selection outline.
+    m_shape = stroker.createStroke(centre).simplified();
+}
+
+void JointItem::setSelectedLook(bool selected)
+{
+    m_selected = selected;
+    update();
+}
+
+bool JointItem::fits() const
+{
+    return m_fits;
+}
+
+bool JointItem::comesApart() const
+{
+    return m_comesApart;
+}
+
+bool JointItem::isSelectedLook() const
+{
+    return m_selected;
+}
+
+QRectF JointItem::boundingRect() const
+{
+    return m_shape.boundingRect();
+}
+
+QPainterPath JointItem::shape() const
+{
+    return m_shape;
+}
+
+void JointItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    const QPalette palette = QApplication::palette();
+    const QColor ink = palette.color(QPalette::Text);
+    const QColor pipe = towardMidTone(ink);
+    const QList<QPointF> points = corners();
+    const QLineF first = firstLeg();
+    const QPointF middle = first.center();
+    const QPointF along
+            = first.length() > 0 ? (first.p2() - first.p1()) / first.length() : QPointF(0, 1);
+
+    painter->setBrush(Qt::NoBrush);
+    if (m_fits) {
+        painter->setPen(QPen(pipe, PipeWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        painter->drawPolyline(points);
+    } else {
+        QPen pen(kNoFitColor, PipeWidth, Qt::CustomDashLine, Qt::FlatCap, Qt::MiterJoin);
+        pen.setDashPattern({ 0.5, 0.375 }); // in pen widths: two dashes on each half of a gap
+        painter->setPen(pen);
+        // Two pieces, so that each starts with a dash.
+        const QPointF half = along * kBreakLength / 2;
+        painter->drawLine(points.first(), middle - half);
+        QList<QPointF> rest{ middle + half };
+        rest.append(points.mid(1));
+        painter->drawPolyline(rest);
+    }
+
+    if (m_comesApart) {
+        // Its points stick out to the sides of the piece.
+        const QPointF across(-along.y(), along.x());
+        const qreal side = kNutAcross / 2;
+        const qreal end = kNutAlong / 2;
+        const auto at = [&](qreal x, qreal y) { return middle + across * x + along * y; };
+        painter->setPen(QPen(ink, kNutOutlineWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        painter->setBrush(pipe);
+        painter->drawPolygon(QPolygonF{ at(-side, 0), at(-side + end, -end), at(side - end, -end),
+                                        at(side, 0), at(side - end, end), at(-side + end, end) });
+    }
+
+    if (m_selected) {
+        // Clipped to the shape, so that the outline lies inside it, as a part's inside its picture.
+        painter->setClipPath(m_shape, Qt::IntersectClip);
+        painter->setPen(QPen(palette.color(QPalette::Highlight), 2 * kSelectionWidth));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawPath(m_shape);
+    }
+}
+
+QList<QPointF> JointItem::corners() const
+{
+    QList<QPointF> points{ m_from };
+    const QPointF turn(m_from.x(), m_to.y());
+    if (m_drop && turn != m_from && turn != m_to)
+        points << turn;
+    points << m_to;
+    return points;
+}
+
+QLineF JointItem::firstLeg() const
+{
+    const QList<QPointF> points = corners();
+    return { points[0], points[1] };
 }

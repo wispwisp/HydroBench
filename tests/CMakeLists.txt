@@ -32,6 +32,7 @@ add_gui_test(tst_placing gui/tst_placing.cpp gui/editorhelpers.cpp gui/testsetti
 add_gui_test(tst_editing gui/tst_editing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_properties gui/tst_properties.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_gate gui/tst_gate.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+add_gui_test(tst_jointing gui/tst_jointing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 
 add_test(NAME qt_version_pin_accepts_pinned
          COMMAND ${CMAKE_COMMAND} -DQt6_VERSION=6.12.0 -P ${PROJECT_SOURCE_DIR}/cmake/QtVersion.cmake)

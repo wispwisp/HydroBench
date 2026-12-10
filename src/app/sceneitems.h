@@ -4,6 +4,10 @@
 #include <QFont>
 #include <QGraphicsItem>
 #include <QImage>
+#include <QLineF>
+#include <QList>
+#include <QPainterPath>
+#include <QPointF>
 #include <QSizeF>
 #include <QString>
 
@@ -77,4 +81,38 @@ private:
     TextItem *m_hotLabel;
     bool m_coldEmpty = true;
     bool m_hotEmpty = true;
+};
+
+// A joint in its gap (F06): a pipe piece from one port to the other, an L turning at
+// (from.x, to.y) for the drop; a hex nut at its middle where it comes apart; broken and red where
+// no fitting can make it. It knows nothing of sealing. Colours come from the palette at paint time.
+// Its shape, which takes clicks, is the whole gap, wider than the piece.
+class JointItem : public QGraphicsItem
+{
+public:
+    static constexpr qreal JointZ = -0.5;   // above the board, below the parts
+    static constexpr qreal PipeWidth = 8;   // mm
+    static constexpr qreal ClickWidth = 24; // mm, across the piece
+    explicit JointItem(const QString &key); // data(PartItem::IdKey) is the key
+    void setJoint(QPointF from, QPointF to, bool drop, bool fits, bool comesApart);
+    void setSelectedLook(bool selected);
+    [[nodiscard]] bool fits() const;
+    [[nodiscard]] bool comesApart() const;
+    [[nodiscard]] bool isSelectedLook() const;
+    [[nodiscard]] QRectF boundingRect() const override;
+    [[nodiscard]] QPainterPath shape() const override;
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+
+private:
+    [[nodiscard]] QList<QPointF> corners() const; // from, the drop's turn, to; no point twice
+    // The piece, or the drop's vertical leg: where the nut or the break goes.
+    [[nodiscard]] QLineF firstLeg() const;
+
+    QPointF m_from;
+    QPointF m_to;
+    bool m_drop = false;
+    bool m_fits = false;
+    bool m_comesApart = false;
+    bool m_selected = false;
+    QPainterPath m_shape;
 };

@@ -13,15 +13,17 @@
 
 class BoardItem;
 class Editor;
+class JointItem;
 class PartItem;
 class QAction;
 class QMenu;
 
-// The cabinet: the board and one item per placed part with its designation, kept in sync with the
-// project. Scene units are millimetres, with the board's top-left at (0, 0). At most one part is
-// selected, by a click. Parts dragged from the palette show a preview and are placed through the
-// Editor; placed parts are moved by dragging them, also through the Editor. While a part is dragged
-// over a spot where it fits, the other parts make room: they show where the drop would put them.
+// The cabinet: the board, one item per placed part with its designation and one per joint, kept in
+// sync with the project. Scene units are millimetres, with the board's top-left at (0, 0). At most
+// one part or one joint is selected, by a click. Parts dragged from the palette show a preview and
+// are placed through the Editor; placed parts are moved by dragging them, also through the Editor.
+// While a part is dragged over a spot where it fits, the other parts make room: they show where the
+// drop would put them.
 class EditorScene : public QGraphicsScene
 {
     Q_OBJECT
@@ -29,9 +31,14 @@ public:
     EditorScene(Project &project, Editor &editor, QObject *parent = nullptr);
     [[nodiscard]] QRectF boardRect() const; // board, risers and the floor under it, without its
                                             // side overhang: what Fit shows
-    [[nodiscard]] QString selectedPartId() const; // "" if none
-    void select(const QString &id);               // "" clears; an id with no part is ignored
-    void retranslate();                           // riser labels
+    [[nodiscard]] QString selectedPartId() const;   // "" if none
+    void select(const QString &id);                 // "" clears; an id with no part is ignored
+    [[nodiscard]] QString selectedJointKey() const; // "" if none
+    // "" clears; a key with no joint is ignored. One thing is selected at a time: selecting a joint
+    // clears the part, and selecting a part (select) clears the joint; the cleared one's signal
+    // comes first, with "".
+    void selectJoint(const QString &key);
+    void retranslate(); // riser labels
     // Right-clicking a part selects it and shows these.
     void setPartContextActions(const QList<QAction *> &actions);
     // Where a part of that type centred at the point would go; nullopt with the reason (NoSidePort,
@@ -42,6 +49,7 @@ public:
 
 signals:
     void selectionChangedTo(const QString &id);
+    void jointSelectionChangedTo(const QString &key);
 
 protected:
     void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
@@ -58,10 +66,13 @@ private:
     // Every item from the model: one changed() may move, renumber or remove many parts.
     void sync();
     // Every placed part's item at its rect in the layout, hidden if the layout lacks it; every item
-    // shown where the model has it when the layout is empty.
+    // shown where the model has it when the layout is empty. The joints hide while a part is
+    // dragged or lifted.
     void placeItems(const QHash<QString, QRectF> &layout = {});
+    void showJoints(); // unless a part is dragged over the scene or lifted
     void removePreview();
-    [[nodiscard]] QString partAt(QPointF scenePos) const; // the placed part there; "" if none
+    [[nodiscard]] QString partAt(QPointF scenePos) const;  // the placed part there; "" if none
+    [[nodiscard]] QString jointAt(QPointF scenePos) const; // the joint there; "" if none
     void showContextMenu(QGraphicsSceneMouseEvent *event);
     // Shows the part being moved, with its side part, where a release with the part centred at the
     // point would put it, and the other parts making room; tinted where it can't go, with the
@@ -74,6 +85,8 @@ private:
     BoardItem *m_board;
     QHash<QString, PartItem *> m_parts;
     QString m_selectedId;
+    QHash<QString, JointItem *> m_joints; // by key
+    QString m_selectedJoint;
     PartItem *m_preview = nullptr; // while a part is dragged from the palette over the scene
     QList<QAction *> m_contextActions;
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
