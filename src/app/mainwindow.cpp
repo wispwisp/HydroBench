@@ -64,6 +64,7 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::RightDockWidgetArea, m_properties);
     resizeDocks({ m_properties }, { kPropertiesWidth }, Qt::Horizontal);
     connect(m_scene, &EditorScene::selectionChangedTo, panel, &PropertiesPanel::showPart);
+    connect(m_scene, &EditorScene::jointSelectionChangedTo, panel, &PropertiesPanel::showJoint);
 
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));

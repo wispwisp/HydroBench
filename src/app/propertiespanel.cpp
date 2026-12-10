@@ -6,12 +6,16 @@
 #include "core/catalog.h"
 #include "core/project.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QVBoxLayout>
+
+#include <algorithm>
+#include <optional>
 
 namespace {
 constexpr int kPictureHeight = 64;
@@ -27,6 +31,41 @@ QLabel *makeLabel(const char *objectName, QWidget *parent)
     label->setObjectName(QLatin1String(objectName));
     label->setWordWrap(true);
     return label;
+}
+
+// "1/2" as "½″".
+QString threadName(QString thread)
+{
+    thread.replace(QStringLiteral("1/4"), QStringLiteral("¼"))
+            .replace(QStringLiteral("1/2"), QStringLiteral("½"))
+            .replace(QStringLiteral("3/4"), QStringLiteral("¾"));
+    return thread + QStringLiteral("″");
+}
+
+QString endName(const EndSpec &end)
+{
+    return (end.gender == Gender::Female ? PropertiesPanel::tr("%1 female")
+                                         : PropertiesPanel::tr("%1 male"))
+            .arg(threadName(end.thread));
+}
+
+QString wayName(FittingWay way)
+{
+    switch (way) {
+    case FittingWay::Plain:
+        return PropertiesPanel::tr("Plain");
+    case FittingWay::Union:
+        return PropertiesPanel::tr("With a union");
+    case FittingWay::Extension:
+        return PropertiesPanel::tr("With an extension");
+    }
+    return {};
+}
+
+QString fittingName(const Catalog &catalog, const QString &id)
+{
+    const auto it = std::ranges::find(catalog.fittings, id, &FittingType::id);
+    return it == catalog.fittings.end() ? id : catalogText(it->name);
 }
 } // namespace
 
@@ -58,11 +97,32 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     auto *setPointRow = new QHBoxLayout;
     setPointRow->addWidget(m_setPointLabel);
     setPointRow->addWidget(m_setPoint);
+    m_service = makeLabel("propertiesService", this);
+
+    m_jointTitle = makeLabel("jointTitle", this);
+    m_jointTitle->setFont(bold);
+    m_jointFittings = makeLabel("jointFittings", this);
+    m_jointNoFit = makeLabel("jointNoFit", this);
+    m_jointWayLabel = new QLabel(this);
+    m_jointWayLabel->setObjectName(QStringLiteral("jointWayLabel"));
+    m_jointWay = new QComboBox(this);
+    m_jointWay->setObjectName(QStringLiteral("jointWayCombo"));
+    auto *wayRow = new QHBoxLayout;
+    wayRow->addWidget(m_jointWayLabel);
+    wayRow->addWidget(m_jointWay, 1);
+    m_jointSealsLabel = makeLabel("jointSealsLabel", this);
+    m_sealLayout = new QVBoxLayout;
 
     auto *layout = new QVBoxLayout(this);
     for (QLabel *label : { m_picture, m_name, m_designation, m_rating, m_scale, m_direction })
         layout->addWidget(label);
     layout->addLayout(setPointRow);
+    layout->addWidget(m_service);
+    for (QLabel *label : { m_jointTitle, m_jointFittings, m_jointNoFit })
+        layout->addWidget(label);
+    layout->addLayout(wayRow);
+    layout->addWidget(m_jointSealsLabel);
+    layout->addLayout(m_sealLayout);
     layout->addWidget(m_empty);
     layout->addStretch();
 
@@ -72,6 +132,12 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
             m_editor.setSetPoint(m_id, m_setPoint->value());
         refresh();
     });
+    // Only a choice the user makes is an edit; a refused one puts the combo back to the model's.
+    connect(m_jointWay, &QComboBox::activated, this, [this](int index) {
+        m_editor.setJointWay(m_jointKey,
+                             static_cast<FittingWay>(m_jointWay->itemData(index).toInt()));
+        refresh();
+    });
     connect(&m_project, &Project::changed, this, &PropertiesPanel::refresh);
     showPart(QString());
 }
@@ -79,6 +145,14 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
 void PropertiesPanel::showPart(const QString &id)
 {
     m_id = id;
+    m_jointKey.clear();
+    refresh();
+}
+
+void PropertiesPanel::showJoint(const QString &key)
+{
+    m_jointKey = key;
+    m_id.clear();
     refresh();
 }
 
@@ -91,13 +165,23 @@ void PropertiesPanel::changeEvent(QEvent *event)
 
 void PropertiesPanel::refresh()
 {
+    refreshPart();
+    refreshJoint();
+    m_empty->setText(tr("Select a part or a joint to see its properties."));
+    m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty());
+    // Showing a widget lays the panel out at once, with the texts it had then, while hiding one or
+    // changing a text lays it out only later. Lay it out now, so that no row is cut off or sits
+    // below hidden ones until then.
+    layout()->activate();
+}
+
+void PropertiesPanel::refreshPart()
+{
     const PlacedPart *part = m_project.part(m_id);
     const PartType *type = part ? m_project.catalog().part(part->type) : nullptr;
     if (!type)
         m_id.clear();
 
-    m_empty->setText(tr("Select a part to see its properties."));
-    m_empty->setVisible(!type);
     // Each widget is shown or hidden once: hiding the focused spin box and showing it again would
     // finish its edit a second time.
     for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name, m_designation })
@@ -107,6 +191,7 @@ void PropertiesPanel::refresh()
     m_direction->setVisible(type && type->directional);
     m_setPointLabel->setVisible(type && type->setPoint);
     m_setPoint->setVisible(type && type->setPoint);
+    m_service->setVisible(type && type->mount == Mount::Line);
     if (!type)
         return;
 
@@ -126,4 +211,100 @@ void PropertiesPanel::refresh()
         m_setPoint->setSuffix(tr(" bar"));
         m_setPoint->setValue(part->setPoint);
     }
+    if (type->mount == Mount::Line)
+        m_service->setText(m_project.canComeOutForService(m_id)
+                                   ? tr("Comes out for service: yes")
+                                   : tr("Comes out for service: no. It is screwed in between two "
+                                        "threads with no union beside it."));
+}
+
+void PropertiesPanel::refreshJoint()
+{
+    const std::optional<Joint> joint = m_project.joint(m_jointKey);
+    if (!joint)
+        m_jointKey.clear();
+    const bool fits = joint && joint->fits;
+    const qsizetype seals = fits ? joint->seals.size() : 0;
+    while (m_sealRows.size() < seals)
+        addSealRow();
+
+    m_jointTitle->setVisible(joint.has_value());
+    m_jointNoFit->setVisible(joint && !fits);
+    for (QWidget *widget : std::initializer_list<QWidget *>{ m_jointFittings, m_jointWayLabel,
+                                                             m_jointWay, m_jointSealsLabel })
+        widget->setVisible(fits);
+    for (qsizetype i = 0; i < m_sealRows.size(); ++i) {
+        m_sealRows[i].label->setVisible(i < seals);
+        m_sealRows[i].combo->setVisible(i < seals);
+    }
+    if (!joint)
+        return;
+
+    m_jointTitle->setText(tr("Joint %1 – %2").arg(sideName(joint->a), sideName(joint->b)));
+    if (!fits) {
+        m_jointNoFit->setText(tr("No fitting joins these threads: %1 and %2.")
+                                      .arg(endName(joint->endA), endName(joint->endB)));
+        return;
+    }
+
+    QStringList fittings;
+    for (const LinkedFitting &fitting : joint->fittings)
+        fittings << fittingName(m_project.catalog(), fitting.fitting);
+    // The items a seal sits between: side a, the fittings, side b.
+    const QStringList items
+            = QStringList{ sideName(joint->a) } + fittings + QStringList{ sideName(joint->b) };
+    m_jointFittings->setText(fittings.isEmpty()
+                                     ? tr("Screwed together directly.")
+                                     : tr("Fittings: %1").arg(fittings.join(QStringLiteral(", "))));
+
+    m_jointWayLabel->setText(tr("Fitting"));
+    m_jointWay->clear();
+    for (FittingWay way : joint->ways)
+        m_jointWay->addItem(wayName(way), static_cast<int>(way));
+    m_jointWay->setCurrentIndex(m_jointWay->findData(static_cast<int>(joint->way)));
+
+    m_jointSealsLabel->setText(tr("Seals"));
+    for (qsizetype i = 0; i < seals; ++i) {
+        const Seal &seal = joint->seals[i];
+        const QString &before = items[seal.after];
+        const QString &after = items[seal.after + 1];
+        m_sealRows[i].label->setText(seal.kind == SealKind::Nut
+                                             ? tr("%1 – %2, nut").arg(before, after)
+                                             : tr("%1 – %2").arg(before, after));
+        QComboBox *combo = m_sealRows[i].combo;
+        combo->clear();
+        for (const SealingType &sealing : m_project.catalog().sealings) {
+            combo->addItem(catalogText(sealing.name), sealing.id);
+            combo->setItemData(combo->count() - 1, catalogText(sealing.description),
+                               Qt::ToolTipRole);
+        }
+        combo->setCurrentIndex(combo->findData(seal.sealing));
+    }
+}
+
+void PropertiesPanel::addSealRow()
+{
+    const int seal = static_cast<int>(m_sealRows.size());
+    SealRow row;
+    row.label = new QLabel(this);
+    row.label->setObjectName(QStringLiteral("sealLabel_%1").arg(seal));
+    row.label->setWordWrap(true);
+    row.combo = new QComboBox(this);
+    row.combo->setObjectName(QStringLiteral("sealCombo_%1").arg(seal));
+    m_sealLayout->addWidget(row.label);
+    m_sealLayout->addWidget(row.combo);
+    connect(row.combo, &QComboBox::activated, this, [this, seal, combo = row.combo](int index) {
+        m_editor.setSealing(m_jointKey, seal, combo->itemData(index).toString());
+        refresh();
+    });
+    m_sealRows << row;
+}
+
+QString PropertiesPanel::sideName(const QString &id) const
+{
+    if (id == riserId(Line::Cold))
+        return tr("cold riser");
+    if (id == riserId(Line::Hot))
+        return tr("hot riser");
+    return m_project.designation(id);
 }

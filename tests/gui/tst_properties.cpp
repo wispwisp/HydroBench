@@ -7,12 +7,15 @@
 #include "app/settings.h"
 #include "app/theme.h"
 #include "core/catalog.h"
+#include "core/joints.h"
 #include "core/project.h"
+#include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
@@ -21,6 +24,7 @@
 #include <QTest>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -29,6 +33,53 @@ namespace {
 QString add(Project &project, const QString &type, const Spot &spot)
 {
     return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+// The tutorial's cold line with a gauge on the reducer, an arrestor on the tee, two sections and
+// a cap.
+void coldUnit(Project &project)
+{
+    QString reducer, tee;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s }) {
+        const QString id = add(project, type, { .line = Line::Cold, .index = index++ });
+        if (type == u"reducer"_s)
+            reducer = id;
+        if (type == u"tee"_s)
+            tee = id;
+    }
+    add(project, u"gauge-10"_s, { .host = reducer });
+    add(project, u"arrestor"_s, { .host = tee });
+    add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 1 });
+    add(project, u"manifold-cap"_s, { .line = Line::Cold });
+}
+
+// The key of the joint between the parts with these designations.
+QString keyOf(const Project &project, const QString &a, const QString &b)
+{
+    for (const Joint &joint : project.joints())
+        if (project.designation(joint.a) == a && project.designation(joint.b) == b)
+            return joint.key;
+    qFatal("no such joint");
+    return {};
+}
+
+QString idOf(const Project &project, const QString &designation)
+{
+    for (const QString &id : project.partIds())
+        if (project.designation(id) == designation)
+            return id;
+    return {};
+}
+
+QStringList itemsOf(const QComboBox &combo)
+{
+    QStringList items;
+    for (int i = 0; i < combo.count(); ++i)
+        items << combo.itemText(i);
+    return items;
 }
 
 void chooseLanguage(MainWindow &window, const QString &code)
@@ -68,6 +119,12 @@ private slots:
     void panelFollowsLanguage();
     void russianSetPointIsPlain();
     void windowClosesWithAnEditInProgress();
+    void showsAJointsFittingsAndSeals();
+    void changesTheWayWithUndo();
+    void changesASealingWithUndo();
+    void showsTheServicingCheck();
+    void explainsAJointNoFittingCanMake();
+    void jointPanelFollowsLanguage();
 
 private:
     template<typename T>
@@ -80,6 +137,26 @@ private:
     {
         auto *label = named<QLabel>(name);
         return label && !label->isHidden() ? label->text() : QString();
+    }
+    // The combo box's current text, "" when it is hidden.
+    [[nodiscard]] QString chosen(const QString &name) const
+    {
+        auto *combo = named<QComboBox>(name);
+        return combo && !combo->isHidden() ? combo->currentText() : QString();
+    }
+    [[nodiscard]] bool visible(const QString &name) const
+    {
+        auto *widget = named<QWidget>(name);
+        return widget && widget->isVisible();
+    }
+    // The name and text of every visible label in the panel.
+    [[nodiscard]] QStringList visibleLabels() const
+    {
+        QStringList labels;
+        for (const QLabel *label : named<QWidget>(u"propertiesPanel"_s)->findChildren<QLabel *>())
+            if (label->isVisible())
+                labels << label->objectName() + u": "_s + label->text();
+        return labels;
     }
     QString addAndSelect(const QString &type, const Spot &spot);
     void typeSetPoint(const QString &text); // select-all and type, without Enter
@@ -131,7 +208,7 @@ void TestProperties::showsThePartsBasics()
 {
     QVERIFY(named<QDockWidget>(u"propertiesDock"_s));
     QVERIFY(named<QWidget>(u"propertiesPanel"_s));
-    QCOMPARE(shown(u"propertiesEmpty"_s), u"Select a part to see its properties."_s);
+    QCOMPARE(shown(u"propertiesEmpty"_s), u"Select a part or a joint to see its properties."_s);
     QVERIFY(!named<QLabel>(u"propertiesName"_s)->isVisible());
 
     const QString meter = addAndSelect(u"meter"_s, { .line = Line::Cold, .index = 0 });
@@ -212,7 +289,7 @@ void TestProperties::directionFollowsFlip()
 
 void TestProperties::panelClearsWhenItsPartGoes()
 {
-    const QString placeholder = u"Select a part to see its properties."_s;
+    const QString placeholder = u"Select a part or a joint to see its properties."_s;
     Project &project = window->project();
     auto *editor = window->findChild<Editor *>();
     QVERIFY(editor);
@@ -272,6 +349,132 @@ void TestProperties::windowClosesWithAnEditInProgress()
     typeSetPoint(u"4.5"_s);
     QVERIFY(named<QDoubleSpinBox>(u"setPointSpin"_s)->hasFocus());
     window.reset();
+}
+
+void TestProperties::showsAJointsFittingsAndSeals()
+{
+    Project &project = window->project();
+    coldUnit(project);
+    scene->selectJoint(keyOf(project, u"F1"_s, u"WM1"_s));
+    QCOMPARE(shown(u"jointTitle"_s), u"Joint F1 – WM1"_s);
+    QCOMPARE(shown(u"jointFittings"_s), u"Fittings: Meter nut connector"_s);
+    auto *way = named<QComboBox>(u"jointWayCombo"_s);
+    QVERIFY(way);
+    QVERIFY(way->isVisible());
+    QCOMPARE(itemsOf(*way), (QStringList{ u"Plain"_s, u"With a union"_s, u"With an extension"_s }));
+    QCOMPARE(way->currentText(), u"Plain"_s);
+    QCOMPARE(shown(u"sealLabel_0"_s), u"F1 – Meter nut connector"_s);
+    QCOMPARE(chosen(u"sealCombo_0"_s), u"Flax with paste"_s);
+    QCOMPARE(shown(u"sealLabel_1"_s), u"Meter nut connector – WM1, nut"_s);
+    QCOMPARE(chosen(u"sealCombo_1"_s), u"Gasket"_s);
+    QVERIFY(!visible(u"sealCombo_2"_s));
+    const auto &sealings = project.catalog().sealings;
+    const auto gasket = std::ranges::find(sealings, u"gasket"_s, &SealingType::id);
+    QVERIFY(gasket != sealings.end());
+    auto *nutSeal = named<QComboBox>(u"sealCombo_1"_s);
+    QCOMPARE(nutSeal->itemData(nutSeal->findText(u"Gasket"_s), Qt::ToolTipRole).toString(),
+             gasket->description);
+    QCOMPARE(shown(u"propertiesName"_s), QString());
+    QCOMPARE(shown(u"propertiesEmpty"_s), QString());
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"panel-joint"_s));
+
+    scene->selectJoint(keyOf(project, u"BV1"_s, u"MV1"_s));
+    QCOMPARE(shown(u"jointFittings"_s), u"Screwed together directly."_s);
+
+    scene->selectJoint(keyOf(project, QString(), u"BV1"_s)); // the riser has no designation
+    QCOMPARE(shown(u"jointTitle"_s), u"Joint cold riser – BV1"_s);
+}
+
+void TestProperties::changesTheWayWithUndo()
+{
+    Project &project = window->project();
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    scene->selectJoint(key);
+    auto *way = named<QComboBox>(u"jointWayCombo"_s);
+    QVERIFY(way);
+    chooseComboItem(way, u"With a union"_s);
+    QCOMPARE(project.joint(key).value_or(Joint{}).way, FittingWay::Union);
+    QCOMPARE(shown(u"sealLabel_1"_s), u"Nipple – Union, nut"_s);
+    QCOMPARE(chosen(u"sealCombo_1"_s), u"Gasket"_s);
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(visible(u"sealLabel_%1"_s.arg(i)));
+        QVERIFY(visible(u"sealCombo_%1"_s.arg(i)));
+    }
+
+    named<QAction>(u"undoAction"_s)->trigger();
+    QCOMPARE(project.joint(key).value_or(Joint{}).way, FittingWay::Plain);
+    QCOMPARE(way->currentText(), u"Plain"_s);
+    for (int i = 0; i < 2; ++i) {
+        QVERIFY(visible(u"sealLabel_%1"_s.arg(i)));
+        QVERIFY(visible(u"sealCombo_%1"_s.arg(i)));
+    }
+    QVERIFY(!visible(u"sealCombo_2"_s));
+}
+
+void TestProperties::changesASealingWithUndo()
+{
+    Project &project = window->project();
+    coldUnit(project);
+    const QString key = keyOf(project, u"F1"_s, u"WM1"_s);
+    scene->selectJoint(key);
+    auto *nutSeal = named<QComboBox>(u"sealCombo_1"_s);
+    QVERIFY(nutSeal);
+    const QStringList labels = visibleLabels();
+    chooseComboItem(nutSeal, u"Flax with paste"_s);
+    const Seal seal = project.joint(key).value_or(Joint{}).seals.value(1);
+    QCOMPARE(seal.sealing, u"flax-paste"_s);
+    QCOMPARE(sealingFault(seal), SealingFault::WindingOnNut);
+    QCOMPARE(visibleLabels(), labels);
+
+    named<QAction>(u"undoAction"_s)->trigger();
+    QCOMPARE(project.joint(key).value_or(Joint{}).seals.value(1).sealing, u"gasket"_s);
+    QCOMPARE(nutSeal->currentText(), u"Gasket"_s);
+}
+
+void TestProperties::showsTheServicingCheck()
+{
+    Project &project = window->project();
+    coldUnit(project);
+    scene->select(idOf(project, u"PRV1"_s));
+    QCOMPARE(shown(u"propertiesService"_s),
+             u"Comes out for service: no. It is screwed in between two threads with no union "
+             u"beside it."_s);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"panel-service"_s));
+
+    scene->select(idOf(project, u"WM1"_s));
+    QCOMPARE(shown(u"propertiesService"_s), u"Comes out for service: yes"_s);
+    scene->select(idOf(project, u"PG1"_s));
+    QCOMPARE(shown(u"propertiesName"_s), u"Pressure gauge 0–10 bar"_s);
+    QCOMPARE(shown(u"propertiesService"_s), QString());
+}
+
+void TestProperties::explainsAJointNoFittingCanMake()
+{
+    Project &project = window->project();
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 0 });
+    const QString arrestor = add(project, u"arrestor"_s, { .host = reducer });
+    QVERIFY(!reducer.isEmpty() && !arrestor.isEmpty());
+    scene->selectJoint(reducer + u'|' + arrestor);
+    QCOMPARE(shown(u"jointNoFit"_s), u"No fitting joins these threads: ¼″ female and ½″ male."_s);
+    QVERIFY(!visible(u"jointWayCombo"_s));
+    QVERIFY(!visible(u"sealCombo_0"_s));
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"panel-no-fit"_s));
+}
+
+void TestProperties::jointPanelFollowsLanguage()
+{
+    Project &project = window->project();
+    coldUnit(project);
+    scene->selectJoint(keyOf(project, u"PRV1"_s, u"T1"_s));
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(shown(u"jointTitle"_s), u"Соединение PRV1 – T1"_s);
+    QCOMPARE(chosen(u"jointWayCombo"_s), u"Простое"_s);
+    QCOMPARE(chosen(u"sealCombo_0"_s), u"Лён с пастой"_s);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"panel-ru"_s));
+
+    scene->select(idOf(project, u"PRV1"_s));
+    QVERIFY(shown(u"propertiesService"_s).startsWith(u"Снимается для обслуживания: нет"_s));
 }
 
 QTEST_MAIN(TestProperties)

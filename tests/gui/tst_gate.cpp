@@ -19,6 +19,7 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QMenu>
 #include <QStatusBar>
@@ -93,6 +94,7 @@ private slots:
     void refusedDropLeavesNoPreview();
     void lettingThroughWorks();
     void refusedDropPutsShiftedPartsBack();
+    void refusedJointEditPutsTheComboBack();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -327,6 +329,26 @@ void TestGate::refusedDropPutsShiftedPartsBack()
     askedOnce(UserAction::Kind::PlacePart, &action);
     QCOMPARE(snapshot(project), before);
     QVERIFY(nothingShifted());
+}
+
+void TestGate::refusedJointEditPutsTheComboBack()
+{
+    Project &project = window->project();
+    gate.answer = u"Not now."_s;
+    const QString reducer = add(project, u"reducer"_s, { .line = Line::Cold, .index = 0 });
+    const QString tee = add(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+    const QString key = reducer + u'|' + tee;
+    scene->selectJoint(key);
+    QCOMPARE(scene->selectedJointKey(), key);
+    auto *way = window->findChild<QComboBox *>(u"jointWayCombo"_s);
+    QVERIFY(way);
+
+    chooseComboItem(way, u"With a union"_s);
+    QCOMPARE(project.joint(key).value_or(Joint{}).way, FittingWay::Plain);
+    QCOMPARE(way->currentText(), u"Plain"_s);
+    UserAction action;
+    askedOnce(UserAction::Kind::EditJoint, &action);
+    QCOMPARE(action.joint, key);
 }
 
 QTEST_MAIN(TestGate)
