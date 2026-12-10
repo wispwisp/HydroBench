@@ -67,6 +67,12 @@ QString fittingName(const Catalog &catalog, const QString &id)
     const auto it = std::ranges::find(catalog.fittings, id, &FittingType::id);
     return it == catalog.fittings.end() ? id : catalogText(it->name);
 }
+
+QString pipeName(const Catalog &catalog, const QString &id)
+{
+    const auto it = std::ranges::find(catalog.pipes, id, &PipeType::id);
+    return it == catalog.pipes.end() ? id : catalogText(it->name);
+}
 } // namespace
 
 PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *parent)
@@ -86,6 +92,28 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     m_scale = makeLabel("propertiesScale", this);
     m_direction = makeLabel("propertiesDirection", this);
     m_empty = makeLabel("propertiesEmpty", this);
+    m_fixtureInlets = makeLabel("fixtureInlets", this);
+    m_pipeTitle = makeLabel("pipeTitle", this);
+    m_pipeTitle->setFont(bold);
+    m_pipeEnds = makeLabel("pipeEnds", this);
+    m_pipeFittings = makeLabel("pipeFittings", this);
+    m_pipeSystemLabel = new QLabel(this);
+    m_pipeSystemLabel->setObjectName(QStringLiteral("pipeSystemLabel"));
+    m_pipeSystem = new QComboBox(this);
+    m_pipeSystem->setObjectName(QStringLiteral("pipeSystemCombo"));
+    m_pipeLengthLabel = new QLabel(this);
+    m_pipeLengthLabel->setObjectName(QStringLiteral("pipeLengthLabel"));
+    m_pipeLength = new QDoubleSpinBox(this);
+    m_pipeLength->setObjectName(QStringLiteral("pipeLengthSpin"));
+    m_pipeLength->setRange(MinPipeLength, MaxPipeLength);
+    m_pipeLength->setSingleStep(0.1);
+    m_pipeLength->setDecimals(1);
+    auto *systemRow = new QHBoxLayout;
+    systemRow->addWidget(m_pipeSystemLabel);
+    systemRow->addWidget(m_pipeSystem, 1);
+    auto *lengthRow = new QHBoxLayout;
+    lengthRow->addWidget(m_pipeLengthLabel);
+    lengthRow->addWidget(m_pipeLength);
 
     m_setPointLabel = new QLabel(this);
     m_setPointLabel->setObjectName(QStringLiteral("propertiesSetPointLabel"));
@@ -123,6 +151,12 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     layout->addLayout(wayRow);
     layout->addWidget(m_jointSealsLabel);
     layout->addLayout(m_sealLayout);
+    layout->addWidget(m_fixtureInlets);
+    layout->addWidget(m_pipeTitle);
+    layout->addWidget(m_pipeEnds);
+    layout->addLayout(systemRow);
+    layout->addLayout(lengthRow);
+    layout->addWidget(m_pipeFittings);
     layout->addWidget(m_empty);
     layout->addStretch();
 
@@ -138,6 +172,16 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
                              static_cast<FittingWay>(m_jointWay->itemData(index).toInt()));
         refresh();
     });
+    // The same for a pipe's length and system.
+    connect(m_pipeLength, &QDoubleSpinBox::editingFinished, this, [this] {
+        if (!m_pipeId.isEmpty())
+            m_editor.setPipeLength(m_pipeId, m_pipeLength->value());
+        refresh();
+    });
+    connect(m_pipeSystem, &QComboBox::activated, this, [this](int index) {
+        m_editor.setPipeSystem(m_pipeId, m_pipeSystem->itemData(index).toString());
+        refresh();
+    });
     connect(&m_project, &Project::changed, this, &PropertiesPanel::refresh);
     showPart(QString());
 }
@@ -146,6 +190,15 @@ void PropertiesPanel::showPart(const QString &id)
 {
     m_id = id;
     m_jointKey.clear();
+    m_pipeId.clear();
+    refresh();
+}
+
+void PropertiesPanel::showPipe(const QString &id)
+{
+    m_pipeId = id;
+    m_id.clear();
+    m_jointKey.clear();
     refresh();
 }
 
@@ -153,6 +206,7 @@ void PropertiesPanel::showJoint(const QString &key)
 {
     m_jointKey = key;
     m_id.clear();
+    m_pipeId.clear();
     refresh();
 }
 
@@ -166,9 +220,11 @@ void PropertiesPanel::changeEvent(QEvent *event)
 void PropertiesPanel::refresh()
 {
     refreshPart();
+    refreshFixture();
     refreshJoint();
+    refreshPipe();
     m_empty->setText(tr("Select a part or a joint to see its properties."));
-    m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty());
+    m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty() && m_pipeId.isEmpty());
     // Showing a widget lays the panel out at once, with the texts it had then, while hiding one or
     // changing a text lays it out only later. Lay it out now, so that no row is cut off or sits
     // below hidden ones until then.
@@ -179,13 +235,15 @@ void PropertiesPanel::refreshPart()
 {
     const PlacedPart *part = m_project.part(m_id);
     const PartType *type = part ? m_project.catalog().part(part->type) : nullptr;
-    if (!type)
+    const bool isFixture = m_project.fixture(m_id) != nullptr;
+    if (!type && !isFixture)
         m_id.clear();
 
     // Each widget is shown or hidden once: hiding the focused spin box and showing it again would
     // finish its edit a second time.
-    for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name, m_designation })
-        widget->setVisible(type);
+    for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name })
+        widget->setVisible(type || isFixture);
+    m_designation->setVisible(type);
     m_rating->setVisible(type && type->ratedPressure);
     m_scale->setVisible(type && type->scale);
     m_direction->setVisible(type && type->directional);
@@ -216,6 +274,62 @@ void PropertiesPanel::refreshPart()
                                    ? tr("Comes out for service: yes")
                                    : tr("Comes out for service: no. It is screwed in between two "
                                         "threads with no union beside it."));
+}
+
+void PropertiesPanel::refreshFixture()
+{
+    const PlacedFixture *placed = m_project.fixture(m_id);
+    const FixtureType *type = placed ? m_project.catalog().fixture(placed->type) : nullptr;
+    m_fixtureInlets->setVisible(type);
+    if (!type)
+        return;
+
+    m_picture->setPixmap(
+            svgPixmap(fixturePicturePath(type->picture), kPictureHeight, devicePixelRatioF()));
+    m_name->setText(fixtureName(m_id));
+    QStringList lines;
+    for (const PortSpec &port : type->ports) {
+        const QString line = port.name == u"hot" ? tr("Hot: %1") : tr("Cold: %1");
+        const Pipe *pipe = m_project.pipeOn({ m_id, port.name });
+        lines << line.arg(pipe ? tr("%1, %2, %3 m")
+                                          .arg(outletName(pipe->outlet),
+                                               pipeName(m_project.catalog(), pipe->system),
+                                               QString::number(pipe->length, 'f', 1))
+                               : tr("no pipe"));
+    }
+    m_fixtureInlets->setText(lines.join(u'\n'));
+}
+
+void PropertiesPanel::refreshPipe()
+{
+    const Pipe *pipe = m_project.pipe(m_pipeId);
+    if (!pipe)
+        m_pipeId.clear();
+    for (QWidget *widget :
+         std::initializer_list<QWidget *>{ m_pipeTitle, m_pipeEnds, m_pipeSystemLabel, m_pipeSystem,
+                                           m_pipeLengthLabel, m_pipeLength, m_pipeFittings })
+        widget->setVisible(pipe);
+    if (!pipe)
+        return;
+
+    m_pipeTitle->setText(tr("Pipe"));
+    const QString inlet = fixtureName(pipe->inlet.id);
+    m_pipeEnds->setText(QStringLiteral("%1 → %2").arg(
+            outletName(pipe->outlet),
+            pipe->inlet.port == u"hot" ? tr("%1, hot").arg(inlet) : tr("%1, cold").arg(inlet)));
+    m_pipeSystemLabel->setText(tr("System"));
+    m_pipeSystem->clear();
+    for (const PipeType &type : m_project.catalog().pipes)
+        m_pipeSystem->addItem(catalogText(type.name), type.id);
+    m_pipeSystem->setCurrentIndex(m_pipeSystem->findData(pipe->system));
+    m_pipeLengthLabel->setText(tr("Length"));
+    m_pipeLength->setSuffix(tr(" m"));
+    m_pipeLength->setValue(pipe->length);
+    const QStringList ends = m_project.pipeEndFittings(m_pipeId);
+    if (ends.size() == 2)
+        m_pipeFittings->setText(tr("End fittings: %1, %2")
+                                        .arg(fittingName(m_project.catalog(), ends[0]),
+                                             fittingName(m_project.catalog(), ends[1])));
 }
 
 void PropertiesPanel::refreshJoint()
@@ -298,6 +412,24 @@ void PropertiesPanel::addSealRow()
         refresh();
     });
     m_sealRows << row;
+}
+
+QString PropertiesPanel::fixtureName(const QString &id) const
+{
+    const PlacedFixture *placed = m_project.fixture(id);
+    const FixtureType *type = placed ? m_project.catalog().fixture(placed->type) : nullptr;
+    if (!type)
+        return {};
+    const QString name = catalogText(type->name);
+    const int number = m_project.fixtureNumber(id);
+    return number == 0 ? name : QStringLiteral("%1 %2").arg(name).arg(number);
+}
+
+QString PropertiesPanel::outletName(const PortRef &outlet) const
+{
+    return tr("%1 outlet %2")
+            .arg(m_project.designation(outlet.id),
+                 outlet.port.mid(QStringLiteral("outlet-").size()));
 }
 
 QString PropertiesPanel::sideName(const QString &id) const

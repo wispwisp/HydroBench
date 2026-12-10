@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
+#include "app/canvasview.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
 #include "app/language.h"
@@ -54,6 +55,62 @@ void coldUnit(Project &project)
     add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
     add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 1 });
     add(project, u"manifold-cap"_s, { .line = Line::Cold });
+}
+
+// The tutorial's other line: the line's seven parts, the gauge, the arrestor and sections.
+void addLine(Project &project, Line line, int sections)
+{
+    QString reducer, tee;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s }) {
+        const QString id = add(project, type, { .line = line, .index = index++ });
+        if (type == u"reducer"_s)
+            reducer = id;
+        if (type == u"tee"_s)
+            tee = id;
+    }
+    add(project, u"gauge-10"_s, { .host = reducer });
+    add(project, u"arrestor"_s, { .host = tee });
+    for (int i = 0; i < sections; ++i)
+        add(project, u"manifold-3"_s, { .line = line, .index = i });
+    add(project, u"manifold-cap"_s, { .line = line });
+}
+
+// The tutorial's unit with its six fixtures and nine pipes; returns the fixtures' ids.
+QStringList ordinaryUnit(Project &project)
+{
+    addLine(project, Line::Cold, 2);
+    addLine(project, Line::Hot, 1);
+    const QList<std::pair<QString, double>> fixtures
+            = { { u"kitchen-mixer"_s, 20 },    { u"washbasin-mixer"_s, 160 },
+                { u"bath-mixer"_s, 300 },      { u"toilet-cistern"_s, 480 },
+                { u"washing-machine"_s, 610 }, { u"dishwasher"_s, 750 } };
+    QStringList ids;
+    for (const auto &[type, x] : fixtures)
+        ids << project.addFixture({ {}, type, x });
+    QList<PortRef> cold, hot;
+    for (const PortRef &outlet : project.outlets())
+        (project.spot(outlet.id)->line == Line::Cold ? cold : hot).append(outlet);
+    qsizetype nextCold = 0, nextHot = 0;
+    for (qsizetype i = 0; i < ids.size(); ++i) {
+        project.addPipe({ {}, cold[nextCold++], { ids[i], u"cold"_s }, u"ppr-20"_s, 8 });
+        if (i < 3)
+            project.addPipe({ {}, hot[nextHot++], { ids[i], u"hot"_s }, u"ppr-20"_s, 8 });
+    }
+    return ids;
+}
+
+// The middle of the route's longest segment.
+QPointF middleOfLongest(const QList<QPointF> &route)
+{
+    QLineF best;
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QLineF segment(route[i - 1], route[i]);
+        if (segment.length() > best.length())
+            best = segment;
+    }
+    return best.center();
 }
 
 // The key of the joint between the parts with these designations.
@@ -125,6 +182,11 @@ private slots:
     void showsTheServicingCheck();
     void explainsAJointNoFittingCanMake();
     void jointPanelFollowsLanguage();
+    void showsAPipe();
+    void changesThePipesSystemAndLength();
+    void showsAFixture();
+    void pipePanelFollowsLanguage();
+    void panelClearsWhenItsPipeGoes();
 
 private:
     template<typename T>
@@ -157,6 +219,14 @@ private:
             if (label->isVisible())
                 labels << label->objectName() + u": "_s + label->text();
         return labels;
+    }
+    // Clicks the pipe on the canvas, so that the panel shows it.
+    void clickPipe(const QString &id)
+    {
+        auto *canvas = named<CanvasView>(u"canvasView"_s);
+        const QPointF point = middleOfLongest(window->project().pipeRoutes().value(id));
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, viewportPoint(canvas, point));
+        QCOMPARE(scene->selectedPipeId(), id);
     }
     QString addAndSelect(const QString &type, const Spot &spot);
     void typeSetPoint(const QString &text); // select-all and type, without Enter
@@ -477,6 +547,119 @@ void TestProperties::jointPanelFollowsLanguage()
 
     scene->select(idOf(project, u"PRV1"_s));
     QVERIFY(shown(u"propertiesService"_s).startsWith(u"Снимается для обслуживания: нет"_s));
+}
+
+void TestProperties::showsAPipe()
+{
+    Project &project = window->project();
+    const QStringList fixtures = ordinaryUnit(project);
+    const QString pipe = project.pipeOn({ fixtures[0], u"cold"_s })->id;
+    QCOMPARE(shown(u"pipeTitle"_s), QString());
+    clickPipe(pipe);
+    QCOMPARE(shown(u"pipeTitle"_s), u"Pipe"_s);
+    QCOMPARE(shown(u"pipeEnds"_s), u"M1 outlet 1 \u2192 Kitchen mixer, cold"_s);
+    QCOMPARE(chosen(u"pipeSystemCombo"_s), u"PPR pipe 20 (welded)"_s);
+    auto *spin = named<QDoubleSpinBox>(u"pipeLengthSpin"_s);
+    QVERIFY(spin->isVisible());
+    QCOMPARE(spin->value(), 8.0);
+    QCOMPARE(spin->minimum(), MinPipeLength);
+    QCOMPARE(spin->maximum(), MaxPipeLength);
+    QCOMPARE(spin->singleStep(), 0.1);
+    QCOMPARE(spin->decimals(), 1);
+    QCOMPARE(spin->suffix(), u" m"_s);
+    QCOMPARE(shown(u"pipeFittings"_s),
+             u"End fittings: PPR 20 \u00d7 \u00bd\u2033 F, PPR 20 \u00d7 \u00bd\u2033 M"_s);
+    QCOMPARE(shown(u"propertiesEmpty"_s), QString());
+    QVERIFY(!named<QLabel>(u"propertiesName"_s)->isVisible());
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"panel-pipe"_s));
+}
+
+void TestProperties::changesThePipesSystemAndLength()
+{
+    Project &project = window->project();
+    const QStringList fixtures = ordinaryUnit(project);
+    const QString pipe = project.pipeOn({ fixtures[0], u"cold"_s })->id;
+    clickPipe(pipe);
+    const QString before = shown(u"pipeFittings"_s);
+
+    chooseComboItem(named<QComboBox>(u"pipeSystemCombo"_s), u"PEX pipe 16 (axial sleeve)"_s);
+    QCOMPARE(project.pipe(pipe)->system, u"pex-16"_s);
+    QCOMPARE(chosen(u"pipeSystemCombo"_s), u"PEX pipe 16 (axial sleeve)"_s);
+    QVERIFY(shown(u"pipeFittings"_s) != before);
+    QVERIFY(shown(u"pipeFittings"_s).startsWith(u"End fittings: "_s));
+
+    auto *spin = named<QDoubleSpinBox>(u"pipeLengthSpin"_s);
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"5"_s);
+    QTest::keyClick(spin, Qt::Key_Return);
+    QCOMPARE(project.pipe(pipe)->length, 5.0);
+    QCOMPARE(spin->value(), 5.0);
+
+    named<QAction>(u"undoAction"_s)->trigger();
+    named<QAction>(u"undoAction"_s)->trigger();
+    QCOMPARE(project.pipe(pipe)->system, u"ppr-20"_s);
+    QCOMPARE(project.pipe(pipe)->length, 8.0);
+    QCOMPARE(spin->value(), 8.0);
+    QCOMPARE(chosen(u"pipeSystemCombo"_s), u"PPR pipe 20 (welded)"_s);
+    QCOMPARE(shown(u"pipeFittings"_s), before);
+}
+
+void TestProperties::showsAFixture()
+{
+    Project &project = window->project();
+    const QStringList fixtures = ordinaryUnit(project);
+    const QString washbasin = fixtures[1];
+    scene->select(washbasin);
+    QCOMPARE(shown(u"propertiesName"_s), u"Washbasin mixer"_s);
+    QVERIFY(named<QLabel>(u"propertiesPicture"_s)->isVisible());
+    QVERIFY(!named<QLabel>(u"propertiesPicture"_s)->pixmap().isNull());
+    QVERIFY(!named<QLabel>(u"propertiesDesignation"_s)->isVisible());
+    QVERIFY(!named<QWidget>(u"pipeTitle"_s)->isVisible());
+    // In catalog order: the mixer lists its hot inlet first.
+    QCOMPARE(shown(u"fixtureInlets"_s),
+             u"Hot: M3 outlet 2, PPR pipe 20 (welded), 8.0 m\n"
+             u"Cold: M1 outlet 2, PPR pipe 20 (welded), 8.0 m"_s);
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"panel-fixture"_s));
+
+    project.addFixture({ {}, u"washbasin-mixer"_s, 1000 });
+    QCOMPARE(shown(u"propertiesName"_s), u"Washbasin mixer 1"_s);
+
+    const QString toilet = fixtures[3];
+    QVERIFY(project.removePipe(project.pipeOn({ toilet, u"cold"_s })->id));
+    scene->select(toilet);
+    QCOMPARE(shown(u"propertiesName"_s), u"Toilet cistern"_s);
+    QCOMPARE(shown(u"fixtureInlets"_s), u"Cold: no pipe"_s);
+}
+
+void TestProperties::pipePanelFollowsLanguage()
+{
+    Project &project = window->project();
+    const QStringList fixtures = ordinaryUnit(project);
+    clickPipe(project.pipeOn({ fixtures[0], u"cold"_s })->id);
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(shown(u"pipeTitle"_s), u"Труба"_s);
+    QCOMPARE(shown(u"pipeEnds"_s), u"M1, выход 1 \u2192 Смеситель для кухни, холодная"_s);
+    const QString name = QCoreApplication::translate("Catalog", "PPR pipe 20 (welded)");
+    QVERIFY(name != u"PPR pipe 20 (welded)"_s);
+    QCOMPARE(chosen(u"pipeSystemCombo"_s), name);
+    QCOMPARE(named<QDoubleSpinBox>(u"pipeLengthSpin"_s)->suffix(), u" м"_s);
+    QVERIFY(shown(u"pipeFittings"_s).startsWith(u"Фитинги на концах: "_s));
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"panel-ru"_s));
+}
+
+void TestProperties::panelClearsWhenItsPipeGoes()
+{
+    Project &project = window->project();
+    const QStringList fixtures = ordinaryUnit(project);
+    clickPipe(project.pipeOn({ fixtures[0], u"cold"_s })->id);
+    QCOMPARE(shown(u"pipeTitle"_s), u"Pipe"_s);
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+    QVERIFY(editor->removeFixture(fixtures[0]));
+    QCOMPARE(shown(u"propertiesEmpty"_s), u"Select a part or a joint to see its properties."_s);
+    QCOMPARE(shown(u"pipeTitle"_s), QString());
+    QVERIFY(!named<QWidget>(u"pipeSystemCombo"_s)->isVisible());
 }
 
 QTEST_MAIN(TestProperties)

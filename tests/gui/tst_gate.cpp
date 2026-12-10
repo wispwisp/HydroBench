@@ -98,6 +98,7 @@ private slots:
     void refusedDropPutsShiftedPartsBack();
     void refusedJointEditPutsTheComboBack();
     void fixtureAndPipeEditsAskTheGate();
+    void refusedPipeEditPutsThePanelBack();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -426,6 +427,41 @@ void TestGate::fixtureAndPipeEditsAskTheGate()
     QVERIFY(!editor.setPipeSystem(pipe, u"ppr-20"_s));
     QVERIFY(gate.asked.isEmpty());
     QVERIFY(hints.isEmpty());
+}
+
+void TestGate::refusedPipeEditPutsThePanelBack()
+{
+    Project &project = window->project();
+    const QString section = add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QString pipe = project.addPipe(
+            { {}, { section, u"outlet-1"_s }, { mixer, u"cold"_s }, u"ppr-20"_s, 8 });
+    QVERIFY(!pipe.isEmpty());
+    scene->selectPipe(pipe);
+    QCOMPARE(scene->selectedPipeId(), pipe);
+    auto *combo = window->findChild<QComboBox *>(u"pipeSystemCombo"_s);
+    auto *spin = window->findChild<QDoubleSpinBox *>(u"pipeLengthSpin"_s);
+    QVERIFY(combo && spin);
+    gate.answer = u"Not now."_s;
+
+    chooseComboItem(combo, u"PEX pipe 16 (axial sleeve)"_s);
+    QCOMPARE(project.pipe(pipe)->system, u"ppr-20"_s);
+    QCOMPARE(combo->currentText(), u"PPR pipe 20 (welded)"_s);
+    UserAction action;
+    askedOnce(UserAction::Kind::EditPipe, &action);
+    QCOMPARE(action.id, pipe);
+
+    window->statusBar()->clearMessage();
+    gate.asked.clear();
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"5"_s);
+    QTest::keyClick(spin, Qt::Key_Return);
+    QCOMPARE(project.pipe(pipe)->length, 8.0);
+    QCOMPARE(spin->value(), 8.0);
+    askedOnce(UserAction::Kind::EditPipe, &action);
+    QCOMPARE(action.id, pipe);
+    QCOMPARE(window->undoStack().count(), 0);
 }
 
 QTEST_MAIN(TestGate)
