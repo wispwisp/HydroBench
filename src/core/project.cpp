@@ -767,6 +767,23 @@ std::optional<Joint> Project::joint(QStringView key) const
     return makeJoint(*this, *place, m_jointChoices.value(place->key()));
 }
 
+bool Project::canComeOutForService(QStringView id) const
+{
+    bool onLine = false;
+    bool hasBelow = false;
+    for (const Joint &joint : joints()) {
+        const bool above = joint.b == id
+                && (joint.kind == JointKind::Riser || joint.kind == JointKind::Line);
+        const bool below
+                = joint.a == id && (joint.kind == JointKind::Line || joint.kind == JointKind::Drop);
+        onLine = onLine || above;
+        hasBelow = hasBelow || below;
+        if ((above || below) && joint.comesApart)
+            return true;
+    }
+    return onLine && !hasBelow;
+}
+
 const QHash<QString, JointChoice> &Project::jointChoices() const
 {
     return m_jointChoices;

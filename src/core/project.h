@@ -129,6 +129,9 @@ public:
     [[nodiscard]] QHash<QString, QRectF> layoutIfMoved(QStringView id, const Spot &to) const;
     [[nodiscard]] QList<Joint> joints() const; // board order
     [[nodiscard]] std::optional<Joint> joint(QStringView key) const;
+    // Whether a line part can come out for service: the joint above or below it comes apart, or
+    // nothing is screwed onto its bottom end. False for other parts and unknown ids.
+    [[nodiscard]] bool canComeOutForService(QStringView id) const;
     // The choices of the joints the user changed, by key.
     [[nodiscard]] const QHash<QString, JointChoice> &jointChoices() const;
     // False if the joint is unknown, the way isn't offered, or the sealings aren't one known

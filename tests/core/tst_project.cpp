@@ -186,6 +186,7 @@ private slots:
     void setJointChoiceChangesTheJoint();
     void editsThatEndAJointDropItsChoice();
     void flipKeepsJointChoices();
+    void servicingCheck();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -1166,6 +1167,35 @@ void TstProject::flipKeepsJointChoices()
     const Joint joint = project.joint(key).value_or(Joint{});
     QCOMPARE(joint.seals.size(), 2);
     QCOMPARE(joint.seals[1].sealing, u"sealing-thread"_s);
+}
+
+void TstProject::servicingCheck()
+{
+    Project project(embeddedCatalog());
+    coldUnit(project);
+    const QHash<QString, bool> expected{ { u"BV1"_s, false }, { u"MV1"_s, false },
+                                         { u"F1"_s, true },   { u"WM1"_s, true },
+                                         { u"CV1"_s, true },  { u"PRV1"_s, false },
+                                         { u"T1"_s, false } };
+    for (auto it = expected.cbegin(); it != expected.cend(); ++it)
+        QCOMPARE_EQ(project.canComeOutForService(idOf(project, it.key())), it.value());
+
+    const QString key = jointBetween(project, u"PRV1"_s, u"T1"_s).key;
+    QVERIFY(project.setJointChoice(key, { FittingWay::Union, {} }));
+    QVERIFY(project.canComeOutForService(idOf(project, u"PRV1"_s)));
+    QVERIFY(project.canComeOutForService(idOf(project, u"T1"_s)));
+
+    for (const QString &name : { u"PG1"_s, u"M1"_s, u"M2"_s })
+        QVERIFY2(!project.canComeOutForService(idOf(project, name)), qPrintable(name));
+    QVERIFY(!project.canComeOutForService(u"nope"_s));
+
+    Project bare(embeddedCatalog());
+    const QString valve = add(bare, u"ball-valve-union"_s, Line::Cold, 0);
+    const QString motor = add(bare, u"motorized-valve"_s, Line::Cold, 1);
+    const QString tee = add(bare, u"tee"_s, Line::Cold, 2);
+    QVERIFY(bare.canComeOutForService(valve));
+    QVERIFY(bare.canComeOutForService(motor));
+    QVERIFY(bare.canComeOutForService(tee));
 }
 
 QTEST_APPLESS_MAIN(TstProject)
