@@ -7,8 +7,10 @@ class ActionGate;
 class Editor;
 class EditorScene;
 class Project;
+class QComboBox;
 class QDockWidget;
 class QMenu;
+class QToolBar;
 class QUndoStack;
 
 // True when the default window plus a frame allowance does not fit the available screen area.
@@ -48,4 +50,7 @@ private:
     QMenu *m_languageMenu = nullptr;
     QAction *m_darkAction = nullptr;
     QAction *m_lightAction = nullptr;
+    QToolBar *m_toolBar = nullptr;
+    QAction *m_pipeAction = nullptr;
+    QComboBox *m_newPipeSystemCombo = nullptr;
 };

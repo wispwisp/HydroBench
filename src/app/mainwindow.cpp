@@ -8,16 +8,20 @@
 #include "app/palettewidget.h"
 #include "app/propertiespanel.h"
 #include "app/settings.h"
+#include "app/svgpixmap.h"
 #include "app/theme.h"
 #include "core/catalog.h"
 #include "core/project.h"
 
 #include <QActionGroup>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QScreen>
 #include <QStatusBar>
+#include <QToolBar>
+#include <QToolButton>
 #include <QUndoStack>
 
 namespace {
@@ -26,6 +30,7 @@ constexpr QSize kFrameAllowance(20, 60);
 constexpr int kPaletteWidth = 300;
 constexpr int kPropertiesWidth = 220;
 constexpr int kHintTimeout = 6000; // ms
+constexpr int kIconSize = 20;      // the toolbar's, small enough to keep the default view's scale
 } // namespace
 
 bool startsMaximized(const QSize &availableScreenSize)
@@ -163,6 +168,42 @@ MainWindow::MainWindow(QWidget *parent)
         });
     }
 
+    m_pipeAction = new QAction(this);
+    m_pipeAction->setObjectName(QStringLiteral("pipeAction"));
+    QIcon pipeIcon;
+    for (const qreal ratio : { 1.0, 2.0 })
+        pipeIcon.addPixmap(svgPixmap(QStringLiteral(":/svg/ui/pipe.svg"), kIconSize, ratio));
+    m_pipeAction->setIcon(pipeIcon);
+    m_pipeAction->setCheckable(true);
+    connect(m_pipeAction, &QAction::toggled, m_scene, &EditorScene::setPipeTool);
+    connect(m_scene, &EditorScene::pipeToolChanged, m_pipeAction, &QAction::setChecked);
+    // A window shortcut, so that Esc reaches the tool wherever the focus is, on the system
+    // drop-down say. Only while the tool is on, so that otherwise Esc still cancels a move.
+    auto *pipeEscapeAction = new QAction(this);
+    pipeEscapeAction->setObjectName(QStringLiteral("pipeEscapeAction"));
+    pipeEscapeAction->setShortcut(Qt::Key_Escape);
+    pipeEscapeAction->setEnabled(false);
+    addAction(pipeEscapeAction);
+    connect(m_scene, &EditorScene::pipeToolChanged, pipeEscapeAction, &QAction::setEnabled);
+    connect(pipeEscapeAction, &QAction::triggered, m_scene, &EditorScene::escapePipeTool);
+    m_newPipeSystemCombo = new QComboBox(this);
+    m_newPipeSystemCombo->setObjectName(QStringLiteral("newPipeSystemCombo"));
+    m_newPipeSystemCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    for (const PipeType &pipe : m_project->catalog().pipes)
+        m_newPipeSystemCombo->addItem(QString(), pipe.id);
+    m_newPipeSystemCombo->setCurrentIndex(m_newPipeSystemCombo->findData(m_scene->pipeSystem()));
+    connect(m_newPipeSystemCombo, &QComboBox::activated, this, [this](int index) {
+        m_scene->setPipeSystem(m_newPipeSystemCombo->itemData(index).toString());
+    });
+    m_toolBar = addToolBar(QString());
+    m_toolBar->setObjectName(QStringLiteral("mainToolBar"));
+    m_toolBar->setMovable(false);
+    m_toolBar->setIconSize(QSize(kIconSize, kIconSize));
+    m_toolBar->addAction(m_pipeAction);
+    qobject_cast<QToolButton *>(m_toolBar->widgetForAction(m_pipeAction))
+            ->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_toolBar->addWidget(m_newPipeSystemCombo);
+
     // Hovering a menu item clears the status bar; it falls back to the idle text.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) {
         if (message.isEmpty())
@@ -170,6 +211,13 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(m_editor, &Editor::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
+    connect(m_scene, &EditorScene::hint, this,
+            [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
+    // The pipe tool's hints don't outlive it.
+    connect(m_scene, &EditorScene::pipeToolChanged, statusBar(), [this](bool on) {
+        if (!on)
+            statusBar()->clearMessage();
+    });
     // A hint explains the last refusal; an edit that went through makes it stale.
     connect(m_undoStack, &QUndoStack::indexChanged, statusBar(), &QStatusBar::clearMessage);
 
@@ -227,6 +275,15 @@ void MainWindow::retranslateUi()
     m_darkAction->setText(tr("Dark"));
     m_lightAction->setText(tr("Light"));
     m_languageMenu->setTitle(tr("Language"));
+    m_toolBar->setWindowTitle(tr("Tools"));
+    m_pipeAction->setText(tr("Pipe"));
+    m_pipeAction->setToolTip(tr("Run pipes: click a manifold outlet, then a fixture inlet."));
+    m_newPipeSystemCombo->setToolTip(tr("The system of new pipes"));
+    // The combo lists the catalog's pipes in catalog order.
+    const QList<PipeType> &pipes = m_project->catalog().pipes;
+    for (int i = 0; i < m_newPipeSystemCombo->count(); ++i)
+        m_newPipeSystemCombo->setItemText(
+                i, QCoreApplication::translate("Catalog", pipes.at(i).name.toUtf8().constData()));
     m_palette->setWindowTitle(tr("Components"));
     m_properties->setWindowTitle(tr("Properties"));
     m_scene->retranslate();

@@ -17,6 +17,8 @@ class JointItem;
 class PartItem;
 class PipeItem;
 class QAction;
+class QGraphicsEllipseItem;
+class QGraphicsLineItem;
 class QMenu;
 
 // The cabinet: the board, one item per placed part with its designation, one per fixture standing
@@ -54,13 +56,23 @@ public:
                                              Placement *whyNot = nullptr) const;
     // The left edge a fixture centred at the point gets, kept on the floor.
     [[nodiscard]] double fixtureXAt(const QString &type, QPointF centre) const;
+    // With the pipe tool on, a left press on a port starts or ends a pipe and does nothing else.
+    void setPipeTool(bool on); // off cancels a pipe in progress; a move in progress is cancelled
+    [[nodiscard]] bool pipeTool() const;
+    void setPipeSystem(const QString &system); // for new pipes
+    [[nodiscard]] QString pipeSystem() const;
+    [[nodiscard]] std::optional<PortRef> pipeStart() const; // the pipe in progress's first port
+    void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
 
 signals:
     void selectionChangedTo(const QString &id);
     void jointSelectionChangedTo(const QString &key);
     void pipeSelectionChangedTo(const QString &id);
+    void pipeToolChanged(bool on);
+    void hint(const QString &text); // the tool's instructions and refusals, for the status bar
 
 protected:
+    bool event(QEvent *event) override; // the cursor leaving the canvas puts the port ring out
     void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
     void mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event) override;
     void mouseMoveEvent(QGraphicsSceneMouseEvent *event) override;
@@ -92,6 +104,14 @@ private:
     void cancelMove(); // every item back where the model has it
     // A part's or a fixture's picture, where the model has it.
     [[nodiscard]] QRectF modelRect(QStringView id) const;
+    // The pipe tool's part of a press: a left press on a port, or a right press with a pipe in
+    // progress; true if the tool took it.
+    bool pressPipeTool(QGraphicsSceneMouseEvent *event);
+    void clickPort(const std::optional<PortRef> &port);
+    void cancelPipe(); // the tool stays on
+    // The ring on the port under the cursor, red if it has a pipe; the line from the pipe in
+    // progress's start to the cursor.
+    void updatePipeOverlays();
 
     Project &m_project;
     Editor &m_editor;
@@ -109,4 +129,11 @@ private:
     bool m_lifted = false;         // dragged past the start distance
     QPoint m_pressScreenPos;
     QPointF m_grabOffset; // from the part's centre to the press
+    bool m_pipeTool = false;
+    QString m_pipeSystem;
+    std::optional<PortRef> m_pipeStart;
+    QPointF m_cursor; // the last cursor position the pipe tool saw
+    bool m_cursorOnCanvas = false;
+    QGraphicsEllipseItem *m_portRing = nullptr;
+    QGraphicsLineItem *m_pipePreview = nullptr;
 };

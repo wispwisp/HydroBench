@@ -252,12 +252,14 @@ void TestCanvas::defaultViewIsReadable()
     // an arrestor; a 4-outlet section and a cap on each; the controller; a sensor at x 100.
     const QString valve = buildUnit(window.project()); // the cold ball valve's id
     QVERIFY(canvas->transform().m11() >= 0.52);
+    QVERIFY(PartItem::DesignationPixelSize * canvas->transform().m11() >= 11);
     QVERIFY(fullyVisible(canvas, QRectF(0, 0, Board::Width, Board::Height)));
     QVERIFY(fullyVisible(canvas, QRectF(0, Board::FloorY - 1, Board::Width, 2)));
     const QGraphicsItem *label = sceneItem(scene, valve)->childItems().value(0);
     QVERIFY(label);
     QVERIFY(canvas->mapFromScene(label->sceneBoundingRect()).boundingRect().height() >= 11);
     QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-dark"_s));
+    QVERIFY(saveScreenshot(window, u"f07"_s, u"default-view"_s));
     Theme::apply(Theme::Mode::Light);
     QCoreApplication::processEvents();
     QVERIFY(saveScreenshot(window, u"f05a"_s, u"default-view-light"_s));

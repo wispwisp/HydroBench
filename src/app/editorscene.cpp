@@ -5,9 +5,12 @@
 #include "app/palettewidget.h"
 #include "app/sceneitems.h"
 #include "app/svgpixmap.h"
+#include "app/theme.h"
 #include "core/board.h"
 
 #include <QApplication>
+#include <QGraphicsEllipseItem>
+#include <QGraphicsLineItem>
 #include <QGraphicsSceneDragDropEvent>
 #include <QGraphicsSceneMouseEvent>
 #include <QKeyEvent>
@@ -21,6 +24,16 @@
 namespace {
 constexpr qreal kSceneMargin = 1000; // room to pan around the board
 constexpr qreal kPreviewOpacity = 0.6;
+constexpr double kPortReach = 14; // mm: a press this close to a port is on it
+constexpr qreal kPortRingRadius = 11;
+constexpr qreal kPortRingWidth = 3;
+constexpr qreal kPipePreviewWidth = 3;
+constexpr qreal kPipeToolZ = 2; // the ring and the line, above a lifted part
+
+QString startHint()
+{
+    return EditorScene::tr("Click a manifold outlet or a fixture inlet to start a pipe.");
+}
 
 Line lineAt(double x)
 {
@@ -74,6 +87,19 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
 {
     m_board->setZValue(-1);
     addItem(m_board);
+    m_pipeSystem = m_project.catalog().pipes.value(0).id;
+    m_portRing = new QGraphicsEllipseItem(-kPortRingRadius, -kPortRingRadius, 2 * kPortRingRadius,
+                                          2 * kPortRingRadius);
+    m_pipePreview = new QGraphicsLineItem;
+    const auto addOverlay = [this](QGraphicsItem *overlay, const QString &id) {
+        overlay->setData(PartItem::IdKey, id);
+        overlay->setZValue(kPipeToolZ);
+        overlay->setAcceptedMouseButtons(Qt::NoButton);
+        overlay->hide();
+        addItem(overlay);
+    };
+    addOverlay(m_portRing, QStringLiteral("portRing"));
+    addOverlay(m_pipePreview, QStringLiteral("pipePreview"));
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
     retranslate();
     sync();
@@ -217,6 +243,49 @@ double EditorScene::fixtureXAt(const QString &type, QPointF centre) const
     return std::clamp(centre.x() - width / 2, Board::FloorLeft, Board::FloorRight - width);
 }
 
+// Moves never start under the tool, and one whose release never arrived must not go on under it.
+void EditorScene::setPipeTool(bool on)
+{
+    if (on == m_pipeTool)
+        return;
+    m_pipeTool = on;
+    m_pipeStart.reset();
+    m_cursorOnCanvas = false;
+    cancelMove();
+    updatePipeOverlays();
+    if (on)
+        emit hint(startHint());
+    emit pipeToolChanged(on);
+}
+
+bool EditorScene::pipeTool() const
+{
+    return m_pipeTool;
+}
+
+void EditorScene::setPipeSystem(const QString &system)
+{
+    m_pipeSystem = system;
+}
+
+QString EditorScene::pipeSystem() const
+{
+    return m_pipeSystem;
+}
+
+std::optional<PortRef> EditorScene::pipeStart() const
+{
+    return m_pipeStart;
+}
+
+void EditorScene::escapePipeTool()
+{
+    if (m_pipeStart)
+        cancelPipe();
+    else
+        setPipeTool(false);
+}
+
 void EditorScene::retranslate()
 {
     m_board->setRiserLabels(tr("Cold"), tr("Hot"));
@@ -300,6 +369,11 @@ void EditorScene::sync()
     // A change during a move, an undo or a delete say, cancels the move: the part may be gone.
     if (!m_movingId.isEmpty())
         cancelMove();
+    // The same goes for the pipe in progress's start; the port under the cursor may be taken now.
+    if (m_pipeStart && !m_project.isOutlet(*m_pipeStart) && !m_project.isInlet(*m_pipeStart))
+        cancelPipe();
+    else
+        updatePipeOverlays();
 }
 
 void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
@@ -324,8 +398,19 @@ void EditorScene::showJoints()
         item->setVisible(shown);
 }
 
+bool EditorScene::event(QEvent *event)
+{
+    if (event->type() == QEvent::GraphicsSceneLeave) {
+        m_cursorOnCanvas = false;
+        updatePipeOverlays();
+    }
+    return QGraphicsScene::event(event);
+}
+
 void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
+    if (m_pipeTool && pressPipeTool(event))
+        return;
     const QString id = partAt(event->scenePos());
     const QString joint = id.isEmpty() ? jointAt(event->scenePos()) : QString();
     const QString pipe = id.isEmpty() && joint.isEmpty() ? pipeAt(event->scenePos()) : QString();
@@ -390,6 +475,11 @@ void EditorScene::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 void EditorScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 {
     QGraphicsScene::mouseMoveEvent(event);
+    if (m_pipeTool) {
+        m_cursor = event->scenePos();
+        m_cursorOnCanvas = true;
+        updatePipeOverlays();
+    }
     if (m_movingId.isEmpty())
         return;
     if (!(event->buttons() & Qt::LeftButton)) { // the release went elsewhere, to a popup say
@@ -536,6 +626,84 @@ void EditorScene::cancelMove()
 QRectF EditorScene::modelRect(QStringView id) const
 {
     return m_project.part(id) ? m_project.partRect(id) : m_project.fixtureRect(id);
+}
+
+bool EditorScene::pressPipeTool(QGraphicsSceneMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        m_cursor = event->scenePos();
+        m_cursorOnCanvas = true;
+        clickPort(m_project.portNear(m_cursor, kPortReach));
+        updatePipeOverlays();
+    } else if (event->button() == Qt::RightButton && m_pipeStart) {
+        cancelPipe();
+    } else {
+        return false;
+    }
+    event->accept();
+    return true;
+}
+
+// A refused end keeps the pipe in progress, so that another end can be picked.
+void EditorScene::clickPort(const std::optional<PortRef> &port)
+{
+    if (!port)
+        return;
+    const bool outlet = m_project.isOutlet(*port);
+    if (!m_pipeStart) {
+        if (m_project.pipeOn(*port)) {
+            emit hint(Editor::pipeHint(outlet ? PipeCheck::OutletTaken : PipeCheck::InletTaken));
+            return;
+        }
+        m_pipeStart = port;
+        emit hint(outlet ? tr("Click a fixture inlet. Esc cancels.")
+                         : tr("Click a manifold outlet. Esc cancels."));
+        return;
+    }
+    if (*port == *m_pipeStart) {
+        cancelPipe();
+        return;
+    }
+    if (outlet == m_project.isOutlet(*m_pipeStart)) {
+        emit hint(tr("A pipe runs from a manifold outlet to a fixture inlet."));
+        return;
+    }
+    const PortRef from = outlet ? *port : *m_pipeStart;
+    const PortRef to = outlet ? *m_pipeStart : *port;
+    // A refusal is explained by the editor.
+    if (!m_editor.addPipe(from, to, m_pipeSystem))
+        return;
+    m_pipeStart.reset();
+    if (const Pipe *pipe = m_project.pipeOn(from))
+        selectPipe(pipe->id);
+    emit hint(startHint());
+}
+
+void EditorScene::cancelPipe()
+{
+    m_pipeStart.reset();
+    updatePipeOverlays();
+    emit hint(startHint());
+}
+
+void EditorScene::updatePipeOverlays()
+{
+    const QColor highlight = QApplication::palette().color(QPalette::Highlight);
+    const std::optional<PortRef> port = m_pipeTool && m_cursorOnCanvas
+            ? m_project.portNear(m_cursor, kPortReach)
+            : std::nullopt;
+    m_portRing->setVisible(port.has_value());
+    if (port) {
+        m_portRing->setPos(m_project.portPosition(port->id, port->port));
+        m_portRing->setPen(
+                QPen(m_project.pipeOn(*port) ? Theme::refusedColor() : highlight, kPortRingWidth));
+    }
+    m_pipePreview->setVisible(m_pipeStart.has_value());
+    if (m_pipeStart) {
+        m_pipePreview->setLine(
+                QLineF(m_project.portPosition(m_pipeStart->id, m_pipeStart->port), m_cursor));
+        m_pipePreview->setPen(QPen(highlight, kPipePreviewWidth, Qt::DashLine));
+    }
 }
 
 void EditorScene::dragEnterEvent(QGraphicsSceneDragDropEvent *event)

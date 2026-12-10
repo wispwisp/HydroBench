@@ -725,91 +725,131 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="179"/>
+        <location filename="../src/app/editorscene.cpp" line="35"/>
+        <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
+        <translation>Щёлкните выход коллектора или вход прибора, чтобы начать трубу.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="291"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="179"/>
+        <location filename="../src/app/editorscene.cpp" line="291"/>
         <source>Hot</source>
         <translation>Горячая</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="659"/>
+        <source>Click a fixture inlet. Esc cancels.</source>
+        <translation>Щёлкните вход прибора. Esc — отмена.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="660"/>
+        <source>Click a manifold outlet. Esc cancels.</source>
+        <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="668"/>
+        <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
+        <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="205"/>
+        <location filename="../src/app/mainwindow.cpp" line="266"/>
         <source>Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="206"/>
+        <location filename="../src/app/mainwindow.cpp" line="267"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="207"/>
+        <location filename="../src/app/mainwindow.cpp" line="268"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="208"/>
+        <location filename="../src/app/mainwindow.cpp" line="269"/>
         <source>Flip</source>
         <translation>Перевернуть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="209"/>
+        <location filename="../src/app/mainwindow.cpp" line="270"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="210"/>
+        <location filename="../src/app/mainwindow.cpp" line="271"/>
         <source>View</source>
         <translation>Вид</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="211"/>
+        <location filename="../src/app/mainwindow.cpp" line="272"/>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="212"/>
+        <location filename="../src/app/mainwindow.cpp" line="273"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="213"/>
+        <location filename="../src/app/mainwindow.cpp" line="274"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="214"/>
+        <location filename="../src/app/mainwindow.cpp" line="275"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="215"/>
+        <location filename="../src/app/mainwindow.cpp" line="276"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="216"/>
+        <location filename="../src/app/mainwindow.cpp" line="277"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="217"/>
+        <location filename="../src/app/mainwindow.cpp" line="278"/>
+        <source>Tools</source>
+        <translation>Инструменты</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="279"/>
+        <source>Pipe</source>
+        <translation>Труба</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="280"/>
+        <source>Run pipes: click a manifold outlet, then a fixture inlet.</source>
+        <translation>Прокладка труб: щёлкните выход коллектора, затем вход прибора.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="281"/>
+        <source>The system of new pipes</source>
+        <translation>Система новых труб</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="290"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="218"/>
+        <location filename="../src/app/mainwindow.cpp" line="291"/>
         <source>Properties</source>
         <translation>Свойства</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="156"/>
-        <location filename="../src/app/mainwindow.cpp" line="220"/>
+        <location filename="../src/app/mainwindow.cpp" line="210"/>
+        <location filename="../src/app/mainwindow.cpp" line="293"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>
