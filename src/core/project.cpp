@@ -2,6 +2,7 @@
 #include "core/project.h"
 
 #include "core/board.h"
+#include "core/piperouter.h"
 
 #include <QLineF>
 #include <QSet>
@@ -1074,6 +1075,43 @@ std::optional<PortRef> Project::portNear(QPointF point, double reach) const
             }
         }
     return nearest;
+}
+
+QHash<QString, QList<QPointF>> Project::pipeRoutes() const
+{
+    constexpr double JointWidth = 8; // as the scene draws a joint's piece
+    QList<QRectF> obstacles;
+    for (const QRectF &rect : layout())
+        obstacles.append(rect);
+    for (const Joint &joint : joints()) {
+        QList<QPointF> turns = { joint.from };
+        if (joint.kind == JointKind::Drop)
+            turns.append(QPointF(joint.from.x(), joint.to.y()));
+        turns.append(joint.to);
+        for (qsizetype i = 1; i < turns.size(); ++i)
+            if (turns[i] != turns[i - 1])
+                obstacles.append(QRectF(turns[i - 1], turns[i])
+                                         .normalized()
+                                         .adjusted(-JointWidth / 2, -JointWidth / 2,
+                                                   JointWidth / 2, JointWidth / 2));
+    }
+
+    // Ordered by outlet, so the order the pipes were drawn in never matters.
+    QList<const Pipe *> ordered;
+    for (const PortRef &outlet : outlets())
+        if (const Pipe *found = pipeOn(outlet))
+            ordered.append(found);
+    QList<RouteRequest> requests;
+    for (const Pipe *found : ordered)
+        requests.append(RouteRequest{
+                { portPosition(found->outlet.id, found->outlet.port), Exit::Down },
+                { portPosition(found->inlet.id, found->inlet.port), Exit::Up } });
+
+    const QList<QList<QPointF>> routes = routePipes(obstacles, requests, Board::FloorY);
+    QHash<QString, QList<QPointF>> result;
+    for (qsizetype i = 0; i < ordered.size(); ++i)
+        result.insert(ordered[i]->id, routes[i]);
+    return result;
 }
 
 Line Project::pipeLine(QStringView id) const

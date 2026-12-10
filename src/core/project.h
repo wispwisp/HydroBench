@@ -192,6 +192,8 @@ public:
     [[nodiscard]] Line pipeLine(QStringView id) const;               // its outlet's manifold line
     [[nodiscard]] QStringList pipeEndFittings(QStringView id) const; // outlet end, inlet end
     [[nodiscard]] QList<Joint> joints() const;                       // board order
+    // Every pipe's route by id, from its outlet to its inlet.
+    [[nodiscard]] QHash<QString, QList<QPointF>> pipeRoutes() const;
     [[nodiscard]] std::optional<Joint> joint(QStringView key) const;
     // Whether a line part can come out for service: the joint above or below it comes apart, or
     // nothing is screwed onto its bottom end. False for other parts and unknown ids.

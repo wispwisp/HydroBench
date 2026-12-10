@@ -5,6 +5,7 @@
 
 #include <QtTest>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace Qt::StringLiterals;
@@ -29,6 +30,128 @@ Pipe pipeFrom(const QString &section, int outlet, const QString &fixture, const 
     return { {}, { section, u"outlet-%1"_s.arg(outlet) }, { fixture, port }, system, length };
 }
 
+QString addPart(Project &project, const QString &type, const Spot &spot)
+{
+    return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+// The tutorial's cold line; the hot one has a single section.
+void line(Project &project, Line line, int sections)
+{
+    QString reducer, tee;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s }) {
+        const QString id = addPart(project, type, { .line = line, .index = index++ });
+        if (type == u"reducer"_s)
+            reducer = id;
+        if (type == u"tee"_s)
+            tee = id;
+    }
+    addPart(project, u"gauge-10"_s, { .host = reducer });
+    addPart(project, u"arrestor"_s, { .host = tee });
+    for (int i = 0; i < sections; ++i)
+        addPart(project, u"manifold-3"_s, { .line = line, .index = i });
+    addPart(project, u"manifold-cap"_s, { .line = line });
+}
+
+// The tutorial's unit with its fixtures and nine pipes, added in the given direction.
+Project &ordinaryUnit(Project &project, bool reversed = false)
+{
+    line(project, Line::Cold, 2);
+    line(project, Line::Hot, 1);
+    addPart(project, u"leak-controller"_s, {});
+    addPart(project, u"floor-sensor"_s, { .x = 900 });
+    const QList<std::pair<QString, double>> fixtures = { { u"kitchen-mixer"_s, 20 },
+                                                         { u"washbasin-mixer"_s, 160 },
+                                                         { u"bath-mixer"_s, 300 },
+                                                         { u"toilet-cistern"_s, 480 },
+                                                         { u"washing-machine"_s, 610 },
+                                                         { u"dishwasher"_s, 750 } };
+    QStringList ids;
+    for (const auto &[type, x] : fixtures)
+        ids << fixtureAt(project, type, x);
+    QList<PortRef> cold, hot;
+    for (const PortRef &outlet : project.outlets())
+        (project.spot(outlet.id)->line == Line::Cold ? cold : hot).append(outlet);
+    QList<Pipe> pipes;
+    qsizetype nextCold = 0, nextHot = 0;
+    for (qsizetype i = 0; i < ids.size(); ++i) {
+        const bool mixer = i < 3;
+        pipes.append({ {}, cold[nextCold++], { ids[i], u"cold"_s }, u"ppr-20"_s, 8 });
+        if (mixer)
+            pipes.append({ {}, hot[nextHot++], { ids[i], u"hot"_s }, u"ppr-20"_s, 8 });
+    }
+    if (reversed)
+        std::reverse(pipes.begin(), pipes.end());
+    for (const Pipe &pipe : pipes)
+        project.addPipe(pipe);
+    return project;
+}
+
+QList<QRectF> rectsOf(const Project &project)
+{
+    QList<QRectF> rects;
+    for (const QString &id : project.partIds())
+        rects.append(project.partRect(id));
+    for (const PlacedFixture &f : project.fixtures())
+        rects.append(project.fixtureRect(f.id));
+    return rects;
+}
+
+bool orthogonal(const QList<QPointF> &route)
+{
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        if (route[i].x() != route[i - 1].x() && route[i].y() != route[i - 1].y())
+            return false;
+    }
+    return true;
+}
+
+// The first and the last segment are the stubs into the route's own ports and are skipped.
+bool crossesInside(const QList<QPointF> &route, const QRectF &rect)
+{
+    const QRectF inside = rect.adjusted(0.5, 0.5, -0.5, -0.5);
+    for (qsizetype i = 2; i + 1 < route.size(); ++i) {
+        const QRectF segment = QRectF(route[i - 1], route[i]).normalized();
+        if (segment.left() < inside.right() && segment.right() > inside.left()
+            && segment.top() < inside.bottom() && segment.bottom() > inside.top())
+            return true;
+    }
+    return false;
+}
+
+bool overlaps(const QList<QPointF> &a, const QList<QPointF> &b)
+{
+    for (qsizetype i = 1; i < a.size(); ++i) {
+        const QRectF s = QRectF(a[i - 1], a[i]).normalized();
+        for (qsizetype j = 1; j < b.size(); ++j) {
+            const QRectF t = QRectF(b[j - 1], b[j]).normalized();
+            const bool sameRow = s.height() == 0 && t.height() == 0 && s.top() == t.top()
+                    && std::min(s.right(), t.right()) > std::max(s.left(), t.left());
+            const bool sameColumn = s.width() == 0 && t.width() == 0 && s.left() == t.left()
+                    && std::min(s.bottom(), t.bottom()) > std::max(s.top(), t.top());
+            if (sameRow || sameColumn)
+                return true;
+        }
+    }
+    return false;
+}
+
+// A joint's piece (8 mm wide, as the scene draws it) as rects.
+QList<QRectF> jointRects(const Joint &joint)
+{
+    QList<QPointF> points = { joint.from };
+    if (joint.kind == JointKind::Drop)
+        points.append(QPointF(joint.from.x(), joint.to.y()));
+    points.append(joint.to);
+    QList<QRectF> rects;
+    for (qsizetype i = 1; i < points.size(); ++i)
+        if (points[i] != points[i - 1])
+            rects.append(QRectF(points[i - 1], points[i]).normalized().adjusted(-4, -4, 4, 4));
+    return rects;
+}
+
 } // namespace
 
 class TstPipes : public QObject
@@ -48,6 +171,12 @@ private slots:
     void movingKeepsThePipes();
     void outletsInletsAndTheNearestPort();
     void pipeIdsNeverReused();
+    void routesEndAtTheirPorts();
+    void routesKeepOutOfPartsJointsAndFixtures();
+    void routesStayAboveTheFloor();
+    void pipesOfAnOrdinaryUnitDoNotShareAStretch();
+    void routesDoNotDependOnTheOrderDrawn();
+    void routesFollowAMovedFixture();
 };
 
 void TstPipes::fixturesStandOnTheFloor()
@@ -340,6 +469,86 @@ void TstPipes::pipeIdsNeverReused()
     QCOMPARE(project.addPipe(pipeFrom(u"hot"_s, 1, f1, u"hot"_s)), QString());
     const QString f2 = fixtureAt(project, u"washbasin-mixer"_s, 500);
     QCOMPARE(project.addPipe(pipeFrom(u"hot"_s, 1, f2, u"cold"_s)), u"pipe10"_s);
+}
+
+void TstPipes::routesEndAtTheirPorts()
+{
+    Project project(embeddedCatalog());
+    ordinaryUnit(project);
+    const auto routes = project.pipeRoutes();
+    QCOMPARE(routes.size(), 9);
+    for (const Pipe &pipe : project.pipes()) {
+        const QList<QPointF> route = routes.value(pipe.id);
+        QVERIFY(route.size() >= 3);
+        QCOMPARE(route.first(), project.portPosition(pipe.outlet.id, pipe.outlet.port));
+        QCOMPARE(route.last(), project.portPosition(pipe.inlet.id, pipe.inlet.port));
+        QVERIFY(orthogonal(route));
+        QVERIFY(route[1].y() > route.first().y());
+        QVERIFY(route[route.size() - 2].y() < route.last().y());
+    }
+}
+
+void TstPipes::routesKeepOutOfPartsJointsAndFixtures()
+{
+    Project project(embeddedCatalog());
+    ordinaryUnit(project);
+    QList<QRectF> obstacles = rectsOf(project);
+    for (const Joint &joint : project.joints())
+        obstacles.append(jointRects(joint));
+    const auto routes = project.pipeRoutes();
+    QCOMPARE(routes.size(), 9);
+    for (const auto &[id, route] : routes.asKeyValueRange())
+        for (const QRectF &rect : obstacles)
+            QVERIFY2(!crossesInside(route, rect), qPrintable(id));
+}
+
+void TstPipes::routesStayAboveTheFloor()
+{
+    Project project(embeddedCatalog());
+    ordinaryUnit(project);
+    const auto routes = project.pipeRoutes();
+    QCOMPARE(routes.size(), 9);
+    for (const QList<QPointF> &route : routes)
+        for (const QPointF &p : route)
+            QVERIFY(p.y() <= Board::FloorY);
+}
+
+void TstPipes::pipesOfAnOrdinaryUnitDoNotShareAStretch()
+{
+    Project project(embeddedCatalog());
+    ordinaryUnit(project);
+    const auto routes = project.pipeRoutes();
+    QCOMPARE(routes.size(), 9);
+    for (auto a = routes.cbegin(); a != routes.cend(); ++a)
+        for (auto b = std::next(a); b != routes.cend(); ++b)
+            QVERIFY2(!overlaps(a.value(), b.value()), qPrintable(a.key() + u" "_s + b.key()));
+}
+
+void TstPipes::routesDoNotDependOnTheOrderDrawn()
+{
+    Project forward(embeddedCatalog()), backward(embeddedCatalog());
+    ordinaryUnit(forward);
+    ordinaryUnit(backward, true);
+    const auto a = forward.pipeRoutes(), b = backward.pipeRoutes();
+    QCOMPARE(a.size(), 9);
+    for (const Pipe &pipe : forward.pipes()) {
+        const Pipe *twin = backward.pipeOn(pipe.outlet);
+        QVERIFY(twin);
+        QCOMPARE(b.value(twin->id), a.value(pipe.id));
+    }
+}
+
+void TstPipes::routesFollowAMovedFixture()
+{
+    Project project(embeddedCatalog());
+    ordinaryUnit(project);
+    const QString toilet = project.fixtures()[3].id;
+    QVERIFY(project.moveFixture(toilet, 1000));
+    const Pipe *pipe = project.pipeOn({ toilet, u"cold"_s });
+    QVERIFY(pipe);
+    const QList<QPointF> route = project.pipeRoutes().value(pipe->id);
+    QVERIFY(!route.isEmpty());
+    QCOMPARE(route.last(), project.portPosition(toilet, u"cold"_s));
 }
 
 QTEST_APPLESS_MAIN(TstPipes)
