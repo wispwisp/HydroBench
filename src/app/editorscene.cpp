@@ -31,11 +31,6 @@ constexpr qreal kPortRingWidth = 3;
 constexpr qreal kPipePreviewWidth = 3;
 constexpr qreal kPipeToolZ = 2; // the ring and the line, above a lifted part
 
-QString startHint()
-{
-    return EditorScene::tr("Click a manifold outlet or a fixture inlet to start a pipe.");
-}
-
 Line lineAt(double x)
 {
     return x < Board::ColdManifoldLimit ? Line::Cold : Line::Hot;
@@ -271,8 +266,7 @@ void EditorScene::setPipeTool(bool on)
     m_cursorOnCanvas = false;
     cancelMove();
     updatePipeOverlays();
-    if (on)
-        emit hint(startHint());
+    emit pipeInstructionChanged();
     emit pipeToolChanged(on);
 }
 
@@ -294,6 +288,16 @@ QString EditorScene::pipeSystem() const
 std::optional<PortRef> EditorScene::pipeStart() const
 {
     return m_pipeStart;
+}
+
+QString EditorScene::pipeInstruction() const
+{
+    if (!m_pipeTool)
+        return {};
+    if (!m_pipeStart)
+        return tr("Click a manifold outlet or a fixture inlet to start a pipe.");
+    return m_project.isOutlet(*m_pipeStart) ? tr("Click a fixture inlet. Esc cancels.")
+                                            : tr("Click a manifold outlet. Esc cancels.");
 }
 
 void EditorScene::escapePipeTool()
@@ -686,8 +690,7 @@ void EditorScene::clickPort(const std::optional<PortRef> &port)
             return;
         }
         m_pipeStart = port;
-        emit hint(outlet ? tr("Click a fixture inlet. Esc cancels.")
-                         : tr("Click a manifold outlet. Esc cancels."));
+        emit pipeInstructionChanged();
         return;
     }
     if (*port == *m_pipeStart) {
@@ -706,14 +709,14 @@ void EditorScene::clickPort(const std::optional<PortRef> &port)
     m_pipeStart.reset();
     if (const Pipe *pipe = m_project.pipeOn(from))
         selectPipe(pipe->id);
-    emit hint(startHint());
+    emit pipeInstructionChanged();
 }
 
 void EditorScene::cancelPipe()
 {
     m_pipeStart.reset();
     updatePipeOverlays();
-    emit hint(startHint());
+    emit pipeInstructionChanged();
 }
 
 void EditorScene::updatePipeOverlays()

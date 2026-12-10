@@ -205,20 +205,17 @@ MainWindow::MainWindow(QWidget *parent)
             ->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_toolBar->addWidget(m_newPipeSystemCombo);
 
-    // Hovering a menu item clears the status bar; it falls back to the idle text.
+    // Hovering a menu item or a hint's timeout clears the status bar; it falls back to the idle
+    // text.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) {
         if (message.isEmpty())
-            statusBar()->showMessage(tr("Ready"));
+            showIdleMessage();
     });
     connect(m_editor, &Editor::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
     connect(m_scene, &EditorScene::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
-    // The pipe tool's hints don't outlive it.
-    connect(m_scene, &EditorScene::pipeToolChanged, statusBar(), [this](bool on) {
-        if (!on)
-            statusBar()->clearMessage();
-    });
+    connect(m_scene, &EditorScene::pipeInstructionChanged, this, &MainWindow::showIdleMessage);
     // A hint explains the last refusal; an edit that went through makes it stale.
     connect(m_undoStack, &QUndoStack::indexChanged, statusBar(), &QStatusBar::clearMessage);
 
@@ -288,5 +285,11 @@ void MainWindow::retranslateUi()
     m_palette->setWindowTitle(tr("Components"));
     m_properties->setWindowTitle(tr("Properties"));
     m_scene->retranslate();
-    statusBar()->showMessage(tr("Ready"));
+    showIdleMessage();
+}
+
+void MainWindow::showIdleMessage()
+{
+    const QString instruction = m_scene->pipeInstruction();
+    statusBar()->showMessage(instruction.isEmpty() ? tr("Ready") : instruction);
 }

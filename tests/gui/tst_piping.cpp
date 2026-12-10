@@ -30,6 +30,7 @@
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QUndoStack>
 #include <QWheelEvent>
@@ -159,6 +160,9 @@ private slots:
     void doubleClickingAPort();
     void underTheToolNothingMovesOrSelects();
     void undoCancelsThePipeInProgress();
+    void theInstructionOutlastsHints();
+    void theInstructionComesBackAfterUndo();
+    void theInstructionFollowsLanguage();
     void toolbarFollowsLanguage();
     void scenario();
 
@@ -190,6 +194,9 @@ private:
     // A mouse move with no button held, which the view's mouse tracking delivers.
     void hover(QPointF scenePos) const;
     [[nodiscard]] QString status() const { return window->statusBar()->currentMessage(); }
+    // Lets the status bar's message timeout, if one runs, run out now instead of after the hint
+    // timeout; true if one ran.
+    bool timeOutStatus() const;
     [[nodiscard]] QAbstractGraphicsShapeItem *portRing() const
     {
         return dynamic_cast<QAbstractGraphicsShapeItem *>(sceneItem(scene, u"portRing"_s));
@@ -242,6 +249,22 @@ void TestPiping::doubleClickPort(const PortRef &port) const
     QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, pos);
     QTest::mouseDClick(canvas->viewport(), Qt::LeftButton, {}, pos);
     QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, {}, pos);
+}
+
+bool TestPiping::timeOutStatus() const
+{
+    // The status bar times a message out with a timer of its own.
+    const QList<QTimer *> timers
+            = window->statusBar()->findChildren<QTimer *>(Qt::FindDirectChildrenOnly);
+    bool ran = false;
+    for (QTimer *timer : timers) {
+        if (timer->isActive()) {
+            timer->start(1);
+            ran = true;
+        }
+    }
+    QTest::qWait(20);
+    return ran;
 }
 
 void TestPiping::hover(QPointF scenePos) const
@@ -770,6 +793,71 @@ void TestPiping::undoCancelsThePipeInProgress()
     QVERIFY(!scene->pipeStart());
     QVERIFY(!pipePreview()->isVisible());
     QVERIFY(scene->pipeTool());
+}
+
+// While the tool is on, the status bar keeps its instruction; a refusal shows for the hint
+// timeout, then the instruction comes back.
+void TestPiping::theInstructionOutlastsHints()
+{
+    Project &project = window->project();
+    unpipe(project);
+    const QList<PortRef> cold = outletsOf(project, Line::Cold);
+    clickPipeButton();
+    const QString start = u"Click a manifold outlet or a fixture inlet to start a pipe."_s;
+    QCOMPARE(status(), start);
+    timeOutStatus();
+    QCOMPARE(status(), start);
+
+    clickPort(cold[0]);
+    QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
+    timeOutStatus();
+    QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
+    clickPort(cold[1]);
+    QCOMPARE(status(), u"A pipe runs from a manifold outlet to a fixture inlet."_s);
+    QVERIFY(timeOutStatus());
+    QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
+
+    // Off, the status bar is idle again.
+    clickPipeButton();
+    QCOMPARE(status(), u"Ready"_s);
+}
+
+void TestPiping::theInstructionComesBackAfterUndo()
+{
+    Project &project = window->project();
+    unpipe(project);
+    const QList<PortRef> cold = outletsOf(project, Line::Cold);
+    const QString kitchen = project.fixtures().first().id;
+    clickPipeButton();
+    clickPort(cold[0]);
+    clickPort({ kitchen, u"cold"_s });
+    QCOMPARE(project.pipes().size(), 1);
+
+    clickPort({ kitchen, u"hot"_s });
+    QCOMPARE(status(), u"Click a manifold outlet. Esc cancels."_s);
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(project.pipes().isEmpty());
+    QVERIFY(scene->pipeStart());
+    QCOMPARE(status(), u"Click a manifold outlet. Esc cancels."_s);
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(project.pipes().size(), 1);
+    QCOMPARE(status(), u"Click a manifold outlet. Esc cancels."_s);
+}
+
+void TestPiping::theInstructionFollowsLanguage()
+{
+    Project &project = window->project();
+    unpipe(project);
+    clickPipeButton();
+    installLanguage(Language::Russian);
+    QCoreApplication::processEvents();
+    QCOMPARE(status(), u"Щёлкните выход коллектора или вход прибора, чтобы начать трубу."_s);
+
+    clickPort(outletsOf(project, Line::Cold).first());
+    QCOMPARE(status(), u"Щёлкните вход прибора. Esc — отмена."_s);
+    installLanguage(Language::English);
+    QCoreApplication::processEvents();
+    QCOMPARE(status(), u"Click a fixture inlet. Esc cancels."_s);
 }
 
 void TestPiping::toolbarFollowsLanguage()

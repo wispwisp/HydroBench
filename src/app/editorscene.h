@@ -62,6 +62,8 @@ public:
     void setPipeSystem(const QString &system); // for new pipes
     [[nodiscard]] QString pipeSystem() const;
     [[nodiscard]] std::optional<PortRef> pipeStart() const; // the pipe in progress's first port
+    // What the tool asks for next, for the status bar; "" with the tool off.
+    [[nodiscard]] QString pipeInstruction() const;
     void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
 
 signals:
@@ -69,7 +71,8 @@ signals:
     void jointSelectionChangedTo(const QString &key);
     void pipeSelectionChangedTo(const QString &id);
     void pipeToolChanged(bool on);
-    void hint(const QString &text); // the tool's instructions and refusals, for the status bar
+    void hint(const QString &text); // the tool's refusals, for the status bar
+    void pipeInstructionChanged();  // not sent on a language change, which changes it too
 
 protected:
     bool event(QEvent *event) override; // the cursor leaving the canvas puts the port ring out

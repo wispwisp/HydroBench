@@ -31,6 +31,8 @@ protected:
 
 private:
     void retranslateUi();
+    // The pipe tool's instruction while it is on, else "Ready", with no timeout.
+    void showIdleMessage();
 
     Project *m_project = nullptr;
     QUndoStack *m_undoStack = nullptr;
