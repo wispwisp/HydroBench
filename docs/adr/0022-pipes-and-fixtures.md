@@ -165,9 +165,15 @@ section moved to the other line turns its pipes the other colour.
   never hide a part, a handle or a designation. While a part or a fixture is
   dragged or moved they are hidden, as the joints are, and come back with the
   drop or the cancel. With the pipe tool off, a click selects a pipe; one
-  thing is selected at a time (a part, a joint, a pipe or a fixture). Delete,
-  Edit → Delete and the right-click menu delete a selected pipe; Flip is
-  disabled for it.
+  thing is selected at a time (a part, a joint, a pipe or a fixture). Click
+  areas of pipes 9 mm apart overlap, so a click where two reach selects the
+  one whose route is nearer. Delete, Edit → Delete and the right-click menu
+  delete a selected pipe; Flip is disabled for it.
+- **A selected pipe** is drawn as a casing in the palette's text colour, 9 mm
+  wide, around a 3 mm core of its own colour, not in the highlight colour,
+  which is too close to the cold blue to tell a selected cold pipe from the
+  others. The casing keeps within 4.5 mm of the route, with round joins at
+  the bends, so it never touches a neighbour 9 mm away.
 
 ### End fittings by rule
 

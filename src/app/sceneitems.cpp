@@ -32,6 +32,10 @@ constexpr qreal kBreakLength = 8;               // the gap in the middle of such
 constexpr qreal kNutAcross = 16;
 constexpr qreal kNutAlong = 8;
 constexpr qreal kNutOutlineWidth = 2;
+// A selected pipe: a casing as wide as the routes' 9 mm pitch, so that it never touches a
+// neighbour, around a core of the pipe's colour.
+constexpr qreal kSelectedPipeWidth = 9;
+constexpr qreal kSelectedPipeCoreWidth = 3;
 
 QFont pixelFont(int pixelSize)
 {
@@ -420,14 +424,19 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     if (m_route.size() < 2)
         return;
     const QColor water = m_line == Line::Cold ? Theme::coldWaterColor() : Theme::hotWaterColor();
+    const int points = static_cast<int>(m_route.size());
     painter->setBrush(Qt::NoBrush);
-    painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
-    painter->drawPolyline(m_route.constData(), static_cast<int>(m_route.size()));
-    if (m_selected) {
-        // Clipped to the shape, so that the outline lies inside it, as a part's inside its picture.
-        painter->setClipPath(m_shape, Qt::IntersectClip);
-        painter->setPen(
-                QPen(QApplication::palette().color(QPalette::Highlight), 2 * kSelectionWidth));
-        painter->drawPath(m_shape);
+    if (!m_selected) {
+        painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        painter->drawPolyline(m_route.constData(), points);
+        return;
     }
+    // The text colour stands out from both water colours and the board in either theme, which the
+    // highlight, close to the cold blue, doesn't. Round joins keep the bends' outer corners within
+    // half the casing's width of the route.
+    painter->setPen(QPen(QApplication::palette().color(QPalette::Text), kSelectedPipeWidth,
+                         Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
+    painter->drawPolyline(m_route.constData(), points);
+    painter->setPen(QPen(water, kSelectedPipeCoreWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+    painter->drawPolyline(m_route.constData(), points);
 }

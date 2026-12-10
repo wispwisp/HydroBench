@@ -119,8 +119,9 @@ private:
     QPainterPath m_shape;
 };
 
-// A pipe (F07): its route as a polyline in its line's water colour, read at paint time; a
-// selection outline. Its shape, which takes clicks, is ClickWidth wide along the route.
+// A pipe (F07): its route as a polyline in its line's water colour, read at paint time; selected,
+// a casing in the text colour around a thin core of that colour. Its shape, which takes clicks, is
+// ClickWidth wide along the route.
 class PipeItem : public QGraphicsItem
 {
 public:

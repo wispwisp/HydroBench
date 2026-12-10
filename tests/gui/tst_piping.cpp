@@ -24,9 +24,11 @@
 #include <QDoubleSpinBox>
 #include <QGraphicsLineItem>
 #include <QGraphicsView>
+#include <QImage>
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
@@ -36,7 +38,10 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -111,6 +116,59 @@ QList<PortRef> outletsOf(const Project &project, Line line)
     return result;
 }
 
+struct SideBySide
+{
+    QString upper;
+    QString lower;
+    QPointF onUpper; // on the upper pipe's centre line, in the middle of where the two run along
+};
+
+// Two pipes whose horizontal stretches run 9 mm apart along at least 40 mm, both from the line if
+// one is given; empty ids if there are none.
+SideBySide sideBySide(const Project &project, std::optional<Line> line = std::nullopt)
+{
+    const auto routes = project.pipeRoutes();
+    for (const Pipe &a : project.pipes()) {
+        for (const Pipe &b : project.pipes()) {
+            if (a.id == b.id
+                || (line && (project.pipeLine(a.id) != *line || project.pipeLine(b.id) != *line)))
+                continue;
+            const QList<QPointF> &ra = routes.value(a.id);
+            const QList<QPointF> &rb = routes.value(b.id);
+            for (qsizetype i = 1; i < ra.size(); ++i) {
+                for (qsizetype j = 1; j < rb.size(); ++j) {
+                    if (ra[i].y() != ra[i - 1].y() || rb[j].y() != rb[j - 1].y()
+                        || rb[j].y() != ra[i].y() + 9)
+                        continue;
+                    const double left = std::max(std::min(ra[i].x(), ra[i - 1].x()),
+                                                 std::min(rb[j].x(), rb[j - 1].x()));
+                    const double right = std::min(std::max(ra[i].x(), ra[i - 1].x()),
+                                                  std::max(rb[j].x(), rb[j - 1].x()));
+                    if (right - left >= 40)
+                        return { a.id, b.id, QPointF((left + right) / 2, ra[i].y()) };
+                }
+            }
+        }
+    }
+    return {};
+}
+
+// From the point to the nearest point of the polyline.
+double distanceToRoute(const QList<QPointF> &route, QPointF point)
+{
+    double nearest = std::numeric_limits<double>::infinity();
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF from = route[i - 1];
+        const QPointF along = route[i] - from;
+        const double lengthSquared = QPointF::dotProduct(along, along);
+        const double t = lengthSquared > 0
+                ? std::clamp(QPointF::dotProduct(point - from, along) / lengthSquared, 0.0, 1.0)
+                : 0.0;
+        nearest = std::min(nearest, QLineF(point, from + along * t).length());
+    }
+    return nearest;
+}
+
 // A left press at from and five held moves ending at to, without the release.
 void pressAndMove(QWidget *viewport, QPoint from, QPoint to)
 {
@@ -147,6 +205,7 @@ private slots:
     void pipesAreDrawnOnTheirRoutes();
     void clickingAPipeSelectsIt();
     void aClickNearTwoPipesSelectsTheNearer();
+    void aSelectedPipeStandsOut();
     void deletingAPipe();
     void pipesHideWhileDragging();
     void pipesFollowAMovedFixture();
@@ -364,34 +423,7 @@ void TestPiping::clickingAPipeSelectsIt()
 // both areas reach selects the pipe whose centre line is nearer, whichever is drawn on top.
 void TestPiping::aClickNearTwoPipesSelectsTheNearer()
 {
-    const Project &project = window->project();
-    const auto routes = project.pipeRoutes();
-    QString upper, lower;
-    QPointF onUpper; // on the upper pipe's centre line, where the two run side by side
-    for (const Pipe &a : project.pipes()) {
-        for (const Pipe &b : project.pipes()) {
-            if (a.id == b.id)
-                continue;
-            const QList<QPointF> &ra = routes.value(a.id);
-            const QList<QPointF> &rb = routes.value(b.id);
-            for (qsizetype i = 1; i < ra.size() && upper.isEmpty(); ++i) {
-                for (qsizetype j = 1; j < rb.size() && upper.isEmpty(); ++j) {
-                    if (ra[i].y() != ra[i - 1].y() || rb[j].y() != rb[j - 1].y()
-                        || rb[j].y() != ra[i].y() + 9)
-                        continue;
-                    const double left = std::max(std::min(ra[i].x(), ra[i - 1].x()),
-                                                 std::min(rb[j].x(), rb[j - 1].x()));
-                    const double right = std::min(std::max(ra[i].x(), ra[i - 1].x()),
-                                                  std::max(rb[j].x(), rb[j - 1].x()));
-                    if (right - left < 40)
-                        continue;
-                    upper = a.id;
-                    lower = b.id;
-                    onUpper = QPointF((left + right) / 2, ra[i].y());
-                }
-            }
-        }
-    }
+    const auto [upper, lower, onUpper] = sideBySide(window->project());
     QVERIFY(!upper.isEmpty());
     // Zoomed in, so that a click lands within a fraction of a millimetre of where it is aimed.
     wheel(canvas->viewport(), at(onUpper), 10 * QWheelEvent::DefaultDeltasPerStep);
@@ -403,6 +435,77 @@ void TestPiping::aClickNearTwoPipesSelectsTheNearer()
         QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at(click));
         QCOMPARE(scene->selectedPipeId(), nearer);
     }
+}
+
+// A selected pipe of either line looks clearly unlike an unselected one in both themes, and what
+// it draws stays within half the 9 mm pitch of its centre line, off its neighbours.
+void TestPiping::aSelectedPipeStandsOut()
+{
+    constexpr int scale = 10;                                        // px per mm
+    const QList<QPointF> route{ { 5, 20 }, { 40, 20 }, { 40, 38 } }; // with a bend
+    for (const Theme::Mode mode : { Theme::Mode::Dark, Theme::Mode::Light }) {
+        Theme::apply(mode);
+        for (const Line line : { Line::Cold, Line::Hot }) {
+            const QColor water
+                    = line == Line::Cold ? Theme::coldWaterColor() : Theme::hotWaterColor();
+            PipeItem item(u"pipe"_s);
+            item.setRoute(route, line);
+            item.setSelectedLook(true);
+            QVERIFY(item.isSelectedLook());
+            QImage image(60 * scale, 50 * scale, QImage::Format_ARGB32);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing); // as the canvas draws
+            painter.scale(scale, scale);
+            item.paint(&painter, nullptr, nullptr);
+            painter.end();
+
+            double farthest = 0;
+            int opaque = 0;
+            int unlikeWater = 0;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    const QColor pixel = image.pixelColor(x, y);
+                    if (pixel.alpha() == 0)
+                        continue;
+                    const QPointF mm((x + 0.5) / scale, (y + 0.5) / scale);
+                    farthest = std::max(farthest, distanceToRoute(route, mm));
+                    if (pixel.alpha() < 255)
+                        continue;
+                    ++opaque;
+                    const double red = pixel.red() - water.red();
+                    const double green = pixel.green() - water.green();
+                    const double blue = pixel.blue() - water.blue();
+                    if (std::sqrt(red * red + green * green + blue * blue) >= 100)
+                        ++unlikeWater;
+                }
+            }
+            const QString what = u"%1 %2"_s.arg(mode == Theme::Mode::Dark ? u"dark"_s : u"light"_s,
+                                                line == Line::Cold ? u"cold"_s : u"hot"_s);
+            // Antialiasing may tint a pixel whose centre lies up to a pixel past the edge.
+            QVERIFY2(farthest <= 4.5 + 1.0 / scale,
+                     qPrintable(u"%1: %2 mm"_s.arg(what).arg(farthest)));
+            QVERIFY2(unlikeWater * 4 >= opaque,
+                     qPrintable(u"%1: %2 of %3"_s.arg(what).arg(unlikeWater).arg(opaque)));
+        }
+    }
+    Theme::apply(Theme::Mode::Dark);
+
+    // On the canvas: a cold pipe selected by a click, beside an unselected one 9 mm away.
+    const auto [upper, lower, onUpper] = sideBySide(window->project(), Line::Cold);
+    QVERIFY(!upper.isEmpty());
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at(onUpper));
+    QCOMPARE(scene->selectedPipeId(), upper);
+    QVERIFY(pipeItem(upper)->isSelectedLook());
+    QVERIFY(!pipeItem(lower)->isSelectedLook());
+    wheel(canvas->viewport(), at(onUpper), 6 * QWheelEvent::DefaultDeltasPerStep);
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"pipe-selected-dark"_s));
+    Theme::apply(Theme::Mode::Light);
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f07"_s, u"pipe-selected-light"_s));
+    Theme::apply(Theme::Mode::Dark);
+    QCoreApplication::processEvents();
 }
 
 void TestPiping::deletingAPipe()
