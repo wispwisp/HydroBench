@@ -39,7 +39,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F04 | Catalog and pictures | ☑ |
 | F05 | Cabinet editor: lines and parts | ☑ |
 | F05a | Editor: open questions from F05 (brainstorm) | ☑ |
-| F06 | Joints: fittings and sealing | ☐ |
+| F06 | Joints: fittings and sealing | ☑ |
 | F07 | Pipes and fixtures | ☐ |
 | F08 | Live simulation: pressure and flow | ☐ |
 | F09 | Leaks and leak protection | ☐ |
@@ -254,6 +254,8 @@ screenshots, and an ADR if the decision is architectural.
 
 ## F06. Joints: fittings and sealing
 
+Design: [docs/superpowers/specs/2026-12-10-f06-joints-design.md](superpowers/specs/2026-12-10-f06-joints-design.md). Plan: [docs/superpowers/plans/2026-12-10-f06-joints.md](superpowers/plans/2026-12-10-f06-joints.md).
+
 **Goal:** every joint between neighbours on a line is visible and editable.
 The app chooses a fitting that fits.
 
@@ -266,8 +268,9 @@ The app chooses a fitting that fits.
 - **Joint checks in core:** threads match; the sealing suits the joint
   (winding on thread-in-thread, a gasket under a union nut or a meter's nut
   connector).
-- **The servicing check:** "Remove for service" is refused, with a hint, on
-  a part that has no union and no nut connector on either side.
+- **The servicing check:** the properties panel says whether a line part can
+  come out for service: not when it has no union and no nut connector on
+  either side (owner, 2026-12-10: a check, no command).
 - **Ports:** the properties panel patterns. The joint checks are new core
   code with unit tests.
 
@@ -275,8 +278,8 @@ The app chooses a fitting that fits.
 between two female-threaded parts and assert a nipple was inserted. Select
 the joint above the meter and assert it is the meter's nut connector with a
 gasket. Choose flax there and assert the core reports the joint as wrongly
-sealed. Ask to remove the reducer, which sits between nipples, and assert the
-refusal. Change the joint below it to a union and assert removal is allowed.
+sealed. Select the reducer, which sits between nipples, and assert it can't
+come out for service. Change the joint below it to a union and assert it can.
 Undo. Screenshots.
 
 ## F07. Pipes and fixtures

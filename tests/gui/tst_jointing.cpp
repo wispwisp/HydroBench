@@ -20,6 +20,8 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QSignalSpy>
@@ -118,6 +120,7 @@ private slots:
     void selectedJointThatEndsIsCleared();
     void jointsHideWhileDragging();
     void deleteWithAJointSelectedDoesNothing();
+    void f06Scenario();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
@@ -467,6 +470,125 @@ void TestJointing::deleteWithAJointSelectedDoesNothing()
     QTest::keyClick(canvas->viewport(), Qt::Key_Delete);
     QCOMPARE(project.partIds(), before);
     QVERIFY(gate.asked.isEmpty());
+}
+
+void TestJointing::f06Scenario()
+{
+    Project &project = window->project();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+    const auto fittingIds = [](const Joint &joint) {
+        QStringList ids;
+        for (const LinkedFitting &fitting : joint.fittings)
+            ids << fitting.fitting;
+        return ids;
+    };
+    const auto text = [this](const QString &label) {
+        const auto *widget = named<QLabel>(label);
+        return widget && widget->isVisible() ? widget->text() : QString();
+    };
+    const QString serviceNo = u"Comes out for service: no. It is screwed in between two threads "
+                              u"with no union beside it."_s;
+
+    // 1. The tutorial's cold line, placed through the editor as the user's placements would be.
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s })
+        QVERIFY(editor->place(type, { .line = Line::Cold, .index = index++ }));
+    const QString reducer = idOf(project, u"PRV1"_s);
+    const QString tee = idOf(project, u"T1"_s);
+    QVERIFY(!reducer.isEmpty() && !tee.isEmpty());
+    QVERIFY(editor->place(u"gauge-10"_s, { .host = reducer }));
+    QVERIFY(editor->place(u"arrestor"_s, { .host = tee }));
+    QVERIFY(editor->place(u"manifold-3"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-3"_s, { .line = Line::Cold, .index = 1 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Cold }));
+    QCOMPARE(window->undoStack().count(), 12);
+    QCOMPARE(project.joints().size(), 12);
+    QCOMPARE(jointItemKeys(), jointKeys());
+    // The view updates its scroll bars, and so its zoom, only when events are processed; settle it
+    // now, so that every step's board is drawn at the same zoom.
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-1-built"_s));
+
+    // 2. The joint between two female threads: a nipple, both its seals flax with paste.
+    const Joint nipple = jointBetween(u"MV1"_s, u"F1"_s);
+    QVERIFY(!nipple.key.isEmpty());
+    click(middleOf(nipple));
+    QCOMPARE(scene->selectedJointKey(), nipple.key);
+    QVERIFY(jointItem(nipple.key)->isSelectedLook());
+    const Joint shownNipple = project.joint(nipple.key).value_or(Joint{});
+    QCOMPARE(fittingIds(shownNipple), QStringList{ u"nipple"_s });
+    QCOMPARE(shownNipple.seals.size(), 2);
+    for (const Seal &seal : shownNipple.seals) {
+        QCOMPARE(seal.kind, SealKind::Thread);
+        QCOMPARE(seal.sealing, u"flax-paste"_s);
+    }
+    QCOMPARE(text(u"jointFittings"_s), u"Fittings: Nipple"_s);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-2-nipple"_s));
+
+    // 3. The joint above the meter: a nut connector, a gasket under its nut.
+    const Joint above = jointBetween(u"F1"_s, u"WM1"_s);
+    QVERIFY(!above.key.isEmpty());
+    click(middleOf(above));
+    QCOMPARE(scene->selectedJointKey(), above.key);
+    QVERIFY(jointItem(above.key)->isSelectedLook());
+    const Joint shownAbove = project.joint(above.key).value_or(Joint{});
+    QCOMPARE(fittingIds(shownAbove), QStringList{ u"nut-connector"_s });
+    QCOMPARE(shownAbove.seals.size(), 2);
+    QCOMPARE(shownAbove.seals[0].kind, SealKind::Thread);
+    QCOMPARE(shownAbove.seals[0].sealing, u"flax-paste"_s);
+    QCOMPARE(shownAbove.seals[1].kind, SealKind::Nut);
+    QCOMPARE(shownAbove.seals[1].sealing, u"gasket"_s);
+    auto *nutSeal = named<QComboBox>(u"sealCombo_1"_s);
+    QVERIFY(nutSeal && nutSeal->isVisible());
+    QCOMPARE(nutSeal->currentText(), u"Gasket"_s);
+    QVERIFY(jointItem(above.key)->fits());
+    QVERIFY(jointItem(above.key)->comesApart());
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-3-nut-connector"_s));
+
+    // 4. Flax under the nut: the core knows it is wrong, the board shows nothing.
+    chooseComboItem(nutSeal, u"Flax with paste"_s);
+    const Seal flaxOnTheNut = project.joint(above.key).value_or(Joint{}).seals.value(1);
+    QCOMPARE(flaxOnTheNut.sealing, u"flax-paste"_s);
+    QCOMPARE(sealingFault(flaxOnTheNut), SealingFault::WindingOnNut);
+    QCOMPARE(scene->selectedJointKey(), above.key);
+    QVERIFY(jointItem(above.key));
+    QVERIFY(jointItem(above.key)->fits());
+    QVERIFY(jointItem(above.key)->comesApart());
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-4-flax-on-the-nut"_s));
+
+    // 5. The reducer sits between nipples: it can't come out for service.
+    click(project.partRect(reducer).center());
+    QCOMPARE(scene->selectedPartId(), reducer);
+    QVERIFY(!project.canComeOutForService(reducer));
+    QCOMPARE(text(u"propertiesService"_s), serviceNo);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-5-reducer-stuck"_s));
+
+    // 6. A union in the joint below it: now it can.
+    const Joint below = jointBetween(u"PRV1"_s, u"T1"_s);
+    QVERIFY(!below.key.isEmpty());
+    click(middleOf(below));
+    QCOMPARE(scene->selectedJointKey(), below.key);
+    auto *way = named<QComboBox>(u"jointWayCombo"_s);
+    QVERIFY(way && way->isVisible());
+    chooseComboItem(way, u"With a union"_s);
+    QCOMPARE(fittingIds(project.joint(below.key).value_or(Joint{})),
+             (QStringList{ u"nipple"_s, u"union"_s }));
+    click(project.partRect(reducer).center());
+    QCOMPARE(scene->selectedPartId(), reducer);
+    QVERIFY(project.canComeOutForService(reducer));
+    QCOMPARE(text(u"propertiesService"_s), u"Comes out for service: yes"_s);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-6-union"_s));
+
+    // 7. Undo takes the union away, and the reducer is stuck again.
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    const Joint undone = project.joint(below.key).value_or(Joint{});
+    QCOMPARE(undone.way, FittingWay::Plain);
+    QCOMPARE(fittingIds(undone), QStringList{ u"nipple"_s });
+    QVERIFY(!project.canComeOutForService(reducer));
+    QCOMPARE(text(u"propertiesService"_s), serviceNo);
+    QVERIFY(saveScreenshot(*window, u"f06"_s, u"scenario-7-undo"_s));
 }
 
 QTEST_MAIN(TestJointing)
