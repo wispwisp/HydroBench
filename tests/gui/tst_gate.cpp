@@ -2,6 +2,7 @@
 #include "app/actiongate.h"
 #include "app/appsetup.h"
 #include "app/canvasview.h"
+#include "app/editor.h"
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
@@ -22,6 +23,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QMenu>
+#include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
 #include <QUndoStack>
@@ -95,6 +97,7 @@ private slots:
     void lettingThroughWorks();
     void refusedDropPutsShiftedPartsBack();
     void refusedJointEditPutsTheComboBack();
+    void fixtureAndPipeEditsAskTheGate();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -349,6 +352,80 @@ void TestGate::refusedJointEditPutsTheComboBack()
     UserAction action;
     askedOnce(UserAction::Kind::EditJoint, &action);
     QCOMPARE(action.joint, key);
+}
+
+void TestGate::fixtureAndPipeEditsAskTheGate()
+{
+    Project &project = window->project();
+    Editor editor(project, window->undoStack());
+    editor.setActionGate(&gate);
+    QSignalSpy hints(&editor, &Editor::hint);
+    const QString section = add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QString washbasin = project.addFixture({ {}, u"washbasin-mixer"_s, 300 });
+    const QString pipe = project.addPipe(
+            { {}, { section, u"outlet-1"_s }, { mixer, u"cold"_s }, u"ppr-20"_s, 8 });
+    QVERIFY(!section.isEmpty() && !mixer.isEmpty() && !washbasin.isEmpty() && !pipe.isEmpty());
+    const auto model = [&] {
+        QStringList lines;
+        for (const PlacedFixture &f : project.fixtures())
+            lines << f.id + f.type + QString::number(f.x);
+        for (const Pipe &p : project.pipes())
+            lines << p.id + p.system + QString::number(p.length) + p.outlet.port + p.inlet.port;
+        return lines;
+    };
+    const QStringList before = model();
+    const int count = window->undoStack().count();
+    gate.answer = u"Not now."_s;
+
+    // Asked once with its kind; refused, the text is the hint and nothing changes.
+    const auto askedOnceAs = [&](bool result, UserAction::Kind kind) {
+        QVERIFY(!result);
+        QCOMPARE(gate.asked.size(), 1);
+        QCOMPARE(gate.asked.first().kind, kind);
+        QCOMPARE(hints.count(), 1);
+        QCOMPARE(hints.takeFirst().at(0).toString(), u"Not now."_s);
+        QCOMPARE(model(), before);
+        QCOMPARE(window->undoStack().count(), count);
+    };
+
+    askedOnceAs(editor.placeFixture(u"toilet-cistern"_s, 600), UserAction::Kind::PlaceFixture);
+    QCOMPARE(gate.asked.first().type, u"toilet-cistern"_s);
+    QCOMPARE(gate.asked.first().spot.x, 600.0);
+    gate.asked.clear();
+
+    askedOnceAs(editor.moveFixture(mixer, 500), UserAction::Kind::MoveFixture);
+    QCOMPARE(gate.asked.first().id, mixer);
+    QCOMPARE(gate.asked.first().spot.x, 500.0);
+    gate.asked.clear();
+
+    askedOnceAs(editor.removeFixture(mixer), UserAction::Kind::DeleteFixture);
+    QCOMPARE(gate.asked.first().id, mixer);
+    gate.asked.clear();
+
+    askedOnceAs(editor.addPipe({ section, u"outlet-2"_s }, { washbasin, u"cold"_s }, u"ppr-20"_s),
+                UserAction::Kind::AddPipe);
+    QCOMPARE(gate.asked.first().outlet, (PortRef{ section, u"outlet-2"_s }));
+    QCOMPARE(gate.asked.first().inlet, (PortRef{ washbasin, u"cold"_s }));
+    gate.asked.clear();
+
+    askedOnceAs(editor.removePipe(pipe), UserAction::Kind::DeletePipe);
+    QCOMPARE(gate.asked.first().id, pipe);
+    gate.asked.clear();
+
+    askedOnceAs(editor.setPipeSystem(pipe, u"pex-16"_s), UserAction::Kind::EditPipe);
+    QCOMPARE(gate.asked.first().id, pipe);
+    gate.asked.clear();
+
+    askedOnceAs(editor.setPipeLength(pipe, 9), UserAction::Kind::EditPipe);
+    QCOMPARE(gate.asked.first().id, pipe);
+    gate.asked.clear();
+
+    // A no-op asks nothing.
+    QVERIFY(!editor.setPipeLength(pipe, 8));
+    QVERIFY(!editor.setPipeSystem(pipe, u"ppr-20"_s));
+    QVERIFY(gate.asked.isEmpty());
+    QVERIFY(hints.isEmpty());
 }
 
 QTEST_MAIN(TestGate)

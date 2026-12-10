@@ -45,6 +45,12 @@ RemovePartCommand::RemovePartCommand(Project &project, const QString &id)
         if (const PlacedPart *cap = project.manifoldEnd(m_spot.line))
             m_cap = *cap;
     }
+    if (type->mount == Mount::Manifold) {
+        for (const Pipe &pipe : project.pipes()) {
+            if (pipe.outlet.id == id)
+                m_pipes << pipe;
+        }
+    }
 }
 
 void RemovePartCommand::undo()
@@ -58,6 +64,10 @@ void RemovePartCommand::undo()
     if (!m_cap.id.isEmpty()) {
         id = m_project.addPart(m_cap, { .line = m_spot.line });
         Q_ASSERT(id == m_cap.id);
+    }
+    for (const Pipe &pipe : m_pipes) {
+        id = m_project.addPipe(pipe);
+        Q_ASSERT(id == pipe.id);
     }
     m_project.restoreJointChoices(m_choices);
 }
@@ -139,4 +149,143 @@ void JointChoiceCommand::redo()
 {
     [[maybe_unused]] const bool set = m_project.setJointChoice(m_key, m_after);
     Q_ASSERT(set);
+}
+
+AddFixtureCommand::AddFixtureCommand(Project &project, PlacedFixture fixture)
+    : m_project(project)
+    , m_fixture(std::move(fixture))
+{
+}
+
+QString AddFixtureCommand::fixtureId() const
+{
+    return m_fixture.id;
+}
+
+void AddFixtureCommand::undo()
+{
+    [[maybe_unused]] const bool removed = m_project.removeFixture(m_fixture.id);
+    Q_ASSERT(removed);
+}
+
+void AddFixtureCommand::redo()
+{
+    // The first redo gets a fresh id; later ones re-add under it.
+    m_fixture.id = m_project.addFixture(m_fixture);
+    Q_ASSERT(!m_fixture.id.isEmpty());
+}
+
+MoveFixtureCommand::MoveFixtureCommand(Project &project, const QString &id, double x)
+    : m_project(project)
+    , m_id(id)
+    , m_to(x)
+{
+    const PlacedFixture *fixture = project.fixture(id);
+    Q_ASSERT(fixture);
+    m_from = fixture->x;
+}
+
+void MoveFixtureCommand::undo()
+{
+    [[maybe_unused]] const bool moved = m_project.moveFixture(m_id, m_from);
+    Q_ASSERT(moved);
+}
+
+void MoveFixtureCommand::redo()
+{
+    [[maybe_unused]] const bool moved = m_project.moveFixture(m_id, m_to);
+    Q_ASSERT(moved);
+}
+
+RemoveFixtureCommand::RemoveFixtureCommand(Project &project, const QString &id)
+    : m_project(project)
+{
+    const PlacedFixture *fixture = project.fixture(id);
+    Q_ASSERT(fixture);
+    m_fixture = *fixture;
+    for (const Pipe &pipe : project.pipes()) {
+        if (pipe.inlet.id == id)
+            m_pipes << pipe;
+    }
+}
+
+void RemoveFixtureCommand::undo()
+{
+    [[maybe_unused]] QString id = m_project.addFixture(m_fixture);
+    Q_ASSERT(id == m_fixture.id);
+    for (const Pipe &pipe : m_pipes) {
+        id = m_project.addPipe(pipe);
+        Q_ASSERT(id == pipe.id);
+    }
+}
+
+void RemoveFixtureCommand::redo()
+{
+    [[maybe_unused]] const bool removed = m_project.removeFixture(m_fixture.id);
+    Q_ASSERT(removed);
+}
+
+AddPipeCommand::AddPipeCommand(Project &project, Pipe pipe)
+    : m_project(project)
+    , m_pipe(std::move(pipe))
+{
+}
+
+QString AddPipeCommand::pipeId() const
+{
+    return m_pipe.id;
+}
+
+void AddPipeCommand::undo()
+{
+    [[maybe_unused]] const bool removed = m_project.removePipe(m_pipe.id);
+    Q_ASSERT(removed);
+}
+
+void AddPipeCommand::redo()
+{
+    // The first redo gets a fresh id; later ones re-add under it.
+    m_pipe.id = m_project.addPipe(m_pipe);
+    Q_ASSERT(!m_pipe.id.isEmpty());
+}
+
+RemovePipeCommand::RemovePipeCommand(Project &project, const QString &id)
+    : m_project(project)
+{
+    const Pipe *pipe = project.pipe(id);
+    Q_ASSERT(pipe);
+    m_pipe = *pipe;
+}
+
+void RemovePipeCommand::undo()
+{
+    [[maybe_unused]] const QString id = m_project.addPipe(m_pipe);
+    Q_ASSERT(id == m_pipe.id);
+}
+
+void RemovePipeCommand::redo()
+{
+    [[maybe_unused]] const bool removed = m_project.removePipe(m_pipe.id);
+    Q_ASSERT(removed);
+}
+
+UpdatePipeCommand::UpdatePipeCommand(Project &project, Pipe after)
+    : m_project(project)
+    , m_after(std::move(after))
+{
+    const Pipe *pipe = project.pipe(m_after.id);
+    Q_ASSERT(pipe);
+    m_before = *pipe;
+}
+
+void UpdatePipeCommand::undo()
+{
+    [[maybe_unused]] const bool updated = m_project.updatePipe(m_before);
+    Q_ASSERT(updated);
+}
+
+void UpdatePipeCommand::redo()
+{
+    [[maybe_unused]] const bool updated = m_project.updatePipe(m_after);
+    Q_ASSERT(updated);
 }

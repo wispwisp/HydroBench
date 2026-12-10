@@ -139,6 +139,11 @@ private slots:
     void editorJointNoOpsDontAskTheGate();
     void editorSetsASealingWithUndo();
     void editorWayResetsSeals();
+    void fixtureEditsUndoAndRedo();
+    void removingAFixtureTakesItsPipes();
+    void removingASectionTakesItsPipes();
+    void pipeEditsUndoAndRedo();
+    void refusedPipesPushNothing();
 };
 
 void TestEditCommands::addUndoRedo()
@@ -640,6 +645,214 @@ void TestEditCommands::editorWayResetsSeals()
     QCOMPARE(joint.seals,
              sealsOf(project.catalog(), { .end = joint.endA }, { .end = joint.endB },
                      joint.fittings));
+}
+
+namespace {
+// Every fixture and pipe, sorted (undo re-adds at the end): equal text means an equal model.
+QStringList fixturesAndPipes(const Project &project)
+{
+    QStringList lines;
+    for (const PlacedFixture &f : project.fixtures())
+        lines << u"%1 %2 x=%3"_s.arg(f.id, f.type, QString::number(f.x));
+    for (const Pipe &p : project.pipes())
+        lines << u"%1 %2.%3 %4.%5 %6 %7"_s.arg(p.id, p.outlet.id, p.outlet.port, p.inlet.id,
+                                               p.inlet.port, p.system, QString::number(p.length));
+    lines.sort();
+    return lines;
+}
+
+Pipe pipeBetween(const QString &section, int outlet, const QString &fixture, const QString &port,
+                 double length = 8, const QString &system = u"ppr-20"_s)
+{
+    return { {}, { section, u"outlet-%1"_s.arg(outlet) }, { fixture, port }, system, length };
+}
+} // namespace
+
+void TestEditCommands::fixtureEditsUndoAndRedo()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+
+    QVERIFY(editor.placeFixture(u"kitchen-mixer"_s, 100));
+    QCOMPARE(stack.count(), 1);
+    QCOMPARE(project.fixtures().size(), 1);
+    const QString id = project.fixtures().first().id;
+    QVERIFY(!id.isEmpty());
+    const QStringList placed = fixturesAndPipes(project);
+
+    QVERIFY(editor.moveFixture(id, 400));
+    QCOMPARE(project.fixture(id)->x, 400.0);
+    const QStringList moved = fixturesAndPipes(project);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), placed);
+    QVERIFY(editor.redo());
+    QCOMPARE(fixturesAndPipes(project), moved);
+
+    QVERIFY(editor.removeFixture(id));
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), moved);
+    QVERIFY(editor.redo());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(editor.undo());
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), placed);
+    QVERIFY(editor.undo());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(editor.redo());
+    QCOMPARE(project.fixtures().first().id, id);
+}
+
+void TestEditCommands::removingAFixtureTakesItsPipes()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    QVERIFY(!project.addPipe(pipeBetween(section, 1, mixer, u"cold"_s)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(section, 2, mixer, u"hot"_s, 5, u"pex-16"_s)).isEmpty());
+    const QStringList before = fixturesAndPipes(project);
+    QCOMPARE(project.pipes().size(), 2);
+
+    QVERIFY(editor.removeFixture(mixer));
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(project.pipes().isEmpty());
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), before);
+    QVERIFY(editor.redo());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(project.pipes().isEmpty());
+}
+
+void TestEditCommands::removingASectionTakesItsPipes()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString first = project.manifold(Line::Cold).at(0).id;
+    const QString last = project.manifold(Line::Cold).at(1).id;
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QString washbasin = project.addFixture({ {}, u"washbasin-mixer"_s, 300 });
+    QVERIFY(!project.addPipe(pipeBetween(first, 1, mixer, u"cold"_s)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(first, 2, washbasin, u"cold"_s, 5, u"pex-16"_s))
+                     .isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(last, 1, mixer, u"hot"_s, 4)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(last, 3, washbasin, u"hot"_s, 6)).isEmpty());
+    const QStringList pipesBefore = fixturesAndPipes(project);
+    const QStringList partsBefore = snapshot(project);
+
+    QVERIFY(editor.remove(first));
+    QCOMPARE(project.pipes().size(), 2);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), pipesBefore);
+    QCOMPARE(snapshot(project), partsBefore);
+    QVERIFY(editor.redo());
+    QCOMPARE(project.pipes().size(), 2);
+    QVERIFY(editor.undo());
+
+    // Now the last section: its cap goes with it, and its pipes.
+    QVERIFY(editor.remove(first));
+    QVERIFY(editor.undo());
+    QVERIFY(editor.remove(last));
+    QVERIFY(editor.remove(first));
+    QVERIFY(project.pipes().isEmpty());
+    QVERIFY(!project.manifoldEnd(Line::Cold));
+    QVERIFY(editor.undo());
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), pipesBefore);
+    QCOMPARE(snapshot(project), partsBefore);
+    QVERIFY(project.manifoldEnd(Line::Cold));
+}
+
+void TestEditCommands::pipeEditsUndoAndRedo()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QStringList empty = fixturesAndPipes(project);
+
+    QVERIFY(editor.addPipe({ section, u"outlet-1"_s }, { mixer, u"cold"_s }, u"pex-16"_s));
+    QCOMPARE(stack.count(), 1);
+    QCOMPARE(project.pipes().size(), 1);
+    const Pipe added = project.pipes().first();
+    QCOMPARE(added.system, u"pex-16"_s);
+    QCOMPARE(added.length, 8.0);
+    const QStringList one = fixturesAndPipes(project);
+
+    QVERIFY(editor.setPipeSystem(added.id, u"ppr-20"_s));
+    QCOMPARE(project.pipe(added.id)->system, u"ppr-20"_s);
+    const QStringList system = fixturesAndPipes(project);
+    QVERIFY(editor.setPipeLength(added.id, 12.5));
+    QCOMPARE(project.pipe(added.id)->length, 12.5);
+    const QStringList length = fixturesAndPipes(project);
+    QCOMPARE(stack.count(), 3);
+
+    const auto count = stack.count();
+    QVERIFY(!editor.setPipeSystem(added.id, u"ppr-20"_s));
+    QVERIFY(!editor.setPipeLength(added.id, 12.5));
+    QCOMPARE(stack.count(), count);
+
+    QVERIFY(editor.removePipe(added.id));
+    QVERIFY(project.pipes().isEmpty());
+    QCOMPARE(stack.count(), 4);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), length);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), system);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), one);
+    QVERIFY(editor.undo());
+    QCOMPARE(fixturesAndPipes(project), empty);
+    QVERIFY(editor.redo());
+    QCOMPARE(fixturesAndPipes(project), one);
+    QVERIFY(editor.redo());
+    QCOMPARE(fixturesAndPipes(project), system);
+    QVERIFY(editor.redo());
+    QCOMPARE(fixturesAndPipes(project), length);
+    QVERIFY(editor.redo());
+    QVERIFY(project.pipes().isEmpty());
+
+    QVERIFY(!editor.setPipeLength(u"nope"_s, 3));
+    QVERIFY(!editor.removePipe(u"nope"_s));
+}
+
+void TestEditCommands::refusedPipesPushNothing()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QString washbasin = project.addFixture({ {}, u"washbasin-mixer"_s, 300 });
+    QVERIFY(editor.addPipe({ section, u"outlet-1"_s }, { mixer, u"cold"_s }, u"ppr-20"_s));
+    const QStringList before = fixturesAndPipes(project);
+    const int count = stack.count();
+    QSignalSpy hints(&editor, &Editor::hint);
+
+    QVERIFY(!editor.addPipe({ section, u"outlet-1"_s }, { washbasin, u"cold"_s }, u"ppr-20"_s));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.takeFirst().at(0).toString(), u"That outlet already has a pipe."_s);
+
+    QVERIFY(!editor.addPipe({ section, u"outlet-2"_s }, { mixer, u"cold"_s }, u"ppr-20"_s));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.takeFirst().at(0).toString(), u"That inlet already has a pipe."_s);
+
+    QVERIFY(!editor.placeFixture(u"washbasin-mixer"_s, 120));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.takeFirst().at(0).toString(), u"Something already stands there on the floor."_s);
+
+    QCOMPARE(fixturesAndPipes(project), before);
+    QCOMPARE(stack.count(), count);
+    QCOMPARE(Editor::pipeHint(PipeCheck::Fits), QString());
+    QCOMPARE(Editor::pipeHint(PipeCheck::Invalid), QString());
 }
 
 QTEST_MAIN(TestEditCommands)

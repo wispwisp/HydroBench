@@ -25,10 +25,20 @@ public:
     // The joint's seals go back to their defaults.
     bool setJointWay(const QString &key, FittingWay way);
     bool setSealing(const QString &key, int seal, const QString &sealing);
+    bool placeFixture(const QString &type, double x);
+    bool moveFixture(const QString &id, double x);
+    bool removeFixture(const QString &id); // with its pipes
+    // With the inlet's fixture's default length.
+    bool addPipe(const PortRef &outlet, const PortRef &inlet, const QString &system);
+    bool removePipe(const QString &id);
+    // These two return false without asking the gate when they would change nothing.
+    bool setPipeSystem(const QString &id, const QString &system);
+    bool setPipeLength(const QString &id, double metres);
     bool undo();
     bool redo();
     void refuse(Placement reason); // emits hint(placementHint(reason))
     [[nodiscard]] static QString placementHint(Placement reason);
+    [[nodiscard]] static QString pipeHint(PipeCheck reason); // OutletTaken, InletTaken; else ""
     [[nodiscard]] Project &project() const;
 signals:
     void hint(const QString &text); // why an edit was refused

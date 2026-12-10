@@ -18,12 +18,20 @@ struct UserAction
         FlipPart,
         EditPart,
         EditJoint,
+        PlaceFixture,
+        MoveFixture,
+        DeleteFixture,
+        AddPipe,
+        DeletePipe,
+        EditPipe,
         Undo,
         Redo
     };
     Kind kind = Kind::PlacePart;
-    QString type{};  // PlacePart: the catalog part id
-    QString id{};    // MovePart, DeletePart, FlipPart, EditPart
-    Spot spot{};     // PlacePart, MovePart
+    QString type{};  // PlacePart, PlaceFixture: the catalog id
+    QString id{};    // MovePart, DeletePart, FlipPart, EditPart, MoveFixture, DeleteFixture,
+                     // DeletePipe, EditPipe
+    Spot spot{};     // PlacePart, MovePart; PlaceFixture and MoveFixture use spot.x
     QString joint{}; // EditJoint: the joint's key
+    PortRef outlet{}, inlet{}; // AddPipe
 };

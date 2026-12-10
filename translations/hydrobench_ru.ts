@@ -652,64 +652,74 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../src/app/editor.cpp" line="160"/>
+        <location filename="../src/app/editor.cpp" line="255"/>
         <source>No room: the line would run past the bottom of the board.</source>
         <translation>Нет места: линия выйдет за нижний край щита.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="162"/>
+        <location filename="../src/app/editor.cpp" line="257"/>
         <source>No room: the manifold would run into the other line or off the board.</source>
         <translation>Нет места: коллектор упрётся в другую линию или выйдет за щит.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="164"/>
+        <location filename="../src/app/editor.cpp" line="259"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
         <translation>Манометры, гасители гидроудара и пробки ставятся на тройник или на боковой отвод редуктора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="166"/>
+        <location filename="../src/app/editor.cpp" line="261"/>
         <source>That port is taken.</source>
         <translation>Этот боковой отвод занят.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="168"/>
+        <location filename="../src/app/editor.cpp" line="263"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
         <translation>Заглушка коллектора или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="171"/>
+        <location filename="../src/app/editor.cpp" line="266"/>
         <source>This manifold&apos;s end is already closed.</source>
         <translation>Конец этого коллектора уже закрыт.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="173"/>
+        <location filename="../src/app/editor.cpp" line="268"/>
         <source>The unit already has a leak controller.</source>
         <translation>В узле уже есть контроллер защиты от протечек.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="175"/>
+        <location filename="../src/app/editor.cpp" line="270"/>
         <source>Floor sensors go on the floor.</source>
         <translation>Датчики протечки ставятся на пол.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="177"/>
+        <location filename="../src/app/editor.cpp" line="272"/>
         <source>Another sensor is already there.</source>
         <translation>Там уже стоит другой датчик.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="179"/>
+        <location filename="../src/app/editor.cpp" line="274"/>
         <source>Something already stands there on the floor.</source>
         <translation>На этом месте пола уже что-то стоит.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="181"/>
+        <location filename="../src/app/editor.cpp" line="276"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Перетащите детали на щит шкафа.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="183"/>
+        <location filename="../src/app/editor.cpp" line="278"/>
         <source>This part can&apos;t go there.</source>
         <translation>Сюда эту деталь поставить нельзя.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="290"/>
+        <source>That outlet already has a pipe.</source>
+        <translation>К этому выходу уже подведена труба.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="292"/>
+        <source>That inlet already has a pipe.</source>
+        <translation>К этому входу уже подведена труба.</translation>
     </message>
 </context>
 <context>

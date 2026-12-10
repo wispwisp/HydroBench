@@ -130,6 +130,101 @@ bool Editor::setSealing(const QString &key, int seal, const QString &sealing)
     return true;
 }
 
+bool Editor::placeFixture(const QString &type, double x)
+{
+    if (!allowed({ .kind = UserAction::Kind::PlaceFixture, .type = type, .spot = { .x = x } }))
+        return false;
+    const Placement result = m_project.fixturePlacement(type, x);
+    if (result != Placement::Fits) {
+        refuse(result);
+        return false;
+    }
+    m_undoStack.push(new AddFixtureCommand(m_project, { {}, type, x }));
+    return true;
+}
+
+bool Editor::moveFixture(const QString &id, double x)
+{
+    if (!allowed({ .kind = UserAction::Kind::MoveFixture, .id = id, .spot = { .x = x } }))
+        return false;
+    const PlacedFixture *fixture = m_project.fixture(id);
+    const Placement result
+            = fixture ? m_project.fixturePlacement(fixture->type, x, id) : Placement::Invalid;
+    if (result != Placement::Fits) {
+        refuse(result);
+        return false;
+    }
+    m_undoStack.push(new MoveFixtureCommand(m_project, id, x));
+    return true;
+}
+
+bool Editor::removeFixture(const QString &id)
+{
+    if (!allowed({ .kind = UserAction::Kind::DeleteFixture, .id = id }))
+        return false;
+    if (!m_project.fixture(id))
+        return false;
+    m_undoStack.push(new RemoveFixtureCommand(m_project, id));
+    return true;
+}
+
+bool Editor::addPipe(const PortRef &outlet, const PortRef &inlet, const QString &system)
+{
+    if (!allowed({ .kind = UserAction::Kind::AddPipe, .outlet = outlet, .inlet = inlet }))
+        return false;
+    const PlacedFixture *fixture = m_project.fixture(inlet.id);
+    const FixtureType *type = fixture ? m_project.catalog().fixture(fixture->type) : nullptr;
+    const Pipe pipe{ {}, outlet, inlet, system, type ? type->pipeLength : 0 };
+    const PipeCheck result = m_project.pipeCheck(pipe);
+    if (result != PipeCheck::Fits) {
+        const QString text = pipeHint(result);
+        if (!text.isEmpty())
+            emit hint(text);
+        return false;
+    }
+    m_undoStack.push(new AddPipeCommand(m_project, pipe));
+    return true;
+}
+
+bool Editor::removePipe(const QString &id)
+{
+    if (!allowed({ .kind = UserAction::Kind::DeletePipe, .id = id }))
+        return false;
+    if (!m_project.pipe(id))
+        return false;
+    m_undoStack.push(new RemovePipeCommand(m_project, id));
+    return true;
+}
+
+bool Editor::setPipeSystem(const QString &id, const QString &system)
+{
+    const Pipe *pipe = m_project.pipe(id);
+    if (!pipe || pipe->system == system)
+        return false;
+    const auto &known = m_project.catalog().pipes;
+    if (std::ranges::none_of(known, [&](const PipeType &t) { return t.id == system; }))
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditPipe, .id = id }))
+        return false;
+    Pipe after = *pipe;
+    after.system = system;
+    m_undoStack.push(new UpdatePipeCommand(m_project, after));
+    return true;
+}
+
+bool Editor::setPipeLength(const QString &id, double metres)
+{
+    const Pipe *pipe = m_project.pipe(id);
+    if (!pipe || pipe->length == metres || !(metres >= MinPipeLength && metres <= MaxPipeLength))
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditPipe, .id = id }))
+        return false;
+    Pipe after = *pipe;
+    after.length = metres;
+    m_undoStack.push(new UpdatePipeCommand(m_project, after));
+    return true;
+}
+
 bool Editor::undo()
 {
     if (!allowed({ .kind = UserAction::Kind::Undo }) || !m_undoStack.canUndo())
@@ -181,6 +276,20 @@ QString Editor::placementHint(Placement reason)
         return tr("Drop parts onto the cabinet board.");
     case Placement::Invalid:
         return tr("This part can't go there.");
+    }
+    return {};
+}
+
+QString Editor::pipeHint(PipeCheck reason)
+{
+    switch (reason) {
+    case PipeCheck::Fits:
+    case PipeCheck::Invalid:
+        return {};
+    case PipeCheck::OutletTaken:
+        return tr("That outlet already has a pipe.");
+    case PipeCheck::InletTaken:
+        return tr("That inlet already has a pipe.");
     }
     return {};
 }

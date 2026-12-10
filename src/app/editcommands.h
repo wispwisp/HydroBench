@@ -4,6 +4,7 @@
 #include "core/project.h"
 
 #include <QHash>
+#include <QList>
 #include <QString>
 #include <QUndoCommand>
 
@@ -35,8 +36,9 @@ private:
     Project &m_project;
     PlacedPart m_part;
     Spot m_spot;
-    PlacedPart m_side; // the host's side part; an empty id: none
-    PlacedPart m_cap;  // the cap that goes with the last section; an empty id: none
+    PlacedPart m_side;   // the host's side part; an empty id: none
+    PlacedPart m_cap;    // the cap that goes with the last section; an empty id: none
+    QList<Pipe> m_pipes; // the pipes on the section's outlets
     QHash<QString, JointChoice> m_choices; // the joints' choices before; undo puts them back
 };
 
@@ -81,4 +83,82 @@ private:
     QString m_key;
     JointChoice m_after;
     QHash<QString, JointChoice> m_before; // every stored choice, even stale ones
+};
+
+class AddFixtureCommand : public QUndoCommand
+{
+public:
+    AddFixtureCommand(Project &project, PlacedFixture fixture);
+    [[nodiscard]] QString fixtureId() const; // set by the first redo
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    PlacedFixture m_fixture; // gets its id on the first redo
+};
+
+class MoveFixtureCommand : public QUndoCommand
+{
+public:
+    MoveFixtureCommand(Project &project, const QString &id, double x);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    QString m_id;
+    double m_from;
+    double m_to;
+};
+
+class RemoveFixtureCommand : public QUndoCommand
+{
+public:
+    RemoveFixtureCommand(Project &project, const QString &id);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    PlacedFixture m_fixture;
+    QList<Pipe> m_pipes; // the fixture's pipes
+};
+
+class AddPipeCommand : public QUndoCommand
+{
+public:
+    AddPipeCommand(Project &project, Pipe pipe);
+    [[nodiscard]] QString pipeId() const; // set by the first redo
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    Pipe m_pipe; // gets its id on the first redo
+};
+
+class RemovePipeCommand : public QUndoCommand
+{
+public:
+    RemovePipeCommand(Project &project, const QString &id);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    Pipe m_pipe;
+};
+
+class UpdatePipeCommand : public QUndoCommand
+{
+public:
+    UpdatePipeCommand(Project &project, Pipe after);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    Pipe m_before;
+    Pipe m_after;
 };

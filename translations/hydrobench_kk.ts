@@ -652,64 +652,74 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../src/app/editor.cpp" line="160"/>
+        <location filename="../src/app/editor.cpp" line="255"/>
         <source>No room: the line would run past the bottom of the board.</source>
         <translation>Орын жоқ: желі қалқанның төменгі жиегінен шығып кетеді.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="162"/>
+        <location filename="../src/app/editor.cpp" line="257"/>
         <source>No room: the manifold would run into the other line or off the board.</source>
         <translation>Орын жоқ: коллектор басқа желіге тіреледі немесе қалқаннан шығып кетеді.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="164"/>
+        <location filename="../src/app/editor.cpp" line="259"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
         <translation>Манометрлер, гидравликалық соққы сөндіргіштер мен тығындар үштікке немесе редуктордың бүйір саңылауына қойылады.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="166"/>
+        <location filename="../src/app/editor.cpp" line="261"/>
         <source>That port is taken.</source>
         <translation>Бұл бүйір саңылауы бос емес.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="168"/>
+        <location filename="../src/app/editor.cpp" line="263"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
         <translation>Коллектор тығыны немесе ауа шығарғыш коллектордың бос ұшын жабады. Алдымен коллектор секциясын қойыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="171"/>
+        <location filename="../src/app/editor.cpp" line="266"/>
         <source>This manifold&apos;s end is already closed.</source>
         <translation>Бұл коллектордың ұшы жабық.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="173"/>
+        <location filename="../src/app/editor.cpp" line="268"/>
         <source>The unit already has a leak controller.</source>
         <translation>Торапта ағудан қорғау контроллері бар.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="175"/>
+        <location filename="../src/app/editor.cpp" line="270"/>
         <source>Floor sensors go on the floor.</source>
         <translation>Ағу датчиктері еденге қойылады.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="177"/>
+        <location filename="../src/app/editor.cpp" line="272"/>
         <source>Another sensor is already there.</source>
         <translation>Онда басқа датчик тұр.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="179"/>
+        <location filename="../src/app/editor.cpp" line="274"/>
         <source>Something already stands there on the floor.</source>
         <translation>Еденнің бұл жерінде бір нәрсе тұр.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="181"/>
+        <location filename="../src/app/editor.cpp" line="276"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Бөлшектерді шкаф қалқанына апарыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="183"/>
+        <location filename="../src/app/editor.cpp" line="278"/>
         <source>This part can&apos;t go there.</source>
         <translation>Бұл бөлшекті бұған қоюға болмайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="290"/>
+        <source>That outlet already has a pipe.</source>
+        <translation>Бұл шығысқа құбыр жалғанып қойған.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="292"/>
+        <source>That inlet already has a pipe.</source>
+        <translation>Бұл кіріске құбыр жалғанып қойған.</translation>
     </message>
 </context>
 <context>
