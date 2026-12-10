@@ -175,6 +175,8 @@ QString Editor::placementHint(Placement reason)
         return tr("Floor sensors go on the floor.");
     case Placement::OnSensor:
         return tr("Another sensor is already there.");
+    case Placement::FloorTaken:
+        return tr("Something already stands there on the floor.");
     case Placement::Outside:
         return tr("Drop parts onto the cabinet board.");
     case Placement::Invalid:

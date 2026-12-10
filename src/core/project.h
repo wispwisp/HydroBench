@@ -50,8 +50,17 @@ enum class Placement : std::uint8_t {
     SecondController,
     OffFloor,
     OnSensor,
-    Outside, // set by the scene: dropped away from the board and the floor
-    Invalid  // unknown type, a fixture, or an index outside the list
+    FloorTaken, // a fixture on a fixture or a sensor, or a sensor on a fixture
+    Outside,    // set by the scene: dropped away from the board and the floor
+    Invalid     // unknown type, a fixture, or an index outside the list
+};
+
+struct PlacedFixture
+{
+    QString id;   // stable "f<n>"; empty until added
+    QString type; // catalog fixture id
+    double x = 0; // the picture's left edge; it stands on the floor
+    friend bool operator==(const PlacedFixture &, const PlacedFixture &) = default;
 };
 
 enum class JointKind : std::uint8_t { Riser, Line, Drop, Section, End, Side };
@@ -128,6 +137,20 @@ public:
     // Every part's picture rect as it would be after moving the part there; empty if the move is
     // refused. Changes nothing.
     [[nodiscard]] QHash<QString, QRectF> layoutIfMoved(QStringView id, const Spot &to) const;
+    [[nodiscard]] const QList<PlacedFixture> &fixtures() const;       // in the order placed
+    [[nodiscard]] const PlacedFixture *fixture(QStringView id) const; // nullptr if absent
+    // Fits, OffFloor, FloorTaken or Invalid (an unknown fixture type), with movingId taken off
+    // first.
+    [[nodiscard]] Placement fixturePlacement(const QString &type, double x,
+                                             QStringView movingId = {}) const;
+    QString addFixture(PlacedFixture fixture); // keeps a non-empty id; "" if refused
+    bool removeFixture(QStringView id);
+    bool moveFixture(QStringView id, double x);
+    [[nodiscard]] QRectF fixtureRect(QStringView id) const; // empty if absent
+    [[nodiscard]] QRectF fixtureRectIfPlaced(const QString &type, double x) const;
+    // 0 when it is the only fixture of its type, else its place among them from left to right,
+    // from 1.
+    [[nodiscard]] int fixtureNumber(QStringView id) const;
     [[nodiscard]] QList<Joint> joints() const; // board order
     [[nodiscard]] std::optional<Joint> joint(QStringView key) const;
     // Whether a line part can come out for service: the joint above or below it comes apart, or
@@ -179,6 +202,8 @@ private:
     Parts m_sensors;
     QList<double> m_sensorX; // parallel to m_sensors
     int m_nextId = 1;        // only grows, so an id is never reused
+    QList<PlacedFixture> m_fixtures;
+    int m_nextFixtureId = 1; // only grows too
     // By joint key; never the plain defaults.
     QHash<QString, JointChoice> m_jointChoices;
 };

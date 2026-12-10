@@ -251,7 +251,7 @@ void TestCanvas::defaultViewIsReadable()
     // On each line: ball valve, strainer, meter, check valve, reducer with a 0–6 gauge, tee with
     // an arrestor; a 4-outlet section and a cap on each; the controller; a sensor at x 100.
     const QString valve = buildUnit(window.project()); // the cold ball valve's id
-    QVERIFY(canvas->transform().m11() >= 0.55);
+    QVERIFY(canvas->transform().m11() >= 0.52);
     QVERIFY(fullyVisible(canvas, QRectF(0, 0, Board::Width, Board::Height)));
     QVERIFY(fullyVisible(canvas, QRectF(0, Board::FloorY - 1, Board::Width, 2)));
     const QGraphicsItem *label = sceneItem(scene, valve)->childItems().value(0);

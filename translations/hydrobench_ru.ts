@@ -698,11 +698,16 @@
     </message>
     <message>
         <location filename="../src/app/editor.cpp" line="179"/>
+        <source>Something already stands there on the floor.</source>
+        <translation>На этом месте пола уже что-то стоит.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editor.cpp" line="181"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Перетащите детали на щит шкафа.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="181"/>
+        <location filename="../src/app/editor.cpp" line="183"/>
         <source>This part can&apos;t go there.</source>
         <translation>Сюда эту деталь поставить нельзя.</translation>
     </message>

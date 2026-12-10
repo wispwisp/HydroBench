@@ -302,6 +302,10 @@ Placement Project::placement(const QString &type, const Spot &spot, QStringView 
                 && spot.x < m_sensorX[i] + m_catalog.part(m_sensors[i].type)->size.width()
                 && m_sensorX[i] < spot.x + pt->size.width())
                 return Placement::OnSensor;
+        for (const PlacedFixture &f : m_fixtures)
+            if (spot.x < f.x + m_catalog.fixture(f.type)->size.width()
+                && f.x < spot.x + pt->size.width())
+                return Placement::FloorTaken;
         return Placement::Fits;
     }
     }
@@ -538,6 +542,8 @@ void Project::copyStateFrom(const Project &other)
     m_sensors = other.m_sensors;
     m_sensorX = other.m_sensorX;
     m_nextId = other.m_nextId;
+    m_fixtures = other.m_fixtures;
+    m_nextFixtureId = other.m_nextFixtureId;
     m_jointChoices = other.m_jointChoices;
 }
 
@@ -546,6 +552,8 @@ QHash<QString, QRectF> Project::layout() const
     QHash<QString, QRectF> rects;
     for (const QString &id : partIds())
         rects.insert(id, partRect(id));
+    for (const PlacedFixture &f : m_fixtures)
+        rects.insert(f.id, fixtureRect(f.id));
     return rects;
 }
 
@@ -593,6 +601,12 @@ QString Project::designation(QStringView id) const
 
 QPointF Project::portPosition(QStringView id, QStringView port) const
 {
+    if (const PlacedFixture *placedFixture = fixture(id)) {
+        const FixtureType &type = *m_catalog.fixture(placedFixture->type);
+        const auto spec = std::ranges::find_if(type.ports,
+                                               [&](const PortSpec &p) { return p.name == port; });
+        return spec != type.ports.end() ? fixtureRect(id).topLeft() + spec->position : QPointF();
+    }
     const PlacedPart *placed = part(id);
     if (!placed)
         return {};
@@ -835,4 +849,103 @@ void Project::dropEndedChoices()
         keys.insert(place.key());
     m_jointChoices.removeIf(
             [&](QHash<QString, JointChoice>::iterator it) { return !keys.contains(it.key()); });
+}
+
+const QList<PlacedFixture> &Project::fixtures() const
+{
+    return m_fixtures;
+}
+
+const PlacedFixture *Project::fixture(QStringView id) const
+{
+    const auto found
+            = std::ranges::find_if(m_fixtures, [&](const PlacedFixture &f) { return f.id == id; });
+    return found != m_fixtures.end() ? &*found : nullptr;
+}
+
+Placement Project::fixturePlacement(const QString &type, double x, QStringView movingId) const
+{
+    const FixtureType *ft = m_catalog.fixture(type);
+    if (!ft)
+        return Placement::Invalid;
+    const double width = ft->size.width();
+    if (x < Board::FloorLeft || x + width > Board::FloorRight)
+        return Placement::OffFloor;
+    for (const PlacedFixture &other : m_fixtures)
+        if (other.id != movingId && x < other.x + m_catalog.fixture(other.type)->size.width()
+            && other.x < x + width)
+            return Placement::FloorTaken;
+    for (int i = 0; i < m_sensors.size(); ++i)
+        if (x < m_sensorX[i] + m_catalog.part(m_sensors[i].type)->size.width()
+            && m_sensorX[i] < x + width)
+            return Placement::FloorTaken;
+    return Placement::Fits;
+}
+
+QString Project::addFixture(PlacedFixture fixture)
+{
+    if (fixturePlacement(fixture.type, fixture.x) != Placement::Fits)
+        return {};
+    if (fixture.id.isEmpty()) {
+        fixture.id = u"f%1"_s.arg(m_nextFixtureId++);
+    } else {
+        if (this->fixture(fixture.id))
+            return {};
+        bool ok = false;
+        const int n = QStringView(fixture.id).mid(1).toInt(&ok);
+        if (ok)
+            m_nextFixtureId = std::max(m_nextFixtureId, n + 1);
+    }
+    const QString id = fixture.id;
+    m_fixtures.append(std::move(fixture));
+    emit changed();
+    return id;
+}
+
+bool Project::removeFixture(QStringView id)
+{
+    if (!m_fixtures.removeIf([&](const PlacedFixture &f) { return f.id == id; }))
+        return false;
+    emit changed();
+    return true;
+}
+
+bool Project::moveFixture(QStringView id, double x)
+{
+    const PlacedFixture *found = fixture(id);
+    if (!found || fixturePlacement(found->type, x, id) != Placement::Fits)
+        return false;
+    const_cast<PlacedFixture *>(found)->x = x; // fixture() only finds what we own
+    emit changed();
+    return true;
+}
+
+QRectF Project::fixtureRect(QStringView id) const
+{
+    const PlacedFixture *found = fixture(id);
+    return found ? fixtureRectIfPlaced(found->type, found->x) : QRectF();
+}
+
+QRectF Project::fixtureRectIfPlaced(const QString &type, double x) const
+{
+    const FixtureType *ft = m_catalog.fixture(type);
+    if (!ft)
+        return {};
+    return { QPointF(x, Board::FloorY - ft->size.height()), ft->size };
+}
+
+int Project::fixtureNumber(QStringView id) const
+{
+    const PlacedFixture *found = fixture(id);
+    if (!found)
+        return 0;
+    int count = 0, before = 0;
+    for (const PlacedFixture &other : m_fixtures) {
+        if (other.type != found->type)
+            continue;
+        ++count;
+        if (other.x <= found->x)
+            ++before;
+    }
+    return count > 1 ? before : 0;
 }
