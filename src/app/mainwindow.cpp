@@ -92,11 +92,16 @@ MainWindow::MainWindow(QWidget *parent)
     m_deleteAction->setShortcutContext(Qt::WidgetShortcut);
     m_deleteAction->setEnabled(false);
     canvas->addAction(m_deleteAction);
-    connect(m_deleteAction, &QAction::triggered, this,
-            [this] { m_editor->remove(m_scene->selectedPartId()); });
+    connect(m_deleteAction, &QAction::triggered, this, [this] {
+        const QString id = m_scene->selectedPartId();
+        if (m_project->fixture(id))
+            m_editor->removeFixture(id);
+        else
+            m_editor->remove(id);
+    });
     connect(m_scene, &EditorScene::selectionChangedTo, this, [this](const QString &id) {
         const PlacedPart *part = m_project->part(id);
-        m_deleteAction->setEnabled(part != nullptr);
+        m_deleteAction->setEnabled(part || m_project->fixture(id));
         m_flipAction->setEnabled(part && m_project->catalog().part(part->type)->directional);
     });
     m_scene->setPartContextActions({ m_flipAction, m_deleteAction });

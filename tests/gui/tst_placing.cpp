@@ -188,6 +188,7 @@ void TestPlacing::cleanup()
 void TestPlacing::paletteProvidesPartDragData()
 {
     QVERIFY(palette->mimeTypes().contains(PaletteWidget::PartMimeType));
+    QVERIFY(palette->mimeTypes().contains(PaletteWidget::FixtureMimeType));
     QTreeWidgetItem *meter = paletteItem(palette, u"meter"_s);
     QTreeWidgetItem *mixer = paletteItem(palette, u"kitchen-mixer"_s);
     QVERIFY(meter && mixer);
@@ -195,8 +196,11 @@ void TestPlacing::paletteProvidesPartDragData()
     QVERIFY(data);
     QVERIFY(data->hasFormat(PaletteWidget::PartMimeType));
     QCOMPARE(data->data(PaletteWidget::PartMimeType), QByteArray("meter"));
-    // Fixtures don't drag until F07.
-    QVERIFY(!std::unique_ptr<QMimeData>(palette->mimeData({ mixer })));
+    // A fixture's row gives its id under the fixture type, never the part type.
+    const std::unique_ptr<QMimeData> fixtureData(palette->mimeData({ mixer }));
+    QVERIFY(fixtureData);
+    QCOMPARE(fixtureData->data(PaletteWidget::FixtureMimeType), QByteArray("kitchen-mixer"));
+    QVERIFY(!fixtureData->hasFormat(PaletteWidget::PartMimeType));
 
     QWidget *viewport = palette->viewport();
     const int distance = QApplication::startDragDistance();
@@ -204,8 +208,14 @@ void TestPlacing::paletteProvidesPartDragData()
     QPoint start = palette->visualItemRect(mixer).center();
     QTest::mousePress(viewport, Qt::LeftButton, {}, start);
     QTest::mouseMove(viewport, start + QPoint(distance + 10, 0));
-    QVERIFY(!palette->findChild<QDrag *>());
+    auto *fixtureDrag = palette->findChild<QDrag *>();
+    QVERIFY(fixtureDrag);
+    QCOMPARE(fixtureDrag->mimeData()->data(PaletteWidget::FixtureMimeType),
+             QByteArray("kitchen-mixer"));
+    QVERIFY(!fixtureDrag->mimeData()->hasFormat(PaletteWidget::PartMimeType));
     QTest::mouseRelease(viewport, Qt::LeftButton, {}, start + QPoint(distance + 10, 0));
+    // The finished drag goes before the meter's part, which looks for a new one.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 
     // A press and a short move don't start a drag; moving beyond the start distance does. The
     // offscreen platform ends the drag at once, and Qt deletes the QDrag later.
@@ -433,7 +443,7 @@ void TestPlacing::foreignDragsAreIgnored()
 {
     QMimeData text;
     text.setText(u"meter"_s);
-    QMimeData fixture; // fixtures don't drag until F07
+    QMimeData fixture; // a fixture id under the part type
     fixture.setData(PaletteWidget::PartMimeType, "kitchen-mixer");
     const QPoint pos = at({ Board::ColdAxis, 300 });
     for (QMimeData *data : { &text, &fixture }) {

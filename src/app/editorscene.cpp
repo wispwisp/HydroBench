@@ -36,6 +36,15 @@ const PartType *draggedPart(const Catalog &catalog, const QMimeData *data)
     return catalog.part(QString::fromUtf8(data->data(format)));
 }
 
+// The fixture type a palette drag carries, or nullptr.
+const FixtureType *draggedFixture(const Catalog &catalog, const QMimeData *data)
+{
+    const QString format = QString::fromLatin1(PaletteWidget::FixtureMimeType);
+    if (!data || !data->hasFormat(format))
+        return nullptr;
+    return catalog.fixture(QString::fromUtf8(data->data(format)));
+}
+
 // The host of the nearest taken side port within reach, so that the model can say the port is
 // taken; "" if none.
 QString takenSideHostNear(const Project &project, QPointF point)
@@ -65,7 +74,6 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
 {
     m_board->setZValue(-1);
     addItem(m_board);
-    setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
     retranslate();
     sync();
@@ -73,7 +81,10 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
 
 QRectF EditorScene::boardRect() const
 {
-    return { 0, 0, Board::Width, Board::FloorBandBottom };
+    QRectF rect(0, 0, Board::Width, Board::FloorBandBottom);
+    for (const PlacedFixture &fixture : m_project.fixtures())
+        rect |= m_project.fixtureRect(fixture.id);
+    return rect;
 }
 
 QString EditorScene::selectedPartId() const
@@ -174,6 +185,13 @@ std::optional<Spot> EditorScene::spotAt(const QString &type, QPointF centre, QSt
     return noSpot(Placement::Invalid);
 }
 
+double EditorScene::fixtureXAt(const QString &type, QPointF centre) const
+{
+    const FixtureType *fixture = m_project.catalog().fixture(type);
+    const double width = fixture ? fixture->size.width() : 0;
+    return std::clamp(centre.x() - width / 2, Board::FloorLeft, Board::FloorRight - width);
+}
+
 void EditorScene::retranslate()
 {
     m_board->setRiserLabels(tr("Cold"), tr("Hot"));
@@ -200,7 +218,20 @@ void EditorScene::sync()
         item->setDesignation(m_project.designation(id), type->mount == Mount::Line);
         m_parts.insert(id, item);
     }
+    for (const PlacedFixture &fixture : m_project.fixtures()) {
+        PartItem *item = previous.take(fixture.id);
+        if (!item) {
+            item = new PartItem(
+                    fixturePicturePath(m_project.catalog().fixture(fixture.type)->picture),
+                    fixture.id);
+            addItem(item);
+        }
+        item->setPos(m_project.fixtureRect(fixture.id).topLeft());
+        m_parts.insert(fixture.id, item);
+    }
     qDeleteAll(previous);
+    // Fit frames the fixtures too, so the room to pan around follows them.
+    setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
     QHash<QString, JointItem *> previousJoints = std::exchange(m_joints, {});
     for (const Joint &joint : m_project.joints()) {
         JointItem *item = previousJoints.take(joint.key);
@@ -235,7 +266,7 @@ void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
         // The drop would remove a part the layout lacks, such as the cap of a manifold left
         // without sections.
         it.value()->setVisible(layout.isEmpty() || layout.contains(it.key()));
-        it.value()->setPos(layout.value(it.key(), m_project.partRect(it.key())).topLeft());
+        it.value()->setPos(layout.value(it.key(), modelRect(it.key())).topLeft());
     }
     showJoints();
 }
@@ -281,11 +312,12 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         selectJoint({});
     event->accept();
     // The controller has one place.
-    if (id.isEmpty() || m_project.catalog().part(m_project.part(id)->type)->mount == Mount::Board)
+    const PlacedPart *part = m_project.part(id);
+    if (id.isEmpty() || (part && m_project.catalog().part(part->type)->mount == Mount::Board))
         return;
     m_movingId = id;
     m_pressScreenPos = event->screenPos();
-    m_grabOffset = event->scenePos() - m_project.partRect(id).center();
+    m_grabOffset = event->scenePos() - modelRect(id).center();
 }
 
 // The press of a quick second click or drag arrives as a double click.
@@ -322,6 +354,12 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
     cancelMove();
     if (!lifted)
         return;
+    if (const PlacedFixture *fixture = m_project.fixture(id)) {
+        const double x = fixtureXAt(fixture->type, event->scenePos() - m_grabOffset);
+        if (x != fixture->x)
+            m_editor.moveFixture(id, x);
+        return;
+    }
     const QString type = m_project.part(id)->type;
     Placement whyNot = Placement::Invalid;
     const std::optional<Spot> spot = spotAt(type, event->scenePos() - m_grabOffset, id, &whyNot);
@@ -377,6 +415,17 @@ void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
 
 void EditorScene::liftTo(QPointF centre)
 {
+    // Nothing makes room for a fixture: the rest stay where the model has them.
+    if (const PlacedFixture *fixture = m_project.fixture(m_movingId)) {
+        placeItems();
+        const double x = fixtureXAt(fixture->type, centre);
+        PartItem *item = m_parts.value(m_movingId);
+        item->setZValue(PartItem::LiftedZ);
+        item->setPos(m_project.fixtureRectIfPlaced(fixture->type, x).topLeft());
+        item->setRefused(m_project.fixturePlacement(fixture->type, x, m_movingId)
+                         != Placement::Fits);
+        return;
+    }
     const QString type = m_project.part(m_movingId)->type;
     const std::optional<Spot> spot = spotAt(type, centre, m_movingId);
     // Empty where the part can't go: the others then stay where the model has them.
@@ -412,28 +461,44 @@ void EditorScene::cancelMove()
     placeItems();
 }
 
+QRectF EditorScene::modelRect(QStringView id) const
+{
+    return m_project.part(id) ? m_project.partRect(id) : m_project.fixtureRect(id);
+}
+
 void EditorScene::dragEnterEvent(QGraphicsSceneDragDropEvent *event)
 {
     removePreview();
     dragMoveEvent(event);
 }
 
-// Every part drag is accepted, even where the part can't go, so that the drop arrives and can say
-// why.
+// Every part or fixture drag is accepted, even where it can't go, so that the drop arrives and can
+// say why.
 void EditorScene::dragMoveEvent(QGraphicsSceneDragDropEvent *event)
 {
     const PartType *type = draggedPart(m_project.catalog(), event->mimeData());
-    if (!type) {
+    const FixtureType *fixture = draggedFixture(m_project.catalog(), event->mimeData());
+    if (!type && !fixture) {
         event->ignore();
         return;
     }
     event->setDropAction(Qt::CopyAction);
     event->accept();
     if (!m_preview) {
-        m_preview = new PartItem(partPicturePath(type->picture), QString());
+        m_preview = new PartItem(type ? partPicturePath(type->picture)
+                                      : fixturePicturePath(fixture->picture),
+                                 QString());
         m_preview->setOpacity(kPreviewOpacity);
         m_preview->setZValue(PartItem::LiftedZ);
         addItem(m_preview);
+    }
+    // A fixture stands on the floor under the cursor, wherever that is, and nothing makes room.
+    if (fixture) {
+        placeItems();
+        const double x = fixtureXAt(fixture->id, event->scenePos());
+        m_preview->setPos(m_project.fixtureRectIfPlaced(fixture->id, x).topLeft());
+        m_preview->setRefused(m_project.fixturePlacement(fixture->id, x) != Placement::Fits);
+        return;
     }
     const std::optional<Spot> spot = spotAt(type->id, event->scenePos());
     // The other parts make room where the part fits, and stay where the model has them elsewhere.
@@ -456,12 +521,17 @@ void EditorScene::dropEvent(QGraphicsSceneDragDropEvent *event)
 {
     removePreview();
     const PartType *type = draggedPart(m_project.catalog(), event->mimeData());
-    if (!type) {
+    const FixtureType *fixture = draggedFixture(m_project.catalog(), event->mimeData());
+    if (!type && !fixture) {
         event->ignore();
         return;
     }
     event->setDropAction(Qt::CopyAction);
     event->accept();
+    if (fixture) {
+        m_editor.placeFixture(fixture->id, fixtureXAt(fixture->id, event->scenePos()));
+        return;
+    }
     Placement whyNot = Placement::Invalid;
     if (const std::optional<Spot> spot = spotAt(type->id, event->scenePos(), {}, &whyNot))
         m_editor.place(type->id, *spot);

@@ -126,17 +126,20 @@ void PaletteWidget::changeEvent(QEvent *event)
 
 QStringList PaletteWidget::mimeTypes() const
 {
-    return { QString::fromLatin1(PartMimeType) };
+    return { QString::fromLatin1(PartMimeType), QString::fromLatin1(FixtureMimeType) };
 }
 
 QMimeData *PaletteWidget::mimeData(const QList<QTreeWidgetItem *> &items) const
 {
     for (const QTreeWidgetItem *item : items) {
         const QString id = item->data(0, ItemIdRole).toString();
-        if (!m_catalog.part(id))
+        const char *format = m_catalog.part(id) ? PartMimeType
+                : m_catalog.fixture(id)         ? FixtureMimeType
+                                                : nullptr;
+        if (!format)
             continue;
         auto *mime = new QMimeData;
-        mime->setData(QString::fromLatin1(PartMimeType), id.toUtf8());
+        mime->setData(QString::fromLatin1(format), id.toUtf8());
         return mime;
     }
     return nullptr;
@@ -150,7 +153,8 @@ void PaletteWidget::mousePressEvent(QMouseEvent *event)
     if (event->button() == Qt::LeftButton) {
         m_pressPos = event->position().toPoint();
         QTreeWidgetItem *item = itemAt(m_pressPos);
-        if (item && m_catalog.part(item->data(0, ItemIdRole).toString()))
+        const QString id = item ? item->data(0, ItemIdRole).toString() : QString();
+        if (m_catalog.part(id) || m_catalog.fixture(id))
             m_pressedItem = item;
     }
     QTreeWidget::mousePressEvent(event);
