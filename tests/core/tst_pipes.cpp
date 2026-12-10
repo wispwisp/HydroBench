@@ -136,6 +136,39 @@ bool overlaps(const QList<QPointF> &a, const QList<QPointF> &b)
     return false;
 }
 
+// Whether the route runs along the vertical lane within half a pitch of x, between y0 and y1, for
+// more than two pitches: a stub into a pipe's own port, or a crossing, is shorter.
+bool runsAlongColumn(const QList<QPointF> &route, double x, double y0, double y1)
+{
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF a = route[i - 1];
+        const QPointF b = route[i];
+        if (a.x() != b.x() || std::abs(a.x() - x) > 4.5)
+            continue;
+        const double top = std::max(std::min(a.y(), b.y()), y0);
+        const double bottom = std::min(std::max(a.y(), b.y()), y1);
+        if (bottom - top > 18)
+            return true;
+    }
+    return false;
+}
+
+// Whether the route crosses a port's x within a pitch of it, on the side its pipe leaves from.
+bool passesBy(const QList<QPointF> &route, QPointF port, bool downwards)
+{
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF a = route[i - 1];
+        const QPointF b = route[i];
+        if (a.y() != b.y() || std::min(a.x(), b.x()) > port.x()
+            || std::max(a.x(), b.x()) < port.x())
+            continue;
+        const double distance = downwards ? a.y() - port.y() : port.y() - a.y();
+        if (distance > 0 && distance <= 9)
+            return true;
+    }
+    return false;
+}
+
 // A joint's piece (8 mm wide, as the scene draws it) as rects.
 QList<QRectF> jointRects(const Joint &joint)
 {
@@ -175,6 +208,7 @@ private slots:
     void pipesOfAnOrdinaryUnitDoNotShareAStretch();
     void routesDoNotDependOnTheOrderDrawn();
     void routesFollowAMovedFixture();
+    void routesKeepClearOfFreePorts();
 };
 
 void TstPipes::fixturesStandOnTheFloor()
@@ -547,6 +581,50 @@ void TstPipes::routesFollowAMovedFixture()
     const QList<QPointF> route = project.pipeRoutes().value(pipe->id);
     QVERIFY(!route.isEmpty());
     QCOMPARE(route.last(), project.portPosition(toilet, u"cold"_s));
+}
+
+// The design's scenario under the tutorial's lines: a kitchen mixer whose cold inlet lies right
+// under M2's first outlet, and a washing machine. With the mixer's cold inlet piped, most outlets
+// are free, two of them beside the outlet that feeds the machine; left free, that inlet has M2's
+// first outlet's pipe above it. No pipe passes right by a free port, or runs along its column.
+void TstPipes::routesKeepClearOfFreePorts()
+{
+    for (const bool coldPiped : { true, false }) {
+        Project project(embeddedCatalog());
+        line(project, Line::Cold, 2);
+        line(project, Line::Hot, 1);
+        const QString mixer = fixtureAt(project, u"kitchen-mixer"_s, 245);
+        const QString machine = fixtureAt(project, u"washing-machine"_s, 645);
+        QList<PortRef> cold, hot;
+        for (const PortRef &outlet : project.outlets()) {
+            const std::optional<Spot> at = project.spot(outlet.id);
+            if (!at)
+                QFAIL("An outlet has no spot.");
+            (at->line == Line::Cold ? cold : hot).append(outlet);
+        }
+        if (coldPiped)
+            QVERIFY(!project.addPipe({ {}, cold[1], { mixer, u"cold"_s }, u"ppr-20"_s, 8 })
+                             .isEmpty());
+        QVERIFY(!project.addPipe({ {}, hot[1], { mixer, u"hot"_s }, u"ppr-20"_s, 8 }).isEmpty());
+        QVERIFY(!project.addPipe({ {}, cold[3], { machine, u"cold"_s }, u"ppr-20"_s, 3 })
+                         .isEmpty());
+        const auto routes = project.pipeRoutes();
+        QCOMPARE(routes.size(), coldPiped ? 3 : 2);
+        for (const QList<PortRef> &ports : { project.outlets(), project.inlets() })
+            for (const PortRef &port : ports) {
+                if (project.pipeOn(port))
+                    continue;
+                const bool downwards = project.isOutlet(port);
+                const QPointF at = project.portPosition(port.id, port.port);
+                for (const auto &[id, route] : routes.asKeyValueRange()) {
+                    const QString where = id + u" by "_s + port.id + u"/"_s + port.port;
+                    QVERIFY2(!passesBy(route, at, downwards), qPrintable(where));
+                    QVERIFY2(downwards ? !runsAlongColumn(route, at.x(), at.y(), Board::FloorY)
+                                       : !runsAlongColumn(route, at.x(), 0, at.y()),
+                             qPrintable(where));
+                }
+            }
+    }
 }
 
 QTEST_APPLESS_MAIN(TstPipes)

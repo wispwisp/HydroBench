@@ -19,7 +19,7 @@ constexpr double Pitch = 9;       // grid spacing, so neighbouring pipes run 9 a
 constexpr double Clearance = 4.5; // kept free around every obstacle
 constexpr int BoundsPadding = 10; // pitches of free room around everything
 constexpr double BendCost = 3 * Pitch;
-constexpr double SharedLaneCost = 40 * Pitch; // along or bending on a node an earlier route used
+constexpr double SharedLaneCost = 40 * Pitch; // along a taken lane, or bending where a route runs
 constexpr double CrossingCost = Pitch;        // straight across a node an earlier route used
 
 enum Axis : std::uint8_t { Horizontal, Vertical };
@@ -190,7 +190,9 @@ std::vector<int> findPath(const Grid &grid, int start, int goal)
             double g = cost[state] + Pitch;
             if (step.axis != axis) {
                 g += BendCost;
-                if (grid.taken(node) != 0 && !ownEnd(node))
+                // Only where an earlier route runs: a pipe may turn into its own port's column on a
+                // node another port's column reserves, rather than step in beside it.
+                if (grid.used[node] != 0 && !ownEnd(node))
                     g += SharedLaneCost;
             }
             if (!ownEnd(next)) {
@@ -217,26 +219,32 @@ void markUsed(Grid &grid, const std::vector<int> &path)
     }
 }
 
-// A request's ports' approaches, as (node, axis): the stub to each end node and the jog onto the
-// port's x when it is off the grid, and the column on from the end node away from the port up to
-// the first blocked node, the way the eye follows a pipe into its port.
+// A port's approach, as (node, axis): its end node both ways, which the stub and the jog onto an
+// off-grid port's x run through and which a pipe passing it would seem to join, and the column on
+// from the end node away from the port up to the first blocked node, the way the eye follows a
+// pipe into its port.
 using Approaches = std::vector<std::pair<int, Axis>>;
+
+Approaches approach(const Grid &grid, const RouteEnd &end)
+{
+    Approaches result;
+    const std::optional<int> node = endNode(grid, end);
+    if (!node)
+        return result;
+    result.emplace_back(*node, Horizontal);
+    const int column = *node % grid.columns;
+    const int step = end.exit == Exit::Up ? -1 : 1;
+    for (int row = *node / grid.columns;
+         grid.contains(column, row) && !grid.blocked[grid.node(column, row)]; row += step)
+        result.emplace_back(grid.node(column, row), Vertical);
+    return result;
+}
 
 Approaches approaches(const Grid &grid, const RouteRequest &request)
 {
-    Approaches result;
-    for (const RouteEnd *end : { &request.from, &request.to }) {
-        const std::optional<int> node = endNode(grid, *end);
-        if (!node)
-            continue;
-        if (grid.point(*node).x() != end->point.x())
-            result.emplace_back(*node, Horizontal);
-        const int column = *node % grid.columns;
-        const int step = end->exit == Exit::Up ? -1 : 1;
-        for (int row = *node / grid.columns;
-             grid.contains(column, row) && !grid.blocked[grid.node(column, row)]; row += step)
-            result.emplace_back(grid.node(column, row), Vertical);
-    }
+    Approaches result = approach(grid, request.from);
+    const Approaches to = approach(grid, request.to);
+    result.insert(result.end(), to.begin(), to.end());
     return result;
 }
 
@@ -279,18 +287,22 @@ QList<QPointF> polyline(const Grid &grid, const RouteRequest &request, const std
 } // namespace
 
 QList<QList<QPointF>> routePipes(const QList<QRectF> &obstacles,
-                                 const QList<RouteRequest> &requests, double bottom)
+                                 const QList<RouteRequest> &requests, double bottom,
+                                 const QList<RouteEnd> &freePorts)
 {
     QList<QList<QPointF>> routes;
     if (requests.isEmpty())
         return routes;
     Grid grid = makeGrid(obstacles, requests, bottom);
-    // Other pipes pay for running along these lanes; a request routes with its own taken off.
+    // Other pipes pay for running along these lanes; a request routes with its own taken off. A
+    // free port's lanes stay reserved throughout.
     std::vector<Approaches> reservations;
     for (const RouteRequest &request : requests) {
         reservations.push_back(approaches(grid, request));
         reserve(grid, reservations.back(), 1);
     }
+    for (const RouteEnd &port : freePorts)
+        reserve(grid, approach(grid, port), 1);
     for (qsizetype i = 0; i < requests.size(); ++i) {
         const RouteRequest &request = requests[i];
         const std::optional<int> start = endNode(grid, request.from);

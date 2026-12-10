@@ -1107,7 +1107,14 @@ QHash<QString, QList<QPointF>> Project::pipeRoutes() const
                 RouteRequest{ { portPosition(found->outlet.id, found->outlet.port), Exit::Down },
                               { portPosition(found->inlet.id, found->inlet.port), Exit::Up } });
 
-    const QList<QList<QPointF>> routes = routePipes(obstacles, requests, Board::FloorY);
+    QList<RouteEnd> freePorts;
+    for (const PortRef &outlet : outlets())
+        if (!pipeOn(outlet))
+            freePorts.append({ portPosition(outlet.id, outlet.port), Exit::Down });
+    for (const PortRef &inlet : inlets())
+        if (!pipeOn(inlet))
+            freePorts.append({ portPosition(inlet.id, inlet.port), Exit::Up });
+    const QList<QList<QPointF>> routes = routePipes(obstacles, requests, Board::FloorY, freePorts);
     QHash<QString, QList<QPointF>> result;
     for (qsizetype i = 0; i < ordered.size(); ++i)
         result.insert(ordered[i]->id, routes[i]);

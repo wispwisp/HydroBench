@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace {
 
@@ -12,6 +13,18 @@ namespace {
 constexpr QRectF DeviceA(32, 39, 36, 99);
 constexpr QRectF DeviceB(68, 39, 36, 99);
 constexpr QRectF DeviceC(104, 39, 36, 99);
+
+// The F07 scenario's layout: two cold manifold sections with their outlets at y 208, a hot one with
+// them at y 292, a kitchen mixer and a washing machine on the floor. M2's first outlet stands 3 mm
+// right of the mixer's cold inlet.
+constexpr QRectF M1(160, 137, 134, 71);
+constexpr QRectF M2(324, 137, 134, 71);
+constexpr QRectF M3(740, 221, 134, 71);
+constexpr QRectF Mixer(245, 1120, 110, 120);
+constexpr QRectF Machine(645, 1110, 110, 130);
+constexpr QPointF ColdInlet(343, 1120);
+constexpr QPointF HotInlet(257, 1120);
+constexpr QPointF MachineInlet(733, 1110);
 
 RouteRequest request(QPointF from, Exit fromExit, QPointF to, Exit toExit)
 {
@@ -58,6 +71,55 @@ bool overlaps(const QList<QPointF> &a, const QList<QPointF> &b)
     return false;
 }
 
+// Whether the route runs along the vertical lane within half a pitch of x, between y0 and y1, for
+// more than two pitches: a stub into a pipe's own port, or a crossing, is shorter.
+bool runsAlongColumn(const QList<QPointF> &route, double x, double y0, double y1)
+{
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF a = route[i - 1];
+        const QPointF b = route[i];
+        if (a.x() != b.x() || std::abs(a.x() - x) > 4.5)
+            continue;
+        const double top = std::max(std::min(a.y(), b.y()), y0);
+        const double bottom = std::min(std::max(a.y(), b.y()), y1);
+        if (bottom - top > 18)
+            return true;
+    }
+    return false;
+}
+
+// Whether the route crosses under a port that leaves downwards, within a pitch of it.
+bool passesUnder(const QList<QPointF> &route, QPointF port)
+{
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF a = route[i - 1];
+        const QPointF b = route[i];
+        if (a.y() == b.y() && std::min(a.x(), b.x()) <= port.x()
+            && std::max(a.x(), b.x()) >= port.x() && a.y() > port.y() && a.y() <= port.y() + 9)
+            return true;
+    }
+    return false;
+}
+
+// How many pieces the route has once the jogs onto off-grid ports, half a pitch at most, are
+// dropped and the pieces either side of them joined: an L into an inlet is down, along, down.
+int pieces(const QList<QPointF> &route)
+{
+    int count = 0;
+    std::optional<bool> wasVertical;
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QPointF a = route[i - 1];
+        const QPointF b = route[i];
+        if (std::abs(a.x() - b.x()) + std::abs(a.y() - b.y()) <= 4.5)
+            continue;
+        const bool vertical = a.x() == b.x();
+        if (vertical != wasVertical)
+            ++count;
+        wasVertical = vertical;
+    }
+    return count;
+}
+
 // From A's bottom-left port to B's top-left one: the route has to go around A.
 QList<QPointF> bottomToTopRoute()
 {
@@ -80,6 +142,8 @@ private slots:
     void staysAboveTheBottom();
     void keepsOffAnotherPortsApproach();
     void keepsOutOfTheColumnAboveAnotherInlet();
+    void turnsStraightDownIntoItsInlet();
+    void keepsClearOfFreePorts();
     void isDeterministic();
     void fallsBackWhenBoxedIn();
 };
@@ -187,25 +251,19 @@ void TestPipeRouter::keepsOffAnotherPortsApproach()
     QVERIFY(!overlaps(routes[0], routes[1]));
 }
 
-// The F07 scenario's layout: two manifold sections, a kitchen mixer and a washing machine on the
-// floor. The second section's first outlet stands right above the mixer's cold inlet; the pipe from
-// it must not run down the column the first pipe drops into the inlet from, or the two would read
-// as one pipe, crossed by the other.
+// The second section's first outlet stands right above the mixer's cold inlet; the pipe from it
+// must not run down the column the first pipe drops into the inlet from, or the two would read as
+// one pipe, crossed by the other.
 void TestPipeRouter::keepsOutOfTheColumnAboveAnotherInlet()
 {
-    const QRectF m1(160, 137, 134, 71);
-    const QRectF m2(324, 137, 134, 71);
-    const QRectF mixer(245, 1120, 110, 120);
-    const QRectF machine(645, 1110, 110, 130);
-    const QPointF coldInlet(343, 1120);
     const QList<QList<QPointF>> routes
-            = routePipes({ m1, m2, mixer, machine },
-                         { request({ 218, 208 }, Exit::Down, coldInlet, Exit::Up),
+            = routePipes({ M1, M2, Mixer, Machine },
+                         { request({ 218, 208 }, Exit::Down, ColdInlet, Exit::Up),
                            request({ 346, 208 }, Exit::Down, { 733, 1110 }, Exit::Up) },
                          1240);
     QCOMPARE(routes.size(), 2);
     QCOMPARE(routes[0].first(), QPointF(218, 208));
-    QCOMPARE(routes[0].last(), coldInlet);
+    QCOMPARE(routes[0].last(), ColdInlet);
     QCOMPARE(routes[1].first(), QPointF(346, 208));
     QCOMPARE(routes[1].last(), QPointF(733, 1110));
     QVERIFY(orthogonal(routes[0]));
@@ -217,13 +275,58 @@ void TestPipeRouter::keepsOutOfTheColumnAboveAnotherInlet()
     for (qsizetype i = 2; i < routes[1].size(); ++i) {
         const QPointF a = routes[1][i - 1];
         const QPointF b = routes[1][i];
-        const bool inColumn = a.x() == b.x() && std::abs(a.x() - coldInlet.x()) <= 4.5;
-        QVERIFY2(!inColumn || std::min(a.y(), b.y()) >= coldInlet.y(),
+        const bool inColumn = a.x() == b.x() && std::abs(a.x() - ColdInlet.x()) <= 4.5;
+        QVERIFY2(!inColumn || std::min(a.y(), b.y()) >= ColdInlet.y(),
                  qPrintable(QStringLiteral("(%1, %2) to (%3, %4)")
                                     .arg(a.x())
                                     .arg(a.y())
                                     .arg(b.x())
                                     .arg(b.y())));
+    }
+}
+
+// The scenario's three pipes. The mixer's cold inlet lies in the column under M2's first outlet,
+// which that outlet's approach reserves, and the hot inlet's approach keeps the cold pipe off the
+// row just over the mixer; the cold pipe still comes along a row and turns down into its inlet,
+// without a step beside the column.
+void TestPipeRouter::turnsStraightDownIntoItsInlet()
+{
+    const QList<QList<QPointF>> routes
+            = routePipes({ M1, M2, M3, Mixer, Machine },
+                         { request({ 218, 208 }, Exit::Down, ColdInlet, Exit::Up),
+                           request({ 346, 208 }, Exit::Down, MachineInlet, Exit::Up),
+                           request({ 798, 292 }, Exit::Down, HotInlet, Exit::Up) },
+                         1240);
+    QCOMPARE(routes.size(), 3);
+    const QList<QPointF> &cold = routes[0];
+    QCOMPARE(cold.first(), QPointF(218, 208));
+    QCOMPARE(cold.last(), ColdInlet);
+    QVERIFY(orthogonal(cold));
+    QVERIFY2(pieces(cold) == 3, qPrintable(QString::number(pieces(cold))));
+}
+
+// M2's first outlet feeds the washing machine; its other two are free, and nothing else may pass
+// right under them or run down their columns. Routed first, that pipe sets the grid on M2's
+// outlets, so the free outlets' nodes lie on it.
+void TestPipeRouter::keepsClearOfFreePorts()
+{
+    const QList<RouteEnd> free{ { { 382, 208 }, Exit::Down }, { { 418, 208 }, Exit::Down } };
+    const QList<QList<QPointF>> routes
+            = routePipes({ M1, M2, Mixer, Machine },
+                         { request({ 346, 208 }, Exit::Down, MachineInlet, Exit::Up),
+                           request({ 218, 208 }, Exit::Down, ColdInlet, Exit::Up) },
+                         1240, free);
+    QCOMPARE(routes.size(), 2);
+    QCOMPARE(routes[0].first(), QPointF(346, 208));
+    QCOMPARE(routes[0].last(), MachineInlet);
+    QCOMPARE(routes[1].first(), QPointF(218, 208));
+    QCOMPARE(routes[1].last(), ColdInlet);
+    for (const QList<QPointF> &route : routes) {
+        QVERIFY(orthogonal(route));
+        for (const RouteEnd &port : free) {
+            QVERIFY(!passesUnder(route, port.point));
+            QVERIFY(!runsAlongColumn(route, port.point.x(), port.point.y(), 1240));
+        }
     }
 }
 

@@ -133,19 +133,35 @@ section moved to the other line turns its pipes the other colour.
     stretch;
   - the obstacles are every rect of `layout()` (parts, sensors, the
     controller, fixtures) and every joint's piece, 8 mm wide;
-  - before routing, every pipe's two port approaches are reserved as used
-    lanes: the stub from the port to its grid node, the jog onto the grid for
-    an off-grid port, and the port's approach column, the vertical lane on
-    from that node away from the port (up from an inlet, down from an outlet)
-    to the first blocked node. Other pipes pay the shared-lane cost to run
-    along them; a pipe is routed with its own reservations taken off and put
-    back after. Without the stub and the jog, a pipe ran along the row just
-    over another fixture's inlet; without the column, a pipe from an outlet
-    right above another pipe's inlet ran down that inlet's column and turned
-    off just above where the other pipe drops in, so the two read as one pipe
-    crossed by the other. Such a pipe now leaves the column at once, under its
-    manifold, and the inlet's own pipe may take a small step into its inlet
-    rather than bend in the outlet's column. It is a cost, never a block;
+  - before routing, every port's approach is reserved as used lanes, a free
+    port's as well as a piped one's: the port's grid node both ways (the stub
+    from the port and the jog onto the grid for an off-grid port run through
+    it), and the port's approach column, the vertical lane on from that node
+    away from the port (up from an inlet, down from an outlet) to the first
+    blocked node. Other pipes pay the shared-lane cost to run along them; a
+    pipe is routed with its own reservations taken off and put back after,
+    and a free port's stay throughout. It is a cost, never a block. Why each
+    part:
+    - without the node, a pipe ran along the row just over another fixture's
+      inlet. Both ways, because whether a port's node lies on the grid depends
+      on which outlet the grid is aligned to (the first route's), and a pipe
+      crossing under a port on the grid seemed to join it;
+    - without the column, a pipe from an outlet right above another pipe's
+      inlet ran down that inlet's column and turned off just above where the
+      other pipe drops in, so the two read as one pipe crossed by the other.
+      Such a pipe now leaves the column at once, under its manifold;
+    - without the free ports, that pipe then ran along just under its
+      manifold's free outlets, as if they fed it, and a pipe from an outlet
+      right above an empty inlet dropped onto it and turned away just above,
+      as if it fed the inlet;
+  - a bend costs the shared-lane cost only on a node an earlier route runs
+    through, not on one only reserved. A column under an outlet and the one
+    over an inlet below it are the same lane; when bending in it cost the
+    shared-lane cost, the inlet's pipe could only reach its inlet with a
+    9 mm step beside the column. It now comes along a row and turns down into
+    its inlet. It may still come down beside the column and jog onto its
+    inlet's x, by up to a pitch, when the rows just over the fixture are
+    taken (the scenario's hot pipe, under a free outlet of M1, jogs 6 mm);
   - no grid row lies below `Board::FloorY`: routes stay above the floor line;
   - a pipe with no way through gets a straight fallback, down from the outlet
     and across to the inlet, so every pipe is drawn.

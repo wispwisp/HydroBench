@@ -24,9 +24,11 @@ struct RouteRequest
 
 // One polyline per request, in request order, from from.point to to.point, with only horizontal
 // and vertical segments. Earlier requests claim their lanes first, so the same input always gives
-// the same routes. No grid row lies below `bottom`. A request with no way through gets the
-// straight fallback from, (from.x, to.y), to. Routes are point lists, not QPolygonF: that is a
+// the same routes. No grid row lies below `bottom`. Other pipes pay to run along a port's approach,
+// a free port's too: `freePorts` are the ports no request uses. A request with no way through gets
+// the straight fallback from, (from.x, to.y), to. Routes are point lists, not QPolygonF: that is a
 // Gui type, and hydrocore links only Qt Core.
 [[nodiscard]] QList<QList<QPointF>>
 routePipes(const QList<QRectF> &obstacles, const QList<RouteRequest> &requests,
-           double bottom = std::numeric_limits<double>::infinity());
+           double bottom = std::numeric_limits<double>::infinity(),
+           const QList<RouteEnd> &freePorts = {});
