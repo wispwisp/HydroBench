@@ -191,3 +191,15 @@ bool fittingsComeApart(const Catalog &catalog, const QList<LinkedFitting> &fitti
         return f && std::ranges::any_of(f->ends, &EndSpec::separable);
     });
 }
+
+QString pipeFitting(const Catalog &catalog, const QString &pipe, const EndSpec &port)
+{
+    for (const FittingType &f : catalog.fittings) {
+        if (f.pipe != pipe || f.ends.size() != 1)
+            continue;
+        const EndSpec &end = f.ends.first();
+        if (end.thread == port.thread && end.gender != port.gender)
+            return f.id;
+    }
+    return {};
+}

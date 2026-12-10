@@ -52,3 +52,6 @@ struct Seal
                               const QList<LinkedFitting> &fittings);
 // Whether a fitting in the chain has a separable end.
 [[nodiscard]] bool fittingsComeApart(const Catalog &catalog, const QList<LinkedFitting> &fittings);
+// The pipe-to-thread fitting of that pipe whose one end mates the port: the same thread, the
+// opposite gender; "" if the catalog has none.
+[[nodiscard]] QString pipeFitting(const Catalog &catalog, const QString &pipe, const EndSpec &port);

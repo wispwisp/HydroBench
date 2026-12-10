@@ -240,10 +240,13 @@ void loadFixtures(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids,
         checkUnique(ids, fixture.id, errors);
         fixture.flow = o.value("flow").toDouble();
         fixture.minPressure = o.value("minPressure").toDouble();
+        fixture.pipeLength = o.value("pipeLength").toDouble();
         if (!isPositive(fixture.flow))
             errors << u"%1: flow must be positive"_s.arg(where);
         if (!isPositive(fixture.minPressure))
             errors << u"%1: minimum pressure must be positive"_s.arg(where);
+        if (!isPositive(fixture.pipeLength))
+            errors << u"%1: pipeLength must be positive"_s.arg(where);
         const bool hasCold = std::any_of(fixture.ports.cbegin(), fixture.ports.cend(),
                                          [](const PortSpec &p) { return p.name == u"cold"; });
         if (!hasCold)

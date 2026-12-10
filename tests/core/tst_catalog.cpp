@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/catalog.h"
 #include "core/catalogstrings.h"
+#include "core/joints.h"
 
 #include <QtTest>
 
@@ -35,7 +36,7 @@ CatalogSources fixture()
         "schemaVersion": 1,
         "fixtures": [{
             "id": "y", "name": "Basin", "description": "A basin.", "picture": "y.svg",
-            "width": 30, "height": 50, "flow": 6.5, "minPressure": 0.5,
+            "width": 30, "height": 50, "flow": 6.5, "minPressure": 0.5, "pipeLength": 2,
             "ports": [{"name": "cold", "x": 15, "y": 0, "thread": "1/2", "gender": "male"}]
         }]
     })json";
@@ -109,6 +110,7 @@ private slots:
     void partsFollowOrientation();
     void fixturesMatchSpec();
     void connectionsMatchSpec();
+    void everyPipeFitsEveryPort();
     void couplingHasItsStoutProduct();
     void catalogStringsAreRegisteredForTranslation();
     void valtecCoversTheUnit();
@@ -332,6 +334,16 @@ void TestCatalog::rejectsInvalidCatalog_data()
                 replace(s.fixtures, R"("minPressure": 0.5)", R"("minPressure": 0)");
             },
             u"minimum pressure"_s);
+    row(
+            "fixture pipeLength zero",
+            [](CatalogSources &s) {
+                replace(s.fixtures, R"("pipeLength": 2)", R"("pipeLength": 0)");
+            },
+            u"pipeLength"_s);
+    row(
+            "fixture without pipeLength",
+            [](CatalogSources &s) { replace(s.fixtures, R"(, "pipeLength": 2)", ""); },
+            u"pipeLength"_s);
     row(
             "fixture without cold",
             [](CatalogSources &s) { replace(s.fixtures, R"("name": "cold")", R"("name": "hot")"); },
@@ -802,16 +814,18 @@ void TestCatalog::fixturesMatchSpec()
         QString id, name, picture;
         QStringList ports;
         double flow, minPressure; // ADR 0014
+        double pipeLength;        // m, F07
     };
     const QStringList mixer{ u"hot"_s, u"cold"_s };
     const QStringList cold{ u"cold"_s };
     const QList<ExpectedFixture> expected{
-        { u"kitchen-mixer"_s, u"Kitchen mixer"_s, u"kitchen-mixer.svg"_s, mixer, 7.2, 1.96 },
-        { u"washbasin-mixer"_s, u"Washbasin mixer"_s, u"washbasin-mixer.svg"_s, mixer, 7.2, 1.96 },
-        { u"bath-mixer"_s, u"Bath and shower mixer"_s, u"bath-mixer.svg"_s, mixer, 15, 1.96 },
-        { u"toilet-cistern"_s, u"Toilet cistern"_s, u"toilet-cistern.svg"_s, cold, 6, 1.96 },
-        { u"washing-machine"_s, u"Washing machine"_s, u"washing-machine.svg"_s, cold, 12, 1.96 },
-        { u"dishwasher"_s, u"Dishwasher"_s, u"dishwasher.svg"_s, cold, 12, 1.96 },
+        { u"kitchen-mixer"_s, u"Kitchen mixer"_s, u"kitchen-mixer.svg"_s, mixer, 7.2, 1.96, 8 },
+        { u"washbasin-mixer"_s, u"Washbasin mixer"_s, u"washbasin-mixer.svg"_s, mixer, 7.2, 1.96,
+          2 },
+        { u"bath-mixer"_s, u"Bath and shower mixer"_s, u"bath-mixer.svg"_s, mixer, 15, 1.96, 3 },
+        { u"toilet-cistern"_s, u"Toilet cistern"_s, u"toilet-cistern.svg"_s, cold, 6, 1.96, 1.5 },
+        { u"washing-machine"_s, u"Washing machine"_s, u"washing-machine.svg"_s, cold, 12, 1.96, 3 },
+        { u"dishwasher"_s, u"Dishwasher"_s, u"dishwasher.svg"_s, cold, 12, 1.96, 8 },
     };
     const QList<FixtureType> &fixtures = embeddedCatalog().fixtures;
     QStringList ids, expectedIds;
@@ -840,6 +854,30 @@ void TestCatalog::fixturesMatchSpec()
             QVERIFY2(type.ports.at(0).position.x() < type.ports.at(1).position.x(), where);
         QVERIFY2(qFuzzyCompare(type.flow, want.flow), where);
         QVERIFY2(qFuzzyCompare(type.minPressure, want.minPressure), where);
+        QVERIFY2(qFuzzyCompare(type.pipeLength, want.pipeLength), where);
+    }
+}
+
+void TestCatalog::everyPipeFitsEveryPort()
+{
+    const Catalog &c = embeddedCatalog();
+    QList<PortSpec> ports;
+    for (const PartType &part : c.parts) {
+        if (part.mount != Mount::Manifold)
+            continue;
+        for (const PortSpec &p : part.ports) {
+            if (p.name.startsWith(u"outlet-"))
+                ports << p;
+        }
+    }
+    for (const FixtureType &fixture : c.fixtures)
+        ports << fixture.ports;
+    QVERIFY(!ports.isEmpty());
+    for (const PipeType &pipe : c.pipes) {
+        for (const PortSpec &port : ports) {
+            const QByteArray where = (pipe.id + u" "_s + port.name).toUtf8();
+            QVERIFY2(!pipeFitting(c, pipe.id, port.end).isEmpty(), where);
+        }
     }
 }
 

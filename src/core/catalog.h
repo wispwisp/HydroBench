@@ -56,6 +56,7 @@ struct FixtureType
     QList<PortSpec> ports;  // "cold", and "hot" for a mixer
     double flow = 0;        // L/min, design flow (ADR 0014)
     double minPressure = 0; // bar, at the inlet (ADR 0014)
+    double pipeLength = 0;  // m, a new pipe's length (F07)
 };
 
 struct FittingType

@@ -192,6 +192,19 @@ private slots:
         QVERIFY(!fittingsComeApart(c, {}));
     }
 
+    void pipeFittingMatchesThePort()
+    {
+        const Catalog &c = embeddedCatalog();
+        QCOMPARE(pipeFitting(c, u"ppr-20"_s, m12), u"ppr-20-female"_s);
+        QCOMPARE(pipeFitting(c, u"ppr-20"_s, f12), u"ppr-20-male"_s);
+        QCOMPARE(pipeFitting(c, u"mp-16"_s, m12), u"mp-16-female"_s);
+        QCOMPARE(pipeFitting(c, u"mp-16"_s, f12), u"mp-16-male"_s);
+        QCOMPARE(pipeFitting(c, u"pex-16"_s, m12), u"pex-16-female"_s);
+        QCOMPARE(pipeFitting(c, u"pex-16"_s, f12), u"pex-16-male"_s);
+        QVERIFY(pipeFitting(c, u"ppr-20"_s, m34).isEmpty());
+        QVERIFY(pipeFitting(c, u"nope"_s, m12).isEmpty());
+    }
+
     void riserEndIsHalfInchMale() { QCOMPARE(riserEnd(), (EndSpec{ u"1/2"_s, Gender::Male })); }
 };
 
