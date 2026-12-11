@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/hydraulics.h"
+
+#include <QTest>
+
+#include <cmath>
+#include <numbers>
+
+using namespace Qt::StringLiterals;
+
+// Within 1e-6 bar or L/min of the hand value.
+#define VERIFY_NEAR(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
+class TestHydraulics : public QObject
+{
+    Q_OBJECT
+
+private:
+    // Source 4 at node 0; first 0→1 R 0.01; Loss 1→OpenAir R 0.03.
+    static Network series(ElementKind first = ElementKind::Loss)
+    {
+        return { .nodes = 2,
+                 .sources = { { 0, 4 } },
+                 .elements = { { first, 0, 1, 0.01 }, { ElementKind::Loss, 1, OpenAir, 0.03 } } };
+    }
+
+private slots:
+    void resistancesFollowTheLaw()
+    {
+        const double area = std::numbers::pi * 0.0075 * 0.0075;
+        QCOMPARE(lossResistance(1, 15), 500 / (3.6e14 * area * area));
+        QCOMPARE(lossResistance(2, 15), 2 * 500 / (3.6e14 * area * area));
+        QCOMPARE(pipeResistance(8, 14.4), 0.03 * 8 / 0.0144 * lossResistance(1, 14.4));
+        QCOMPARE(threadBore(u"1/4"_s), 8.0);
+        QCOMPARE(threadBore(u"1/2"_s), 15.0);
+        QCOMPARE(threadBore(u"3/4"_s), 20.0);
+        QCOMPARE(threadBore(u"2"_s), 15.0);
+    }
+
+    void seriesLosses()
+    {
+        const Solution solution = solveNetwork(series());
+        VERIFY_NEAR(solution.flows[0], 10);
+        VERIFY_NEAR(solution.flows[1], 10);
+        VERIFY_NEAR(solution.pressures[1], 3);
+        QVERIFY(solution.settled);
+    }
+
+    void parallelDraws()
+    {
+        Network network = series();
+        network.elements.append({ ElementKind::Loss, 1, OpenAir, 0.03 });
+        const Solution solution = solveNetwork(network);
+        // The two orifices act as R 0.0075.
+        const double total = std::sqrt(4 / 0.0175);
+        VERIFY_NEAR(solution.flows[0], total);
+        VERIFY_NEAR(solution.flows[1], total / 2);
+        VERIFY_NEAR(solution.flows[2], total / 2);
+        VERIFY_NEAR(solution.pressures[1], 0.0075 * total * total);
+        QVERIFY(solution.flows[1] < 10);
+        QVERIFY(solution.flows[2] < 10);
+        QVERIFY(solution.settled);
+    }
+
+    void missingElementPassesNothing()
+    {
+        const Network network{ .nodes = 4,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Loss, 0, 1, 0.01 },
+                                             { ElementKind::Loss, 2, 3, 0.01 },
+                                             { ElementKind::Loss, 3, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 4); // a dead end holds the riser's pressure
+        VERIFY_NEAR(solution.pressures[2], 0);
+        VERIFY_NEAR(solution.pressures[3], 0);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void oneWayPassesAlongIt()
+    {
+        const Solution solution = solveNetwork(series(ElementKind::OneWay));
+        VERIFY_NEAR(solution.flows[0], 10);
+        VERIFY_NEAR(solution.flows[1], 10);
+        QVERIFY(solution.settled);
+    }
+
+    void oneWayBackwardsBlocks()
+    {
+        Network network = series();
+        network.elements[0] = { ElementKind::OneWay, 1, 0, 0.01 };
+        const Solution solution = solveNetwork(network);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        VERIFY_NEAR(solution.pressures[1], 0);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerHoldsItsSetPoint()
+    {
+        const Network network{ .nodes = 2,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, 0.001, 3 },
+                                             { ElementKind::Loss, 1, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        const double q = std::sqrt(3 / 0.031);
+        VERIFY_NEAR(solution.flows[0], q);
+        VERIFY_NEAR(solution.flows[1], q);
+        VERIFY_NEAR(solution.pressures[1], 3 - 0.001 * q * q); // the droop
+        QVERIFY(solution.settled);
+    }
+
+    void reducerStaticReadsItsSetPoint()
+    {
+        const Network network{ .nodes = 2,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, 0.001, 3 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 3);
+        VERIFY_NEAR(solution.flows[0], 0);
+        VERIFY_NEAR(solution.pressures[0], 4);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerBelowItsSetPointIsOpen()
+    {
+        const Network network{ .nodes = 2,
+                               .sources = { { 0, 2.5 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, 0.001, 3 },
+                                             { ElementKind::Loss, 1, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        const double q = std::sqrt(2.5 / 0.031);
+        VERIFY_NEAR(solution.flows[0], q);
+        VERIFY_NEAR(solution.flows[1], q);
+        VERIFY_NEAR(solution.pressures[1], 0.03 * q * q);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerPassesReverseFlowBelowItsSetPoint()
+    {
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 1.5 }, { 2, 2.5 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, 0.001, 3 },
+                                             { ElementKind::Loss, 2, 1, 0.01 } } };
+        const Solution solution = solveNetwork(network);
+        const double q = -std::sqrt(1.0 / 0.011);
+        VERIFY_NEAR(solution.flows[0], q);
+        VERIFY_NEAR(solution.pressures[1], 1.5 + 0.001 * q * q);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerShutsWhenItsOutletIsAboveItsSetPoint()
+    {
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 4 }, { 2, 5 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, 0.001, 3 },
+                                             { ElementKind::Loss, 2, 1, 0.01 },
+                                             { ElementKind::Loss, 1, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.flows[0], 0);
+        VERIFY_NEAR(solution.pressures[1], 5 * 0.03 / 0.04);
+        QVERIFY(solution.settled);
+    }
+
+    void reversedReducerBlocks_data()
+    {
+        QTest::addColumn<int>("to");
+        QTest::newRow("its to faces the source") << 2;
+        QTest::newRow("its to is the source") << 0;
+    }
+
+    void reversedReducerBlocks()
+    {
+        QFETCH(int, to);
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Loss, 0, 2, 0.001 },
+                                             { ElementKind::Reducer, 1, to, 0.001, 3 },
+                                             { ElementKind::Loss, 1, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.flows[1], 0);
+        VERIFY_NEAR(solution.pressures[1], 0);
+        QVERIFY(solution.settled);
+    }
+
+    void cutOffReducerReadsZero()
+    {
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Reducer, 1, 2, 0.001, 3 },
+                                             { ElementKind::Loss, 2, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 0);
+        VERIFY_NEAR(solution.pressures[2], 0);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void noElements()
+    {
+        const Solution solution
+                = solveNetwork({ .nodes = 2, .sources = { { 0, 4 } }, .elements = {} });
+        QCOMPARE(solution.pressures.size(), 2);
+        VERIFY_NEAR(solution.pressures[0], 4);
+        VERIFY_NEAR(solution.pressures[1], 0);
+        QVERIFY(solution.flows.isEmpty());
+        QVERIFY(solution.settled);
+    }
+};
+
+QTEST_APPLESS_MAIN(TestHydraulics)
+#include "tst_hydraulics.moc"
