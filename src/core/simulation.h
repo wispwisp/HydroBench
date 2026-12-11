@@ -51,13 +51,13 @@ public:
     [[nodiscard]] double pipeFlow(QStringView pipeId) const;      // L/min from outlet to inlet
     [[nodiscard]] double fixtureFlow(QStringView fixtureId) const; // L/min out of it
     [[nodiscard]] QList<Pour> pours() const; // at least MinShownFlow; partIds() order, then ports'
-    [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow; Task 6
-    [[nodiscard]] double elapsed() const;                        // simulated s; Task 6
+    [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
+    [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
-    void step(double seconds);                                   // Task 6
+    void step(double seconds);                                   // simulated s
 signals:
     void solved();   // after every solve
-    void advanced(); // after a step that didn't solve; Task 6
+    void advanced(); // after a step that didn't solve
 
 private:
     // A network built from the project and the settings, with where each port and object is in it.
@@ -81,9 +81,11 @@ private:
     const Project &m_project;
     std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // by Line
     // What was set, by object; a missing entry is the starting state.
-    QHash<QString, bool> m_open;    // by "<id>#<outlet>"
-    QHash<QString, bool> m_on;      // by fixture id
-    QHash<QString, double> m_level; // L, by cistern id
-    Built m_built;                  // the latest solve's network
+    QHash<QString, bool> m_open;     // by "<id>#<outlet>"
+    QHash<QString, bool> m_on;       // by fixture id
+    QHash<QString, double> m_level;  // L, by cistern id
+    QHash<QString, double> m_litres; // by meter id
+    double m_elapsed = 0;
+    Built m_built; // the latest solve's network
     Solution m_solution;
 };

@@ -18,6 +18,12 @@ using namespace Qt::StringLiterals;
              qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
                                 .arg(double(expected), 0, 'g', 12)))
 
+// Within 1e-6 L of the hand value.
+#define VERIFY_LITRES(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
 namespace {
 
 // The laws of the plan's global constraints, written out: bar per (L/min)².
@@ -123,6 +129,41 @@ void runMixer(Simulation &simulation, const MixerLine &line)
     simulation.setOpen(line.valve, 0, true);
     simulation.setOpen(line.section, 1, true);
     simulation.setOn(line.mixer, true);
+}
+
+struct TimedLine : MixerLine
+{
+    QString meter, cistern, cisternPipe;
+};
+
+// mixerLine with a meter above the reducer and a toilet cistern piped from outlet 2 with 1.5 m of
+// PPR 20. Outlet 2 starts closed.
+TimedLine timedLine(Project &project)
+{
+    TimedLine line{ mixerLine(project), {}, {}, {} };
+    line.meter = add(project, u"meter"_s, Line::Cold, 2);
+    line.cistern = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+    line.cisternPipe = addPipe(project, line.section, 2, line.cistern, u"cold"_s, 1.5);
+    return line;
+}
+
+constexpr double CisternFlow = 6; // L/min, the cistern's design flow
+
+double mixerAlone()
+{
+    return std::sqrt(3 / (zeta15(45) + zeta15(11) + pipeR(8, 14.4) + orificeR(MixerFlow)));
+}
+
+double cisternAlone()
+{
+    return std::sqrt(3 / (zeta15(45) + zeta15(11) + pipeR(1.5, 14.4) + orificeR(CisternFlow)));
+}
+
+// Opens the line's valve and outlet 2 only.
+void feedCistern(Simulation &simulation, const TimedLine &line)
+{
+    simulation.setOpen(line.valve, 0, true);
+    simulation.setOpen(line.section, 2, true);
 }
 
 struct MeteredLine
@@ -478,6 +519,128 @@ private slots:
         VERIFY_NEAR(simulation.fixtureFlow(line.mixer), 0);
         QVERIFY(simulation.pours().isEmpty());
         QVERIFY(simulation.isSettled());
+    }
+
+    void metersCountWithTime()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        QVERIFY(allJointsFit(project));
+        runMixer(simulation, line);
+        const double flow = mixerAlone();
+        VERIFY_NEAR(simulation.partFlow(line.meter), flow);
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        QSignalSpy advanced(&simulation, &Simulation::advanced);
+        simulation.step(60);
+        VERIFY_LITRES(simulation.meterLitres(line.meter), flow);
+        VERIFY_LITRES(simulation.elapsed(), 60);
+        QCOMPARE(advanced.count(), 1);
+        QCOMPARE(solved.count(), 0);
+    }
+
+    void flippedMeterCountsDown()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        runMixer(simulation, line);
+        const double flow = mixerAlone();
+        simulation.step(60);
+        PlacedPart meter = *project.part(line.meter);
+        meter.flipped = true;
+        QVERIFY(project.updatePart(meter));
+        simulation.step(60);
+        VERIFY_LITRES(simulation.meterLitres(line.meter), 0);
+        simulation.step(60);
+        VERIFY_LITRES(simulation.meterLitres(line.meter), -flow);
+    }
+
+    void stepIsTheSameAtEverySpeed()
+    {
+        Project whole(embeddedCatalog());
+        Simulation wholeSimulation(whole);
+        const TimedLine wholeLine = timedLine(whole);
+        runMixer(wholeSimulation, wholeLine);
+        wholeSimulation.step(60);
+
+        Project parts(embeddedCatalog());
+        Simulation partsSimulation(parts);
+        const TimedLine partsLine = timedLine(parts);
+        runMixer(partsSimulation, partsLine);
+        for (int i = 0; i < 1200; ++i)
+            partsSimulation.step(0.05);
+        QVERIFY(wholeSimulation.meterLitres(wholeLine.meter) > 1);
+        VERIFY_LITRES(partsSimulation.meterLitres(partsLine.meter),
+                      wholeSimulation.meterLitres(wholeLine.meter));
+    }
+
+    void cisternFillsAndStops()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        feedCistern(simulation, line);
+        const double flow = cisternAlone();
+        QVERIFY(simulation.setOn(line.cistern, true));
+        QVERIFY(simulation.isOn(line.cistern));
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), 0);
+        VERIFY_NEAR(simulation.fixtureFlow(line.cistern), flow);
+
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        QSignalSpy advanced(&simulation, &Simulation::advanced);
+        simulation.step(6 / flow * 60 + 10);
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), 6);
+        QVERIFY(!simulation.isOn(line.cistern));
+        VERIFY_NEAR(simulation.fixtureFlow(line.cistern), 0);
+        VERIFY_LITRES(simulation.meterLitres(line.meter), 6);
+        QCOMPARE(solved.count(), 1);
+        QCOMPARE(advanced.count(), 0);
+    }
+
+    void cisternClickWhileFillingDoesNothing()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        feedCistern(simulation, line);
+        QVERIFY(simulation.setOn(line.cistern, true));
+        simulation.step(5);
+        const double level = simulation.tankLevel(line.cistern);
+        QVERIFY(level > 0);
+        QVERIFY(!simulation.setOn(line.cistern, true));
+        QVERIFY(!simulation.setOn(line.cistern, false));
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), level);
+    }
+
+    void cisternWaitsWithoutWater()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        feedCistern(simulation, line);
+        QVERIFY(simulation.setOn(line.cistern, true));
+        simulation.step(10);
+        const double level = cisternAlone() * 10 / 60;
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), level);
+        QVERIFY(simulation.setOpen(line.section, 2, false));
+        simulation.step(30);
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), level);
+        QVERIFY(simulation.isOn(line.cistern));
+        QVERIFY(simulation.setOpen(line.section, 2, true));
+        simulation.step(10);
+        VERIFY_LITRES(simulation.tankLevel(line.cistern), 2 * level);
+    }
+
+    void pausedNothingCounts()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TimedLine line = timedLine(project);
+        runMixer(simulation, line);
+        QVERIFY(simulation.fixtureFlow(line.mixer) > MinShownFlow);
+        VERIFY_LITRES(simulation.meterLitres(line.meter), 0);
+        VERIFY_LITRES(simulation.elapsed(), 0);
     }
 
     void solvesOncePerChange()

@@ -137,14 +137,14 @@ QList<Pour> Simulation::pours() const
     return shown;
 }
 
-double Simulation::meterLitres(QStringView) const
+double Simulation::meterLitres(QStringView meterId) const
 {
-    return 0;
+    return m_litres.value(meterId);
 }
 
 double Simulation::elapsed() const
 {
-    return 0;
+    return m_elapsed;
 }
 
 bool Simulation::isSettled() const
@@ -152,7 +152,48 @@ bool Simulation::isSettled() const
     return m_solution.settled;
 }
 
-void Simulation::step(double) { }
+void Simulation::step(double seconds)
+{
+    bool solvedAny = false;
+    while (seconds > 0) {
+        // A moment ends where the first filling cistern gets full, as the flows change there.
+        double moment = seconds;
+        QStringList filling;
+        for (const PlacedFixture &fixture : m_project.fixtures()) {
+            const double tank = m_project.catalog().fixture(fixture.type)->tank;
+            const double flow = fixtureFlow(fixture.id);
+            if (tank > 0 && isOn(fixture.id) && flow > 0) {
+                filling << fixture.id;
+                moment = std::min(moment, (tank - tankLevel(fixture.id)) / flow * 60);
+            }
+        }
+        for (const QString &id : m_project.partIds()) {
+            if (partType(id)->counts)
+                m_litres[id] += partFlow(id) * moment / 60;
+        }
+        bool full = false;
+        for (const QString &id : filling) {
+            const double tank = m_project.catalog().fixture(m_project.fixture(id)->type)->tank;
+            const double level = tankLevel(id) + fixtureFlow(id) * moment / 60;
+            // The moment was cut at the first full cistern; others are full when they match it.
+            if (level >= tank - 1e-9) {
+                m_level.insert(id, tank);
+                m_on.insert(id, false);
+                full = true;
+            } else {
+                m_level.insert(id, level);
+            }
+        }
+        m_elapsed += moment;
+        seconds -= moment;
+        if (full) {
+            solve();
+            solvedAny = true;
+        }
+    }
+    if (!solvedAny)
+        emit advanced();
+}
 
 Simulation::Built Simulation::build() const
 {
