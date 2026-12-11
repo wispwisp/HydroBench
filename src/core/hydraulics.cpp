@@ -11,7 +11,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr double MinFlow = 1e-4;       // L/min: keeps a still element's conductance finite
+constexpr double MinFlow = 1e-3;       // L/min: keeps a still element's conductance finite
 constexpr double FlowTolerance = 1e-6; // L/min: a round that moves no flow more than this settles
 
 // A shut OneWay or Reducer passes nothing; a holding Reducer feeds `to` from its set point.
@@ -32,11 +32,13 @@ double lawFlow(double drop, double resistance) // Δp = R·Q·|Q| solved for Q
 // pFrom and pTo: the pressures at the element's ends.
 State nextState(const Element &element, State state, double flow, double pFrom, double pTo)
 {
+    // Where no water runs, the flow is rounding noise of either sign: it must not switch a state.
+    const bool runsBack = flow < -FlowTolerance;
     switch (element.kind) {
     case ElementKind::Loss:
         return state;
     case ElementKind::OneWay:
-        if (state == State::Open && flow < 0)
+        if (state == State::Open && runsBack)
             return State::Shut;
         if (state == State::Shut && pFrom > pTo)
             return State::Open;
@@ -44,11 +46,11 @@ State nextState(const Element &element, State state, double flow, double pFrom, 
     case ElementKind::Reducer:
         // Holding while its inlet is above the set point and water runs along it; shut when its
         // outlet is above the set point and water would run back.
-        if (state == State::Open && flow >= 0 && pFrom > element.setPoint)
+        if (state == State::Open && !runsBack && pFrom > element.setPoint)
             return State::Holding;
-        if (state == State::Open && flow < 0 && pTo > element.setPoint)
+        if (state == State::Open && runsBack && pTo > element.setPoint)
             return State::Shut;
-        if (state == State::Holding && flow < 0)
+        if (state == State::Holding && runsBack)
             return State::Shut;
         if (state == State::Holding && pFrom < element.setPoint)
             return State::Open;

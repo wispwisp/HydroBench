@@ -211,6 +211,72 @@ private slots:
         QVERIFY(solution.flows.isEmpty());
         QVERIFY(solution.settled);
     }
+
+    void checkValveAtRestSettles()
+    {
+        // A riser, a ball valve, a filter, a check valve, a meter and a closed tap.
+        const Network network{ .nodes = 5,
+                               .sources = { { 0, 4 } },
+                               .elements
+                               = { { ElementKind::Loss, 0, 1, lossResistance(0.5, 15) },
+                                   { ElementKind::Loss, 1, 2, lossResistance(3, 15) },
+                                   { ElementKind::OneWay, 2, 3, lossResistance(2.5, 15) },
+                                   { ElementKind::Loss, 3, 4, lossResistance(10, 15) } } };
+        const Solution solution = solveNetwork(network);
+        for (const double pressure : solution.pressures)
+            VERIFY_NEAR(pressure, 4);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerAtRestBehindACheckValveSettles()
+    {
+        // A riser, a ball valve, a check valve and the reducer before a dead end.
+        const Network network{ .nodes = 4,
+                               .sources = { { 0, 4 } },
+                               .elements
+                               = { { ElementKind::Loss, 0, 1, lossResistance(0.3, 15) },
+                                   { ElementKind::OneWay, 1, 2, lossResistance(4, 15) },
+                                   { ElementKind::Reducer, 2, 3, lossResistance(45, 15), 3 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 4);
+        VERIFY_NEAR(solution.pressures[2], 4);
+        VERIFY_NEAR(solution.pressures[3], 3);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void holdingReducerDrawsFromItsInlet()
+    {
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Loss, 0, 1, 0.01 },
+                                             { ElementKind::Reducer, 1, 2, 0.001, 3 },
+                                             { ElementKind::Loss, 2, OpenAir, 0.03 } } };
+        const Solution solution = solveNetwork(network);
+        const double q = std::sqrt(3 / 0.031);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, q);
+        VERIFY_NEAR(solution.pressures[1], 4 - 0.01 * q * q);
+        VERIFY_NEAR(solution.pressures[2], 3 - 0.001 * q * q);
+        QVERIFY(solution.settled);
+    }
+
+    void knownEndsFlowByTheirLaw()
+    {
+        const Solution loss
+                = solveNetwork({ .nodes = 1,
+                                 .sources = { { 0, 4 } },
+                                 .elements = { { ElementKind::Loss, 0, OpenAir, 0.04 } } });
+        VERIFY_NEAR(loss.flows[0], 10);
+        QVERIFY(loss.settled);
+        const Solution reducer
+                = solveNetwork({ .nodes = 1,
+                                 .sources = { { 0, 4 } },
+                                 .elements = { { ElementKind::Reducer, 0, OpenAir, 0.001, 3 } } });
+        VERIFY_NEAR(reducer.flows[0], std::sqrt(3 / 0.001));
+        QVERIFY(reducer.settled);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestHydraulics)
