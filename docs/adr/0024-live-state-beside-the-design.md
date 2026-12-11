@@ -77,10 +77,15 @@ ADR 0001 says accepted ADRs are never rewritten, so this ADR amends ADRs
 ### Clicks on handles and buttons
 
 - Valves (both ball valves, the motorized valve's knob, each manifold
-  outlet's valve) have a handle; every fixture has a small round button the
-  app draws, filled when on. A click on a handle opens or closes its valve; a
-  click on a fixture's button switches it. A click on a full cistern's button
-  flushes it; while it fills, a click does nothing and asks nothing.
+  outlet's valve) have a handle; every fixture has a round button the app
+  draws (owner's decision, 2026-12-11): radius 13 mm, centred 15 mm in from
+  the picture's right and bottom, clear of every fixture's inlets; off, a
+  dark disc (`#1e2226`) with a white power symbol (a broken circle and a short
+  bar), which reads on white appliances and on the dark board; on, filled in
+  `Theme::coldWaterColor()` with the same symbol. A click on a handle opens
+  or closes its valve; a click on a fixture's button switches it. A click on
+  a full cistern's button flushes it; while it fills, a click does nothing
+  and asks nothing.
 - **A click** is a press and release without moving past the drag distance.
   A drag that starts on a handle or a button moves the part or fixture, as a
   drag anywhere on it does. The press selects, as before, so the click that
@@ -88,7 +93,10 @@ ADR 0001 says accepted ADRs are never rewritten, so this ADR amends ADRs
   tool and nothing switches.
 - Handles take clicks over at least `PartItem::HandleTarget` 18 mm each way,
   centred on the handle and clipped to the picture, never over another
-  handle; buttons within 12 mm of their centre.
+  handle; a button within 16 mm of its centre, a circle, not a square.
+- **The pointer** is a pointing hand over a handle whose valve a click would
+  switch and over a fixture's button, while the pipe tool is off and nothing
+  is being moved; elsewhere it is as before (owner's decision, 2026-12-11).
 - **Each switching click asks the gate first,** through `Editor::allowed`.
   `UserAction::Kind` gains `SetValve` (`id`, `valveOutlet`, and `on`: to
   open it) and `SwitchFixture` (`id`, and `on`: to turn it on). `valveOutlet`

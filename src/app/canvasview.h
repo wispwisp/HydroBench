@@ -7,7 +7,8 @@ class EditorScene;
 
 // The editor canvas: wheel zoom about the cursor, middle-button or Space+left-button pan, and
 // fitting the board into the view, which it redoes on resizes until the user zooms or pans, and
-// again after the next fit.
+// again after the next fit. The pointer is a pointing hand where a click would switch a valve or a
+// fixture.
 class CanvasView : public QGraphicsView
 {
     Q_OBJECT
@@ -36,6 +37,7 @@ private:
 
     bool m_viewChanged = false; // the user zoomed or panned
     bool m_spaceHeld = false;
+    bool m_overSwitch = false; // the last move without a pan was where a click would switch
     Qt::MouseButton m_panButton = Qt::NoButton; // NoButton while not panning
     QPoint m_panFrom;
 };

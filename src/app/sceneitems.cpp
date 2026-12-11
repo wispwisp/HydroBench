@@ -25,10 +25,12 @@ using namespace Qt::StringLiterals;
 namespace {
 constexpr qreal kSelectionWidth = 4;
 constexpr int kRefusedAlpha = 170;
-constexpr int kMaxHandle = 4;         // a manifold section has up to four outlets
-constexpr qreal kButtonReach = 12;    // mm, a fixture button takes clicks this far from its centre
-constexpr qreal kButtonRadius = 7;    // mm
-constexpr qreal kButtonOutline = 1.5; // mm
+constexpr int kMaxHandle = 4;      // a manifold section has up to four outlets
+constexpr qreal kButtonInset = 15; // mm, from the picture's right and bottom to the button's centre
+constexpr qreal kButtonReach = 16; // mm, a fixture button takes clicks this far from its centre
+constexpr qreal kButtonRadius = 13; // mm
+constexpr qreal kPowerRadius = 6;   // mm, the power symbol's broken circle
+constexpr qreal kPowerWidth = 2;    // mm
 
 QString handleId(int handle)
 {
@@ -256,8 +258,13 @@ QRectF PartItem::buttonTarget() const
 {
     if (!m_button)
         return {};
-    return { m_size.width() - 2 * kButtonReach, m_size.height() - 2 * kButtonReach,
-             2 * kButtonReach, 2 * kButtonReach };
+    return { m_size.width() - kButtonInset - kButtonReach,
+             m_size.height() - kButtonInset - kButtonReach, 2 * kButtonReach, 2 * kButtonReach };
+}
+
+bool PartItem::buttonAt(QPointF itemPos) const
+{
+    return m_button && QLineF(itemPos, buttonTarget().center()).length() <= kButtonReach;
 }
 
 void PartItem::setReading(const QString &text, bool below)
@@ -352,9 +359,16 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
                        m_image);
     painter->restore();
     if (m_button) {
-        painter->setPen(QPen(QColor(u"#1e2226"_s), kButtonOutline));
-        painter->setBrush(*m_button ? Theme::coldWaterColor() : QColor(u"#f5f6f7"_s));
-        painter->drawEllipse(buttonTarget().center(), kButtonRadius, kButtonRadius);
+        const QPointF centre = buttonTarget().center();
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(*m_button ? Theme::coldWaterColor() : QColor(u"#1e2226"_s));
+        painter->drawEllipse(centre, kButtonRadius, kButtonRadius);
+        // The power symbol: a circle broken at the top, and a bar down into the break.
+        painter->setPen(QPen(Qt::white, kPowerWidth, Qt::SolidLine, Qt::RoundCap));
+        painter->setBrush(Qt::NoBrush);
+        const QPointF corner(kPowerRadius, kPowerRadius);
+        painter->drawArc(QRectF(centre - corner, centre + corner), 120 * 16, 300 * 16);
+        painter->drawLine(centre - QPointF(0, kPowerRadius + 2), centre - QPointF(0, 1));
     }
     if (m_selected) {
         painter->setPen(QPen(QApplication::palette().color(QPalette::Highlight), kSelectionWidth));

@@ -566,17 +566,9 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     m_movingId = id;
     m_pressScreenPos = event->screenPos();
     m_grabOffset = event->scenePos() - modelRect(id).center();
-    const PartItem *item = m_parts.value(id);
-    const QPointF itemPos = item->mapFromScene(event->scenePos());
-    if (m_project.fixture(id)) {
-        if (item->buttonTarget().contains(itemPos)) {
-            m_switchId = id;
-            m_switchHandle = -1;
-        }
-    } else if (const int handle = item->handleAt(itemPos);
-               handle >= 0 && m_simulation.hasValve(id, handle)) {
+    if (const std::optional<int> handle = switchHandleAt(id, event->scenePos())) {
         m_switchId = id;
-        m_switchHandle = handle;
+        m_switchHandle = *handle;
     }
 }
 
@@ -743,6 +735,23 @@ void EditorScene::liftTo(QPointF centre)
             item->setPos(m_project.partRect(id).topLeft() + shift);
         item->setRefused(refused);
     }
+}
+
+bool EditorScene::switchAt(QPointF scenePos) const
+{
+    return !m_pipeTool && !m_lifted && switchHandleAt(partAt(scenePos), scenePos);
+}
+
+std::optional<int> EditorScene::switchHandleAt(const QString &id, QPointF scenePos) const
+{
+    const PartItem *item = m_parts.value(id);
+    if (!item)
+        return std::nullopt;
+    const QPointF itemPos = item->mapFromScene(scenePos);
+    if (m_project.fixture(id))
+        return item->buttonAt(itemPos) ? std::optional(-1) : std::nullopt;
+    const int handle = item->handleAt(itemPos);
+    return handle >= 0 && m_simulation.hasValve(id, handle) ? std::optional(handle) : std::nullopt;
 }
 
 void EditorScene::switchPressed(const QString &id, int handle)

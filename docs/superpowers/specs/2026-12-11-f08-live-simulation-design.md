@@ -356,6 +356,12 @@ How a fixture is switched (the owner chose):
 - `tst_gate::viewingNeverAsks` clicks the ball valve's body outside its
   handle instead of its middle, keeping every assertion (choice A,
   2026-12-11).
+- The fixture button, after the final review (2026-12-11): radius 13 mm at
+  (width − 15, height − 15) mm, taking clicks within a circle of 16 mm; off
+  a dark disc (#1e2226) with a white power symbol, on filled in
+  `Theme::coldWaterColor()` with the same symbol; the pointer a pointing
+  hand over a button and over a handle whose valve a click switches, with
+  the pipe tool off.
 - Readings are always shown, zero included ("0.0 bar", "0.0 L");
   `tst_canvas`'s shared `texts()` helper skips instrument readings and pour
   labels, so `followsTheModel` and `languageSwitchKeepsDesignations` keep

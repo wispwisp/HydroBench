@@ -75,7 +75,10 @@ public:
     [[nodiscard]] double needle() const;
     void setButton(std::optional<bool> on); // a fixture's on/off button; nullopt: none
     [[nodiscard]] std::optional<bool> button() const;
-    [[nodiscard]] QRectF buttonTarget() const; // item coordinates; empty without a button
+    // The square around the circle that takes the button's clicks, in item coordinates; empty
+    // without a button.
+    [[nodiscard]] QRectF buttonTarget() const;
+    [[nodiscard]] bool buttonAt(QPointF itemPos) const; // in that circle
     // Right of the picture, centred on its height, or under it, centred; "" hides it.
     void setReading(const QString &text, bool below);
     [[nodiscard]] const TextItem *readingItem() const; // nullptr until a reading is first set

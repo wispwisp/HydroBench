@@ -107,6 +107,9 @@ void CanvasView::mouseMoveEvent(QMouseEvent *event)
 {
     if (m_panButton == Qt::NoButton) {
         QGraphicsView::mouseMoveEvent(event);
+        m_overSwitch = static_cast<EditorScene *>(scene())->switchAt(
+                mapToScene(event->position().toPoint()));
+        updateCursor();
         return;
     }
     const QPoint pos = event->position().toPoint();
@@ -167,6 +170,8 @@ void CanvasView::updateCursor()
         viewport()->setCursor(Qt::ClosedHandCursor);
     else if (m_spaceHeld)
         viewport()->setCursor(Qt::OpenHandCursor);
+    else if (m_overSwitch)
+        viewport()->setCursor(Qt::PointingHandCursor);
     else
         viewport()->unsetCursor();
 }

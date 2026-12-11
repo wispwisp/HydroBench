@@ -238,6 +238,7 @@ private slots:
     void flippedHandleTargetsAreMirrored();
     void needleTurnsToTheReading();
     void buttonSitsClearOfTheInlets();
+    void buttonTakesClicksWithinItsCircle();
     void readingsFollowLanguage();
     void readingPlacement();
     void screenshots();
@@ -257,6 +258,8 @@ private slots:
     void doubleClickOnHandleSwitchesTwice();
     void clickOnButtonSwitchesTheFixture();
     void clickFlushesTheCistern();
+    void buttonClickAreaIsACircle();
+    void pointerShowsWhatAClickSwitches();
     void pipeToolClicksDoNotSwitch();
     void clicksAreNotEdits();
     void refusedClickChangesNothing();
@@ -416,11 +419,26 @@ void TestSimulating::buttonSitsClearOfTheInlets()
         QCOMPARE(item.button(), std::optional<bool>(false));
         const QRectF target = item.buttonTarget();
         const QSizeF size = item.boundingRect().size();
-        QCOMPARE(target, QRectF(size.width() - 24, size.height() - 24, 24, 24));
+        QCOMPARE(target, QRectF(size.width() - 31, size.height() - 31, 32, 32));
         QVERIFY2(!target.contains(item.boundingRect().center()), qPrintable(type.id));
         for (const PortSpec &port : type.ports)
             QVERIFY2(!target.contains(port.position), qPrintable(type.id + u"/"_s + port.name));
     }
+}
+
+void TestSimulating::buttonTakesClicksWithinItsCircle()
+{
+    PartItem item(fixturePicturePath(u"dishwasher.svg"_s), u"f"_s);
+    QVERIFY(!item.buttonAt({ 95, 115 }));
+    item.setButton(true);
+    const QPointF centre = item.buttonTarget().center();
+    QCOMPARE(centre, QPointF(110 - 15, 130 - 15));
+    QVERIFY(item.buttonAt(centre));
+    QVERIFY(item.buttonAt(centre + QPointF(-15.9, 0)));
+    QVERIFY(item.buttonAt(centre + QPointF(0, -15.9)));
+    QVERIFY(item.buttonAt(centre + QPointF(-11, -11)));
+    QVERIFY(!item.buttonAt(centre + QPointF(-12, -12))); // in the square around it, not the circle
+    QVERIFY(!item.buttonAt(centre + QPointF(-16.1, 0)));
 }
 
 void TestSimulating::readingsFollowLanguage()
@@ -952,6 +970,86 @@ void TestSimulating::clickFlushesTheCistern()
     QVERIFY(simulation.isOn(cistern));
     QCOMPARE(simulation.tankLevel(cistern), level);
     QCOMPARE(gate.asked.size(), 1);
+}
+
+void TestSimulating::buttonClickAreaIsACircle()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *scene = window->findChild<EditorScene *>();
+    const QString kitchen = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const QString basin = project.addFixture({ {}, u"washbasin-mixer"_s, 160 });
+    const QString washer = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    const QString dishwasher = project.addFixture({ {}, u"dishwasher"_s, 750 });
+    // A pixel is about 2 mm at the default view, so the clicks keep that far from the circle's
+    // edge.
+    for (const QString &id : { kitchen, dishwasher }) {
+        const PartItem *item = partItem(id);
+        const QPointF centre = item->buttonTarget().center();
+        clickOn(item, centre + QPointF(-13, -13));
+        QVERIFY(!simulation.isOn(id));
+        QCOMPARE(scene->selectedPartId(), id);
+        clickOn(item, centre + QPointF(-14, 0));
+        QVERIFY(simulation.isOn(id));
+    }
+    QCOMPARE(partItem(kitchen)->button(), std::optional<bool>(true));
+    QCOMPARE(partItem(basin)->button(), std::optional<bool>(false));
+    QCOMPARE(partItem(washer)->button(), std::optional<bool>(false));
+    QCOMPARE(partItem(dishwasher)->button(), std::optional<bool>(true));
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      viewportPoint(canvas, scene->boardRect().center()));
+    QVERIFY(scene->selectedPartId().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"buttons"_s));
+}
+
+void TestSimulating::pointerShowsWhatAClickSwitches()
+{
+    Project &project = window->project();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QWidget *viewport = canvas->viewport();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString meter = addOnLine(project, u"meter"_s, Line::Cold, 1);
+    const QString section = addPart(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const auto moveTo = [&](QPoint at, Qt::MouseButtons buttons) {
+        QMouseEvent move(QEvent::MouseMove, at, viewport->mapToGlobal(at), Qt::NoButton, buttons,
+                         Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+        return viewport->cursor().shape();
+    };
+    const auto pointerOver = [&](const QString &id, QPointF itemPos) {
+        return moveTo(viewportOf(partItem(id), itemPos), Qt::NoButton);
+    };
+    const QPointF handle = partItem(ball)->handleTarget(0).center();
+    const QPointF outlet = partItem(section)->handleTarget(2).center();
+    const QPointF button = partItem(mixer)->buttonTarget().center();
+    QCOMPARE(pointerOver(ball, handle), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver(ball, { 22, 6 }), Qt::ArrowCursor);
+    QCOMPARE(pointerOver(section, outlet), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver(meter, partItem(meter)->boundingRect().center()), Qt::ArrowCursor);
+    QCOMPARE(pointerOver(mixer, button), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver(mixer, partItem(mixer)->boundingRect().center()), Qt::ArrowCursor);
+
+    QTest::keyPress(canvas, Qt::Key_Space); // a press would pan
+    QCOMPARE(pointerOver(ball, handle), Qt::OpenHandCursor);
+    QTest::keyRelease(canvas, Qt::Key_Space);
+    QCOMPARE(pointerOver(ball, handle), Qt::PointingHandCursor);
+
+    // Zoomed in, a drag just past the start distance leaves the handle under the pointer.
+    canvas->scale(6, 6);
+    canvas->centerOn(partItem(ball));
+    const QPoint from = viewportOf(partItem(ball), handle);
+    QTest::mousePress(viewport, Qt::LeftButton, {}, from);
+    const QPoint to = from + QPoint(QApplication::startDragDistance() + 2, 0);
+    QVERIFY(partItem(ball)->handleAt(partItem(ball)->mapFromScene(canvas->mapToScene(to))) == 0);
+    QCOMPARE(moveTo(to, Qt::LeftButton), Qt::ArrowCursor);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, to);
+
+    window->findChild<QAction *>(u"pipeAction"_s)->trigger();
+    QVERIFY(window->findChild<EditorScene *>()->pipeTool());
+    QCOMPARE(pointerOver(ball, handle), Qt::ArrowCursor);
+    QCOMPARE(pointerOver(mixer, button), Qt::ArrowCursor);
 }
 
 void TestSimulating::pipeToolClicksDoNotSwitch()

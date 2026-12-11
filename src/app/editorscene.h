@@ -70,6 +70,9 @@ public:
     // What the tool asks for next, for the status bar; "" with the tool off.
     [[nodiscard]] QString pipeInstruction() const;
     void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
+    // A click at the point would switch a valve or a fixture: false with the pipe tool on and while
+    // a part is moved.
+    [[nodiscard]] bool switchAt(QPointF scenePos) const;
 
 signals:
     void selectionChangedTo(const QString &id);
@@ -112,6 +115,9 @@ private:
     // the floor under the point, tinted where it can't stand.
     void liftTo(QPointF centre);
     void cancelMove(); // every item back where the model has it, and the pending switch dropped
+    // The handle of the part or fixture that a click at the point would switch, -1 for a fixture's
+    // button; nullopt if none.
+    [[nodiscard]] std::optional<int> switchHandleAt(const QString &id, QPointF scenePos) const;
     // A click's end on a handle or button: asks the gate, then switches the valve or fixture.
     void switchPressed(const QString &id, int handle);
     // A part's or a fixture's picture, where the model has it.
