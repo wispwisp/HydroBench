@@ -1,6 +1,6 @@
 # F08: live simulation, pressure and flow (design)
 
-Date: 2026-12-11 · Draft for the owner's approval · Roadmap: [F08](../../roadmap.md#f08-live-simulation-pressure-and-flow).
+Date: 2026-12-11 · Approved by the owner on 2026-12-11 · Roadmap: [F08](../../roadmap.md#f08-live-simulation-pressure-and-flow).
 Product design: [HydroBench](2026-12-04-hydrobench-design.md), "Simulation".
 Builds on: [F05](2026-12-08-f05-cabinet-editor-design.md),
 [F06](2026-12-10-f06-joints-design.md),
