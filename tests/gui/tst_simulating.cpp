@@ -19,6 +19,7 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QImage>
@@ -147,6 +148,27 @@ QColor pixelAt(const QImage &image, QPointF mm)
     return image.pixelColor((mm * kPixelsPerMm).toPoint());
 }
 
+// The pipe alone, drawn at kPixelsPerMm on transparency; the second is where the pixel grid starts.
+QImage draw(PipeItem &item, QPointF *origin)
+{
+    QGraphicsScene scene;
+    scene.addItem(&item);
+    const QRectF box = item.boundingRect();
+    *origin = box.topLeft();
+    QImage image((box.size() * kPixelsPerMm).toSize(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    scene.render(&painter, QRectF(image.rect()), box);
+    painter.end();
+    scene.removeItem(&item);
+    return image;
+}
+
+bool isText(const QColor &color)
+{
+    return color == QApplication::palette().color(QPalette::Text);
+}
+
 bool isRed(const QColor &color)
 {
     return color.alpha() > 200 && color.red() > 150 && color.green() < 100;
@@ -174,6 +196,8 @@ private slots:
     void poursShowInRed();
     void arrowsShowTheFlow();
     void arrowsTurnRoundInBackflow();
+    void pipeArrowsCountAndPointWithTheFlow();
+    void poursAndArrowsHideWhileAPartIsMoved();
     void waterFollowsUndo();
     void wholeUnitInBothThemes();
 
@@ -554,6 +578,117 @@ void TestSimulating::arrowsTurnRoundInBackflow()
     QVERIFY(pipeItem(coldPipe)->flow() < 0);
     QVERIFY(pipeItem(coldPipe)->arrowCount() >= 1);
     QVERIFY(pipeItem(hotPipe)->flow() > 0);
+}
+
+void TestSimulating::pipeArrowsCountAndPointWithTheFlow()
+{
+    // Arrows are centred at 40 mm and then every 80 mm, as long as the chevron fits.
+    PipeItem straight(u"p"_s);
+    straight.setRoute({ { 0, 0 }, { 300, 0 } }, Line::Cold);
+    QCOMPARE(straight.arrowCount(), 0); // no flow yet
+    straight.setFlow(5);
+    QCOMPARE(straight.arrowCount(), 4); // 40, 120, 200, 280
+    straight.setRoute({ { 0, 0 }, { 100, 0 } }, Line::Cold);
+    QCOMPARE(straight.arrowCount(), 1);
+    straight.setRoute({ { 0, 0 }, { 43, 0 } }, Line::Cold);
+    QCOMPARE(straight.arrowCount(), 0); // 40 + 4 does not fit
+    straight.setRoute({ { 0, 0 }, { 300, 0 } }, Line::Cold);
+    straight.setFlow(MinShownFlow / 2);
+    QCOMPARE(straight.arrowCount(), 0);
+
+    PipeItem corner(u"c"_s);
+    corner.setRoute({ { 0, 0 }, { 0, 100 }, { 100, 100 } }, Line::Hot);
+    corner.setFlow(5);
+    QCOMPARE(corner.arrowCount(), 2); // 40 on the first leg, 120 is 20 along the second
+
+    // The tip is 4 mm ahead of the arrow's centre, its wings 4 mm behind it, to each side.
+    QPointF origin;
+    const auto at = [&](const QImage &image, QPointF mm) {
+        return image.pixelColor(((mm - origin) * kPixelsPerMm).toPoint());
+    };
+    straight.setFlow(5);
+    QImage image = draw(straight, &origin);
+    QVERIFY(isText(at(image, { 44, 0 })));
+    QVERIFY(!isText(at(image, { 36, 0 })));
+    QVERIFY(isText(at(image, { 36, 4 })));
+    QVERIFY(isText(at(image, { 36, -4 })));
+    QVERIFY(isText(at(image, { 124, 0 })));
+    QVERIFY(!isText(at(image, { 84, 0 }))); // none between the arrows
+    straight.setFlow(-5);
+    image = draw(straight, &origin);
+    QVERIFY(isText(at(image, { 36, 0 })));
+    QVERIFY(!isText(at(image, { 44, 0 })));
+    QVERIFY(isText(at(image, { 44, 4 })));
+    QVERIFY(isText(at(image, { 44, -4 })));
+
+    corner.setFlow(5);
+    image = draw(corner, &origin);
+    QVERIFY(isText(at(image, { 0, 44 })));   // pointing down the first leg
+    QVERIFY(isText(at(image, { 24, 100 }))); // pointing right along the second
+}
+
+void TestSimulating::poursAndArrowsHideWhileAPartIsMoved()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const ReducerLine line = reducerLine(project, true);
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QVERIFY(simulation.setOpen(line.section, 2, true)); // pours: no pipe on outlet 2
+    QVERIFY(simulation.setOn(line.mixer, true));
+    const QString pourId = u"pour:%1/outlet-2"_s.arg(line.section);
+    const QString lateId = u"pour:%1/outlet-3"_s.arg(line.section);
+    const auto pour = [&](const QString &id) { return sceneItem(scene(), id); };
+    PipeItem *pipe = pipeItem(line.pipe);
+    QVERIFY(pour(pourId)->isVisible());
+    QVERIFY(pipe->isVisible());
+    QVERIFY(pipe->arrowCount() >= 1);
+
+    QWidget *viewport = canvas->viewport();
+    const QPoint from = viewportPoint(canvas, project.partRect(line.reducer).center());
+    const QPoint away = from + QPoint(60, 0);
+    const auto moveHeld = [&](QPoint pos) {
+        QMouseEvent move(QEvent::MouseMove, pos, viewport->mapToGlobal(pos), Qt::NoButton,
+                         Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+    };
+    const auto lift = [&] {
+        QTest::mousePress(viewport, Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 5; ++i)
+            moveHeld(from + (away - from) * i / 5);
+        QCOMPARE(partItem(line.reducer)->zValue(), PartItem::LiftedZ);
+    };
+    const auto shownAgain = [&] {
+        QVERIFY(pour(pourId)->isVisible());
+        QVERIFY(pipe->isVisible());
+        QVERIFY(pipe->arrowCount() >= 1);
+    };
+
+    // Dropped where it started: the model doesn't change.
+    lift();
+    QVERIFY(!pour(pourId)->isVisible());
+    QVERIFY(!pipe->isVisible());
+    QVERIFY(simulation.setOpen(line.section, 3, true)); // a solve mid-drag
+    QVERIFY(pour(lateId));
+    QVERIFY(!pour(lateId)->isVisible());
+    QVERIFY(!pour(pourId)->isVisible());
+    QVERIFY(simulation.setOpen(line.section, 3, false));
+    moveHeld(from);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, from);
+    shownAgain();
+
+    // Cancelled with Esc.
+    lift();
+    QVERIFY(!pour(pourId)->isVisible());
+    QVERIFY(!pipe->isVisible());
+    QVERIFY(simulation.setOn(line.mixer, false));
+    QVERIFY(simulation.setOn(line.mixer, true));
+    QVERIFY(!pour(pourId)->isVisible());
+    QTest::keyClick(canvas, Qt::Key_Escape);
+    shownAgain();
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, away);
+    shownAgain();
 }
 
 void TestSimulating::waterFollowsUndo()
