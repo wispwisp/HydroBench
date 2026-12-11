@@ -24,3 +24,5 @@ Language defaultLanguage(const QLocale &systemLocale);
 // Replaces the installed translation; English before the first call.
 void installLanguage(Language language);
 Language currentLanguage();
+// Numbers in the language's format: ru and kk with a decimal comma, en with a point.
+[[nodiscard]] QLocale languageLocale(Language language);

@@ -6,18 +6,38 @@
 #include "core/board.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPathStroker>
 #include <QPolygonF>
+#include <QRegularExpression>
 #include <QSvgRenderer>
 
+#include <algorithm>
 #include <cmath>
 #include <tuple>
+
+using namespace Qt::StringLiterals;
 
 namespace {
 constexpr qreal kSelectionWidth = 4;
 constexpr int kRefusedAlpha = 170;
+constexpr int kMaxHandle = 4;         // a manifold section has up to four outlets
+constexpr qreal kButtonReach = 12;    // mm, a fixture button takes clicks this far from its centre
+constexpr qreal kButtonRadius = 7;    // mm
+constexpr qreal kButtonOutline = 1.5; // mm
+
+QString handleId(int handle)
+{
+    return handle == 0 ? u"handle"_s : u"handle-%1"_s.arg(handle);
+}
+
+QRectF pictureHandleBoundsOf(QSvgRenderer &renderer, int handle)
+{
+    const QString id = handleId(handle);
+    return renderer.transformForElement(id).mapRect(renderer.boundsOnElement(id));
+}
 constexpr int kRiserLabelPixelSize = 25;
 constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
 constexpr qreal kRiserWidth = 6;
@@ -77,6 +97,12 @@ QString TextItem::text() const
     return m_text;
 }
 
+void TextItem::setColor(const QColor &color)
+{
+    m_color = color;
+    update();
+}
+
 QRectF TextItem::boundingRect() const
 {
     const QFontMetricsF metrics(m_font);
@@ -86,7 +112,7 @@ QRectF TextItem::boundingRect() const
 void TextItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
 {
     painter->setFont(m_font);
-    painter->setPen(QApplication::palette().color(QPalette::Text));
+    painter->setPen(m_color.isValid() ? m_color : QApplication::palette().color(QPalette::Text));
     painter->drawText(boundingRect(), Qt::AlignLeft | Qt::AlignVCenter, m_text);
 }
 
@@ -143,6 +169,146 @@ void PartItem::setDesignation(const QString &text, bool beside)
         m_designation->setPos((m_size.width() - label.width()) / 2, -label.height());
 }
 
+QSvgRenderer &PartItem::renderer() const
+{
+    return m_renderer ? *m_renderer : svgRenderer(m_path);
+}
+
+// The handle's element in the picture, which has no transform of its own.
+QRectF PartItem::pictureHandleBounds(int handle) const
+{
+    const QString id = handleId(handle);
+    if (!renderer().elementExists(id))
+        return {};
+    return renderer().transformForElement(id).mapRect(renderer().boundsOnElement(id));
+}
+
+int PartItem::handleAt(QPointF itemPos) const
+{
+    for (int handle = 0; handle <= kMaxHandle; ++handle)
+        if (handleTarget(handle).contains(itemPos))
+            return handle;
+    return -1;
+}
+
+QRectF PartItem::handleTarget(int handle) const
+{
+    QRectF bounds = pictureHandleBounds(handle);
+    if (bounds.isEmpty())
+        return {};
+    if (m_flipped)
+        bounds = QRectF(bounds.left(), m_size.height() - bounds.bottom(), bounds.width(),
+                        bounds.height());
+    QRectF target = bounds;
+    target.setWidth(std::max(bounds.width(), HandleTarget));
+    target.setHeight(std::max(bounds.height(), HandleTarget));
+    target.moveCenter(bounds.center());
+    return target.intersected(boundingRect());
+}
+
+void PartItem::setValveClosed(int handle, bool closed)
+{
+    if (closed == m_closed.contains(handle))
+        return;
+    if (closed)
+        m_closed.insert(handle);
+    else
+        m_closed.remove(handle);
+    rebuildRenderer();
+}
+
+bool PartItem::isValveClosed(int handle) const
+{
+    return m_closed.contains(handle);
+}
+
+void PartItem::setNeedle(double fraction)
+{
+    fraction = std::clamp(fraction, 0.0, 1.0);
+    if (m_needle && *m_needle == fraction)
+        return;
+    m_needle = fraction;
+    rebuildRenderer();
+}
+
+double PartItem::needle() const
+{
+    return m_needle.value_or(0);
+}
+
+void PartItem::setButton(std::optional<bool> on)
+{
+    if (on == m_button)
+        return;
+    m_button = on;
+    update();
+}
+
+std::optional<bool> PartItem::button() const
+{
+    return m_button;
+}
+
+QRectF PartItem::buttonTarget() const
+{
+    if (!m_button)
+        return {};
+    return { m_size.width() - 2 * kButtonReach, m_size.height() - 2 * kButtonReach,
+             2 * kButtonReach, 2 * kButtonReach };
+}
+
+void PartItem::setReading(const QString &text, bool below)
+{
+    if (!m_reading) { // made on first use: every part would otherwise carry an empty text item
+        if (text.isEmpty())
+            return;
+        m_reading = new TextItem(ReadingPixelSize, this);
+    }
+    m_reading->setText(text);
+    m_reading->setVisible(!text.isEmpty());
+    const QSizeF label = m_reading->boundingRect().size();
+    if (below)
+        m_reading->setPos((m_size.width() - label.width()) / 2, m_size.height() + ReadingGap);
+    else
+        m_reading->setPos(m_size.width() + ReadingGap, (m_size.height() - label.height()) / 2);
+}
+
+const TextItem *PartItem::readingItem() const
+{
+    return m_reading;
+}
+
+// Our own renderer holds the picture with the closed handles and the needle set; with none of them
+// set the shared one serves.
+void PartItem::rebuildRenderer()
+{
+    QHash<QString, QString> transforms;
+    for (const int handle : m_closed) {
+        const QRectF bounds = pictureHandleBoundsOf(svgRenderer(m_path), handle);
+        transforms[handleId(handle)] = QStringLiteral("rotate(90 %1 %2)")
+                                               .arg(bounds.center().x())
+                                               .arg(bounds.center().y());
+    }
+    if (m_needle && *m_needle > 0) {
+        // The needle's own rotation is its zero; the full scale is 270 degrees on.
+        static const QRegularExpression own(QStringLiteral(
+                R"(id="needle"\s+transform="rotate\(([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\))"));
+        QFile file(m_path);
+        const QRegularExpressionMatch match = file.open(QIODevice::ReadOnly)
+                ? own.match(QString::fromUtf8(file.readAll()))
+                : QRegularExpressionMatch();
+        if (match.hasMatch())
+            transforms[u"needle"_s] = QStringLiteral("rotate(%1 %2 %3)")
+                                              .arg(match.captured(1).toDouble() + 270 * *m_needle)
+                                              .arg(match.captured(2), match.captured(3));
+    }
+    m_renderer = transforms.isEmpty()
+            ? nullptr
+            : std::make_unique<QSvgRenderer>(svgWithTransforms(m_path, transforms));
+    m_image = {};
+    update();
+}
+
 QRectF PartItem::boundingRect() const
 {
     return { QPointF(0, 0), m_size };
@@ -160,7 +326,7 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
         QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QPainter imagePainter(&image);
-        svgRenderer(m_path).render(&imagePainter, QRectF(image.rect()));
+        renderer().render(&imagePainter, QRectF(image.rect()));
         if (m_refused) { // over the picture only, not the transparent rest of the rect
             QColor tint = Theme::refusedColor();
             tint.setAlpha(kRefusedAlpha);
@@ -178,6 +344,11 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
                                / ratio,
                        m_image);
     painter->restore();
+    if (m_button) {
+        painter->setPen(QPen(QColor(u"#1e2226"_s), kButtonOutline));
+        painter->setBrush(*m_button ? Theme::coldWaterColor() : QColor(u"#f5f6f7"_s));
+        painter->drawEllipse(buttonTarget().center(), kButtonRadius, kButtonRadius);
+    }
     if (m_selected) {
         painter->setPen(QPen(QApplication::palette().color(QPalette::Highlight), kSelectionWidth));
         painter->setBrush(Qt::NoBrush);

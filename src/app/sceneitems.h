@@ -3,15 +3,23 @@
 
 #include "core/project.h"
 
+#include <QByteArray>
+#include <QColor>
 #include <QFont>
 #include <QGraphicsItem>
+#include <QHash>
 #include <QImage>
 #include <QLineF>
 #include <QList>
 #include <QPainterPath>
 #include <QPointF>
+#include <QSet>
 #include <QSizeF>
 #include <QString>
+#include <QSvgRenderer>
+
+#include <memory>
+#include <optional>
 
 // Text in the current palette's Text colour, read at paint time so it follows a theme switch.
 class TextItem : public QGraphicsItem
@@ -20,6 +28,7 @@ public:
     explicit TextItem(int pixelSize, QGraphicsItem *parent = nullptr);
     void setText(const QString &text);
     [[nodiscard]] QString text() const;
+    void setColor(const QColor &color); // an invalid colour: the palette's Text colour
 
     [[nodiscard]] QRectF boundingRect() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
@@ -27,6 +36,7 @@ public:
 private:
     QString m_text;
     QFont m_font;
+    QColor m_color;
 };
 
 // A placed part: its picture at its view-box size, mirrored top to bottom when flipped, with its
@@ -51,13 +61,40 @@ public:
     // Right-aligned left of the picture when beside, else centred above it.
     void setDesignation(const QString &text, bool beside);
 
+    static constexpr int ReadingPixelSize = 22;
+    static constexpr qreal ReadingGap = 4; // mm, between the picture and its reading
+    static constexpr qreal HandleTarget
+            = 18; // mm, the least width and height a handle takes clicks
+    // 0 is the picture's "handle", n its "handle-<n>"; -1 if the point takes no handle's click.
+    [[nodiscard]] int handleAt(QPointF itemPos) const;
+    [[nodiscard]] QRectF handleTarget(int handle) const; // item coordinates; empty if none
+    void setValveClosed(int handle, bool closed);        // drawn a quarter turn round
+    [[nodiscard]] bool isValveClosed(int handle) const;
+    void setNeedle(double fraction); // 0 at zero, 1 at full scale; clamped to 0..1
+    [[nodiscard]] double needle() const;
+    void setButton(std::optional<bool> on); // a fixture's on/off button; nullopt: none
+    [[nodiscard]] std::optional<bool> button() const;
+    [[nodiscard]] QRectF buttonTarget() const; // item coordinates; empty without a button
+    // Right of the picture, centred on its height, or under it, centred; "" hides it.
+    void setReading(const QString &text, bool below);
+    [[nodiscard]] const TextItem *readingItem() const; // nullptr until a reading is first set
+
     [[nodiscard]] QRectF boundingRect() const override; // the picture
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
 private:
+    [[nodiscard]] QSvgRenderer &renderer() const; // ours if any handle or needle is set
+    [[nodiscard]] QRectF pictureHandleBounds(int handle) const; // empty if there is none
+    void rebuildRenderer();
+
     QString m_path;
     QSizeF m_size;
     TextItem *m_designation;
+    TextItem *m_reading = nullptr;
+    QSet<int> m_closed;
+    std::optional<double> m_needle;
+    std::optional<bool> m_button;
+    std::unique_ptr<QSvgRenderer> m_renderer; // the picture with handles and needle set; else null
     // The picture as drawn, mirrored if flipped and tinted if refused, at the last device size and
     // ratio.
     QImage m_image;

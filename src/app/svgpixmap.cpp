@@ -3,6 +3,7 @@
 
 #include <QFile>
 #include <QPainter>
+#include <QRegularExpression>
 #include <QSvgRenderer>
 
 #include <map>
@@ -44,4 +45,19 @@ QSvgRenderer &svgRenderer(const QString &path)
     if (!renderer)
         renderer = std::make_unique<QSvgRenderer>(path);
     return *renderer;
+}
+
+QByteArray svgWithTransforms(const QString &path, const QHash<QString, QString> &transforms)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    QString svg = QString::fromUtf8(file.readAll());
+    for (auto it = transforms.cbegin(); it != transforms.cend(); ++it) {
+        const QRegularExpression element(QStringLiteral(R"(<g id="%1"(\s+transform="[^"]*")?)")
+                                                 .arg(QRegularExpression::escape(it.key())));
+        svg.replace(element,
+                    QStringLiteral("<g id=\"%1\" transform=\"%2\"").arg(it.key(), it.value()));
+    }
+    return svg.toUtf8();
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <QByteArray>
+#include <QHash>
 #include <QPixmap>
 #include <QString>
 
@@ -13,3 +15,7 @@ QString fixturePicturePath(const QString &picture); // ":/svg/fixtures/" + pictu
 QPixmap svgPixmap(const QString &path, int height, qreal devicePixelRatio = 1.0);
 // One renderer per path, created on first use and kept for the process.
 QSvgRenderer &svgRenderer(const QString &path);
+// The picture's SVG with the transform of each named element set as given (its own is replaced);
+// empty if the file can't be read.
+[[nodiscard]] QByteArray svgWithTransforms(const QString &path,
+                                           const QHash<QString, QString> &transforms);
