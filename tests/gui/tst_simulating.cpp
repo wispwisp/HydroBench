@@ -21,16 +21,20 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QImage>
+#include <QLabel>
 #include <QMenu>
 #include <QPainter>
 #include <QStatusBar>
 #include <QSvgRenderer>
 #include <QTest>
+#include <QTimer>
+#include <QToolBar>
 #include <QUndoStack>
 
 #include <memory>
@@ -228,6 +232,11 @@ private slots:
     void refusedClickChangesNothing();
     void undoBringsBackAnOpenValve();
     void wholeUnitSwitchesWithoutLag();
+    void toolbarHasTheTimeControls();
+    void pauseStopsTime();
+    void flowArrowsToggleAndPersist();
+    void toolbarFollowsLanguage();
+    void tickDuringAMoveKeepsThePreview();
 
 private:
     // Left-clicks the point of the item's picture, in item coordinates.
@@ -253,6 +262,7 @@ void TestSimulating::init()
 {
     Theme::apply(Theme::Mode::Dark);
     installLanguage(Language::English);
+    Settings::saveFlowArrows(true);
     window = std::make_unique<MainWindow>();
     window->show();
     QVERIFY(QTest::qWaitForWindowExposed(window.get()));
@@ -1017,6 +1027,185 @@ void TestSimulating::wholeUnitSwitchesWithoutLag()
         QCoreApplication::processEvents();
         QVERIFY2(timer.elapsed() < 150, qPrintable(QString::number(timer.elapsed())));
     }
+}
+
+void TestSimulating::toolbarHasTheTimeControls()
+{
+    auto *bar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *main = window->findChild<QToolBar *>(u"mainToolBar"_s);
+    QVERIFY(bar);
+    QVERIFY(main);
+    QVERIFY(!bar->isMovable());
+    QCOMPARE(window->toolBarArea(bar), Qt::TopToolBarArea);
+    QVERIFY(!window->toolBarBreak(bar));
+    QCOMPARE(bar->y(), main->y());
+    QVERIFY(bar->x() > main->x());
+
+    const QStringList names{ u"pauseAction"_s, u"speed1Action"_s, u"speed10Action"_s,
+                             u"speed60Action"_s };
+    const QList<QAction *> actions = bar->actions();
+    auto *label = window->findChild<QLabel *>(u"timeLabel"_s);
+    QVERIFY(label);
+    QCOMPARE(bar->widgetForAction(actions.first()), label);
+    QCOMPARE(actions.size(), 5);
+    for (int i = 0; i < 4; ++i) {
+        QCOMPARE(actions.at(i + 1)->objectName(), names.at(i));
+        QVERIFY(actions.at(i + 1)->isCheckable());
+        QVERIFY(actions.at(i + 1)->actionGroup());
+        QCOMPARE(actions.at(i + 1)->isChecked(), i == 1);
+    }
+    QCOMPARE(actions.at(2)->text(), u"×1"_s);
+    QCOMPARE(actions.at(3)->text(), u"×10"_s);
+    QCOMPARE(actions.at(4)->text(), u"×60"_s);
+    QVERIFY(actions.at(1)->actionGroup()->isExclusive());
+    auto *timer = window->findChild<QTimer *>(u"simulationTimer"_s);
+    QVERIFY(timer);
+    QVERIFY(timer->isActive());
+    QCOMPARE(timer->interval(), 50);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"toolbars"_s));
+}
+
+void TestSimulating::pauseStopsTime()
+{
+    Simulation &simulation = window->simulation();
+    auto *bar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    QVERIFY(bar);
+    const auto press = [&](const QString &name) {
+        auto *action = window->findChild<QAction *>(name);
+        QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+    };
+    auto *timer = window->findChild<QTimer *>(u"simulationTimer"_s);
+    QTRY_VERIFY(simulation.elapsed() > 0);
+    press(u"pauseAction"_s);
+    QVERIFY(!timer->isActive());
+    const double stopped = simulation.elapsed();
+    QTest::qWait(300);
+    QCOMPARE(simulation.elapsed(), stopped);
+
+    const ReducerLine line = reducerLine(window->project(), true);
+    QVERIFY(simulation.setOn(line.mixer, true));
+    const PartItem *valve = partItem(line.valve);
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    clickOn(valve, valve->handleTarget(0).center());
+    QVERIFY(simulation.isOpen(line.valve, 0));
+    QCOMPARE(readingOf(partItem(line.reducerGauge)),
+             pressureText(std::clamp(simulation.gaugeReading(line.reducerGauge), 0.0, 10.0)));
+    QVERIFY(!readingOf(partItem(line.reducerGauge)).isEmpty());
+    QCOMPARE(simulation.elapsed(), stopped);
+
+    press(u"speed60Action"_s);
+    QVERIFY(timer->isActive());
+    QTRY_VERIFY_WITH_TIMEOUT(simulation.elapsed() > 60, 5000);
+}
+
+void TestSimulating::flowArrowsToggleAndPersist()
+{
+    const ReducerLine line = reducerLine(window->project(), true);
+    Simulation &simulation = window->simulation();
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QVERIFY(simulation.setOn(line.mixer, true));
+    auto *action = window->findChild<QAction *>(u"flowArrowsAction"_s);
+    auto *menu = window->findChild<QMenu *>(u"viewMenu"_s);
+    QVERIFY(action);
+    QVERIFY(menu->actions().contains(action));
+    QVERIFY(action->isCheckable());
+    QVERIFY(action->isChecked());
+    QVERIFY(pipeItem(line.pipe)->arrowCount() >= 1);
+
+    clickMenuBarItem(*window, menu);
+    clickMenuItem(menu, action);
+    QVERIFY(!action->isChecked());
+    QCOMPARE(pipeItem(line.pipe)->arrowCount(), 0);
+    QVERIFY(!Settings::savedFlowArrows());
+
+    window = std::make_unique<MainWindow>();
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    const ReducerLine again = reducerLine(window->project(), true);
+    QVERIFY(window->simulation().setOpen(again.valve, 0, true));
+    QVERIFY(window->simulation().setOpen(again.section, 1, true));
+    QVERIFY(window->simulation().setOn(again.mixer, true));
+    QVERIFY(!window->findChild<QAction *>(u"flowArrowsAction"_s)->isChecked());
+    QVERIFY(!window->findChild<EditorScene *>()->flowArrowsShown());
+    QCOMPARE(pipeItem(again.pipe)->arrowCount(), 0);
+}
+
+void TestSimulating::toolbarFollowsLanguage()
+{
+    auto *bar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *label = window->findChild<QLabel *>(u"timeLabel"_s);
+    auto *pause = window->findChild<QAction *>(u"pauseAction"_s);
+    QVERIFY(bar && label && pause);
+    QCOMPARE(label->text(), u"Time"_s);
+    QCOMPARE(pause->text(), u"Pause"_s);
+    QCOMPARE(bar->windowTitle(), u"Simulation"_s);
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(label->text(), u"Время"_s);
+    QCOMPARE(pause->text(), u"Пауза"_s);
+    QCOMPARE(bar->windowTitle(), u"Моделирование"_s);
+    QCOMPARE(window->findChild<QAction *>(u"flowArrowsAction"_s)->text(),
+             u"Показывать стрелки потока"_s);
+    QTest::qWait(100);
+    QVERIFY(label->width() >= label->sizeHint().width());
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"toolbars-ru"_s));
+    chooseLanguage(*window, u"kk"_s);
+    QCOMPARE(label->text(), u"Уақыт"_s);
+    QCOMPARE(pause->text(), u"Үзіліс"_s);
+    QCOMPARE(bar->windowTitle(), u"Модельдеу"_s);
+}
+
+void TestSimulating::tickDuringAMoveKeepsThePreview()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const ReducerLine line = reducerLine(project, true);
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QVERIFY(simulation.setOpen(line.section, 2, true)); // pours: no pipe on outlet 2
+    QVERIFY(simulation.setOn(line.mixer, true));
+    auto *bar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    QVERIFY(bar);
+    QTest::mouseClick(bar->widgetForAction(window->findChild<QAction *>(u"speed60Action"_s)),
+                      Qt::LeftButton);
+    const QString pourId = u"pour:%1/outlet-2"_s.arg(line.section);
+    PipeItem *pipe = pipeItem(line.pipe);
+    QVERIFY(sceneItem(scene(), pourId)->isVisible());
+    QVERIFY(window->findChild<QTimer *>(u"simulationTimer"_s)); // the running time is the point
+    const QString mixerReading = readingOf(partItem(line.mixer));
+    const QString gaugeReading = readingOf(partItem(line.reducerGauge));
+    QVERIFY(!mixerReading.isEmpty());
+    QVERIFY(!gaugeReading.isEmpty());
+
+    QWidget *viewport = canvas->viewport();
+    const PartItem *valve = partItem(line.valve);
+    const QPoint from = viewportOf(valve, { 22, 6 });
+    const QPoint to
+            = viewportPoint(canvas, project.partRect(line.reducer).center() + QPointF(0, 60));
+    QTest::mousePress(viewport, Qt::LeftButton, {}, from);
+    QPoint last = from;
+    for (int i = 1; i <= 5; ++i) {
+        last = from + (to - from) * i / 5;
+        QMouseEvent move(QEvent::MouseMove, last, viewport->mapToGlobal(last), Qt::NoButton,
+                         Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+    }
+    QCOMPARE(valve->zValue(), PartItem::LiftedZ);
+    const QPointF lifted = valve->pos();
+    const double before = simulation.elapsed();
+    QTest::qWait(250);
+    QVERIFY(simulation.elapsed() > before + 3); // several ticks at x60
+    QCOMPARE(valve->zValue(), PartItem::LiftedZ);
+    QCOMPARE(valve->pos(), lifted);
+    QVERIFY(!sceneItem(scene(), pourId)->isVisible());
+    QVERIFY(!pipe->isVisible());
+    QCOMPARE(readingOf(partItem(line.mixer)), mixerReading);
+    QCOMPARE(readingOf(partItem(line.reducerGauge)), gaugeReading);
+
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, last);
+    QVERIFY(project.spot(line.valve)->index != 0);
+    QVERIFY(pipe->isVisible());
 }
 
 QTEST_MAIN(TestSimulating)

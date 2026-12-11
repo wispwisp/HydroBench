@@ -36,4 +36,14 @@ void saveTheme(Theme::Mode mode)
                     mode == Theme::Mode::Light ? QStringLiteral("light") : QStringLiteral("dark"));
 }
 
+bool savedFlowArrows()
+{
+    return open().value(QStringLiteral("flowArrows"), true).toBool();
+}
+
+void saveFlowArrows(bool shown)
+{
+    open().setValue(QStringLiteral("flowArrows"), shown);
+}
+
 } // namespace Settings

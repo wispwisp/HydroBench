@@ -17,10 +17,12 @@
 #include <QActionGroup>
 #include <QComboBox>
 #include <QDockWidget>
+#include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
 #include <QScreen>
 #include <QStatusBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUndoStack>
@@ -31,6 +33,7 @@ constexpr QSize kFrameAllowance(20, 60);
 constexpr int kPaletteWidth = 300;
 constexpr int kPropertiesWidth = 220;
 constexpr int kHintTimeout = 6000; // ms
+constexpr int kTickInterval = 50;  // ms of real time between steps
 constexpr int kIconSize = 20;      // the toolbar's, small enough to keep the default view's scale
 } // namespace
 
@@ -135,6 +138,16 @@ MainWindow::MainWindow(QWidget *parent)
     m_viewMenu = menuBar()->addMenu(QString());
     m_viewMenu->setObjectName(QStringLiteral("viewMenu"));
     m_viewMenu->addAction(m_fitAction);
+    m_flowArrowsAction = new QAction(this);
+    m_flowArrowsAction->setObjectName(QStringLiteral("flowArrowsAction"));
+    m_flowArrowsAction->setCheckable(true);
+    m_flowArrowsAction->setChecked(Settings::savedFlowArrows());
+    m_scene->setFlowArrowsShown(m_flowArrowsAction->isChecked());
+    connect(m_flowArrowsAction, &QAction::toggled, this, [this](bool shown) {
+        m_scene->setFlowArrowsShown(shown);
+        Settings::saveFlowArrows(shown);
+    });
+    m_viewMenu->addAction(m_flowArrowsAction);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_settingsMenu->setObjectName(QStringLiteral("settingsMenu"));
@@ -207,6 +220,46 @@ MainWindow::MainWindow(QWidget *parent)
             ->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_toolBar->addWidget(m_newPipeSystemCombo);
 
+    m_simulationToolBar = addToolBar(QString());
+    m_simulationToolBar->setObjectName(QStringLiteral("simulationToolBar"));
+    m_simulationToolBar->setMovable(false);
+    m_simulationToolBar->setIconSize(QSize(kIconSize, kIconSize));
+    m_timeLabel = new QLabel(this);
+    m_timeLabel->setObjectName(QStringLiteral("timeLabel"));
+    m_simulationToolBar->addWidget(m_timeLabel);
+    m_simulationTimer = new QTimer(this);
+    m_simulationTimer->setObjectName(QStringLiteral("simulationTimer"));
+    m_simulationTimer->setInterval(kTickInterval);
+    connect(m_simulationTimer, &QTimer::timeout, this,
+            [this] { m_simulation->step(kTickInterval / 1000.0 * m_speed); });
+    auto *speedGroup = new QActionGroup(this);
+    const auto addSpeedAction = [&](const QString &name, int speed) {
+        auto *action = m_simulationToolBar->addAction(QString());
+        action->setObjectName(name);
+        action->setCheckable(true);
+        speedGroup->addAction(action);
+        connect(action, &QAction::toggled, this, [this, speed](bool checked) {
+            if (!checked)
+                return;
+            m_speed = speed;
+            if (speed > 0)
+                m_simulationTimer->start();
+            else
+                m_simulationTimer->stop();
+        });
+        return action;
+    };
+    m_pauseAction = addSpeedAction(QStringLiteral("pauseAction"), 0);
+    QIcon pauseIcon;
+    for (const qreal ratio : { 1.0, 2.0 })
+        pauseIcon.addPixmap(svgPixmap(QStringLiteral(":/svg/ui/pause.svg"), kIconSize, ratio));
+    m_pauseAction->setIcon(pauseIcon);
+    for (const int speed : { 1, 10, 60 }) {
+        QAction *action = addSpeedAction(QStringLiteral("speed%1Action").arg(speed), speed);
+        action->setText(QStringLiteral("×%1").arg(speed)); // not translated
+        action->setChecked(speed == 1);
+    }
+
     // Hovering a menu item or a hint's timeout clears the status bar; it falls back to the idle
     // text.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) {
@@ -276,12 +329,16 @@ void MainWindow::retranslateUi()
     m_deleteAction->setText(tr("Delete"));
     m_viewMenu->setTitle(tr("View"));
     m_fitAction->setText(tr("Fit to window"));
+    m_flowArrowsAction->setText(tr("Show flow arrows"));
     m_settingsMenu->setTitle(tr("Settings"));
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
     m_lightAction->setText(tr("Light"));
     m_languageMenu->setTitle(tr("Language"));
     m_toolBar->setWindowTitle(tr("Tools"));
+    m_simulationToolBar->setWindowTitle(tr("Simulation"));
+    m_timeLabel->setText(tr("Time"));
+    m_pauseAction->setText(tr("Pause"));
     m_pipeAction->setText(tr("Pipe"));
     m_pipeAction->setToolTip(tr("Run pipes: click a manifold outlet, then a fixture inlet."));
     m_newPipeSystemCombo->setToolTip(tr("The system of new pipes"));

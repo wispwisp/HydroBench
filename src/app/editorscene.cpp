@@ -379,9 +379,13 @@ void EditorScene::showWater()
             label->setAcceptedMouseButtons(Qt::NoButton);
             addItem(label);
         }
-        label->setText(flowText(pour.flow));
-        label->setPos(m_project.portPosition(pour.id, pour.port)
-                      + QPointF(kPourOffset, kPourOffset));
+        const QString text = flowText(pour.flow);
+        const QPointF pos
+                = m_project.portPosition(pour.id, pour.port) + QPointF(kPourOffset, kPourOffset);
+        if (label->text() != text)
+            label->setText(text);
+        if (label->pos() != pos)
+            label->setPos(pos);
         label->setVisible(shown);
         m_pours.insert(key, label);
     }

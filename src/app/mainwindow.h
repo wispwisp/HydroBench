@@ -8,8 +8,10 @@ class Editor;
 class EditorScene;
 class Project;
 class QComboBox;
+class QLabel;
 class QDockWidget;
 class QMenu;
+class QTimer;
 class QToolBar;
 class QUndoStack;
 class Simulation;
@@ -58,4 +60,10 @@ private:
     QToolBar *m_toolBar = nullptr;
     QAction *m_pipeAction = nullptr;
     QComboBox *m_newPipeSystemCombo = nullptr;
+    QAction *m_flowArrowsAction = nullptr;
+    QToolBar *m_simulationToolBar = nullptr;
+    QLabel *m_timeLabel = nullptr;
+    QAction *m_pauseAction = nullptr;
+    QTimer *m_simulationTimer = nullptr;
+    int m_speed = 1; // simulated seconds per second
 };

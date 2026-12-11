@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Pause icon: two upright rounded bars, in the accent blue of the pipe tool's icon. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="24" height="24" viewBox="0 0 24 24">
+  <rect x="5" y="4" width="5.5" height="16" rx="1.5" fill="#2a82da"/>
+  <rect x="13.5" y="4" width="5.5" height="16" rx="1.5" fill="#2a82da"/>
+</svg>

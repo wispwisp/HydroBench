@@ -14,5 +14,7 @@ void saveLanguage(Language language);
 // Dark when unset or unknown.
 Theme::Mode savedTheme();
 void saveTheme(Theme::Mode mode);
+bool savedFlowArrows(); // true when unset
+void saveFlowArrows(bool shown);
 
 } // namespace Settings
