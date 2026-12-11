@@ -12,6 +12,7 @@ class QDockWidget;
 class QMenu;
 class QToolBar;
 class QUndoStack;
+class Simulation;
 
 // True when the default window plus a frame allowance does not fit the available screen area.
 bool startsMaximized(const QSize &availableScreenSize);
@@ -23,6 +24,7 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
     [[nodiscard]] Project &project();
+    [[nodiscard]] Simulation &simulation();
     [[nodiscard]] QUndoStack &undoStack();
     void setActionGate(ActionGate *gate); // nullptr lets every edit through
 
@@ -35,6 +37,7 @@ private:
     void showIdleMessage();
 
     Project *m_project = nullptr;
+    Simulation *m_simulation = nullptr;
     QUndoStack *m_undoStack = nullptr;
     Editor *m_editor = nullptr;
     EditorScene *m_scene = nullptr;

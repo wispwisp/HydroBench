@@ -168,6 +168,13 @@ public:
     explicit PipeItem(const QString &id);   // data(PartItem::IdKey) is the id
     void setRoute(const QList<QPointF> &route, Line line);
     void setSelectedLook(bool selected);
+    static constexpr qreal ArrowSpacing = 80; // mm along the route, the first at half of it
+    static constexpr qreal ArrowLength = 8;   // mm
+    void setFlow(double litresPerMinute);     // positive from the outlet to the inlet
+    [[nodiscard]] double flow() const;
+    void setArrowsShown(bool shown);
+    [[nodiscard]] bool arrowsShown() const;
+    [[nodiscard]] int arrowCount() const; // drawn now: 0 if hidden or under MinShownFlow
     [[nodiscard]] QList<QPointF> route() const;
     [[nodiscard]] Line line() const;
     [[nodiscard]] bool isSelectedLook() const;
@@ -176,8 +183,12 @@ public:
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
 private:
+    void paintArrows(QPainter *painter) const;
+
     QList<QPointF> m_route;
     Line m_line = Line::Cold;
+    double m_flow = 0;
+    bool m_arrows = true;
     bool m_selected = false;
     QPainterPath m_shape;
 };

@@ -3,10 +3,12 @@
 
 #include "app/editor.h"
 #include "app/palettewidget.h"
+#include "app/readings.h"
 #include "app/sceneitems.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
 #include "core/board.h"
+#include "core/simulation.h"
 
 #include <QApplication>
 #include <QGraphicsEllipseItem>
@@ -22,6 +24,8 @@
 #include <limits>
 #include <utility>
 
+using namespace Qt::StringLiterals;
+
 namespace {
 constexpr qreal kSceneMargin = 1000; // room to pan around the board
 constexpr qreal kPreviewOpacity = 0.6;
@@ -29,7 +33,9 @@ constexpr double kPortReach = 14; // mm: a press this close to a port is on it
 constexpr qreal kPortRingRadius = 11;
 constexpr qreal kPortRingWidth = 3;
 constexpr qreal kPipePreviewWidth = 3;
-constexpr qreal kPipeToolZ = 2; // the ring and the line, above a lifted part
+constexpr qreal kPourOffset = 4; // mm, a pour label's top-left from its port, right and below
+const QColor kPourColor(0xE0, 0x40, 0x40); // the no-fit red
+constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lifted part
 
 Line lineAt(double x)
 {
@@ -91,10 +97,11 @@ QString takenSideHostNear(const Project &project, QPointF point)
 }
 } // namespace
 
-EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
+EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulation, QObject *parent)
     : QGraphicsScene(parent)
     , m_project(project)
     , m_editor(editor)
+    , m_simulation(simulation)
     , m_board(new BoardItem)
 {
     m_board->setZValue(-1);
@@ -114,6 +121,8 @@ EditorScene::EditorScene(Project &project, Editor &editor, QObject *parent)
     addOverlay(m_portRing, QStringLiteral("portRing"));
     addOverlay(m_pipePreview, QStringLiteral("pipePreview"));
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
+    connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
+    connect(&m_simulation, &Simulation::advanced, this, &EditorScene::showWater);
     retranslate();
     sync();
 }
@@ -311,6 +320,74 @@ void EditorScene::escapePipeTool()
 void EditorScene::retranslate()
 {
     m_board->setRiserLabels(tr("Cold"), tr("Hot"));
+    showWater();
+}
+
+void EditorScene::setFlowArrowsShown(bool shown)
+{
+    m_arrowsShown = shown;
+    showWater();
+}
+
+bool EditorScene::flowArrowsShown() const
+{
+    return m_arrowsShown;
+}
+
+void EditorScene::showWater()
+{
+    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
+        const QString &id = it.key();
+        PartItem *item = it.value();
+        if (m_project.fixture(id)) {
+            const double flow = m_simulation.fixtureFlow(id);
+            item->setButton(m_simulation.isOn(id));
+            item->setReading(flow >= MinShownFlow ? flowText(flow) : QString(), true);
+            continue;
+        }
+        const PlacedPart *part = m_project.part(id);
+        if (!part) // the model has changed and sync() hasn't run yet
+            continue;
+        const PartType *type = m_project.catalog().part(part->type);
+        for (int handle = type->mount == Mount::Manifold ? 1 : 0; m_simulation.hasValve(id, handle);
+             ++handle)
+            item->setValveClosed(handle, !m_simulation.isOpen(id, handle));
+        if (type->scale) {
+            const double shown = std::clamp(m_simulation.gaugeReading(id), 0.0, *type->scale);
+            item->setNeedle(shown / *type->scale);
+            item->setReading(shown > 0 ? pressureText(shown) : QString(), false);
+        } else if (type->counts) {
+            // Nothing for a dry meter that has counted nothing: an unplumbed board shows no
+            // readings.
+            const double litres = m_simulation.meterLitres(id);
+            const bool wet = m_simulation.pressure(id, u"in") > 0;
+            item->setReading(litres != 0 || wet ? litresText(litres) : QString(), false);
+        }
+    }
+    for (PipeItem *item : std::as_const(m_pipes)) {
+        item->setFlow(m_simulation.pipeFlow(item->data(PartItem::IdKey).toString()));
+        item->setArrowsShown(m_arrowsShown);
+    }
+
+    QHash<QString, TextItem *> previous = std::exchange(m_pours, {});
+    const bool shown = !m_preview && !m_lifted;
+    for (const Pour &pour : m_simulation.pours()) {
+        const QString key = u"pour:%1/%2"_s.arg(pour.id, pour.port);
+        TextItem *label = previous.take(key);
+        if (!label) {
+            label = new TextItem(PartItem::ReadingPixelSize);
+            label->setColor(kPourColor);
+            label->setData(PartItem::IdKey, key);
+            label->setAcceptedMouseButtons(Qt::NoButton);
+            addItem(label);
+        }
+        label->setText(flowText(pour.flow));
+        label->setPos(m_project.portPosition(pour.id, pour.port)
+                      + QPointF(kPourOffset, kPourOffset));
+        label->setVisible(shown);
+        m_pours.insert(key, label);
+    }
+    qDeleteAll(previous);
 }
 
 void EditorScene::setPartContextActions(const QList<QAction *> &actions)
@@ -394,6 +471,7 @@ void EditorScene::sync()
         cancelPipe();
     else
         updatePipeOverlays();
+    showWater();
 }
 
 void EditorScene::placeItems(const QHash<QString, QRectF> &layout)
@@ -416,6 +494,8 @@ void EditorScene::showJoints()
         item->setVisible(shown);
     for (PipeItem *item : std::as_const(m_pipes))
         item->setVisible(shown);
+    for (TextItem *label : std::as_const(m_pours))
+        label->setVisible(shown);
 }
 
 bool EditorScene::event(QEvent *event)

@@ -4,6 +4,7 @@
 #include "app/svgpixmap.h"
 #include "app/theme.h"
 #include "core/board.h"
+#include "core/simulation.h"
 
 #include <QApplication>
 #include <QFile>
@@ -55,6 +56,7 @@ constexpr qreal kNutOutlineWidth = 2;
 // A selected pipe: a casing as wide as the routes' 9 mm pitch, so that it never touches a
 // neighbour, around a core of the pipe's colour.
 constexpr qreal kSelectedPipeWidth = 9;
+constexpr qreal kArrowWidth = 1.5;
 constexpr qreal kSelectedPipeCoreWidth = 3;
 
 QFont pixelFont(int pixelSize)
@@ -565,6 +567,46 @@ void PipeItem::setSelectedLook(bool selected)
     update();
 }
 
+void PipeItem::setFlow(double litresPerMinute)
+{
+    if (litresPerMinute == m_flow)
+        return;
+    m_flow = litresPerMinute;
+    update();
+}
+
+double PipeItem::flow() const
+{
+    return m_flow;
+}
+
+void PipeItem::setArrowsShown(bool shown)
+{
+    if (shown == m_arrows)
+        return;
+    m_arrows = shown;
+    update();
+}
+
+bool PipeItem::arrowsShown() const
+{
+    return m_arrows;
+}
+
+// An arrow is centred every ArrowSpacing along the route from half of it, as long as it fits.
+int PipeItem::arrowCount() const
+{
+    if (!m_arrows || std::abs(m_flow) < MinShownFlow)
+        return 0;
+    double length = 0;
+    for (qsizetype i = 1; i < m_route.size(); ++i)
+        length += QLineF(m_route[i - 1], m_route[i]).length();
+    length -= ArrowLength / 2;
+    return length < ArrowSpacing / 2
+            ? 0
+            : static_cast<int>((length - ArrowSpacing / 2) / ArrowSpacing) + 1;
+}
+
 QList<QPointF> PipeItem::route() const
 {
     return m_route;
@@ -600,6 +642,7 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     if (!m_selected) {
         painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         painter->drawPolyline(m_route.constData(), points);
+        paintArrows(painter);
         return;
     }
     // The text colour stands out from both water colours and the board in either theme, which the
@@ -610,4 +653,34 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     painter->drawPolyline(m_route.constData(), points);
     painter->setPen(QPen(water, kSelectedPipeCoreWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
     painter->drawPolyline(m_route.constData(), points);
+    paintArrows(painter);
+}
+
+// A chevron centred at each arrow position, its tip towards the flow.
+void PipeItem::paintArrows(QPainter *painter) const
+{
+    const int count = arrowCount();
+    if (count == 0)
+        return;
+    painter->setPen(QPen(QApplication::palette().color(QPalette::Text), kArrowWidth, Qt::SolidLine,
+                         Qt::RoundCap, Qt::RoundJoin));
+    qsizetype segment = 0;
+    double segmentStart = 0; // distance along the route to the segment's start
+    for (int n = 0; n < count; ++n) {
+        const double at = ArrowSpacing / 2 + n * ArrowSpacing;
+        while (segment + 2 < m_route.size()
+               && segmentStart + QLineF(m_route[segment], m_route[segment + 1]).length() < at) {
+            segmentStart += QLineF(m_route[segment], m_route[segment + 1]).length();
+            ++segment;
+        }
+        const QLineF leg(m_route[segment], m_route[segment + 1]);
+        const QPointF centre = leg.pointAt((at - segmentStart) / leg.length());
+        const QPointF along = (m_flow > 0 ? 1 : -1) * QPointF(leg.dx(), leg.dy()) / leg.length();
+        const QPointF across(-along.y(), along.x());
+        const QPointF tip = centre + along * (ArrowLength / 2);
+        const QPointF back = centre - along * (ArrowLength / 2);
+        const QPointF wings[]
+                = { back + across * (ArrowLength / 2), back - across * (ArrowLength / 2) };
+        painter->drawPolyline(QList<QPointF>{ wings[0], tip, wings[1] }.constData(), 3);
+    }
 }

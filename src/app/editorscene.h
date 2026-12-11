@@ -20,6 +20,8 @@ class QAction;
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
 class QMenu;
+class Simulation;
+class TextItem;
 
 // The cabinet: the board, one item per placed part with its designation, one per fixture standing
 // on the floor, one per joint and one per pipe, kept in sync with the project. Scene units are
@@ -32,7 +34,8 @@ class EditorScene : public QGraphicsScene
 {
     Q_OBJECT
 public:
-    EditorScene(Project &project, Editor &editor, QObject *parent = nullptr);
+    EditorScene(Project &project, Editor &editor, Simulation &simulation,
+                QObject *parent = nullptr);
     // The board, the risers and the floor under it without its side overhang, with every fixture:
     // what Fit shows.
     [[nodiscard]] QRectF boardRect() const;
@@ -46,7 +49,9 @@ public:
     [[nodiscard]] QString selectedPipeId() const; // "" if none
     // "" clears; an id with no pipe is ignored. Like selectJoint: one thing is selected at a time.
     void selectPipe(const QString &id);
-    void retranslate(); // riser labels
+    void retranslate(); // riser labels, and the readings, whose units are in the UI language
+    void setFlowArrowsShown(bool shown);
+    [[nodiscard]] bool flowArrowsShown() const; // true at first
     // Right-clicking a part selects it and shows these.
     void setPartContextActions(const QList<QAction *> &actions);
     // Where a part of that type centred at the point would go; nullopt with the reason (NoSidePort,
@@ -93,7 +98,9 @@ private:
     // shown where the model has it when the layout is empty. The joints hide while a part is
     // dragged or lifted.
     void placeItems(const QHash<QString, QRectF> &layout = {});
-    void showJoints(); // and the pipes, unless a part is dragged over the scene or lifted
+    void showJoints(); // and the pipes and pours, unless a part is dragged over the scene or lifted
+    // The simulation's water: handles, needles, readings, buttons, the pipes' flow and the pours.
+    void showWater();
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const;  // the part or fixture there; "" if none
     [[nodiscard]] QString jointAt(QPointF scenePos) const; // the joint there; "" if none
@@ -118,6 +125,7 @@ private:
 
     Project &m_project;
     Editor &m_editor;
+    Simulation &m_simulation;
     BoardItem *m_board;
     QHash<QString, PartItem *> m_parts; // parts and fixtures, by id
     QString m_selectedId;
@@ -125,6 +133,8 @@ private:
     QString m_selectedJoint;
     QHash<QString, PipeItem *> m_pipes; // by id
     QString m_selectedPipe;
+    QHash<QString, TextItem *> m_pours; // by "pour:<part id>/<port>"
+    bool m_arrowsShown = true;
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on

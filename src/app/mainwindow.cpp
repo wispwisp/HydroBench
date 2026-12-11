@@ -12,6 +12,7 @@
 #include "app/theme.h"
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/simulation.h"
 
 #include <QActionGroup>
 #include <QComboBox>
@@ -47,9 +48,10 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle(QStringLiteral("HydroBench"));
 
     m_project = new Project(embeddedCatalog(), this);
+    m_simulation = new Simulation(*m_project, this); // before the scene: it solves first
     m_undoStack = new QUndoStack(this);
     m_editor = new Editor(*m_project, *m_undoStack, this);
-    m_scene = new EditorScene(*m_project, *m_editor, this);
+    m_scene = new EditorScene(*m_project, *m_editor, *m_simulation, this);
     auto *canvas = new CanvasView(m_scene, this);
     canvas->setObjectName(QStringLiteral("canvasView"));
     setCentralWidget(canvas);
@@ -233,6 +235,7 @@ MainWindow::~MainWindow()
 {
     delete m_properties;
     delete m_scene;
+    delete m_simulation;
     delete m_editor;
     delete m_undoStack;
 }
@@ -240,6 +243,11 @@ MainWindow::~MainWindow()
 Project &MainWindow::project()
 {
     return *m_project;
+}
+
+Simulation &MainWindow::simulation()
+{
+    return *m_simulation;
 }
 
 QUndoStack &MainWindow::undoStack()

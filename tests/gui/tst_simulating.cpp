@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
+#include "app/canvasview.h"
+#include "app/editor.h"
+#include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/readings.h"
@@ -9,6 +12,8 @@
 #include "app/theme.h"
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/simulation.h"
+#include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
@@ -21,6 +26,7 @@
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QTest>
+#include <QUndoStack>
 
 #include <memory>
 
@@ -32,6 +38,86 @@ void chooseLanguage(MainWindow &window, const QString &code)
     auto *menu = window.findChild<QMenu *>(u"languageMenu"_s);
     clickMenuBarItem(window, menu);
     clickMenuItem(menu, window.findChild<QAction *>("languageAction_" + code));
+}
+
+void chooseTheme(MainWindow &window, const QString &mode)
+{
+    auto *settingsMenu = window.findChild<QMenu *>(u"settingsMenu"_s);
+    auto *themeMenu = window.findChild<QMenu *>(u"themeMenu"_s);
+    clickMenuBarItem(window, settingsMenu);
+    openSubmenu(settingsMenu, themeMenu);
+    clickMenuItem(themeMenu, window.findChild<QAction *>("themeAction_" + mode));
+}
+
+QString addPart(Project &project, const QString &type, const Spot &spot)
+{
+    return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+QString addOnLine(Project &project, const QString &type, Line line, int index)
+{
+    return addPart(project, type, { .line = line, .index = index });
+}
+
+QString addPipe(Project &project, const QString &section, int outlet, const QString &fixture,
+                const QString &port, double length = 8)
+{
+    return project.addPipe({ {},
+                             { section, u"outlet-%1"_s.arg(outlet) },
+                             { fixture, port },
+                             u"ppr-20"_s,
+                             length });
+}
+
+struct ReducerLine
+{
+    QString valve, teeGauge, reducer, reducerGauge, section, mixer, pipe;
+};
+
+// A cold line: a ball valve, a tee with a gauge-10, the reducer with a gauge-10, and a manifold-3
+// with a cap; with a kitchen mixer piped from outlet-1 if asked.
+ReducerLine reducerLine(Project &project, bool withMixer = false)
+{
+    ReducerLine line;
+    line.valve = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString tee = addOnLine(project, u"tee"_s, Line::Cold, 1);
+    line.teeGauge = addPart(project, u"gauge-10"_s, { .host = tee });
+    line.reducer = addOnLine(project, u"reducer"_s, Line::Cold, 2);
+    line.reducerGauge = addPart(project, u"gauge-10"_s, { .host = line.reducer });
+    line.section = addPart(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+    if (withMixer) {
+        line.mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+        line.pipe = addPipe(project, line.section, 1, line.mixer, u"cold"_s);
+    }
+    return line;
+}
+
+// The tutorial's line, as ADR 0014 lists it, ending in the given number of manifold-3 sections.
+void tutorialLine(Project &project, Line line, int sections)
+{
+    QString reducer, tee;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s }) {
+        const QString id = addOnLine(project, type, line, index++);
+        if (type == u"reducer"_s)
+            reducer = id;
+        if (type == u"tee"_s)
+            tee = id;
+    }
+    addPart(project, u"gauge-10"_s, { .host = reducer });
+    addPart(project, u"arrestor"_s, { .host = tee });
+    for (int i = 0; i < sections; ++i)
+        addPart(project, u"manifold-3"_s, { .line = line, .index = i });
+    addPart(project, u"manifold-cap"_s, { .line = line });
+}
+
+// What the item shows beside or under it; "" when nothing is shown.
+QString readingOf(const PartItem *item)
+{
+    const TextItem *reading = item->readingItem();
+    return reading && reading->isVisible() ? reading->text() : QString();
 }
 
 QRectF mappedBounds(QSvgRenderer &renderer, const QString &id)
@@ -82,8 +168,20 @@ private slots:
     void readingsFollowLanguage();
     void readingPlacement();
     void screenshots();
+    void handlesShowTheValves();
+    void gaugeShowsItsReading();
+    void meterAndFixtureShowTheirFlow();
+    void poursShowInRed();
+    void arrowsShowTheFlow();
+    void arrowsTurnRoundInBackflow();
+    void waterFollowsUndo();
+    void wholeUnitInBothThemes();
 
 private:
+    PartItem *partItem(const QString &id) const;
+    PipeItem *pipeItem(const QString &id) const;
+    QGraphicsScene *scene() const;
+
     std::unique_ptr<MainWindow> window;
 };
 
@@ -283,6 +381,240 @@ void TestSimulating::screenshots()
     QVERIFY(QTest::qWaitForWindowExposed(&view));
     view.fitInView(scene.itemsBoundingRect().adjusted(-5, -5, 5, 5), Qt::KeepAspectRatio);
     QVERIFY(saveScreenshot(view, u"f08"_s, u"pictures"_s));
+}
+
+PartItem *TestSimulating::partItem(const QString &id) const
+{
+    return static_cast<PartItem *>(sceneItem(scene(), id));
+}
+
+PipeItem *TestSimulating::pipeItem(const QString &id) const
+{
+    return static_cast<PipeItem *>(sceneItem(scene(), id));
+}
+
+QGraphicsScene *TestSimulating::scene() const
+{
+    return window->findChild<CanvasView *>(u"canvasView"_s)->scene();
+}
+
+void TestSimulating::handlesShowTheValves()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString motor = addOnLine(project, u"motorized-valve"_s, Line::Cold, 1);
+    const QString section = addPart(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    QVERIFY(partItem(ball)->isValveClosed(0));
+    QVERIFY(!partItem(motor)->isValveClosed(0));
+    for (int handle = 1; handle <= 3; ++handle)
+        QVERIFY(partItem(section)->isValveClosed(handle));
+
+    QVERIFY(simulation.setOpen(ball, 0, true));
+    QVERIFY(simulation.setOpen(section, 2, true));
+    QVERIFY(!partItem(ball)->isValveClosed(0));
+    QVERIFY(partItem(section)->isValveClosed(1));
+    QVERIFY(!partItem(section)->isValveClosed(2));
+    QVERIFY(partItem(section)->isValveClosed(3));
+    QVERIFY(simulation.setOpen(ball, 0, false));
+    QVERIFY(partItem(ball)->isValveClosed(0));
+}
+
+void TestSimulating::gaugeShowsItsReading()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const ReducerLine line = reducerLine(project);
+    PartItem *reducerGauge = partItem(line.reducerGauge);
+    PartItem *teeGauge = partItem(line.teeGauge);
+    // A dry gauge shows no number, which keeps an unplumbed board free of readings.
+    QCOMPARE(reducerGauge->needle(), 0.0);
+    QVERIFY(readingOf(reducerGauge).isEmpty());
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(qAbs(reducerGauge->needle() - 0.3) < 1e-3);
+    QCOMPARE(readingOf(reducerGauge), u"3.0 bar"_s);
+    QVERIFY(qAbs(teeGauge->needle() - 0.4) < 1e-3);
+    QCOMPARE(readingOf(teeGauge), u"4.0 bar"_s);
+    const auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QVERIFY(PartItem::ReadingPixelSize * canvas->transform().m11() >= 11);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"gauges"_s));
+
+    // A gauge stops at the end of its scale.
+    const QString tee = addOnLine(project, u"tee"_s, Line::Cold, 0);
+    const QString gauge6 = addPart(project, u"gauge-6"_s, { .host = tee });
+    simulation.setRiserPressure(Line::Cold, 7.5);
+    QCOMPARE(partItem(gauge6)->needle(), 1.0);
+    QCOMPARE(readingOf(partItem(gauge6)), u"6.0 bar"_s);
+
+    simulation.setRiserPressure(Line::Cold, 4);
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(readingOf(reducerGauge), u"3,0 бар"_s);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"gauges-ru"_s));
+    chooseLanguage(*window, u"kk"_s);
+    QCOMPARE(readingOf(reducerGauge), u"3,0 бар"_s);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"gauges-kk"_s));
+}
+
+void TestSimulating::meterAndFixtureShowTheirFlow()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const ReducerLine line = reducerLine(project, true);
+    const QString meter = addOnLine(project, u"meter"_s, Line::Cold, 2);
+    QVERIFY(readingOf(partItem(meter)).isEmpty()); // dry and uncounted
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QCOMPARE(partItem(line.mixer)->button(), std::optional<bool>(false));
+    QVERIFY(simulation.setOn(line.mixer, true));
+    QCOMPARE(partItem(line.mixer)->button(), std::optional<bool>(true));
+
+    PartItem *meterItem = partItem(meter);
+    QCOMPARE(readingOf(meterItem), litresText(simulation.meterLitres(meter)));
+    QVERIFY(meterItem->readingItem()->pos().x() >= meterItem->boundingRect().right());
+
+    PartItem *mixer = partItem(line.mixer);
+    QVERIFY(simulation.fixtureFlow(line.mixer) > MinShownFlow);
+    QCOMPARE(readingOf(mixer), flowText(simulation.fixtureFlow(line.mixer)));
+    QVERIFY(mixer->readingItem()->pos().y() >= mixer->boundingRect().bottom());
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QVERIFY(fullyVisible(canvas, mixer->readingItem()->sceneBoundingRect()));
+
+    QVERIFY(simulation.setOn(line.mixer, false));
+    QVERIFY(readingOf(mixer).isEmpty());
+    QCOMPARE(partItem(line.mixer)->button(), std::optional<bool>(false));
+}
+
+void TestSimulating::poursShowInRed()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const ReducerLine line = reducerLine(project);
+    const QString id = u"pour:%1/outlet-1"_s.arg(line.section);
+    QVERIFY(!sceneItem(scene(), id));
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QCOMPARE(simulation.pours().size(), 1);
+    const auto *pour = static_cast<TextItem *>(sceneItem(scene(), id));
+    QVERIFY(pour);
+    QCOMPARE(pour->text(), flowText(simulation.pours().first().flow));
+    QCOMPARE(pour->pos(), project.portPosition(line.section, u"outlet-1"_s) + QPointF(4, 4));
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"pour"_s));
+
+    QVERIFY(simulation.setOpen(line.section, 1, false));
+    QVERIFY(!sceneItem(scene(), id));
+}
+
+void TestSimulating::arrowsShowTheFlow()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editorScene = static_cast<EditorScene *>(scene());
+    const ReducerLine line = reducerLine(project, true);
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    PipeItem *pipe = pipeItem(line.pipe);
+    QCOMPARE(pipe->arrowCount(), 0);
+    QVERIFY(simulation.setOn(line.mixer, true));
+    QVERIFY(pipe->flow() > 0);
+    QVERIFY(pipe->arrowCount() >= 1);
+    QVERIFY(editorScene->flowArrowsShown());
+    QVERIFY(simulation.setOn(line.mixer, false));
+    QCOMPARE(pipe->arrowCount(), 0);
+    QVERIFY(simulation.setOn(line.mixer, true));
+
+    editorScene->setFlowArrowsShown(false);
+    QVERIFY(!editorScene->flowArrowsShown());
+    QVERIFY(!pipe->arrowsShown());
+    QCOMPARE(pipe->arrowCount(), 0);
+    QVERIFY(pipe->flow() > 0);
+    editorScene->setFlowArrowsShown(true);
+    QVERIFY(pipe->arrowCount() >= 1);
+}
+
+void TestSimulating::arrowsTurnRoundInBackflow()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    QString sections[2], valves[2];
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        valves[int(line)] = addOnLine(project, u"ball-valve"_s, line, 0);
+        addOnLine(project, u"meter"_s, line, 1);
+        sections[int(line)] = addPart(project, u"manifold-2"_s, { .line = line, .index = 0 });
+        addPart(project, u"manifold-cap"_s, { .line = line });
+    }
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const QString coldPipe = addPipe(project, sections[0], 1, mixer, u"cold"_s);
+    const QString hotPipe = addPipe(project, sections[1], 1, mixer, u"hot"_s);
+    simulation.setRiserPressure(Line::Cold, 1.5);
+    for (int i = 0; i < 2; ++i) {
+        QVERIFY(simulation.setOpen(valves[i], 0, true));
+        QVERIFY(simulation.setOpen(sections[i], 1, true));
+    }
+    QVERIFY(simulation.setOn(mixer, true));
+    QVERIFY(pipeItem(coldPipe)->flow() < 0);
+    QVERIFY(pipeItem(coldPipe)->arrowCount() >= 1);
+    QVERIFY(pipeItem(hotPipe)->flow() > 0);
+}
+
+void TestSimulating::waterFollowsUndo()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const ReducerLine line = reducerLine(project, true);
+    QVERIFY(simulation.setOpen(line.valve, 0, true));
+    QVERIFY(simulation.setOpen(line.section, 1, true));
+    QVERIFY(simulation.setOn(line.mixer, true));
+    QVERIFY(!readingOf(partItem(line.mixer)).isEmpty());
+
+    QVERIFY(window->findChild<Editor *>()->removePipe(line.pipe));
+    QVERIFY(readingOf(partItem(line.mixer)).isEmpty());
+    window->findChild<QAction *>(u"undoAction"_s)->trigger();
+    QVERIFY(project.pipe(line.pipe));
+    QCOMPARE(readingOf(partItem(line.mixer)), flowText(simulation.fixtureFlow(line.mixer)));
+    QVERIFY(!readingOf(partItem(line.mixer)).isEmpty());
+}
+
+void TestSimulating::wholeUnitInBothThemes()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    tutorialLine(project, Line::Cold, 2);
+    tutorialLine(project, Line::Hot, 1);
+    QStringList ids, mixers;
+    const QList<std::pair<QString, double>> fixtures
+            = { { u"kitchen-mixer"_s, 20 },    { u"washbasin-mixer"_s, 160 },
+                { u"bath-mixer"_s, 300 },      { u"toilet-cistern"_s, 480 },
+                { u"washing-machine"_s, 610 }, { u"dishwasher"_s, 750 } };
+    for (const auto &[type, x] : fixtures) {
+        ids << project.addFixture({ {}, type, x });
+        if (type.endsWith(u"-mixer"_s))
+            mixers << ids.last();
+    }
+    QList<PortRef> cold, hot;
+    for (const PortRef &outlet : project.outlets())
+        (project.spot(outlet.id)->line == Line::Cold ? cold : hot).append(outlet);
+    for (qsizetype i = 0; i < ids.size(); ++i) {
+        QVERIFY(!project.addPipe({ {}, cold[i], { ids[i], u"cold"_s }, u"ppr-20"_s, 8 }).isEmpty());
+        if (i < 3)
+            QVERIFY(!project.addPipe({ {}, hot[i], { ids[i], u"hot"_s }, u"ppr-20"_s, 8 })
+                             .isEmpty());
+    }
+    for (const Line line : { Line::Cold, Line::Hot })
+        for (const PlacedPart &part : project.lineParts(line))
+            simulation.setOpen(part.id, 0, true);
+    for (const Pipe &pipe : project.pipes()) {
+        const int outlet = pipe.outlet.port.mid(7).toInt(); // "outlet-<n>"
+        simulation.setOpen(pipe.outlet.id, outlet, true);
+    }
+    for (const QString &mixer : mixers)
+        QVERIFY(simulation.setOn(mixer, true));
+    QVERIFY(simulation.fixtureFlow(mixers.first()) > MinShownFlow);
+    QVERIFY(!readingOf(partItem(mixers.first())).isEmpty());
+
+    chooseTheme(*window, u"dark"_s);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"running-dark"_s));
+    chooseTheme(*window, u"light"_s);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"running-light"_s));
 }
 
 QTEST_MAIN(TestSimulating)
