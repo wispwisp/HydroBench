@@ -211,9 +211,9 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
         }
         if (o.contains("valve")) {
             const QString valve = o.value("valve").toString();
-            if (valve == u"closed")
+            if (valve == u"closed"_s)
                 part.valve = Valve::StartsClosed;
-            else if (valve == u"open")
+            else if (valve == u"open"_s)
                 part.valve = Valve::StartsOpen;
             else
                 errors << u"%1: valve must be closed or open"_s.arg(where);

@@ -234,6 +234,7 @@ private slots:
     void init();
     void cleanup();
     void closedHandleTurnsAQuarter();
+    void everyValvePictureDrawsClosed();
     void handleTargetsAreLargeEnough();
     void flippedHandleTargetsAreMirrored();
     void needleTurnsToTheReading();
@@ -327,6 +328,47 @@ void TestSimulating::closedHandleTurnsAQuarter()
     QVERIFY(isRed(pixelAt(draw(item), { 7, 25.5 })));
     item.setValveClosed(0, false);
     QVERIFY(!isRed(pixelAt(draw(item), { 7, 25.5 })));
+}
+
+// A picture whose handle can't be turned would draw a closed valve open.
+void TestSimulating::everyValvePictureDrawsClosed()
+{
+    int checked = 0;
+    for (const PartType &type : window->project().catalog().parts) {
+        if (type.valve == Valve::None)
+            continue;
+        QList<int> handles = { 0 };
+        if (type.mount == Mount::Manifold) { // a section's valves are on its outlets
+            handles.clear();
+            for (int outlet = 1; type.port(u"outlet-%1"_s.arg(outlet)); ++outlet)
+                handles << outlet;
+        }
+        QVERIFY2(!handles.isEmpty(), qPrintable(type.id));
+        const QString path = partPicturePath(type.picture);
+        for (const int handle : handles) {
+            const QString id = handle == 0 ? u"handle"_s : u"handle-%1"_s.arg(handle);
+            const QString where = type.id + u"/"_s + id;
+            const QRectF open = mappedBounds(svgRenderer(path), id);
+            QVERIFY2(!open.isEmpty(), qPrintable(where));
+            const QString turn
+                    = u"rotate(90 %1 %2)"_s.arg(open.center().x()).arg(open.center().y());
+            const QByteArray svg = svgWithTransforms(path, { { id, turn } });
+            QVERIFY2(svg.contains(u"id=\"%1\" transform=\"%2\""_s.arg(id, turn).toUtf8()),
+                     qPrintable(where));
+            QSvgRenderer turned(svg);
+            const QRectF closed = mappedBounds(turned, id);
+            QVERIFY2(qAbs(closed.width() - open.height()) < 1e-3
+                             && qAbs(closed.height() - open.width()) < 1e-3,
+                     qPrintable(where));
+
+            PartItem item(path, u"v"_s);
+            const QImage drawnOpen = draw(item);
+            item.setValveClosed(handle, true);
+            QVERIFY2(draw(item) != drawnOpen, qPrintable(where));
+            ++checked;
+        }
+    }
+    QVERIFY(checked >= 12); // three line valves and nine manifold outlets
 }
 
 void TestSimulating::handleTargetsAreLargeEnough()
