@@ -56,6 +56,7 @@
             "flow": 6,
             "minPressure": 1.96,
             "pipeLength": 1.5,
+            "tank": 6,
             "ports": [
                 {"name": "cold", "x": 14, "y": 0, "thread": "1/2", "gender": "female"}
             ]

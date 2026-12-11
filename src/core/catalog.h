@@ -34,6 +34,8 @@ enum class Mount : std::uint8_t { Line, Manifold, ManifoldEnd, Side, Board, Floo
 
 inline constexpr double MinSetPoint = 1.5, MaxSetPoint = 6.0; // bar
 
+enum class Valve : std::uint8_t { None, StartsClosed, StartsOpen };
+
 struct PartType
 {
     QString id, name, description, picture;
@@ -46,6 +48,11 @@ struct PartType
     Mount mount = Mount::Line;
     QString designation;            // "BV", the prefix of placed parts' designations
     std::optional<double> setPoint; // bar, the default; only a reducer has one
+    // A handle the user turns, and where it starts; a manifold section's is on each outlet.
+    Valve valve = Valve::None;
+    bool oneWay = false;   // passes water only along its arrow: a check valve
+    bool counts = false;   // counts the litres along its arrow: a meter
+    double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 
@@ -57,6 +64,7 @@ struct FixtureType
     double flow = 0;        // L/min, design flow (ADR 0014)
     double minPressure = 0; // bar, at the inlet (ADR 0014)
     double pipeLength = 0;  // m, a new pipe's length (F07)
+    double tank = 0;        // L, a cistern's: a click refills this much, then its float valve shuts
 };
 
 struct FittingType

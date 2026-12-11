@@ -12,6 +12,7 @@
             "height": 54,
             "ratedPressure": 40,
             "loss": 0.3,
+            "valve": "closed",
             "ports": [
                 {"name": "in", "x": 22, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 22, "y": 54, "thread": "1/2", "gender": "male"}
@@ -28,6 +29,7 @@
             "height": 72,
             "ratedPressure": 40,
             "loss": 0.3,
+            "valve": "closed",
             "ports": [
                 {"name": "in", "x": 22, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 22, "y": 72, "thread": "1/2", "gender": "male", "separable": true}
@@ -45,6 +47,7 @@
             "directional": true,
             "ratedPressure": 10,
             "loss": 4.0,
+            "oneWay": true,
             "ports": [
                 {"name": "in", "x": 15, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 15, "y": 50, "thread": "1/2", "gender": "female"}
@@ -79,6 +82,7 @@
             "directional": true,
             "ratedPressure": 16,
             "loss": 9.0,
+            "counts": true,
             "ports": [
                 {"name": "in", "x": 36, "y": 0, "thread": "3/4", "gender": "male"},
                 {"name": "out", "x": 36, "y": 110, "thread": "3/4", "gender": "male"}
@@ -203,6 +207,8 @@
             "height": 71,
             "ratedPressure": 10,
             "loss": 0.16,
+            "valve": "closed",
+            "outletLoss": 11,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 98, "y": 17, "thread": "3/4", "gender": "male"},
@@ -221,6 +227,8 @@
             "height": 71,
             "ratedPressure": 10,
             "loss": 0.16,
+            "valve": "closed",
+            "outletLoss": 11,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 134, "y": 17, "thread": "3/4", "gender": "male"},
@@ -240,6 +248,8 @@
             "height": 71,
             "ratedPressure": 10,
             "loss": 0.16,
+            "valve": "closed",
+            "outletLoss": 11,
             "ports": [
                 {"name": "in", "x": 0, "y": 17, "thread": "3/4", "gender": "female"},
                 {"name": "out", "x": 170, "y": 17, "thread": "3/4", "gender": "male"},
@@ -316,6 +326,7 @@
             "height": 60,
             "ratedPressure": 40,
             "loss": 0.3,
+            "valve": "open",
             "ports": [
                 {"name": "in", "x": 70, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 70, "y": 60, "thread": "1/2", "gender": "female"}

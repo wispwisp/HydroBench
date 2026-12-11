@@ -106,6 +106,7 @@ private slots:
     void rejectsInvalidProducts_data();
     void rejectsInvalidProducts();
     void embeddedCatalogLoadsWithoutErrors();
+    void simulationDataMatchesSpec();
     void partsMatchSpec();
     void partsFollowOrientation();
     void fixturesMatchSpec();
@@ -394,6 +395,36 @@ void TestCatalog::rejectsInvalidCatalog_data()
             [](CatalogSources &s) { replace(s.palette, R"("name": "Valves")", R"("name": "")"); },
             u"missing name"_s);
     row(
+            "unknown valve",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "valve": "ajar",)");
+            },
+            u"valve"_s);
+    row(
+            "oneWay without directional",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("directional": true,)", R"("oneWay": true,)");
+            },
+            u"oneWay"_s);
+    row(
+            "counts without directional",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("directional": true,)", R"("counts": true,)");
+            },
+            u"counts"_s);
+    row(
+            "negative outletLoss",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "outletLoss": -1,)");
+            },
+            u"outletLoss"_s);
+    row(
+            "zero tank",
+            [](CatalogSources &s) {
+                replace(s.fixtures, R"("pipeLength": 2)", R"("pipeLength": 2, "tank": 0)");
+            },
+            u"tank"_s);
+    row(
             "palette entry twice",
             [](CatalogSources &s) { replace(s.palette, R"("fixture": "y")", R"("part": "x")"); },
             u"twice"_s);
@@ -599,6 +630,25 @@ void TestCatalog::rejectsInvalidProducts()
     QCOMPARE(load.errors.size(), 1);
     QVERIFY2(load.errors.first().contains(expected),
              qPrintable(u"expected \"%1\" in:\n%2"_s.arg(expected, load.errors.join(u'\n'))));
+}
+
+void TestCatalog::simulationDataMatchesSpec()
+{
+    const Catalog &c = embeddedCatalog();
+    const QStringList closed{ u"ball-valve"_s, u"ball-valve-union"_s, u"manifold-2"_s,
+                              u"manifold-3"_s, u"manifold-4"_s };
+    for (const PartType &part : c.parts) {
+        const Valve expected = closed.contains(part.id) ? Valve::StartsClosed
+                : part.id == u"motorized-valve"         ? Valve::StartsOpen
+                                                        : Valve::None;
+        QVERIFY2(part.valve == expected, qPrintable(part.id));
+        QCOMPARE(part.oneWay, part.id == u"check-valve");
+        QCOMPARE(part.counts, part.id == u"meter");
+        QCOMPARE(part.outletLoss,
+                 part.id.startsWith(u"manifold-") && part.id != u"manifold-cap" ? 11.0 : 0.0);
+    }
+    for (const FixtureType &fixture : c.fixtures)
+        QCOMPARE(fixture.tank, fixture.id == u"toilet-cistern" ? 6.0 : 0.0);
 }
 
 void TestCatalog::embeddedCatalogLoadsWithoutErrors()

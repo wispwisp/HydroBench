@@ -209,6 +209,26 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             if (!isPositive(*part.scale))
                 errors << u"%1: scale must be positive"_s.arg(where);
         }
+        if (o.contains("valve")) {
+            const QString valve = o.value("valve").toString();
+            if (valve == u"closed")
+                part.valve = Valve::StartsClosed;
+            else if (valve == u"open")
+                part.valve = Valve::StartsOpen;
+            else
+                errors << u"%1: valve must be closed or open"_s.arg(where);
+        }
+        part.oneWay = o.value("oneWay").toBool(false);
+        if (part.oneWay && !part.directional)
+            errors << u"%1: oneWay needs directional"_s.arg(where);
+        part.counts = o.value("counts").toBool(false);
+        if (part.counts && !part.directional)
+            errors << u"%1: counts needs directional"_s.arg(where);
+        if (o.contains("outletLoss")) {
+            part.outletLoss = o.value("outletLoss").toDouble();
+            if (!isPositive(part.outletLoss))
+                errors << u"%1: outletLoss must be positive"_s.arg(where);
+        }
         part.designation = o.value("designation").toString();
         static const QRegularExpression designationPattern(
                 QRegularExpression::anchoredPattern(u"[A-Z]{1,3}"_s));
@@ -247,6 +267,11 @@ void loadFixtures(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids,
             errors << u"%1: minimum pressure must be positive"_s.arg(where);
         if (!isPositive(fixture.pipeLength))
             errors << u"%1: pipeLength must be positive"_s.arg(where);
+        if (o.contains("tank")) {
+            fixture.tank = o.value("tank").toDouble();
+            if (!isPositive(fixture.tank))
+                errors << u"%1: tank must be positive"_s.arg(where);
+        }
         const bool hasCold = std::any_of(fixture.ports.cbegin(), fixture.ports.cend(),
                                          [](const PortSpec &p) { return p.name == u"cold"; });
         if (!hasCold)
