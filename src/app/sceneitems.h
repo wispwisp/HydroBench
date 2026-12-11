@@ -47,6 +47,7 @@ class PartItem : public QGraphicsItem
 {
 public:
     static constexpr int IdKey = 0;
+    static constexpr int ReadingKey = 1; // data of an instrument reading's text: true
     static constexpr qreal PlacedZ = 0;
     static constexpr qreal LiftedZ = 1; // the drag preview and a part being moved, above the rest
     static constexpr int DesignationPixelSize = 22;
@@ -91,6 +92,7 @@ private:
     QSizeF m_size;
     TextItem *m_designation;
     TextItem *m_reading = nullptr;
+    bool m_readingBelow = false;
     QSet<int> m_closed;
     std::optional<double> m_needle;
     std::optional<bool> m_button;

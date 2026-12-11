@@ -427,9 +427,9 @@ void TestSimulating::gaugeShowsItsReading()
     const ReducerLine line = reducerLine(project);
     PartItem *reducerGauge = partItem(line.reducerGauge);
     PartItem *teeGauge = partItem(line.teeGauge);
-    // A dry gauge shows no number, which keeps an unplumbed board free of readings.
+    // Readings are always shown, zero included.
     QCOMPARE(reducerGauge->needle(), 0.0);
-    QVERIFY(readingOf(reducerGauge).isEmpty());
+    QCOMPARE(readingOf(reducerGauge), u"0.0 bar"_s);
     QVERIFY(simulation.setOpen(line.valve, 0, true));
     QVERIFY(qAbs(reducerGauge->needle() - 0.3) < 1e-3);
     QCOMPARE(readingOf(reducerGauge), u"3.0 bar"_s);
@@ -461,7 +461,7 @@ void TestSimulating::meterAndFixtureShowTheirFlow()
     Simulation &simulation = window->simulation();
     const ReducerLine line = reducerLine(project, true);
     const QString meter = addOnLine(project, u"meter"_s, Line::Cold, 2);
-    QVERIFY(readingOf(partItem(meter)).isEmpty()); // dry and uncounted
+    QCOMPARE(readingOf(partItem(meter)), u"0.0 L"_s); // dry and uncounted
     QVERIFY(simulation.setOpen(line.valve, 0, true));
     QVERIFY(simulation.setOpen(line.section, 1, true));
     QCOMPARE(partItem(line.mixer)->button(), std::optional<bool>(false));

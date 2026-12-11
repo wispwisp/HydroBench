@@ -355,13 +355,9 @@ void EditorScene::showWater()
         if (type->scale) {
             const double shown = std::clamp(m_simulation.gaugeReading(id), 0.0, *type->scale);
             item->setNeedle(shown / *type->scale);
-            item->setReading(shown > 0 ? pressureText(shown) : QString(), false);
+            item->setReading(pressureText(shown), false);
         } else if (type->counts) {
-            // Nothing for a dry meter that has counted nothing: an unplumbed board shows no
-            // readings.
-            const double litres = m_simulation.meterLitres(id);
-            const bool wet = m_simulation.pressure(id, u"in") > 0;
-            item->setReading(litres != 0 || wet ? litresText(litres) : QString(), false);
+            item->setReading(litresText(m_simulation.meterLitres(id)), false);
         }
     }
     for (PipeItem *item : std::as_const(m_pipes)) {
@@ -378,6 +374,7 @@ void EditorScene::showWater()
             label = new TextItem(PartItem::ReadingPixelSize);
             label->setColor(kPourColor);
             label->setData(PartItem::IdKey, key);
+            label->setData(PartItem::ReadingKey, true);
             label->setAcceptedMouseButtons(Qt::NoButton);
             addItem(label);
         }

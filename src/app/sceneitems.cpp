@@ -265,7 +265,11 @@ void PartItem::setReading(const QString &text, bool below)
         if (text.isEmpty())
             return;
         m_reading = new TextItem(ReadingPixelSize, this);
+        m_reading->setData(ReadingKey, true);
     }
+    if (m_reading->text() == text && m_readingBelow == below)
+        return;
+    m_readingBelow = below;
     m_reading->setText(text);
     m_reading->setVisible(!text.isEmpty());
     const QSizeF label = m_reading->boundingRect().size();

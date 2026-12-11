@@ -51,11 +51,13 @@ int partItemCount(EditorScene *scene)
     return count;
 }
 
-// Every text item's text, sorted.
+// Every text item's text, sorted; instrument readings are not labels and are not counted.
 QStringList texts(EditorScene *scene)
 {
     QStringList result;
     for (QGraphicsItem *item : scene->items()) {
+        if (item->data(PartItem::ReadingKey).toBool())
+            continue;
         if (auto *text = dynamic_cast<TextItem *>(item))
             result << text->text();
     }
