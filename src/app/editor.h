@@ -40,13 +40,13 @@ public:
     [[nodiscard]] static QString placementHint(Placement reason);
     [[nodiscard]] static QString pipeHint(PipeCheck reason); // OutletTaken, InletTaken; else ""
     [[nodiscard]] Project &project() const;
+    // Asks the gate; on a refusal emits its text and returns false. The scene asks it for valve and
+    // fixture clicks, which are not edits.
+    bool allowed(const UserAction &action);
 signals:
     void hint(const QString &text); // why an edit was refused
 
 private:
-    // Asks the gate; on a refusal emits its text and returns false.
-    bool allowed(const UserAction &action);
-
     Project &m_project;
     QUndoStack &m_undoStack;
     ActionGate *m_gate = nullptr;

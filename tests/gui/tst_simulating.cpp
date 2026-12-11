@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/actiongate.h"
 #include "app/appsetup.h"
 #include "app/canvasview.h"
 #include "app/editor.h"
@@ -13,6 +14,7 @@
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
+#include "core/useraction.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
@@ -20,11 +22,13 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QImage>
 #include <QMenu>
 #include <QPainter>
+#include <QStatusBar>
 #include <QSvgRenderer>
 #include <QTest>
 #include <QUndoStack>
@@ -173,6 +177,19 @@ bool isRed(const QColor &color)
 {
     return color.alpha() > 200 && color.red() > 150 && color.green() < 100;
 }
+
+// Answers every action with the same text and remembers what it was asked.
+class RecordingGate : public ActionGate
+{
+public:
+    QString answer;
+    QList<UserAction> asked;
+    QString refusal(const UserAction &action) override
+    {
+        asked << action;
+        return answer;
+    }
+};
 } // namespace
 
 class TestSimulating : public QObject
@@ -200,8 +217,24 @@ private slots:
     void poursAndArrowsHideWhileAPartIsMoved();
     void waterFollowsUndo();
     void wholeUnitInBothThemes();
+    void clickOnHandleOpensAndCloses();
+    void clickOnBodySelectsWithoutSwitching();
+    void dragFromHandleMovesWithoutSwitching();
+    void doubleClickOnHandleSwitchesTwice();
+    void clickOnButtonSwitchesTheFixture();
+    void clickFlushesTheCistern();
+    void pipeToolClicksDoNotSwitch();
+    void clicksAreNotEdits();
+    void refusedClickChangesNothing();
+    void undoBringsBackAnOpenValve();
+    void wholeUnitSwitchesWithoutLag();
 
 private:
+    // Left-clicks the point of the item's picture, in item coordinates.
+    void clickOn(const PartItem *item, QPointF itemPos);
+    QPoint viewportOf(const PartItem *item, QPointF itemPos) const;
+    // The tutorial's unit, running: its fixtures' ids in *ids, the mixers' among them in *mixers.
+    void buildWholeUnit(QStringList *ids, QStringList *mixers);
     PartItem *partItem(const QString &id) const;
     PipeItem *pipeItem(const QString &id) const;
     QGraphicsScene *scene() const;
@@ -709,29 +742,29 @@ void TestSimulating::waterFollowsUndo()
     QVERIFY(!readingOf(partItem(line.mixer)).isEmpty());
 }
 
-void TestSimulating::wholeUnitInBothThemes()
+void TestSimulating::buildWholeUnit(QStringList *ids, QStringList *mixers)
 {
     Project &project = window->project();
     Simulation &simulation = window->simulation();
     tutorialLine(project, Line::Cold, 2);
     tutorialLine(project, Line::Hot, 1);
-    QStringList ids, mixers;
     const QList<std::pair<QString, double>> fixtures
             = { { u"kitchen-mixer"_s, 20 },    { u"washbasin-mixer"_s, 160 },
                 { u"bath-mixer"_s, 300 },      { u"toilet-cistern"_s, 480 },
                 { u"washing-machine"_s, 610 }, { u"dishwasher"_s, 750 } };
     for (const auto &[type, x] : fixtures) {
-        ids << project.addFixture({ {}, type, x });
+        *ids << project.addFixture({ {}, type, x });
         if (type.endsWith(u"-mixer"_s))
-            mixers << ids.last();
+            *mixers << ids->last();
     }
     QList<PortRef> cold, hot;
     for (const PortRef &outlet : project.outlets())
         (project.spot(outlet.id)->line == Line::Cold ? cold : hot).append(outlet);
-    for (qsizetype i = 0; i < ids.size(); ++i) {
-        QVERIFY(!project.addPipe({ {}, cold[i], { ids[i], u"cold"_s }, u"ppr-20"_s, 8 }).isEmpty());
+    for (qsizetype i = 0; i < ids->size(); ++i) {
+        QVERIFY(!project.addPipe({ {}, cold[i], { (*ids)[i], u"cold"_s }, u"ppr-20"_s, 8 })
+                         .isEmpty());
         if (i < 3)
-            QVERIFY(!project.addPipe({ {}, hot[i], { ids[i], u"hot"_s }, u"ppr-20"_s, 8 })
+            QVERIFY(!project.addPipe({ {}, hot[i], { (*ids)[i], u"hot"_s }, u"ppr-20"_s, 8 })
                              .isEmpty());
     }
     for (const Line line : { Line::Cold, Line::Hot })
@@ -741,8 +774,15 @@ void TestSimulating::wholeUnitInBothThemes()
         const int outlet = pipe.outlet.port.mid(7).toInt(); // "outlet-<n>"
         simulation.setOpen(pipe.outlet.id, outlet, true);
     }
-    for (const QString &mixer : mixers)
+    for (const QString &mixer : *mixers)
         QVERIFY(simulation.setOn(mixer, true));
+}
+
+void TestSimulating::wholeUnitInBothThemes()
+{
+    QStringList ids, mixers;
+    buildWholeUnit(&ids, &mixers);
+    Simulation &simulation = window->simulation();
     QVERIFY(simulation.fixtureFlow(mixers.first()) > MinShownFlow);
     QVERIFY(!readingOf(partItem(mixers.first())).isEmpty());
 
@@ -750,6 +790,233 @@ void TestSimulating::wholeUnitInBothThemes()
     QVERIFY(saveScreenshot(*window, u"f08"_s, u"running-dark"_s));
     chooseTheme(*window, u"light"_s);
     QVERIFY(saveScreenshot(*window, u"f08"_s, u"running-light"_s));
+}
+
+QPoint TestSimulating::viewportOf(const PartItem *item, QPointF itemPos) const
+{
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    return viewportPoint(canvas, item->mapToScene(itemPos));
+}
+
+void TestSimulating::clickOn(const PartItem *item, QPointF itemPos)
+{
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, viewportOf(item, itemPos));
+}
+
+void TestSimulating::clickOnHandleOpensAndCloses()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *scene = window->findChild<EditorScene *>();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString motor = addOnLine(project, u"motorized-valve"_s, Line::Cold, 1);
+    const QString section = addPart(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const PartItem *ballItem = partItem(ball);
+
+    clickOn(ballItem, ballItem->handleTarget(0).center());
+    QVERIFY(simulation.isOpen(ball, 0));
+    QCOMPARE(scene->selectedPartId(), ball);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"click-open"_s));
+    clickOn(ballItem, ballItem->handleTarget(0).center());
+    QVERIFY(!simulation.isOpen(ball, 0));
+
+    const PartItem *sectionItem = partItem(section);
+    clickOn(sectionItem, sectionItem->handleTarget(2).center());
+    QVERIFY(!simulation.isOpen(section, 1));
+    QVERIFY(simulation.isOpen(section, 2));
+    QVERIFY(!simulation.isOpen(section, 3));
+    QCOMPARE(scene->selectedPartId(), section);
+    QVERIFY(!partItem(section)->isValveClosed(2));
+
+    const PartItem *motorItem = partItem(motor);
+    QVERIFY(simulation.isOpen(motor, 0));
+    clickOn(motorItem, motorItem->handleTarget(0).center());
+    QVERIFY(!simulation.isOpen(motor, 0));
+    QVERIFY(partItem(motor)->isValveClosed(0));
+}
+
+void TestSimulating::clickOnBodySelectsWithoutSwitching()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    clickOn(partItem(ball), { 22, 6 });
+    QCOMPARE(window->findChild<EditorScene *>()->selectedPartId(), ball);
+    QVERIFY(!simulation.isOpen(ball, 0));
+}
+
+void TestSimulating::dragFromHandleMovesWithoutSwitching()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString meter = addOnLine(project, u"meter"_s, Line::Cold, 1);
+    const QPoint from = viewportOf(partItem(ball), partItem(ball)->handleTarget(0).center());
+    const QPoint to = viewportPoint(canvas, project.partRect(meter).center() + QPointF(0, 60));
+    mouseDrag(canvas->viewport(), from, to);
+    QCOMPARE(project.spot(ball)->index, 1);
+    QVERIFY(!simulation.isOpen(ball, 0));
+}
+
+void TestSimulating::doubleClickOnHandleSwitchesTwice()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QPoint at = viewportOf(partItem(ball), partItem(ball)->handleTarget(0).center());
+    QTest::mouseDClick(canvas->viewport(), Qt::LeftButton, {}, at);
+    QVERIFY(!simulation.isOpen(ball, 0)); // opened by the first release, closed by the second
+}
+
+void TestSimulating::clickOnButtonSwitchesTheFixture()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const PartItem *item = partItem(mixer);
+    QVERIFY(!simulation.isOn(mixer));
+    clickOn(item, item->buttonTarget().center());
+    QVERIFY(simulation.isOn(mixer));
+    QCOMPARE(window->findChild<EditorScene *>()->selectedPartId(), mixer);
+    clickOn(item, item->buttonTarget().center());
+    QVERIFY(!simulation.isOn(mixer));
+    clickOn(item, item->boundingRect().center());
+    QVERIFY(!simulation.isOn(mixer));
+    QCOMPARE(window->findChild<EditorScene *>()->selectedPartId(), mixer);
+}
+
+void TestSimulating::clickFlushesTheCistern()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    RecordingGate gate;
+    window->setActionGate(&gate);
+    const QString cistern = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+    const PartItem *item = partItem(cistern);
+    const double tank = project.catalog().fixture(u"toilet-cistern"_s)->tank;
+    QCOMPARE(simulation.tankLevel(cistern), tank);
+
+    clickOn(item, item->buttonTarget().center());
+    QVERIFY(simulation.isOn(cistern));
+    QVERIFY(simulation.tankLevel(cistern) < tank);
+    QCOMPARE(gate.asked.size(), 1);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"cistern-filling"_s));
+
+    const double level = simulation.tankLevel(cistern);
+    clickOn(item, item->buttonTarget().center());
+    QVERIFY(simulation.isOn(cistern));
+    QCOMPARE(simulation.tankLevel(cistern), level);
+    QCOMPARE(gate.asked.size(), 1);
+}
+
+void TestSimulating::pipeToolClicksDoNotSwitch()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    window->findChild<EditorScene *>()->setPipeTool(true);
+    clickOn(partItem(ball), partItem(ball)->handleTarget(0).center());
+    clickOn(partItem(mixer), partItem(mixer)->buttonTarget().center());
+    QVERIFY(!simulation.isOpen(ball, 0));
+    QVERIFY(!simulation.isOn(mixer));
+}
+
+void TestSimulating::clicksAreNotEdits()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    QUndoStack &stack = window->undoStack();
+    QVERIFY(window->findChild<Editor *>()->place(u"meter"_s, { .line = Line::Cold, .index = 1 }));
+    QCOMPARE(stack.count(), 1);
+    clickOn(partItem(ball), partItem(ball)->handleTarget(0).center());
+    clickOn(partItem(mixer), partItem(mixer)->buttonTarget().center());
+    QVERIFY(simulation.isOpen(ball, 0));
+    QVERIFY(simulation.isOn(mixer));
+    QCOMPARE(stack.count(), 1);
+
+    stack.undo();
+    QCOMPARE(project.partIds().size(), 1);
+    QVERIFY(simulation.isOpen(ball, 0));
+    QVERIFY(simulation.isOn(mixer));
+}
+
+void TestSimulating::refusedClickChangesNothing()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    RecordingGate gate;
+    gate.answer = u"Not now."_s;
+    window->setActionGate(&gate);
+    auto *scene = window->findChild<EditorScene *>();
+    const QString ball = addOnLine(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+
+    clickOn(partItem(ball), partItem(ball)->handleTarget(0).center());
+    QVERIFY(!simulation.isOpen(ball, 0));
+    QCOMPARE(window->statusBar()->currentMessage(), u"Not now."_s);
+    QCOMPARE(scene->selectedPartId(), ball);
+    window->statusBar()->clearMessage();
+    clickOn(partItem(mixer), partItem(mixer)->buttonTarget().center());
+    QVERIFY(!simulation.isOn(mixer));
+    QCOMPARE(window->statusBar()->currentMessage(), u"Not now."_s);
+    QCOMPARE(scene->selectedPartId(), mixer);
+
+    QCOMPARE(gate.asked.size(), 2);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::SetValve);
+    QCOMPARE(gate.asked[0].id, ball);
+    QCOMPARE(gate.asked[0].valveOutlet, 0);
+    QVERIFY(gate.asked[0].on);
+    QCOMPARE(gate.asked[1].kind, UserAction::Kind::SwitchFixture);
+    QCOMPARE(gate.asked[1].id, mixer);
+    QVERIFY(gate.asked[1].on);
+}
+
+void TestSimulating::undoBringsBackAnOpenValve()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const ReducerLine line = reducerLine(project);
+    clickOn(partItem(line.valve), partItem(line.valve)->handleTarget(0).center());
+    QVERIFY(simulation.isOpen(line.valve, 0));
+    QVERIFY(simulation.gaugeReading(line.teeGauge) > 0);
+
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!project.part(line.valve));
+    QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(project.part(line.valve));
+    QVERIFY(!partItem(line.valve)->isValveClosed(0));
+    QVERIFY(simulation.gaugeReading(line.teeGauge) > 0);
+}
+
+void TestSimulating::wholeUnitSwitchesWithoutLag()
+{
+    QStringList ids, mixers;
+    buildWholeUnit(&ids, &mixers);
+    Project &project = window->project();
+    QList<std::pair<const PartItem *, QPointF>> targets;
+    for (const QString &id : project.partIds()) {
+        const PartItem *item = partItem(id);
+        for (int handle = 0; handle <= 3; ++handle)
+            if (!item->handleTarget(handle).isEmpty() && window->simulation().hasValve(id, handle))
+                targets.append({ item, item->handleTarget(handle).center() });
+    }
+    for (const QString &id : ids)
+        targets.append({ partItem(id), partItem(id)->buttonTarget().center() });
+    QVERIFY(targets.size() > 10);
+    for (const auto &[item, pos] : targets) {
+        QElapsedTimer timer;
+        timer.start();
+        clickOn(item, pos);
+        QCoreApplication::processEvents();
+        QVERIFY2(timer.elapsed() < 150, qPrintable(QString::number(timer.elapsed())));
+    }
 }
 
 QTEST_MAIN(TestSimulating)

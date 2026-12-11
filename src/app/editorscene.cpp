@@ -9,6 +9,7 @@
 #include "app/theme.h"
 #include "core/board.h"
 #include "core/simulation.h"
+#include "core/useraction.h"
 
 #include <QApplication>
 #include <QGraphicsEllipseItem>
@@ -561,6 +562,18 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     m_movingId = id;
     m_pressScreenPos = event->screenPos();
     m_grabOffset = event->scenePos() - modelRect(id).center();
+    const PartItem *item = m_parts.value(id);
+    const QPointF itemPos = item->mapFromScene(event->scenePos());
+    if (m_project.fixture(id)) {
+        if (item->buttonTarget().contains(itemPos)) {
+            m_switchId = id;
+            m_switchHandle = -1;
+        }
+    } else if (const int handle = item->handleAt(itemPos);
+               handle >= 0 && m_simulation.hasValve(id, handle)) {
+        m_switchId = id;
+        m_switchHandle = handle;
+    }
 }
 
 // The press of a quick second click or drag arrives as a double click. Under the pipe tool the
@@ -603,10 +616,15 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
         return;
     const QString id = m_movingId;
     const bool lifted = m_lifted;
+    const QString switchId = m_switchId;
+    const int switchHandle = m_switchHandle;
     // Back where the model has it; a move that goes through then syncs it to its new place.
     cancelMove();
-    if (!lifted)
+    if (!lifted) {
+        if (!switchId.isEmpty())
+            switchPressed(switchId, switchHandle);
         return;
+    }
     if (const PlacedFixture *fixture = m_project.fixture(id)) {
         const double x = fixtureXAt(fixture->type, event->scenePos() - m_grabOffset);
         if (x != fixture->x)
@@ -723,9 +741,31 @@ void EditorScene::liftTo(QPointF centre)
     }
 }
 
+void EditorScene::switchPressed(const QString &id, int handle)
+{
+    if (handle >= 0) {
+        const bool open = !m_simulation.isOpen(id, handle);
+        if (m_editor.allowed({ .kind = UserAction::Kind::SetValve,
+                               .id = id,
+                               .valveOutlet = handle,
+                               .on = open }))
+            m_simulation.setOpen(id, handle, open);
+        return;
+    }
+    const PlacedFixture *fixture = m_project.fixture(id);
+    const double tank = m_project.catalog().fixture(fixture->type)->tank;
+    // A cistern fills on its own, and a click while it does nothing.
+    if (tank > 0 && m_simulation.tankLevel(id) < tank)
+        return;
+    const bool on = !m_simulation.isOn(id);
+    if (m_editor.allowed({ .kind = UserAction::Kind::SwitchFixture, .id = id, .on = on }))
+        m_simulation.setOn(id, on);
+}
+
 void EditorScene::cancelMove()
 {
     m_movingId.clear();
+    m_switchId.clear();
     m_lifted = false;
     for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
         it.value()->setZValue(PartItem::PlacedZ);

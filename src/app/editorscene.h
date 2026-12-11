@@ -111,7 +111,9 @@ private:
     // others where the model has them; where it has no place, under the cursor. A fixture shows on
     // the floor under the point, tinted where it can't stand.
     void liftTo(QPointF centre);
-    void cancelMove(); // every item back where the model has it
+    void cancelMove(); // every item back where the model has it, and the pending switch dropped
+    // A click's end on a handle or button: asks the gate, then switches the valve or fixture.
+    void switchPressed(const QString &id, int handle);
     // A part's or a fixture's picture, where the model has it.
     [[nodiscard]] QRectF modelRect(QStringView id) const;
     // The pipe tool's part of a press: a left press on a port, or a right press with a pipe in
@@ -140,6 +142,9 @@ private:
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
     QString m_movingId;            // pressed with the left button, until the release
     bool m_lifted = false;         // dragged past the start distance
+    QString m_switchId;     // the part or fixture whose handle or button the press is on, until the
+                            // release
+    int m_switchHandle = 0; // that handle, 0 for the part's own; -1 for a fixture's button
     QPoint m_pressScreenPos;
     QPointF m_grabOffset; // from the part's centre to the press
     bool m_pipeTool = false;

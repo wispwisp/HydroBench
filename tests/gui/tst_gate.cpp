@@ -274,7 +274,8 @@ void TestGate::viewingNeverAsks()
     const QString meter = add(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
     QVERIFY(!valve.isEmpty() && !meter.isEmpty());
 
-    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, centreOf(valve));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.partRect(valve).topLeft() + QPointF(22, 6)));
     QCOMPARE(scene->selectedPartId(), valve);
     scene->select(meter);
     QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, at({ 1000, 900 }));
