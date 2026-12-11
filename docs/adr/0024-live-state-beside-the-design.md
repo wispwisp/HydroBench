@@ -138,6 +138,10 @@ manifold section with three pipes on it, or undoing that).
   (ADR 0023). One decimal, in the UI language's number format; they follow a
   language switch at once. Readings and pour labels carry
   `PartItem::ReadingKey`.
+- **A pour label** starts 4 mm right of and below its port. One that would
+  cover an earlier label moves down below it, so the pours of neighbouring
+  outlets stack in rows in port order, never overlapping, each row still
+  starting at its own port.
 - **Flow arrows** run along each pipe where water flows, pointing with it.
   View → Show flow arrows (`flowArrowsAction`) hides only the arrows; it is
   on by default and remembered in the settings, like the theme.

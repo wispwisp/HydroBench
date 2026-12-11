@@ -368,6 +368,7 @@ void EditorScene::showWater()
 
     QHash<QString, TextItem *> previous = std::exchange(m_pours, {});
     const bool shown = !m_preview && !m_lifted;
+    QList<QRectF> placed; // the pour labels so far
     for (const Pour &pour : m_simulation.pours()) {
         const QString key = u"pour:%1/%2"_s.arg(pour.id, pour.port);
         TextItem *label = previous.take(key);
@@ -380,12 +381,23 @@ void EditorScene::showWater()
             addItem(label);
         }
         const QString text = flowText(pour.flow);
-        const QPointF pos
-                = m_project.portPosition(pour.id, pour.port) + QPointF(kPourOffset, kPourOffset);
         if (label->text() != text)
             label->setText(text);
-        if (label->pos() != pos)
-            label->setPos(pos);
+        // A label that would cover an earlier one moves down below it, so the pours of
+        // neighbouring outlets stack in rows, each still starting right of its own port.
+        QRectF rect(m_project.portPosition(pour.id, pour.port) + QPointF(kPourOffset, kPourOffset),
+                    label->boundingRect().size());
+        for (auto other = placed.cbegin(); other != placed.cend();) {
+            if (other->intersects(rect)) {
+                rect.moveTop(other->bottom());
+                other = placed.cbegin();
+            } else {
+                ++other;
+            }
+        }
+        placed << rect;
+        if (label->pos() != rect.topLeft())
+            label->setPos(rect.topLeft());
         label->setVisible(shown);
         m_pours.insert(key, label);
     }

@@ -246,6 +246,7 @@ private slots:
     void gaugeShowsItsReading();
     void meterAndFixtureShowTheirFlow();
     void poursShowInRed();
+    void poursOnNeighbouringOutletsKeepApart();
     void arrowsShowTheFlow();
     void arrowsTurnRoundInBackflow();
     void pipeArrowsCountAndPointWithTheFlow();
@@ -718,6 +719,49 @@ void TestSimulating::pipeArrowsCountAndPointWithTheFlow()
     image = draw(corner, &origin);
     QVERIFY(isText(at(image, { 0, 44 })));   // pointing down the first leg
     QVERIFY(isText(at(image, { 24, 100 }))); // pointing right along the second
+}
+
+void TestSimulating::poursOnNeighbouringOutletsKeepApart()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    tutorialLine(project, Line::Cold, 2);
+    for (const PlacedPart &part : project.lineParts(Line::Cold))
+        simulation.setOpen(part.id, 0, true);
+    const QList<PlacedPart> &sections = project.manifold(Line::Cold);
+    QCOMPARE(sections.size(), 2);
+    for (const int outlet : { 1, 2, 3 })
+        QVERIFY(simulation.setOpen(sections[0].id, outlet, true));
+    QVERIFY(simulation.setOpen(sections[1].id, 1, true)); // beside the first section's outlet-3
+
+    const QList<Pour> pours = simulation.pours();
+    QCOMPARE(pours.size(), 4);
+    QList<QRectF> rects;
+    for (const Pour &pour : pours) {
+        const auto *label = static_cast<TextItem *>(
+                sceneItem(scene(), u"pour:%1/%2"_s.arg(pour.id, pour.port)));
+        QVERIFY(label);
+        QCOMPARE(label->text(), flowText(pour.flow));
+        // Each row starts right of its own port.
+        QCOMPARE(label->pos().x(), project.portPosition(pour.id, pour.port).x() + 4);
+        for (const QRectF &other : std::as_const(rects))
+            QVERIFY2(!other.intersects(label->sceneBoundingRect()), qPrintable(pour.port));
+        rects << label->sceneBoundingRect();
+    }
+    // The first pour of a part keeps its place; the next ones stack below it, in port order.
+    QCOMPARE(rects[0].topLeft(),
+             project.portPosition(sections[0].id, u"outlet-1"_s) + QPointF(4, 4));
+    QVERIFY(rects[0].top() < rects[1].top() && rects[1].top() < rects[2].top());
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"pours-adjacent"_s));
+
+    // A pour beside another section's keeps clear of it too.
+    QVERIFY(simulation.setOpen(sections[0].id, 1, false));
+    QVERIFY(simulation.setOpen(sections[0].id, 2, false));
+    const auto labelRect = [&](const QString &id, const QString &port) {
+        return sceneItem(scene(), u"pour:%1/%2"_s.arg(id, port))->sceneBoundingRect();
+    };
+    QVERIFY(!labelRect(sections[0].id, u"outlet-3"_s)
+                     .intersects(labelRect(sections[1].id, u"outlet-1"_s)));
 }
 
 void TestSimulating::poursAndArrowsHideWhileAPartIsMoved()
