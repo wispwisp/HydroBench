@@ -15,6 +15,7 @@
 
 #include <QAction>
 #include <QGraphicsScene>
+#include <QGraphicsView>
 #include <QImage>
 #include <QMenu>
 #include <QPainter>
@@ -75,6 +76,7 @@ private slots:
     void cleanup();
     void closedHandleTurnsAQuarter();
     void handleTargetsAreLargeEnough();
+    void flippedHandleTargetsAreMirrored();
     void needleTurnsToTheReading();
     void buttonSitsClearOfTheInlets();
     void readingsFollowLanguage();
@@ -153,6 +155,35 @@ void TestSimulating::handleTargetsAreLargeEnough()
     for (qreal x = 0; x < meter.boundingRect().width(); x += 5)
         for (qreal y = 0; y < meter.boundingRect().height(); y += 5)
             QCOMPARE(meter.handleAt({ x, y }), -1);
+}
+
+void TestSimulating::flippedHandleTargetsAreMirrored()
+{
+    PartItem manifold(partPicturePath(u"manifold-3.svg"_s), u"m"_s);
+    const qreal height = manifold.boundingRect().height();
+    QList<QRectF> upright;
+    for (int handle = 1; handle <= 3; ++handle)
+        upright << manifold.handleTarget(handle);
+    manifold.setFlipped(true);
+    for (int handle = 1; handle <= 3; ++handle) {
+        const QRectF target = manifold.handleTarget(handle);
+        const QRectF &was = upright[handle - 1];
+        QCOMPARE(target.size(), was.size());
+        QCOMPARE(target.center(), QPointF(was.center().x(), height - was.center().y()));
+        QCOMPARE(manifold.handleAt(target.center()), handle);
+    }
+
+    PartItem valve(partPicturePath(u"ball-valve.svg"_s), u"v"_s);
+    valve.setFlipped(true);
+    valve.setValveClosed(0, true);
+    // The handle centre (22, 25.5) mirrors to (22, 54 - 25.5); closed, it lies across the pipe.
+    const qreal mirroredY = valve.boundingRect().height() - 25.5;
+    QCOMPARE(valve.handleTarget(0).center(), QPointF(22, mirroredY));
+    QCOMPARE(valve.handleAt({ 22, mirroredY }), 0);
+    QCOMPARE(valve.handleAt({ 22, 18 }), -1);
+    const QImage image = draw(valve);
+    QVERIFY(isRed(pixelAt(image, { 7, mirroredY })));
+    QVERIFY(valve.handleTarget(0).contains(QPointF(7, mirroredY)));
 }
 
 void TestSimulating::needleTurnsToTheReading()
@@ -246,11 +277,12 @@ void TestSimulating::screenshots()
     fixture->setPos(0, 120);
     fixture->setButton(true);
     fixture->setReading(flowText(8.9), false);
-    QImage image(1800, 1300, QImage::Format_ARGB32_Premultiplied);
-    QPainter painter(&image);
-    scene.render(&painter, QRectF(image.rect()), scene.itemsBoundingRect().adjusted(-5, -5, 5, 5));
-    painter.end();
-    QVERIFY(image.save(QStringLiteral(SCREENSHOT_DIR "/f08-pictures.png")));
+    QGraphicsView view(&scene);
+    view.resize(900, 650);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    view.fitInView(scene.itemsBoundingRect().adjusted(-5, -5, 5, 5), Qt::KeepAspectRatio);
+    QVERIFY(saveScreenshot(view, u"f08"_s, u"pictures"_s));
 }
 
 QTEST_MAIN(TestSimulating)
