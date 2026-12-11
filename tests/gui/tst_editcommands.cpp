@@ -141,6 +141,7 @@ private slots:
     void editorWayResetsSeals();
     void fixtureEditsUndoAndRedo();
     void removingAFixtureTakesItsPipes();
+    void multiStepUndoEmitsOneChange();
     void removingASectionTakesItsPipes();
     void pipeEditsUndoAndRedo();
     void refusedPipesPushNothing();
@@ -725,6 +726,43 @@ void TestEditCommands::removingAFixtureTakesItsPipes()
     QVERIFY(editor.redo());
     QVERIFY(project.fixtures().isEmpty());
     QVERIFY(project.pipes().isEmpty());
+}
+
+void TestEditCommands::multiStepUndoEmitsOneChange()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString shower = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    const QString sink = project.addFixture({ {}, u"washbasin-mixer"_s, 300 });
+    const QString bath = project.addFixture({ {}, u"kitchen-mixer"_s, 500 });
+    QVERIFY(!project.addPipe(pipeBetween(section, 1, shower, u"cold"_s)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(section, 2, sink, u"cold"_s)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(section, 3, bath, u"cold"_s)).isEmpty());
+    QSignalSpy spy(&project, &Project::changed);
+
+    stack.push(new RemovePartCommand(project, section));
+    QCOMPARE(spy.count(), 1);
+    spy.clear();
+    stack.undo();
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(project.pipes().size(), 3);
+    stack.redo();
+    QCOMPARE(spy.count(), 2);
+    stack.undo();
+
+    const QString second = project.manifold(Line::Cold).last().id;
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 700 });
+    QVERIFY(!project.addPipe(pipeBetween(second, 1, mixer, u"hot"_s, 5, u"pex-16"_s)).isEmpty());
+    QVERIFY(!project.addPipe(pipeBetween(second, 2, mixer, u"cold"_s)).isEmpty());
+    stack.push(new RemoveFixtureCommand(project, mixer));
+    spy.clear();
+    stack.undo();
+    QCOMPARE(spy.count(), 1);
+    stack.redo();
+    QCOMPARE(spy.count(), 2);
 }
 
 void TestEditCommands::removingASectionTakesItsPipes()

@@ -16,6 +16,7 @@ QString AddPartCommand::partId() const
 
 void AddPartCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removePart(m_part.id);
     Q_ASSERT(removed);
     m_project.restoreJointChoices(m_choices);
@@ -23,6 +24,7 @@ void AddPartCommand::undo()
 
 void AddPartCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     // The first redo gets a fresh id; later ones re-add under it.
     m_part.id = m_project.addPart(m_part, m_spot);
     Q_ASSERT(!m_part.id.isEmpty());
@@ -55,6 +57,7 @@ RemovePartCommand::RemovePartCommand(Project &project, const QString &id)
 
 void RemovePartCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] QString id = m_project.addPart(m_part, m_spot);
     Q_ASSERT(id == m_part.id);
     if (!m_side.id.isEmpty()) {
@@ -74,6 +77,7 @@ void RemovePartCommand::undo()
 
 void RemovePartCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removePart(m_part.id);
     Q_ASSERT(removed);
 }
@@ -95,6 +99,7 @@ MovePartCommand::MovePartCommand(Project &project, const QString &id, Spot to)
 
 void MovePartCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool moved = m_project.movePart(m_id, m_from);
     Q_ASSERT(moved);
     // Moving the last section away dropped the cap; the section is back, so the cap returns.
@@ -107,6 +112,7 @@ void MovePartCommand::undo()
 
 void MovePartCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool moved = m_project.movePart(m_id, m_to);
     Q_ASSERT(moved);
 }
@@ -122,12 +128,14 @@ UpdatePartCommand::UpdatePartCommand(Project &project, PlacedPart after)
 
 void UpdatePartCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool updated = m_project.updatePart(m_before);
     Q_ASSERT(updated);
 }
 
 void UpdatePartCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool updated = m_project.updatePart(m_after);
     Q_ASSERT(updated);
 }
@@ -142,11 +150,13 @@ JointChoiceCommand::JointChoiceCommand(Project &project, QString key, JointChoic
 
 void JointChoiceCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     m_project.restoreJointChoices(m_before);
 }
 
 void JointChoiceCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool set = m_project.setJointChoice(m_key, m_after);
     Q_ASSERT(set);
 }
@@ -164,12 +174,14 @@ QString AddFixtureCommand::fixtureId() const
 
 void AddFixtureCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removeFixture(m_fixture.id);
     Q_ASSERT(removed);
 }
 
 void AddFixtureCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     // The first redo gets a fresh id; later ones re-add under it.
     m_fixture.id = m_project.addFixture(m_fixture);
     Q_ASSERT(!m_fixture.id.isEmpty());
@@ -187,12 +199,14 @@ MoveFixtureCommand::MoveFixtureCommand(Project &project, const QString &id, doub
 
 void MoveFixtureCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool moved = m_project.moveFixture(m_id, m_from);
     Q_ASSERT(moved);
 }
 
 void MoveFixtureCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool moved = m_project.moveFixture(m_id, m_to);
     Q_ASSERT(moved);
 }
@@ -211,6 +225,7 @@ RemoveFixtureCommand::RemoveFixtureCommand(Project &project, const QString &id)
 
 void RemoveFixtureCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] QString id = m_project.addFixture(m_fixture);
     Q_ASSERT(id == m_fixture.id);
     for (const Pipe &pipe : m_pipes) {
@@ -221,6 +236,7 @@ void RemoveFixtureCommand::undo()
 
 void RemoveFixtureCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removeFixture(m_fixture.id);
     Q_ASSERT(removed);
 }
@@ -238,12 +254,14 @@ QString AddPipeCommand::pipeId() const
 
 void AddPipeCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removePipe(m_pipe.id);
     Q_ASSERT(removed);
 }
 
 void AddPipeCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     // The first redo gets a fresh id; later ones re-add under it.
     m_pipe.id = m_project.addPipe(m_pipe);
     Q_ASSERT(!m_pipe.id.isEmpty());
@@ -259,12 +277,14 @@ RemovePipeCommand::RemovePipeCommand(Project &project, const QString &id)
 
 void RemovePipeCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const QString id = m_project.addPipe(m_pipe);
     Q_ASSERT(id == m_pipe.id);
 }
 
 void RemovePipeCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool removed = m_project.removePipe(m_pipe.id);
     Q_ASSERT(removed);
 }
@@ -280,12 +300,14 @@ UpdatePipeCommand::UpdatePipeCommand(Project &project, Pipe after)
 
 void UpdatePipeCommand::undo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool updated = m_project.updatePipe(m_before);
     Q_ASSERT(updated);
 }
 
 void UpdatePipeCommand::redo()
 {
+    const ChangeBatch batch(m_project);
     [[maybe_unused]] const bool updated = m_project.updatePipe(m_after);
     Q_ASSERT(updated);
 }

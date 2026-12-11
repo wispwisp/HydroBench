@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <numeric>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -389,7 +390,7 @@ QString Project::addPart(PlacedPart part, const Spot &spot)
     const QString id = part.id;
     insert(std::move(part), spot);
     dropEndedChoices();
-    emit changed();
+    notifyChanged();
     return id;
 }
 
@@ -403,7 +404,7 @@ bool Project::removePart(QStringView id)
     m_sides.removeIf([&](const auto &side) { return side.first == id; });
     dropOrphanedEnds();
     dropEndedChoices();
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -422,7 +423,7 @@ bool Project::movePart(QStringView id, const Spot &to)
         dropOrphanedEnds();
         dropEndedChoices();
     }
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -508,7 +509,7 @@ bool Project::updatePart(const PlacedPart &update)
     auto *stored = const_cast<PlacedPart *>(current); // part() only finds what we own
     stored->flipped = update.flipped;
     stored->setPoint = update.setPoint;
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -841,7 +842,7 @@ void Project::restoreJointChoices(const QHash<QString, JointChoice> &choices)
     if (choices == m_jointChoices)
         return;
     m_jointChoices = choices;
-    emit changed();
+    notifyChanged();
 }
 
 void Project::dropEndedChoices()
@@ -902,7 +903,7 @@ QString Project::addFixture(PlacedFixture fixture)
     }
     const QString id = fixture.id;
     m_fixtures.append(std::move(fixture));
-    emit changed();
+    notifyChanged();
     return id;
 }
 
@@ -911,7 +912,7 @@ bool Project::removeFixture(QStringView id)
     if (!m_fixtures.removeIf([&](const PlacedFixture &f) { return f.id == id; }))
         return false;
     m_pipes.removeIf([&](const Pipe &p) { return p.inlet.id == id; });
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -921,7 +922,7 @@ bool Project::moveFixture(QStringView id, double x)
     if (!found || fixturePlacement(found->type, x, id) != Placement::Fits)
         return false;
     const_cast<PlacedFixture *>(found)->x = x; // fixture() only finds what we own
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -1007,7 +1008,7 @@ QString Project::addPipe(Pipe pipe)
     }
     const QString id = pipe.id;
     m_pipes.append(std::move(pipe));
-    emit changed();
+    notifyChanged();
     return id;
 }
 
@@ -1015,7 +1016,7 @@ bool Project::removePipe(QStringView id)
 {
     if (!m_pipes.removeIf([&](const Pipe &p) { return p.id == id; }))
         return false;
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -1028,7 +1029,7 @@ bool Project::updatePipe(const Pipe &update)
     if (*found == update)
         return true;
     *const_cast<Pipe *>(found) = update; // pipe() only finds what we own
-    emit changed();
+    notifyChanged();
     return true;
 }
 
@@ -1145,4 +1146,24 @@ QStringList Project::pipeEndFittings(QStringView id) const
         return {};
     return { pipeFitting(m_catalog, found->system, outlet->end),
              pipeFitting(m_catalog, found->system, inlet->end) };
+}
+
+void Project::notifyChanged()
+{
+    if (m_batchDepth > 0)
+        m_changedInBatch = true;
+    else
+        emit changed();
+}
+
+ChangeBatch::ChangeBatch(Project &project)
+    : m_project(project)
+{
+    ++m_project.m_batchDepth;
+}
+
+ChangeBatch::~ChangeBatch()
+{
+    if (--m_project.m_batchDepth == 0 && std::exchange(m_project.m_changedInBatch, false))
+        emit m_project.changed();
 }

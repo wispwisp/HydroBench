@@ -211,6 +211,8 @@ signals:
     void changed(); // after every successful mutation
 
 private:
+    friend class ChangeBatch;
+    void notifyChanged(); // changed(), or a note of it while a ChangeBatch is open
     using Parts = QList<PlacedPart>;
     [[nodiscard]] Parts lineWithout(Line line, QStringView movingId) const;
     [[nodiscard]] double lineTop(const Parts &parts, int index) const;
@@ -248,6 +250,22 @@ private:
     int m_nextFixtureId = 1; // only grows too
     QList<Pipe> m_pipes;
     int m_nextPipeId = 1; // only grows too
+    int m_batchDepth = 0;
+    bool m_changedInBatch = false;
     // By joint key; never the plain defaults.
     QHash<QString, JointChoice> m_jointChoices;
+};
+
+// Holds back Project::changed() until the outermost batch on the project ends, then emits it once
+// if anything changed meanwhile.
+class ChangeBatch
+{
+public:
+    explicit ChangeBatch(Project &project);
+    ~ChangeBatch();
+    ChangeBatch(const ChangeBatch &) = delete;
+    ChangeBatch &operator=(const ChangeBatch &) = delete;
+
+private:
+    Project &m_project;
 };

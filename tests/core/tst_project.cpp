@@ -147,6 +147,7 @@ private slots:
     void refusesBadIndexAndTypes();
     void idsAreNeverReused();
     void emitsChangedOncePerEdit();
+    void batchEmitsChangedOnce();
     void placesManifoldSections();
     void fitsTheDesignManifolds();
     void closesTheManifoldEnd();
@@ -326,6 +327,33 @@ void TstProject::emitsChangedOncePerEdit()
     QVERIFY(!project.removePart(id));
     QVERIFY(!project.movePart(id, { .line = Line::Cold }));
     QCOMPARE(spy.count(), 3);
+}
+
+void TstProject::batchEmitsChangedOnce()
+{
+    Project project(embeddedCatalog());
+    QSignalSpy spy(&project, &Project::changed);
+    {
+        const ChangeBatch batch(project);
+        add(project, u"ball-valve"_s, Line::Cold, 0);
+        add(project, u"ball-valve"_s, Line::Cold, 1);
+        QCOMPARE(spy.count(), 0);
+    }
+    QCOMPARE(spy.count(), 1);
+    {
+        const ChangeBatch outer(project);
+        {
+            const ChangeBatch inner(project);
+            add(project, u"ball-valve"_s, Line::Cold, 2);
+        }
+        QCOMPARE(spy.count(), 1);
+        add(project, u"ball-valve"_s, Line::Cold, 3);
+    }
+    QCOMPARE(spy.count(), 2);
+    {
+        const ChangeBatch batch(project);
+    }
+    QCOMPARE(spy.count(), 2);
 }
 
 void TstProject::placesManifoldSections()
