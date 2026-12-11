@@ -16,6 +16,7 @@
 #include <QSvgRenderer>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <tuple>
 
@@ -683,8 +684,8 @@ void PipeItem::paintArrows(QPainter *painter) const
         const QPointF across(-along.y(), along.x());
         const QPointF tip = centre + along * (ArrowLength / 2);
         const QPointF back = centre - along * (ArrowLength / 2);
-        const QPointF wings[]
-                = { back + across * (ArrowLength / 2), back - across * (ArrowLength / 2) };
+        const std::array<QPointF, 2> wings{ back + across * (ArrowLength / 2),
+                                            back - across * (ArrowLength / 2) };
         painter->drawPolyline(QList<QPointF>{ wings[0], tip, wings[1] }.constData(), 3);
     }
 }

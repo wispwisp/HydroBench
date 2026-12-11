@@ -69,11 +69,11 @@ QLocale languageLocale(Language language)
 {
     switch (language) {
     case Language::Russian:
-        return QLocale(QLocale::Russian, QLocale::Russia);
+        return { QLocale::Russian, QLocale::Russia };
     case Language::Kazakh:
-        return QLocale(QLocale::Kazakh, QLocale::Kazakhstan);
+        return { QLocale::Kazakh, QLocale::Kazakhstan };
     case Language::English:
-        return QLocale(QLocale::English, QLocale::UnitedStates);
+        return { QLocale::English, QLocale::UnitedStates };
     }
     return {};
 }

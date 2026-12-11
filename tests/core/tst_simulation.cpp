@@ -372,7 +372,8 @@ private slots:
             const QString arrestor = addAt(project, u"arrestor"_s, { .host = reducer });
             QVERIFY(!arrestor.isEmpty());
             const std::optional<Joint> joint = project.joint(reducer + u'|' + arrestor);
-            QVERIFY(joint);
+            if (!joint)
+                QFAIL("no joint between the reducer and the arrestor");
             QVERIFY(!joint->fits);
             addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
             QVERIFY(!addAt(project, u"manifold-cap"_s, { .line = Line::Cold }).isEmpty());
@@ -488,9 +489,11 @@ private slots:
         QVERIFY(simulation.setOn(line.mixer, true));
 
         const PlacedPart valve = *project.part(line.valve);
-        const Spot spot = *project.spot(line.valve);
+        const std::optional<Spot> spot = project.spot(line.valve);
+        if (!spot)
+            QFAIL("no spot for the valve");
         QVERIFY(project.removePart(line.valve));
-        QCOMPARE(project.addPart(valve, spot), line.valve);
+        QCOMPARE(project.addPart(valve, *spot), line.valve);
         QVERIFY(simulation.isOpen(line.valve));
 
         const PlacedFixture mixer = *project.fixture(line.mixer);

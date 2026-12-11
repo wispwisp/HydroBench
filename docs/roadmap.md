@@ -41,7 +41,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F05a | Editor: open questions from F05 (brainstorm) | ☑ |
 | F06 | Joints: fittings and sealing | ☑ |
 | F07 | Pipes and fixtures | ☑ |
-| F08 | Live simulation: pressure and flow | ☐ |
+| F08 | Live simulation: pressure and flow | ☑ |
 | F09 | Leaks and leak protection | ☐ |
 | F10 | Project files | ☐ |
 | F11 | Riser pressure events, water hammer, strainer clogging | ☐ |
@@ -309,6 +309,8 @@ systems and lengths in the model. Delete one and undo. Screenshots.
 
 ## F08. Live simulation: pressure and flow
 
+Design: [docs/superpowers/specs/2026-12-11-f08-live-simulation-design.md](superpowers/specs/2026-12-11-f08-live-simulation-design.md). Plan: [docs/superpowers/plans/2026-12-11-f08-live-simulation.md](superpowers/plans/2026-12-11-f08-live-simulation.md).
+
 **Goal:** the unit is live. Opening valves and fixtures changes the gauges,
 the flows and the meters.
 
@@ -348,6 +350,8 @@ Screenshots.
 
 **Goal:** wrong joints and faults leak water. Sensors and the controller
 close the motorized valves.
+
+From F08: open ports already pour; F09 adds their puddle as for any leak.
 
 - **Core:**
   - a wrongly sealed joint leaks once it is under pressure;
@@ -480,6 +484,9 @@ Screenshots.
 **Goal:** first run opens the language chooser, then the tutorial. It walks
 a beginner through the apartment unit step by step and gives the feel for
 building their own.
+
+From F08: on the tutorial unit both gauges sit after the reducers and read
+3 bar; "4 and 3 bar" needs a gauge before the reducer.
 
 **Proposed steps,** refined with the owner at the start of F13:
 

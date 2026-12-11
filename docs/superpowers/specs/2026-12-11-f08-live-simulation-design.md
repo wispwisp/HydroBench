@@ -356,6 +356,10 @@ How a fixture is switched (the owner chose):
 - `tst_gate::viewingNeverAsks` clicks the ball valve's body outside its
   handle instead of its middle, keeping every assertion (choice A,
   2026-12-11).
+- Readings are always shown, zero included ("0.0 bar", "0.0 L");
+  `tst_canvas`'s shared `texts()` helper skips instrument readings and pour
+  labels, so `followsTheModel` and `languageSwitchKeepsDesignations` keep
+  every assertion and expected value (2026-12-11).
 - Approved as proposed (2026-12-11): what counts as an open port and the red
   flow label there; unpiped fixture inlets don't pour; starting states and
   state kept by object; a closed handle turned across the pipe and handles'

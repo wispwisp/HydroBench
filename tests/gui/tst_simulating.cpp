@@ -6,11 +6,13 @@
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/palettewidget.h"
 #include "app/readings.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
+#include "core/board.h"
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
@@ -37,9 +39,18 @@
 #include <QToolBar>
 #include <QUndoStack>
 
+#include <array>
+#include <cmath>
 #include <memory>
+#include <numbers>
 
 using namespace Qt::StringLiterals;
+
+// Within 1e-3 L/min or L of the hand value.
+#define VERIFY_NEAR(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-3, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
 
 namespace {
 void chooseLanguage(MainWindow &window, const QString &code)
@@ -182,6 +193,25 @@ bool isRed(const QColor &color)
     return color.alpha() > 200 && color.red() > 150 && color.green() < 100;
 }
 
+// The laws of ADR 0023, written out for the scenario's hand value: bar per (L/min)².
+double lossR(double zeta, double boreMm) // ζ·ρ/(2A²)
+{
+    const double area = std::numbers::pi * (boreMm / 2000) * (boreMm / 2000);
+    return zeta * 500 / (3.6e14 * area * area);
+}
+
+double pipeR(double lengthM, double innerMm)
+{
+    return 0.03 * (lengthM / (innerMm / 1000)) * lossR(1, innerMm);
+}
+
+double orificeR(double designFlow) // a fixture gives its design flow at 1.96 bar
+{
+    return 1.96 / (designFlow * designFlow);
+}
+
+constexpr double MixerFlow = 7.2; // L/min, the kitchen mixer's design flow
+
 // Answers every action with the same text and remembers what it was asked.
 class RecordingGate : public ActionGate
 {
@@ -237,6 +267,7 @@ private slots:
     void flowArrowsToggleAndPersist();
     void toolbarFollowsLanguage();
     void tickDuringAMoveKeepsThePreview();
+    void scenario();
 
 private:
     // Left-clicks the point of the item's picture, in item coordinates.
@@ -244,9 +275,9 @@ private:
     QPoint viewportOf(const PartItem *item, QPointF itemPos) const;
     // The tutorial's unit, running: its fixtures' ids in *ids, the mixers' among them in *mixers.
     void buildWholeUnit(QStringList *ids, QStringList *mixers);
-    PartItem *partItem(const QString &id) const;
-    PipeItem *pipeItem(const QString &id) const;
-    QGraphicsScene *scene() const;
+    [[nodiscard]] PartItem *partItem(const QString &id) const;
+    [[nodiscard]] PipeItem *pipeItem(const QString &id) const;
+    [[nodiscard]] QGraphicsScene *scene() const;
 
     std::unique_ptr<MainWindow> window;
 };
@@ -602,18 +633,19 @@ void TestSimulating::arrowsTurnRoundInBackflow()
 {
     Project &project = window->project();
     Simulation &simulation = window->simulation();
-    QString sections[2], valves[2];
+    std::array<QString, 2> sections, valves;
     for (const Line line : { Line::Cold, Line::Hot }) {
-        valves[int(line)] = addOnLine(project, u"ball-valve"_s, line, 0);
+        valves[std::size_t(line)] = addOnLine(project, u"ball-valve"_s, line, 0);
         addOnLine(project, u"meter"_s, line, 1);
-        sections[int(line)] = addPart(project, u"manifold-2"_s, { .line = line, .index = 0 });
+        sections[std::size_t(line)]
+                = addPart(project, u"manifold-2"_s, { .line = line, .index = 0 });
         addPart(project, u"manifold-cap"_s, { .line = line });
     }
     const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
     const QString coldPipe = addPipe(project, sections[0], 1, mixer, u"cold"_s);
     const QString hotPipe = addPipe(project, sections[1], 1, mixer, u"hot"_s);
     simulation.setRiserPressure(Line::Cold, 1.5);
-    for (int i = 0; i < 2; ++i) {
+    for (std::size_t i = 0; i < 2; ++i) {
         QVERIFY(simulation.setOpen(valves[i], 0, true));
         QVERIFY(simulation.setOpen(sections[i], 1, true));
     }
@@ -866,7 +898,7 @@ void TestSimulating::dragFromHandleMovesWithoutSwitching()
     const QPoint from = viewportOf(partItem(ball), partItem(ball)->handleTarget(0).center());
     const QPoint to = viewportPoint(canvas, project.partRect(meter).center() + QPointF(0, 60));
     mouseDrag(canvas->viewport(), from, to);
-    QCOMPARE(project.spot(ball)->index, 1);
+    QCOMPARE(project.spot(ball).value_or(Spot{}).index, 1);
     QVERIFY(!simulation.isOpen(ball, 0));
 }
 
@@ -1204,8 +1236,161 @@ void TestSimulating::tickDuringAMoveKeepsThePreview()
     QCOMPARE(readingOf(partItem(line.reducerGauge)), gaugeReading);
 
     QTest::mouseRelease(viewport, Qt::LeftButton, {}, last);
-    QVERIFY(project.spot(line.valve)->index != 0);
+    QVERIFY(project.spot(line.valve).value_or(Spot{}).index != 0);
     QVERIFY(pipe->isVisible());
+}
+
+// The design's scenario: a cold line built through the editor and a kitchen mixer piped with the
+// Pipe tool; the ball valve, an outlet and the mixer switched by clicks; a simulated minute run
+// from the toolbar, again with the meter flipped; and an unused outlet opened.
+void TestSimulating::scenario()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    auto *editorScene = window->findChild<EditorScene *>();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    auto *palette = window->findChild<PaletteWidget *>(u"paletteTree"_s);
+    auto *mainBar = window->findChild<QToolBar *>(u"mainToolBar"_s);
+    auto *simulationBar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *timer = window->findChild<QTimer *>(u"simulationTimer"_s);
+    QVERIFY(editor && editorScene && canvas && palette && mainBar && simulationBar && timer);
+    const auto press = [this](QToolBar *bar, const QString &action) {
+        QTest::mouseClick(bar->widgetForAction(window->findChild<QAction *>(action)),
+                          Qt::LeftButton);
+    };
+    const auto clickPort = [&](const QString &id, const QString &port) {
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                          viewportPoint(canvas, project.portPosition(id, port)));
+    };
+    // Nothing counts until the scenario runs time.
+    press(simulationBar, u"pauseAction"_s);
+    QVERIFY(!timer->isActive());
+
+    // 1. The line top to bottom, a kitchen mixer dropped on the floor, and a pipe from outlet 1 to
+    // its cold inlet: every gauge reads 0 and the mixer's button is hollow.
+    QVERIFY(editor->place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"meter"_s, { .line = Line::Cold, .index = 1 }));
+    QVERIFY(editor->place(u"check-valve"_s, { .line = Line::Cold, .index = 2 }));
+    QVERIFY(editor->place(u"tee"_s, { .line = Line::Cold, .index = 3 }));
+    const QString tee = project.lineParts(Line::Cold).last().id;
+    QVERIFY(editor->place(u"gauge-10"_s, { .host = tee }));
+    QVERIFY(editor->place(u"reducer"_s, { .line = Line::Cold, .index = 4 }));
+    const QString reducer = project.lineParts(Line::Cold).last().id;
+    QVERIFY(editor->place(u"gauge-10"_s, { .host = reducer }));
+    QVERIFY(editor->place(u"manifold-3"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Cold }));
+    const QString valve = project.lineParts(Line::Cold).at(0).id;
+    const QString meter = project.lineParts(Line::Cold).at(1).id;
+    QCOMPARE(project.part(meter)->type, u"meter"_s);
+    const QString teeGauge = project.sidePart(tee)->id;
+    const QString reducerGauge = project.sidePart(reducer)->id;
+    const QString section = project.manifold(Line::Cold).first().id;
+
+    dropPart(canvas, palette, u"kitchen-mixer"_s,
+             viewportPoint(canvas, { 300, Board::FloorY - 60 }));
+    QCOMPARE(project.fixtures().size(), 1);
+    const QString mixer = project.fixtures().first().id;
+    QCOMPARE(project.fixture(mixer)->type, u"kitchen-mixer"_s);
+
+    press(mainBar, u"pipeAction"_s);
+    QVERIFY(editorScene->pipeTool());
+    clickPort(section, u"outlet-1"_s);
+    clickPort(mixer, u"cold"_s);
+    press(mainBar, u"pipeAction"_s);
+    QVERIFY(!editorScene->pipeTool());
+    QCOMPARE(project.pipes().size(), 1);
+    const Pipe pipe = project.pipes().first();
+    QCOMPARE(pipe.outlet, PortRef({ section, u"outlet-1"_s }));
+    QCOMPARE(pipe.inlet, PortRef({ mixer, u"cold"_s }));
+    QCOMPARE(pipe.system, u"ppr-20"_s);
+    QCOMPARE(pipe.length, 8.0);
+
+    for (const QString &gauge : { teeGauge, reducerGauge }) {
+        QCOMPARE(simulation.gaugeReading(gauge), 0.0);
+        QCOMPARE(readingOf(partItem(gauge)), u"0.0 bar"_s);
+    }
+    QVERIFY(!simulation.isOn(mixer));
+    QCOMPARE(partItem(mixer)->button(), std::optional<bool>(false));
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-1-built"_s));
+
+    // 2. A click on the ball valve's handle opens it: the riser's 4 bar before the reducer, its
+    // set point after it.
+    const PartItem *valveItem = partItem(valve);
+    clickOn(valveItem, valveItem->handleTarget(0).center());
+    QVERIFY(simulation.isOpen(valve, 0));
+    QVERIFY(!partItem(valve)->isValveClosed(0));
+    QCOMPARE(readingOf(partItem(teeGauge)), u"4.0 bar"_s);
+    QCOMPARE(readingOf(partItem(reducerGauge)), u"3.0 bar"_s);
+    QVERIFY(simulation.pours().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-2-open"_s));
+
+    // 3. Outlet 1's handle, then the mixer's button: the mixer gives the flow of its pipe and
+    // orifice behind the holding reducer, so the meter and check valve above it don't change it.
+    const PartItem *sectionItem = partItem(section);
+    clickOn(sectionItem, sectionItem->handleTarget(1).center());
+    QVERIFY(simulation.isOpen(section, 1));
+    clickOn(partItem(mixer), partItem(mixer)->buttonTarget().center());
+    QVERIFY(simulation.isOn(mixer));
+    QCOMPARE(partItem(mixer)->button(), std::optional<bool>(true));
+    const double flow
+            = std::sqrt(3 / (lossR(45, 15) + lossR(11, 15) + pipeR(8, 14.4) + orificeR(MixerFlow)));
+    VERIFY_NEAR(simulation.fixtureFlow(mixer), flow);
+    QCOMPARE(readingOf(partItem(mixer)), flowText(simulation.fixtureFlow(mixer)));
+    QVERIFY(pipeItem(pipe.id)->flow() > 0); // from the outlet down to the inlet
+    QVERIFY(pipeItem(pipe.id)->arrowCount() >= 1);
+    QVERIFY(simulation.pours().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-3-running"_s));
+
+    // 4. ×60 until a simulated minute has passed, then Pause: the meter counts the mixer's flow
+    // over the time that ran.
+    const double litres0 = simulation.meterLitres(meter);
+    const double elapsed0 = simulation.elapsed();
+    press(simulationBar, u"speed60Action"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(simulation.elapsed() >= elapsed0 + 60, 5000);
+    press(simulationBar, u"pauseAction"_s);
+    const double elapsed1 = simulation.elapsed();
+    const double litres1 = simulation.meterLitres(meter);
+    VERIFY_NEAR(litres1 - litres0, flow * (elapsed1 - elapsed0) / 60);
+    QCOMPARE(readingOf(partItem(meter)), litresText(litres1));
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-4-counted"_s));
+
+    // 5. The meter selected and flipped with Edit → Flip, and another minute: it counts down.
+    clickOn(partItem(meter), partItem(meter)->boundingRect().center());
+    QCOMPARE(editorScene->selectedPartId(), meter);
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    auto *flip = window->findChild<QAction *>(u"flipAction"_s);
+    QVERIFY(editMenu && flip && flip->isEnabled());
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, flip);
+    QVERIFY(project.part(meter)->flipped);
+    QVERIFY(simulation.pours().isEmpty());
+    QCOMPARE(simulation.meterLitres(meter), litres1);
+    press(simulationBar, u"speed60Action"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(simulation.elapsed() >= elapsed1 + 60, 5000);
+    press(simulationBar, u"pauseAction"_s);
+    const double elapsed2 = simulation.elapsed();
+    VERIFY_NEAR(simulation.meterLitres(meter) - litres1, -flow * (elapsed2 - elapsed1) / 60);
+    QCOMPARE(readingOf(partItem(meter)), litresText(simulation.meterLitres(meter)));
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-5-flipped"_s));
+
+    // 6. Outlet 2's handle, with no pipe on it: it pours, shown in red, and the meter counts
+    // faster.
+    const double meterFlow = simulation.partFlow(meter);
+    QVERIFY(meterFlow < 0); // flipped: the water runs against its arrow
+    clickOn(sectionItem, sectionItem->handleTarget(2).center());
+    QVERIFY(simulation.isOpen(section, 2));
+    const QList<Pour> pours = simulation.pours();
+    QCOMPARE(pours.size(), 1);
+    QCOMPARE(pours.first().id, section);
+    QCOMPARE(pours.first().port, u"outlet-2"_s);
+    const auto *pour
+            = static_cast<TextItem *>(sceneItem(scene(), u"pour:%1/outlet-2"_s.arg(section)));
+    QVERIFY(pour);
+    QVERIFY(pour->isVisible());
+    QCOMPARE(pour->text(), flowText(pours.first().flow));
+    QVERIFY(simulation.partFlow(meter) < meterFlow);
+    QVERIFY(saveScreenshot(*window, u"f08"_s, u"scenario-6-pour"_s));
 }
 
 QTEST_MAIN(TestSimulating)
