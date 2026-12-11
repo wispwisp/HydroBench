@@ -93,6 +93,7 @@ struct Joint
     JointKind kind = JointKind::Line;
     Line line = Line::Cold;
     QString a, b;           // part ids, a above or left of b; a riser is riserId(line)
+    QString aPort, bPort;   // the ports facing each other, by catalog name; a riser's is ""
     EndSpec endA, endB;     // the threads facing each other
     QPointF from, to;       // a's and b's port, mm; the drop turns at (from.x(), to.y())
     bool fits = false;      // a plain way exists

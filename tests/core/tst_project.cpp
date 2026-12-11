@@ -181,6 +181,7 @@ private slots:
     void refusesAFlipThatPushesASidePartOffTheBoard();
     void jointsOfTheTutorialLine();
     void jointPositions();
+    void jointsNameTheirPorts();
     void emptyLineWithAManifold();
     void jointNoFittingCanMake();
     void waysOffered();
@@ -1061,6 +1062,28 @@ void TstProject::jointPositions()
     const Joint drop = jointBetween(project, u"T1"_s, u"M1"_s);
     QCOMPARE(drop.from, project.portPosition(id(u"T1"_s), u"out"_s));
     QCOMPARE(drop.to, project.portPosition(id(u"M1"_s), u"in"_s));
+}
+
+void TstProject::jointsNameTheirPorts()
+{
+    Project project(embeddedCatalog());
+    add(project, u"ball-valve"_s, Line::Cold, 0);
+    PlacedPart meter = partFromType(*project.catalog().part(u"meter"_s));
+    meter.flipped = true;
+    QVERIFY(!project.addPart(meter, { .line = Line::Cold, .index = 1 }).isEmpty());
+    const QString tee = add(project, u"tee"_s, Line::Cold, 2);
+    QVERIFY(!addAt(project, u"gauge-10"_s, { .host = tee }).isEmpty());
+    addManifold(project, u"manifold-2"_s, Line::Cold, 0);
+    addManifold(project, u"manifold-2"_s, Line::Cold, 1);
+    QVERIFY(!addAt(project, u"manifold-cap"_s, { .line = Line::Cold }).isEmpty());
+    QStringList ports;
+    for (const Joint &joint : project.joints())
+        ports << u"%1:%2 %3:%4"_s.arg(nameOf(project, joint.a), joint.aPort,
+                                      nameOf(project, joint.b), joint.bPort);
+    QCOMPARE(ports,
+             (QStringList{ u"cold-riser: BV1:in"_s, u"BV1:out WM1:out"_s, u"WM1:in T1:in"_s,
+                           u"T1:side PG1:in"_s, u"T1:out M1:in"_s, u"M1:out M2:in"_s,
+                           u"M2:out C1:in"_s }));
 }
 
 void TstProject::emptyLineWithAManifold()

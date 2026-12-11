@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/simulation.h"
+
+#include <QSet>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+QString portKey(QStringView id, QStringView port)
+{
+    return id.toString().append(u'/').append(port);
+}
+
+QString valveKey(QStringView id, int outlet)
+{
+    return id.toString().append(u'#').append(QString::number(outlet));
+}
+
+QString outletPort(int outlet)
+{
+    return u"outlet-%1"_s.arg(outlet);
+}
+
+} // namespace
+
+Simulation::Simulation(const Project &project, QObject *parent)
+    : QObject(parent)
+    , m_project(project)
+{
+    connect(&m_project, &Project::changed, this, &Simulation::solve);
+    solve();
+}
+
+double Simulation::riserPressure(Line line) const
+{
+    return m_riserPressures[static_cast<std::size_t>(line)];
+}
+
+void Simulation::setRiserPressure(Line line, double bar)
+{
+    double &riser = m_riserPressures[static_cast<std::size_t>(line)];
+    if (riser == bar)
+        return;
+    riser = bar;
+    solve();
+}
+
+bool Simulation::hasValve(QStringView id, int outlet) const
+{
+    const PartType *type = partType(id);
+    if (!type || type->valve == Valve::None)
+        return false;
+    if (type->mount == Mount::Manifold) // a section's valves are on its outlets
+        return outlet > 0 && type->port(outletPort(outlet));
+    return outlet == 0;
+}
+
+bool Simulation::isOpen(QStringView id, int outlet) const
+{
+    return hasValve(id, outlet)
+            && m_open.value(valveKey(id, outlet), partType(id)->valve == Valve::StartsOpen);
+}
+
+bool Simulation::setOpen(const QString &id, int outlet, bool open)
+{
+    if (!hasValve(id, outlet) || isOpen(id, outlet) == open)
+        return false;
+    m_open.insert(valveKey(id, outlet), open);
+    solve();
+    return true;
+}
+
+bool Simulation::isOn(QStringView fixtureId) const
+{
+    return m_on.value(fixtureId);
+}
+
+bool Simulation::setOn(const QString &fixtureId, bool on)
+{
+    const PlacedFixture *fixture = m_project.fixture(fixtureId);
+    if (!fixture || isOn(fixtureId) == on)
+        return false;
+    if (m_project.catalog().fixture(fixture->type)->tank > 0) {
+        if (!on) // a cistern's float valve shuts it when full
+            return false;
+        m_level.insert(fixtureId, 0);
+    }
+    m_on.insert(fixtureId, on);
+    solve();
+    return true;
+}
+
+double Simulation::tankLevel(QStringView fixtureId) const
+{
+    const PlacedFixture *fixture = m_project.fixture(fixtureId);
+    return fixture ? m_level.value(fixtureId, m_project.catalog().fixture(fixture->type)->tank) : 0;
+}
+
+double Simulation::pressure(QStringView id, QStringView port) const
+{
+    const auto node = m_built.nodes.constFind(portKey(id, port));
+    return node == m_built.nodes.cend() ? 0 : std::max(m_solution.pressures[*node], 0.0);
+}
+
+double Simulation::gaugeReading(QStringView gaugeId) const
+{
+    const PartType *type = partType(gaugeId);
+    return type && type->scale ? pressure(gaugeId, u"in"_s) : 0;
+}
+
+double Simulation::partFlow(QStringView id) const
+{
+    return elementFlow(id);
+}
+
+double Simulation::pipeFlow(QStringView pipeId) const
+{
+    return elementFlow(pipeId);
+}
+
+double Simulation::fixtureFlow(QStringView fixtureId) const
+{
+    return elementFlow(fixtureId);
+}
+
+QList<Pour> Simulation::pours() const
+{
+    QList<Pour> shown;
+    for (const Built::OpenPort &open : m_built.openPorts) {
+        const double flow = m_solution.flows[open.element];
+        if (flow >= MinShownFlow)
+            shown.append({ open.id, open.port, flow });
+    }
+    return shown;
+}
+
+double Simulation::meterLitres(QStringView) const
+{
+    return 0;
+}
+
+double Simulation::elapsed() const
+{
+    return 0;
+}
+
+bool Simulation::isSettled() const
+{
+    return m_solution.settled;
+}
+
+void Simulation::step(double) { }
+
+Simulation::Built Simulation::build() const
+{
+    const Catalog &catalog = m_project.catalog();
+    const QStringList partIds = m_project.partIds();
+    const QList<Joint> joints = m_project.joints();
+    Built built;
+
+    // Nodes: each port of a part or a fixture starts as its own; the ports water passes between
+    // freely are then merged, and each merged group becomes one node.
+    QList<int> parent; // by port, in the order added; a port that is its own parent is a root
+    const auto addPorts = [&](const QString &id, const QList<PortSpec> &ports) {
+        for (const PortSpec &port : ports) {
+            built.nodes.insert(portKey(id, port.name), int(parent.size()));
+            parent.append(int(parent.size()));
+        }
+    };
+    const auto root = [&](int port) {
+        while (parent[port] != port)
+            port = parent[port];
+        return port;
+    };
+    const auto merge = [&](const QString &idA, const QString &portA, const QString &idB,
+                           const QString &portB) {
+        parent[root(built.nodes.value(portKey(idA, portA)))]
+                = root(built.nodes.value(portKey(idB, portB)));
+    };
+    for (const QString &id : partIds)
+        addPorts(id, partType(id)->ports);
+    for (const PlacedFixture &fixture : m_project.fixtures())
+        addPorts(fixture.id, catalog.fixture(fixture.type)->ports);
+    for (const Joint &joint : joints) {
+        if (joint.fits && joint.a != riserId(joint.line)) // fittings add no loss
+            merge(joint.a, joint.aPort, joint.b, joint.bPort);
+    }
+    for (const QString &id : partIds) {
+        // A reducer's gauge port opens behind its seat, so it reads after it; other side ports
+        // open where water comes in.
+        const PartType &type = *partType(id);
+        if (type.port(u"side"_s))
+            merge(id, u"side"_s, id, type.setPoint ? u"out"_s : u"in"_s);
+    }
+    for (const PlacedFixture &fixture : m_project.fixtures()) {
+        const QList<PortSpec> &inlets = catalog.fixture(fixture.type)->ports;
+        if (isOn(fixture.id) && inlets.size() == 2) // a running mixer joins cold and hot inside
+            merge(fixture.id, inlets[0].name, fixture.id, inlets[1].name);
+    }
+    QList<int> nodeOfRoot(parent.size(), -1);
+    for (int port = 0; port < parent.size(); ++port) {
+        if (root(port) == port)
+            nodeOfRoot[port] = built.network.nodes++;
+    }
+    for (int &index : built.nodes)
+        index = nodeOfRoot[root(index)];
+    const auto node = [&](const QString &id, const QString &port) {
+        return built.nodes.value(portKey(id, port));
+    };
+
+    // A riser is a source only where a part is screwed onto it, so a bare riser never pours.
+    for (const Joint &joint : joints) {
+        if (joint.fits && joint.a == riserId(joint.line))
+            built.network.sources.insert(node(joint.b, joint.bPort), riserPressure(joint.line));
+    }
+
+    const auto addElement = [&](const QString &object, const Element &element) {
+        if (!object.isEmpty())
+            built.elements.insert(object, int(built.network.elements.size()));
+        built.network.elements.append(element);
+    };
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        for (const PlacedPart &part : m_project.lineParts(line)) {
+            const PartType &type = *partType(part.id);
+            if (type.valve != Valve::None && !isOpen(part.id))
+                continue;
+            const ElementKind kind = type.oneWay ? ElementKind::OneWay
+                    : type.setPoint              ? ElementKind::Reducer
+                                                 : ElementKind::Loss;
+            addElement(part.id,
+                       { kind, node(part.id, u"in"_s), node(part.id, u"out"_s),
+                         lossResistance(type.loss, PartBore), part.setPoint });
+        }
+        for (const PlacedPart &section : m_project.manifold(line)) {
+            const PartType &type = *partType(section.id);
+            const int in = node(section.id, u"in"_s);
+            addElement(section.id,
+                       { ElementKind::Loss, in, node(section.id, u"out"_s),
+                         lossResistance(type.loss, PartBore) });
+            for (int outlet = 1; type.port(outletPort(outlet)); ++outlet) {
+                if (isOpen(section.id, outlet))
+                    addElement({},
+                               { ElementKind::Loss, in, node(section.id, outletPort(outlet)),
+                                 lossResistance(type.outletLoss, PartBore) });
+            }
+        }
+    }
+    for (const Pipe &pipe : m_project.pipes()) {
+        const PipeType &system = *std::ranges::find(catalog.pipes, pipe.system, &PipeType::id);
+        addElement(pipe.id,
+                   { ElementKind::Loss, node(pipe.outlet.id, pipe.outlet.port),
+                     node(pipe.inlet.id, pipe.inlet.port),
+                     pipeResistance(pipe.length, system.outerDiameter - 2 * system.wall) });
+    }
+    for (const PlacedFixture &fixture : m_project.fixtures()) {
+        const FixtureType &type = *catalog.fixture(fixture.type);
+        if (isOn(fixture.id))
+            addElement(fixture.id,
+                       { ElementKind::Loss, node(fixture.id, type.ports.first().name), OpenAir,
+                         type.minPressure / (type.flow * type.flow) });
+    }
+
+    // Every port of a part that nothing is screwed onto pours; one that no water reaches
+    // carries nothing.
+    QSet<QString> joined;
+    for (const Joint &joint : joints) {
+        if (joint.fits)
+            joined << portKey(joint.a, joint.aPort) << portKey(joint.b, joint.bPort);
+    }
+    for (const Pipe &pipe : m_project.pipes())
+        joined << portKey(pipe.outlet.id, pipe.outlet.port);
+    for (const QString &id : partIds) {
+        for (const PortSpec &port : partType(id)->ports) {
+            if (joined.contains(portKey(id, port.name)))
+                continue;
+            built.openPorts.append({ id, port.name, int(built.network.elements.size()) });
+            addElement({},
+                       { ElementKind::Loss, node(id, port.name), OpenAir,
+                         lossResistance(1 / (PourDischarge * PourDischarge),
+                                        threadBore(port.end.thread)) });
+        }
+    }
+    return built;
+}
+
+void Simulation::solve()
+{
+    m_built = build();
+    m_solution = solveNetwork(m_built.network);
+    emit solved();
+}
+
+const PartType *Simulation::partType(QStringView id) const
+{
+    const PlacedPart *part = m_project.part(id);
+    return part ? m_project.catalog().part(part->type) : nullptr;
+}
+
+double Simulation::elementFlow(QStringView object) const
+{
+    const auto element = m_built.elements.constFind(object);
+    return element == m_built.elements.cend() ? 0 : m_solution.flows[*element];
+}

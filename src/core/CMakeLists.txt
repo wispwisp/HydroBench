@@ -2,7 +2,7 @@
 add_library(hydrocore STATIC version.cpp version.h catalog.cpp catalog.h board.h project.cpp
                              project.h catalogstrings.cpp catalogstrings.h joints.cpp joints.h
                              piperouter.cpp piperouter.h nodalsolver.cpp nodalsolver.h
-                             hydraulics.cpp hydraulics.h)
+                             hydraulics.cpp hydraulics.h simulation.cpp simulation.h)
 target_link_libraries(hydrocore PUBLIC Qt6::Core)
 target_include_directories(hydrocore PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_definitions(hydrocore PRIVATE HYDROBENCH_VERSION="${PROJECT_VERSION}")

@@ -729,6 +729,8 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
     joint.line = place.line;
     joint.a = place.a;
     joint.b = place.b;
+    joint.aPort = place.aPort;
+    joint.bPort = place.bPort;
     joint.endA = a.end;
     joint.endB = b.end;
     joint.from = jointEnd(project, place.line, place.a, place.aPort);

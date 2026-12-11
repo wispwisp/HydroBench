@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "core/hydraulics.h"
+#include "core/project.h"
+
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringView>
+
+#include <array>
+
+inline constexpr double RiserPressure = 4;   // bar, by day, each riser (ADR 0014)
+inline constexpr double MinShownFlow = 0.05; // L/min: a smaller flow shows as none
+
+struct Pour
+{
+    QString id;      // the part
+    QString port;    // its open port, by catalog name
+    double flow = 0; // L/min out of it
+    friend bool operator==(const Pour &, const Pour &) = default;
+};
+
+// The live water of a project (ADR 0023, 0024): valve and fixture settings, cistern tanks and
+// meter counts by object id, kept after the object is removed so that an undo brings them back,
+// and the latest solve. Solves after every Project::changed() and every setting that changes;
+// meters and tanks move only with step().
+class Simulation : public QObject
+{
+    Q_OBJECT
+public:
+    explicit Simulation(const Project &project, QObject *parent = nullptr);
+    [[nodiscard]] double riserPressure(Line line) const;
+    void setRiserPressure(Line line, double bar); // solves if it changes
+    // Outlet 0 is the valve of a part whose type has one, n the valve on a manifold section's
+    // outlet-<n>.
+    [[nodiscard]] bool hasValve(QStringView id, int outlet = 0) const;
+    [[nodiscard]] bool isOpen(QStringView id, int outlet = 0) const; // false without a valve
+    bool setOpen(const QString &id, int outlet, bool open); // false if no such valve or unchanged
+    [[nodiscard]] bool isOn(QStringView fixtureId) const;   // running; a cistern while it fills
+    // On flushes a full cistern; a cistern refuses anything else. False if unchanged, or not a
+    // fixture of the project.
+    bool setOn(const QString &fixtureId, bool on);
+    [[nodiscard]] double
+    tankLevel(QStringView fixtureId) const; // L, full until flushed; 0: no tank
+    [[nodiscard]] double pressure(QStringView id, QStringView port) const; // bar; 0 if dry
+    [[nodiscard]] double gaugeReading(QStringView gaugeId) const; // bar at its port; 0: not a gauge
+    [[nodiscard]] double partFlow(QStringView id) const;          // L/min from "in" to "out"
+    [[nodiscard]] double pipeFlow(QStringView pipeId) const;      // L/min from outlet to inlet
+    [[nodiscard]] double fixtureFlow(QStringView fixtureId) const; // L/min out of it
+    [[nodiscard]] QList<Pour> pours() const; // at least MinShownFlow; partIds() order, then ports'
+    [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow; Task 6
+    [[nodiscard]] double elapsed() const;                        // simulated s; Task 6
+    [[nodiscard]] bool isSettled() const;                        // the latest solve's
+    void step(double seconds);                                   // Task 6
+signals:
+    void solved();   // after every solve
+    void advanced(); // after a step that didn't solve; Task 6
+
+private:
+    // A network built from the project and the settings, with where each port and object is in it.
+    struct Built
+    {
+        struct OpenPort
+        {
+            QString id, port;
+            int element = 0; // its pour to the open air
+        };
+        Network network;
+        QHash<QString, int> nodes;    // by "<id>/<port>"
+        QHash<QString, int> elements; // by part, pipe or fixture id
+        QList<OpenPort> openPorts;    // partIds() order, then ports'
+    };
+    [[nodiscard]] Built build() const;
+    void solve(); // builds, solves and emits solved()
+    [[nodiscard]] const PartType *partType(QStringView id) const; // nullptr if not a part
+    [[nodiscard]] double elementFlow(QStringView object) const;   // 0 without an element
+
+    const Project &m_project;
+    std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // by Line
+    // What was set, by object; a missing entry is the starting state.
+    QHash<QString, bool> m_open;    // by "<id>#<outlet>"
+    QHash<QString, bool> m_on;      // by fixture id
+    QHash<QString, double> m_level; // L, by cistern id
+    Built m_built;                  // the latest solve's network
+    Solution m_solution;
+};
