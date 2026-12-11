@@ -92,11 +92,32 @@ Solution solveNetwork(const Network &network)
     };
     Solution solution{ QList<double>(network.nodes), QList<double>(count), false };
     for (int round = 0; round < MaxSolveRounds && !solution.settled; ++round) {
+        // Gmin alone doesn't hold a cut-off stretch at 0 once conductances dwarf it, so only the
+        // unknown nodes that conducting elements link to a known pressure are solved. The rest get
+        // no branch and read 0, and the elements among them carry nothing.
+        QList<bool> anchored(unknowns, false);
+        const auto isAnchored = [&](const End &end) {
+            return end.unknown == ReferenceNode || anchored[end.unknown];
+        };
+        for (bool grew = true; grew;) {
+            grew = false;
+            for (qsizetype i = 0; i < count; ++i) {
+                const End up = upstream(i);
+                const End down = endAt(network.elements[i].to);
+                if (states[i] != State::Shut && isAnchored(up) != isAnchored(down)) {
+                    anchored[isAnchored(up) ? down.unknown : up.unknown] = true;
+                    grew = true;
+                }
+            }
+        }
+        const auto conducts
+                = [&](qsizetype i) { return states[i] != State::Shut && isAnchored(upstream(i)); };
+
         QList<Conductance> branches;
         QList<double> injected(unknowns);
         QList<double> g(count);
         for (qsizetype i = 0; i < count; ++i) {
-            if (states[i] == State::Shut)
+            if (!conducts(i))
                 continue;
             const Element &element = network.elements[i];
             const End up = upstream(i);
@@ -112,7 +133,7 @@ Solution solveNetwork(const Network &network)
             if (down.unknown != ReferenceNode)
                 injected[down.unknown] += g[i] * up.pressure + c;
             const End from = endAt(element.from);
-            if (states[i] == State::Holding && from.unknown != ReferenceNode)
+            if (states[i] == State::Holding && from.unknown != ReferenceNode && isAnchored(from))
                 injected[from.unknown] -= flows[i];
         }
         const QList<double> solved = solveNodes(branches, injected);
@@ -126,7 +147,7 @@ Solution solveNetwork(const Network &network)
             const End up = upstream(i);
             const End down = endAt(element.to);
             double flow = 0;
-            if (states[i] != State::Shut) {
+            if (conducts(i)) {
                 flow = up.unknown == ReferenceNode && down.unknown == ReferenceNode
                         ? lawFlow(up.pressure - down.pressure, element.resistance)
                         : g[i] * (pressure(up) - pressure(down)) + flows[i] / 2;

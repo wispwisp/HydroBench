@@ -246,6 +246,92 @@ private slots:
         QVERIFY(solution.settled);
     }
 
+    void reducerAtRestAmongSmallLossesSettles()
+    {
+        // Manifold sections around the check valve and the reducer before a dead end.
+        const double section = lossResistance(0.16, PartBore);
+        const Network network{ .nodes = 6,
+                               .sources = { { 0, 4 } },
+                               .elements
+                               = { { ElementKind::Loss, 0, 1, section },
+                                   { ElementKind::OneWay, 1, 2, lossResistance(4, PartBore) },
+                                   { ElementKind::Loss, 2, 3, section },
+                                   { ElementKind::Reducer, 3, 4, lossResistance(45, PartBore), 3 },
+                                   { ElementKind::Loss, 4, 5, section } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 4);
+        VERIFY_NEAR(solution.pressures[2], 4);
+        VERIFY_NEAR(solution.pressures[3], 4);
+        VERIFY_NEAR(solution.pressures[4], 3);
+        VERIFY_NEAR(solution.pressures[5], 3);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void cutOffRegionReadsZero_data()
+    {
+        QTest::addColumn<bool>("pours");
+        QTest::newRow("a closed main valve above a manifold section and a cap") << false;
+        QTest::newRow("an open port pours from it") << true;
+    }
+
+    void cutOffRegionReadsZero()
+    {
+        QFETCH(bool, pours);
+        // Nothing feeds node 1.
+        Network network{ .nodes = 3,
+                         .sources = { { 0, 4 } },
+                         .elements
+                         = { { ElementKind::Loss, 1, 2, lossResistance(0.16, PartBore) } } };
+        if (pours) {
+            network.elements[0].resistance = lossResistance(0.3, PartBore);
+            network.elements.append(
+                    { ElementKind::Loss, 2, OpenAir, lossResistance(1 / 0.36, 20) });
+        }
+        const Solution solution = solveNetwork(network);
+        for (const double value : solution.pressures + solution.flows)
+            QVERIFY(qIsFinite(value));
+        VERIFY_NEAR(solution.pressures[1], 0);
+        VERIFY_NEAR(solution.pressures[2], 0);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void liveLineBesideACutOffLine_data()
+    {
+        QTest::addColumn<int>("live");
+        QTest::addColumn<int>("cutOff"); // the first of the two cut-off nodes
+        QTest::newRow("the cut-off nodes after the live one") << 1 << 2;
+        QTest::newRow("the cut-off nodes before the live one") << 3 << 1;
+    }
+
+    void liveLineBesideACutOffLine()
+    {
+        QFETCH(int, live);
+        QFETCH(int, cutOff);
+        const double valve = lossResistance(0.3, PartBore);
+        const double orifice = 1.96 / (7.2 * 7.2);
+        const Network network{ .nodes = 4,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::Loss, 0, live, valve },
+                                             { ElementKind::Loss, live, OpenAir, orifice },
+                                             { ElementKind::Loss, cutOff, cutOff + 1,
+                                               lossResistance(0.16, PartBore) } } };
+        const Solution solution = solveNetwork(network);
+        for (const double value : solution.pressures + solution.flows)
+            QVERIFY(qIsFinite(value));
+        const double q = std::sqrt(4 / (valve + orifice));
+        VERIFY_NEAR(solution.flows[0], q);
+        VERIFY_NEAR(solution.flows[1], q);
+        VERIFY_NEAR(solution.flows[2], 0);
+        VERIFY_NEAR(solution.pressures[live], orifice * q * q);
+        VERIFY_NEAR(solution.pressures[cutOff], 0);
+        VERIFY_NEAR(solution.pressures[cutOff + 1], 0);
+        QVERIFY(solution.settled);
+    }
+
     void holdingReducerDrawsFromItsInlet()
     {
         const Network network{ .nodes = 3,
