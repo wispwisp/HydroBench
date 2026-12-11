@@ -2,6 +2,7 @@
 #include "core/simulation.h"
 
 #include <QSet>
+#include <QtLogging>
 
 #include <algorithm>
 
@@ -150,6 +151,16 @@ double Simulation::elapsed() const
 bool Simulation::isSettled() const
 {
     return m_solution.settled;
+}
+
+const Network &Simulation::network() const
+{
+    return m_built.network;
+}
+
+const Solution &Simulation::solution() const
+{
+    return m_solution;
 }
 
 void Simulation::step(double seconds)
@@ -331,6 +342,8 @@ void Simulation::solve()
 {
     m_built = build();
     m_solution = solveNetwork(m_built.network);
+    if (!m_solution.settled)
+        qWarning("The hydraulic solve did not settle; the readings show its last round");
     emit solved();
 }
 

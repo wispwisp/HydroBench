@@ -54,6 +54,8 @@ public:
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
+    [[nodiscard]] const Network &network() const;                // the latest solve's
+    [[nodiscard]] const Solution &solution() const;              // the latest solve's
     void step(double seconds);                                   // simulated s
 signals:
     void solved();   // after every solve

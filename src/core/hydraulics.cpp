@@ -12,7 +12,8 @@ using namespace Qt::StringLiterals;
 namespace {
 
 constexpr double MinFlow = 1e-3;       // L/min: keeps a still element's conductance finite
-constexpr double FlowTolerance = 1e-6; // L/min: a round that moves no flow more than this settles
+constexpr double FlowTolerance = 1e-6; // L/min: a round that moves no flow more than this converged
+constexpr double PressureTolerance = 1e-6; // bar: a state switches on a pressure only past this
 
 // A shut OneWay or Reducer passes nothing; a holding Reducer feeds `to` from its set point.
 enum class State : std::uint8_t { Open, Holding, Shut };
@@ -29,43 +30,45 @@ double lawFlow(double drop, double resistance) // Δp = R·Q·|Q| solved for Q
     return std::copysign(std::sqrt(std::abs(drop) / resistance), drop);
 }
 
-// pFrom and pTo: the pressures at the element's ends.
+// The state the element's law asks for at a converged answer, its own where that fits. pFrom and
+// pTo: the pressures at the element's ends.
 State nextState(const Element &element, State state, double flow, double pFrom, double pTo)
 {
     // Where no water runs, the flow is rounding noise of either sign: it must not switch a state.
     const bool runsBack = flow < -FlowTolerance;
+    const double set = element.setPoint;
     switch (element.kind) {
     case ElementKind::Loss:
         return state;
     case ElementKind::OneWay:
         if (state == State::Open && runsBack)
             return State::Shut;
-        if (state == State::Shut && pFrom > pTo)
+        if (state == State::Shut && pFrom > pTo + PressureTolerance)
             return State::Open;
         return state;
     case ElementKind::Reducer:
         // Holding while its inlet is above the set point and water runs along it; shut when its
         // outlet is above the set point and water would run back.
-        if (state == State::Open && !runsBack && pFrom > element.setPoint)
+        if (state == State::Open && !runsBack && pFrom > set + PressureTolerance)
             return State::Holding;
-        if (state == State::Open && runsBack && pTo > element.setPoint)
+        if (state == State::Open && runsBack && pTo > set + PressureTolerance)
             return State::Shut;
         if (state == State::Holding && runsBack)
             return State::Shut;
-        if (state == State::Holding && pFrom < element.setPoint)
+        if (state == State::Holding && pFrom < set - PressureTolerance)
             return State::Open;
-        if (state == State::Shut && pTo < element.setPoint)
+        if (state == State::Shut && pTo < set - PressureTolerance)
             return State::Open;
         return state;
     }
     return state;
 }
 
-} // namespace
-
-// Newton on the node equations: each round linearises every conducting element around its last
-// flow, solves the unknown pressures, and settles each one-way element's and reducer's state.
-Solution solveNetwork(const Network &network)
+// Newton on the node equations with every element's state held: from the given flows, each round
+// linearises every conducting element around its last flow and solves the unknown pressures, until
+// no flow moves by more than FlowTolerance (true) or `rounds` reaches MaxSolveRounds (false).
+bool converge(const Network &network, const QList<State> &states, QList<double> &flows,
+              QList<double> &pressures, int &rounds)
 {
     QList<int> unknownOf(network.nodes, ReferenceNode);
     int unknowns = 0;
@@ -80,39 +83,37 @@ Solution solveNetwork(const Network &network)
             return { ReferenceNode, network.sources.value(node) };
         return { unknownOf[node], 0 };
     };
-
     const qsizetype count = network.elements.size();
-    QList<State> states(count, State::Open);
-    QList<double> flows(count, 0.0);
     // A holding reducer's upstream end is a virtual source at its set point.
     const auto upstream = [&](qsizetype i) {
         const Element &element = network.elements[i];
         return states[i] == State::Holding ? End{ ReferenceNode, element.setPoint }
                                            : endAt(element.from);
     };
-    Solution solution{ QList<double>(network.nodes), QList<double>(count), false };
-    for (int round = 0; round < MaxSolveRounds && !solution.settled; ++round) {
-        // Gmin alone doesn't hold a cut-off stretch at 0 once conductances dwarf it, so only the
-        // unknown nodes that conducting elements link to a known pressure are solved. The rest get
-        // no branch and read 0, and the elements among them carry nothing.
-        QList<bool> anchored(unknowns, false);
-        const auto isAnchored = [&](const End &end) {
-            return end.unknown == ReferenceNode || anchored[end.unknown];
-        };
-        for (bool grew = true; grew;) {
-            grew = false;
-            for (qsizetype i = 0; i < count; ++i) {
-                const End up = upstream(i);
-                const End down = endAt(network.elements[i].to);
-                if (states[i] != State::Shut && isAnchored(up) != isAnchored(down)) {
-                    anchored[isAnchored(up) ? down.unknown : up.unknown] = true;
-                    grew = true;
-                }
+
+    // Gmin alone doesn't hold a cut-off stretch at 0 once conductances dwarf it, so only the
+    // unknown nodes that conducting elements link to a known pressure are solved. The rest get no
+    // branch and read 0, and the elements among them carry nothing.
+    QList<bool> anchored(unknowns, false);
+    const auto isAnchored
+            = [&](const End &end) { return end.unknown == ReferenceNode || anchored[end.unknown]; };
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (qsizetype i = 0; i < count; ++i) {
+            const End up = upstream(i);
+            const End down = endAt(network.elements[i].to);
+            if (states[i] != State::Shut && isAnchored(up) != isAnchored(down)) {
+                anchored[isAnchored(up) ? down.unknown : up.unknown] = true;
+                grew = true;
             }
         }
-        const auto conducts
-                = [&](qsizetype i) { return states[i] != State::Shut && isAnchored(upstream(i)); };
+    }
+    const auto conducts
+            = [&](qsizetype i) { return states[i] != State::Shut && isAnchored(upstream(i)); };
 
+    for (bool converged = false; !converged; ++rounds) {
+        if (rounds == MaxSolveRounds)
+            return false;
         QList<Conductance> branches;
         QList<double> injected(unknowns);
         QList<double> g(count);
@@ -141,27 +142,60 @@ Solution solveNetwork(const Network &network)
             return end.unknown == ReferenceNode ? end.pressure : solved[end.unknown];
         };
 
-        bool settled = true;
+        converged = true;
         for (qsizetype i = 0; i < count; ++i) {
-            const Element &element = network.elements[i];
             const End up = upstream(i);
-            const End down = endAt(element.to);
+            const End down = endAt(network.elements[i].to);
             double flow = 0;
             if (conducts(i)) {
                 flow = up.unknown == ReferenceNode && down.unknown == ReferenceNode
-                        ? lawFlow(up.pressure - down.pressure, element.resistance)
+                        ? lawFlow(up.pressure - down.pressure, network.elements[i].resistance)
                         : g[i] * (pressure(up) - pressure(down)) + flows[i] / 2;
             }
-            const State state = nextState(element, states[i], flow, pressure(endAt(element.from)),
-                                          pressure(down));
-            settled = settled && state == states[i] && std::abs(flow - flows[i]) <= FlowTolerance;
-            states[i] = state;
+            converged = converged && std::abs(flow - flows[i]) <= FlowTolerance;
             flows[i] = flow;
         }
         for (int node = 0; node < network.nodes; ++node)
-            solution.pressures[node] = pressure(endAt(node));
-        solution.flows = flows;
-        solution.settled = settled;
+            pressures[node] = pressure(endAt(node));
+    }
+    return true;
+}
+
+} // namespace
+
+// Newton converges with every check valve's and reducer's state held; then the first element the
+// answer contradicts switches (one at a time: one wrong state can make another look wrong), and
+// Newton goes on from there. A switch back to states already solved gives way to the next one.
+Solution solveNetwork(const Network &network)
+{
+    const qsizetype count = network.elements.size();
+    QList<State> states(count, State::Open);
+    Solution solution{ QList<double>(network.nodes), QList<double>(count), false };
+    const auto pressure
+            = [&](int node) { return node == OpenAir ? 0.0 : solution.pressures[node]; };
+    QList<QList<State>> solved; // the sets of states Newton converged with
+    int rounds = 0;
+    while (converge(network, states, solution.flows, solution.pressures, rounds)) {
+        solved.append(states);
+        QList<QList<State>> switches; // each with one element switched, in element order
+        for (qsizetype i = 0; i < count; ++i) {
+            const Element &element = network.elements[i];
+            const State next = nextState(element, states[i], solution.flows[i],
+                                         pressure(element.from), pressure(element.to));
+            if (next != states[i]) {
+                switches.append(states);
+                switches.last()[i] = next;
+            }
+        }
+        if (switches.isEmpty()) {
+            solution.settled = true;
+            break;
+        }
+        const auto next = std::ranges::find_if(
+                switches, [&](const QList<State> &set) { return !solved.contains(set); });
+        if (next == switches.end())
+            break;
+        states = *next;
     }
     return solution;
 }

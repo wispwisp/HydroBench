@@ -3,12 +3,15 @@
 #include "core/project.h"
 #include "core/simulation.h"
 
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -182,6 +185,132 @@ MeteredLine meteredLine(Project &project, Line line)
     return metered;
 }
 
+struct TutorialLine
+{
+    QString reducer, gauge; // the gauge on the reducer's port
+};
+
+// The tutorial's line, as ADR 0014 lists it, less the types in `without`: its parts, the
+// manifold-3 sections asked for and a cap.
+TutorialLine tutorialLine(Project &project, Line line, int sections,
+                          const QStringList &without = {})
+{
+    TutorialLine built;
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s }) {
+        if (without.contains(type))
+            continue;
+        const QString id = add(project, type, line, index++);
+        if (type == u"reducer"_s) {
+            built.reducer = id;
+            built.gauge = addAt(project, u"gauge-10"_s, { .host = id });
+        }
+        if (type == u"tee"_s)
+            addAt(project, u"arrestor"_s, { .host = id });
+    }
+    for (int i = 0; i < sections; ++i)
+        addAt(project, u"manifold-3"_s, { .line = line, .index = i });
+    if (!without.contains(u"manifold-cap"_s))
+        addAt(project, u"manifold-cap"_s, { .line = line });
+    return built;
+}
+
+struct WholeUnit
+{
+    TutorialLine cold, hot;
+    QStringList fixtures; // kitchen mixer, washbasin, bath, cistern, washing machine, dishwasher
+};
+
+// The tutorial's unit: the cold line with two sections, the hot with one, and six fixtures, each
+// piped with 8 m of PPR 20 from the next free outlet of each line it takes.
+WholeUnit wholeUnit(Project &project, const QStringList &coldWithout = {},
+                    const QStringList &hotWithout = {})
+{
+    WholeUnit unit{ tutorialLine(project, Line::Cold, 2, coldWithout),
+                    tutorialLine(project, Line::Hot, 1, hotWithout),
+                    {} };
+    const QList<std::pair<QString, double>> fixtures
+            = { { u"kitchen-mixer"_s, 20 },    { u"washbasin-mixer"_s, 160 },
+                { u"bath-mixer"_s, 300 },      { u"toilet-cistern"_s, 480 },
+                { u"washing-machine"_s, 610 }, { u"dishwasher"_s, 750 } };
+    for (const auto &[type, x] : fixtures)
+        unit.fixtures << project.addFixture({ {}, type, x });
+    QList<PortRef> cold, hot;
+    for (const PortRef &outlet : project.outlets())
+        (project.spot(outlet.id)->line == Line::Cold ? cold : hot).append(outlet);
+    for (qsizetype i = 0; i < unit.fixtures.size(); ++i) {
+        project.addPipe({ {}, cold[i], { unit.fixtures[i], u"cold"_s }, u"ppr-20"_s, 8 });
+        if (i < 3)
+            project.addPipe({ {}, hot[i], { unit.fixtures[i], u"hot"_s }, u"ppr-20"_s, 8 });
+    }
+    return unit;
+}
+
+// Opens every valve on the lines and every piped outlet.
+void openEverything(Simulation &simulation, const Project &project)
+{
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        for (const PlacedPart &part : project.lineParts(line))
+            simulation.setOpen(part.id, 0, true);
+    }
+    for (const Pipe &pipe : project.pipes())
+        simulation.setOpen(pipe.outlet.id, pipe.outlet.port.mid(7).toInt(), true); // "outlet-<n>"
+}
+
+constexpr double LawTolerance = 1e-5; // bar or L/min
+
+// Why the answer breaks a law of ADR 0023, or "" if it keeps them: every element keeps its law in
+// one of its states, water is conserved at every node but a riser's, and nothing is NaN.
+QString brokenLaw(const Network &network, const Solution &solution)
+{
+    for (const double value : solution.pressures + solution.flows) {
+        if (!std::isfinite(value))
+            return u"not a number"_s;
+    }
+    const auto near = [](double a, double b) { return std::abs(a - b) <= LawTolerance; };
+    const auto pressure
+            = [&](int node) { return node == OpenAir ? 0.0 : solution.pressures[node]; };
+    QList<double> gained(network.nodes);
+    for (qsizetype i = 0; i < network.elements.size(); ++i) {
+        const Element &element = network.elements[i];
+        const double q = solution.flows[i];
+        const double from = pressure(element.from);
+        const double to = pressure(element.to);
+        const double set = element.setPoint;
+        const double loss = element.resistance * q * std::abs(q);
+        const bool conducts = near(from - to, loss);
+        const bool still = near(q, 0);
+        bool kept = conducts;
+        if (element.kind == ElementKind::OneWay) // open along it, or shut against it
+            kept = (conducts && q >= -LawTolerance) || (still && from <= to + LawTolerance);
+        if (element.kind == ElementKind::Reducer) {
+            const bool open
+                    = conducts && (q >= 0 ? from <= set + LawTolerance : to <= set + LawTolerance);
+            const bool holding
+                    = near(to, set - loss) && q >= -LawTolerance && from >= set - LawTolerance;
+            const bool shut = still && to >= set - LawTolerance;
+            kept = open || holding || shut;
+        }
+        if (!kept)
+            return u"element %1 (kind %2, set %3): %4 L/min, %5 to %6 bar"_s.arg(i)
+                    .arg(int(element.kind))
+                    .arg(set)
+                    .arg(q, 0, 'g', 10)
+                    .arg(from, 0, 'g', 10)
+                    .arg(to, 0, 'g', 10);
+        if (element.from != OpenAir)
+            gained[element.from] -= q;
+        if (element.to != OpenAir)
+            gained[element.to] += q;
+    }
+    for (int node = 0; node < network.nodes; ++node) {
+        if (!network.sources.contains(node) && !near(gained[node], 0))
+            return u"node %1 gains %2 L/min"_s.arg(node).arg(gained[node], 0, 'g', 10);
+    }
+    return {};
+}
+
 } // namespace
 
 class TestSimulation : public QObject
@@ -189,6 +318,11 @@ class TestSimulation : public QObject
     Q_OBJECT
 
 private slots:
+    void init()
+    {
+        QTest::failOnWarning(); // a solve that doesn't settle warns
+    }
+
     void startingStates()
     {
         Project project(embeddedCatalog());
@@ -668,6 +802,134 @@ private slots:
         solved.clear();
         QVERIFY(simulation.setOn(mixer, true));
         QCOMPARE(solved.count(), 1);
+    }
+
+    void reducersHoldWithoutTheCheckValve()
+    {
+        // The hot line reaches the cold one through the running mixer, the cold line has no check
+        // valve, and both reducers are set to 3 bar.
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const WholeUnit unit = wholeUnit(project, { u"check-valve"_s });
+        QVERIFY(allJointsFit(project));
+        openEverything(simulation, project);
+        const QString mixer = unit.fixtures[0];
+        QVERIFY(simulation.setOn(mixer, true));
+        QVERIFY(simulation.isSettled());
+        for (const QString &gauge : { unit.cold.gauge, unit.hot.gauge })
+            QVERIFY2(simulation.gaugeReading(gauge) <= 3 + LawTolerance,
+                     qPrintable(QString::number(simulation.gaugeReading(gauge))));
+        const double flow = simulation.fixtureFlow(mixer);
+        QVERIFY(flow > MinShownFlow);
+        VERIFY_NEAR(flow, std::sqrt(simulation.pressure(mixer, u"cold"_s) / orificeR(MixerFlow)));
+        QVERIFY2(flow <= std::sqrt(3 / orificeR(MixerFlow)), qPrintable(QString::number(flow)));
+    }
+
+    void gaugesStayAtOrBelowTheSetPoints()
+    {
+        // Set points cold 1.7 and hot 2.3; the hot line reaches the cold one through the running
+        // mixer, and the dishwasher draws from the cold line.
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const WholeUnit unit = wholeUnit(project);
+        for (const auto &[reducer, set] :
+             { std::pair{ unit.cold.reducer, 1.7 }, std::pair{ unit.hot.reducer, 2.3 } }) {
+            PlacedPart part = *project.part(reducer);
+            part.setPoint = set;
+            QVERIFY(project.updatePart(part));
+        }
+        openEverything(simulation, project);
+        const QString mixer = unit.fixtures[0];
+        const QString dishwasher = unit.fixtures[5];
+        QVERIFY(simulation.setOn(mixer, true));
+        QVERIFY(simulation.setOn(dishwasher, true));
+        QVERIFY(simulation.isSettled());
+        for (const QString &gauge : { unit.cold.gauge, unit.hot.gauge })
+            QVERIFY2(simulation.gaugeReading(gauge) <= 2.3 + LawTolerance,
+                     qPrintable(QString::number(simulation.gaugeReading(gauge))));
+        QVERIFY(simulation.fixtureFlow(mixer) > MinShownFlow);
+        VERIFY_NEAR(simulation.fixtureFlow(mixer),
+                    std::sqrt(simulation.pressure(mixer, u"cold"_s) / orificeR(MixerFlow)));
+        QVERIFY(simulation.fixtureFlow(dishwasher) > MinShownFlow);
+        VERIFY_NEAR(simulation.fixtureFlow(dishwasher),
+                    std::sqrt(simulation.pressure(dishwasher, u"cold"_s) / orificeR(12)));
+    }
+
+    void everySolveKeepsTheLaws()
+    {
+        // Variants of the tutorial unit a user can build: optional parts left out or fitted
+        // backwards, other set points, pipe lengths and riser pressures, valves and outlets
+        // switched, fixtures on and off, cisterns flushed and filling.
+        const QStringList optional = { u"motorized-valve"_s, u"y-strainer"_s, u"meter"_s,
+                                       u"check-valve"_s,     u"tee"_s,        u"manifold-cap"_s };
+        QRandomGenerator random(2026);
+        int solves = 0;
+        for (int variant = 0; variant < 25; ++variant) {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            QString broken;
+            connect(&simulation, &Simulation::solved, this, [&] {
+                ++solves;
+                if (broken.isEmpty() && !simulation.isSettled())
+                    broken = u"not settled"_s;
+                if (broken.isEmpty())
+                    broken = brokenLaw(simulation.network(), simulation.solution());
+            });
+            WholeUnit unit;
+            {
+                ChangeBatch batch(project);
+                std::array<QStringList, 2> without;
+                for (QStringList &line : without) {
+                    for (const QString &type : optional) {
+                        if (random.bounded(3) == 0)
+                            line << type;
+                    }
+                }
+                unit = wholeUnit(project, without[0], without[1]);
+                for (const Line line : { Line::Cold, Line::Hot }) {
+                    for (PlacedPart part : project.lineParts(line)) {
+                        const bool flips = part.type == u"check-valve"_s
+                                || part.type == u"reducer"_s || part.type == u"meter"_s;
+                        part.flipped = flips && random.bounded(8) == 0;
+                        if (part.setPoint > 0 && random.bounded(3) == 0)
+                            part.setPoint = 1.5 + random.bounded(46) / 10.0;
+                        project.updatePart(part);
+                    }
+                }
+                for (Pipe pipe : project.pipes()) {
+                    pipe.length = 1 + random.bounded(15);
+                    project.updatePipe(pipe);
+                }
+            }
+            if (random.bounded(4) == 0) {
+                simulation.setRiserPressure(Line::Cold, 1 + random.bounded(50) / 10.0);
+                simulation.setRiserPressure(Line::Hot, 1 + random.bounded(50) / 10.0);
+            }
+            openEverything(simulation, project);
+            QList<std::pair<QString, int>> valves;
+            for (const QString &id : project.partIds()) {
+                for (int outlet = 0; outlet <= 3; ++outlet) {
+                    if (simulation.hasValve(id, outlet))
+                        valves.append({ id, outlet });
+                }
+            }
+            for (int change = 0; change < 8; ++change) {
+                const int pick = random.bounded(10);
+                if (pick < 2) {
+                    const auto &[id, outlet] = valves[random.bounded(int(valves.size()))];
+                    simulation.setOpen(id, outlet, !simulation.isOpen(id, outlet));
+                } else if (pick < 9) {
+                    const QString &fixture
+                            = unit.fixtures[random.bounded(int(unit.fixtures.size()))];
+                    if (!simulation.setOn(fixture, !simulation.isOn(fixture)))
+                        simulation.step(random.bounded(200));
+                } else {
+                    simulation.step(random.bounded(200));
+                }
+            }
+            QVERIFY2(broken.isEmpty(), qPrintable(u"variant %1: %2"_s.arg(variant).arg(broken)));
+        }
+        QVERIFY(solves >= 400);
     }
 };
 

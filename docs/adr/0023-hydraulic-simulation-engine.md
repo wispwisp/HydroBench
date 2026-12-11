@@ -135,18 +135,41 @@ seconds.
 
 `solveNetwork` is Newton on the node equations, with the nodal solver ported
 from Electricity with real numbers (`solveNodes`: G·P = I, with `Gmin`
-1·10⁻⁹ from every node to the reference) as its linear step:
+1·10⁻⁹ from every node to the reference) as its linear step, inside a search
+over the check valves' and reducers' states:
 
-- **Each round linearises every quadratic loss around its last flow:**
-  Q ≈ g·(p_up − p_down) + Q_last/2 with
-  g = 1/(2R·max(|Q_last|, MinFlow)), `MinFlow` 1·10⁻³ L/min keeping a still
-  element's conductance finite. Every element starts open with no flow.
-- **Each round settles each check valve's and reducer's state** from the
-  new flows and pressures, by the rules above.
-- **A flow reads as backward only below −FlowTolerance** in those rules. At
-  rest, an element with no water through it gets a flow of rounding noise of
-  either sign; read at 0, it flipped its state every round and the solve
-  never settled.
+- **Newton runs with every state held.** Each round linearises every
+  conducting element around its last flow: Q ≈ g·(p_up − p_down) + Q_last/2
+  with g = 1/(2R·max(|Q_last|, MinFlow)), `MinFlow` 1·10⁻³ L/min keeping a
+  still element's conductance finite. A holding reducer's upstream end is its
+  set point, and its inlet gives up the flow it passed in the round before.
+  Rounds go on until no flow moves by more than `FlowTolerance`
+  1·10⁻⁶ L/min. Every element starts open with no flow.
+- **Only a converged answer switches a state.** It is read against the rules
+  above, and the first check valve or reducer, in element order, whose state
+  it contradicts switches; Newton goes on from the flows it reached, until no
+  state is contradicted. Early rounds are far off (from no flow, the first
+  rounds give flows of about 25,000 L/min and pressures of about
+  −500,000 bar): when every round switched states, 6% of the states of
+  user-built tutorial units never settled, and a reducer's gauge could read
+  above its set point.
+- **One switch at a time,** because one element's wrong state can make
+  another's look wrong: with every valve open, a reducer whose inlet is a dead
+  end behind a closed valve reads the other line's pressure through a running
+  mixer and would hold, drawing water from nowhere, until the other line's
+  reducer holds too.
+- **A switch back to states already solved gives way** to the next
+  contradicted element; with none left, the solve stops unsettled. Two
+  lines whose reducers are joined after them need it at rest: on the way to
+  the lower reducer shutting, the check valve before it shuts and asks to
+  open again into states already solved
+  (`tst_hydraulics::higherReducerShutsTheLower`).
+- **A pressure switches a state only past `PressureTolerance` 1·10⁻⁶ bar, and
+  a flow reads as backward only below −FlowTolerance.** At rest a reducer set
+  to its riser's pressure has its inlet at its set point within rounding, and
+  an element with no water through it gets a flow of rounding noise of either
+  sign; read exactly, they switched back and forth and the solve never
+  settled.
 - **Each round solves only the nodes that conducting elements link to a
   known pressure:** a riser, the open air, or a holding reducer's set point.
   Every other node reads exactly 0 bar, and the elements among them carry no
@@ -154,9 +177,10 @@ from Electricity with real numbers (`solveNodes`: G·P = I, with `Gmin`
   valve's or a manifold's conductance (up to about 10⁸ at `MinFlow`) it is
   lost in rounding, the stretch came out NaN, and the NaN spread to live
   nodes.
-- **It stops when no state changed and every flow moved by at most
-  `FlowTolerance` 1·10⁻⁶ L/min, or after `MaxSolveRounds` 100,** keeping the
-  last round. `Solution::settled` (and `Simulation::isSettled()`) says which.
+- **It stops after `MaxSolveRounds` 100 Newton rounds in all,** keeping the
+  last round. `Solution::settled` (and `Simulation::isSettled()`) says
+  whether it settled, and the `Simulation` warns (`qWarning`) after every
+  solve that didn't.
 - **A stretch cut off from both risers reads 0 bar.** Trapped pressure in a
   closed-off stretch is left to F12, whose pressure test needs it.
 - Readings: a port's pressure is its node's, never below 0; a gauge reads at
@@ -213,6 +237,10 @@ the toilet cistern's 6). The schema version stays 1.
 - **Holding cut-off stretches at 0 by `Gmin` alone** — lost in rounding
   beside the conductances of open valves; the stretch came out NaN.
 - **Stout's outlet ζ 61** — see the outlet's ζ above.
+- **Settling the states on every Newton round** — early rounds are far off,
+  and states switched on them cycled; see the solve above.
+- **Switching every contradicted state at once** — one element's wrong state
+  makes another's look wrong, and the switches came round in a cycle.
 
 ## Consequences
 
@@ -227,9 +255,15 @@ the toilet cistern's 6). The schema version stays 1.
   pours with nothing on it (about 34 L/min). On the tutorial unit both
   gauges sit after the reducers and read 3 bar, so F13's "the gauges read 4
   and 3 bar" needs a gauge before the reducer.
-- **Known limit:** two reducers in series at rest, the second's inlet at
-  almost exactly its set point, can report not settled; the readings are
-  right.
+- **How it settles, measured:** on 400 variants of the tutorial unit with
+  optional parts left out (7,431 states, every fixture combination) every
+  solve settles, in 29 Newton rounds at the median and 51 at most; on 1,500
+  random builds with parts fitted backwards and random set points (60,000
+  states) every solve settles too, within 47 rounds.
+  `tst_simulation::everySolveKeepsTheLaws` checks every solve of 25 such
+  variants against the element laws and the water at every node. Networks a
+  user cannot build, such as reducers feeding one another in a loop, can still
+  run out of rounds: about 4 in 1,000 random small networks.
 - The whole network is built and solved again on every change; for two
   trees of about sixty nodes that is quick (a whole unit switches without
   visible lag, `tst_simulating::wholeUnitSwitchesWithoutLag`).

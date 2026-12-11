@@ -363,6 +363,78 @@ private slots:
         VERIFY_NEAR(reducer.flows[0], std::sqrt(3 / 0.001));
         QVERIFY(reducer.settled);
     }
+
+    void reducersSideBySideHold()
+    {
+        // Two reducers at 3 bar feed one mixer: the cold one straight from its riser, the hot one
+        // behind a meter and a check valve. Both hold, and each passes half the mixer's flow.
+        const double reducer = lossResistance(45, PartBore);
+        const double meter = lossResistance(9, PartBore);
+        const double check = lossResistance(4, PartBore);
+        const double mixer = 1.96 / (7.2 * 7.2);
+        const Network network{ .nodes = 5,
+                               .sources = { { 0, 4 }, { 2, 4 } },
+                               .elements = { { ElementKind::Reducer, 0, 1, reducer, 3 },
+                                             { ElementKind::Loss, 2, 3, meter },
+                                             { ElementKind::OneWay, 3, 4, check },
+                                             { ElementKind::Reducer, 4, 1, reducer, 3 },
+                                             { ElementKind::Loss, 1, OpenAir, mixer } } };
+        const Solution solution = solveNetwork(network);
+        const double q = std::sqrt(3 / (mixer + reducer / 4));
+        VERIFY_NEAR(solution.flows[4], q);
+        for (const int half : { 0, 1, 2, 3 })
+            VERIFY_NEAR(solution.flows[half], q / 2);
+        VERIFY_NEAR(solution.pressures[1], 3 - reducer * q * q / 4);
+        VERIFY_NEAR(solution.pressures[3], 4 - meter * q * q / 4);
+        VERIFY_NEAR(solution.pressures[4], 4 - (meter + check) * q * q / 4);
+        QVERIFY(solution.settled);
+    }
+
+    void higherReducerShutsTheLower()
+    {
+        // Two lines, each a check valve and a reducer, joined after the reducers at rest: the 2.3
+        // bar reducer holds the join, and the 1.7 bar one, its outlet above its set point, shuts.
+        const double check = lossResistance(4, PartBore);
+        const double reducer = lossResistance(45, PartBore);
+        const Network network{ .nodes = 5,
+                               .sources = { { 0, 4 }, { 3, 4 } },
+                               .elements = { { ElementKind::OneWay, 0, 1, check },
+                                             { ElementKind::Reducer, 1, 2, reducer, 1.7 },
+                                             { ElementKind::OneWay, 3, 4, check },
+                                             { ElementKind::Reducer, 4, 2, reducer, 2.3 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 4);
+        VERIFY_NEAR(solution.pressures[2], 2.3);
+        VERIFY_NEAR(solution.pressures[4], 4);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void reducerSetToItsRisersPressureSettles()
+    {
+        // At rest the reducer's inlet sits at its set point, give or take rounding; beside another
+        // line's reducer it must not switch between open and holding on that rounding.
+        const double check = lossResistance(4, PartBore);
+        const double reducer = lossResistance(45, PartBore);
+        const Network network{ .nodes = 9,
+                               .sources = { { 0, 4 }, { 6, 4 } },
+                               .elements
+                               = { { ElementKind::Loss, 0, 1, lossResistance(0.3, PartBore) },
+                                   { ElementKind::Loss, 1, 2, lossResistance(9, PartBore) },
+                                   { ElementKind::OneWay, 2, 3, check },
+                                   { ElementKind::Reducer, 3, 4, reducer, 4 },
+                                   { ElementKind::Loss, 4, 5, lossResistance(0.5, PartBore) },
+                                   { ElementKind::OneWay, 6, 7, check },
+                                   { ElementKind::Reducer, 7, 8, reducer, 3 } } };
+        const Solution solution = solveNetwork(network);
+        for (const int node : { 1, 2, 3, 4, 5, 7 })
+            VERIFY_NEAR(solution.pressures[node], 4);
+        VERIFY_NEAR(solution.pressures[8], 3);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestHydraulics)
