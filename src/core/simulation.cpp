@@ -25,6 +25,11 @@ QString outletPort(int outlet)
     return u"outlet-%1"_s.arg(outlet);
 }
 
+double pourResistance(QStringView thread) // an open port of that thread
+{
+    return lossResistance(1 / (PourDischarge * PourDischarge), threadBore(thread));
+}
+
 } // namespace
 
 Simulation::Simulation(const Project &project, QObject *parent)
@@ -130,12 +135,43 @@ double Simulation::fixtureFlow(QStringView fixtureId) const
 QList<Pour> Simulation::pours() const
 {
     QList<Pour> shown;
-    for (const Built::OpenPort &open : m_built.openPorts) {
-        const double flow = m_solution.flows[open.element];
-        if (flow >= MinShownFlow)
-            shown.append({ open.id, open.port, flow });
+    for (const Built::Opening &opening : m_built.openings) {
+        const double flow = m_solution.flows[opening.element];
+        if (opening.leak.kind == LeakKind::Pour && flow >= MinShownFlow)
+            shown.append({ opening.leak.id, opening.leak.port, flow });
     }
     return shown;
+}
+
+bool Simulation::setFault(const QString &fixtureId, FixtureFault fault)
+{
+    if (!m_project.fixture(fixtureId) || this->fault(fixtureId) == fault)
+        return false;
+    m_faults.insert(fixtureId, fault);
+    solve();
+    return true;
+}
+
+FixtureFault Simulation::fault(QStringView fixtureId) const
+{
+    return m_faults.value(fixtureId, FixtureFault::None);
+}
+
+double Simulation::damagePressure(QStringView partId) const
+{
+    return m_damage.value(partId);
+}
+
+QList<Leak> Simulation::leaks() const
+{
+    QList<Leak> leaking;
+    for (const Built::Opening &opening : m_built.openings) {
+        Leak leak = opening.leak;
+        leak.flow = m_solution.flows[opening.element];
+        if (leak.flow >= LeakingFlow)
+            leaking.append(leak);
+    }
+    return leaking;
 }
 
 double Simulation::meterLitres(QStringView meterId) const
@@ -324,24 +360,72 @@ Simulation::Built Simulation::build() const
     }
     for (const Pipe &pipe : m_project.pipes())
         joined << portKey(pipe.outlet.id, pipe.outlet.port);
+    const auto addOpening = [&](const Leak &leak, int from, double resistance) {
+        built.openings.append({ leak, int(built.network.elements.size()) });
+        addElement({}, { ElementKind::Loss, from, OpenAir, resistance });
+    };
     for (const QString &id : partIds) {
         for (const PortSpec &port : partType(id)->ports) {
             if (joined.contains(portKey(id, port.name)))
                 continue;
-            built.openPorts.append({ id, port.name, int(built.network.elements.size()) });
-            addElement({},
-                       { ElementKind::Loss, node(id, port.name), OpenAir,
-                         lossResistance(1 / (PourDischarge * PourDischarge),
-                                        threadBore(port.end.thread)) });
+            addOpening({ LeakKind::Pour, u"pour:"_s + portKey(id, port.name), id, port.name, 0,
+                         m_project.portPosition(id, port.name) },
+                       node(id, port.name), pourResistance(port.end.thread));
         }
+    }
+
+    // The leaks: a joint sealed wrong seeps from its node (on the riser joint, the riser's), a
+    // fixture's faulty cold hose pours or drips, a damaged part seeps from its first port.
+    const auto wrong = [](const Seal &seal) { return sealingFault(seal) != SealingFault::None; };
+    for (const Joint &joint : joints) {
+        if (joint.fits && std::ranges::any_of(joint.seals, wrong))
+            addOpening({ LeakKind::Joint, u"joint:"_s + joint.key, joint.key, QString(), 0,
+                         (joint.from + joint.to) / 2 },
+                       node(joint.b, joint.bPort), SeepResistance);
+    }
+    for (const PlacedFixture &fixture : m_project.fixtures()) {
+        const FixtureFault hoseFault = fault(fixture.id);
+        if (hoseFault == FixtureFault::None)
+            continue;
+        const QList<PortSpec> &ports = catalog.fixture(fixture.type)->ports;
+        const PortSpec &cold = *std::ranges::find(ports, u"cold"_s, &PortSpec::name);
+        addOpening({ LeakKind::Fault, u"fault:"_s + fixture.id, fixture.id, QString(), 0,
+                     m_project.portPosition(fixture.id, cold.name) },
+                   node(fixture.id, cold.name),
+                   hoseFault == FixtureFault::BurstHose ? pourResistance(cold.end.thread)
+                                                        : SeepResistance);
+    }
+    for (const QString &id : partIds) {
+        if (m_damage.contains(id))
+            addOpening({ LeakKind::Damage, u"damage:"_s + id, id, QString(), 0,
+                         m_project.partRect(id).center() },
+                       node(id, partType(id)->ports.first().name), SeepResistance);
     }
     return built;
 }
 
 void Simulation::solve()
 {
-    m_built = build();
-    m_solution = solveNetwork(m_built.network);
+    // A part that goes above its rating is damaged and leaks from the next round on; damage only
+    // grows, so the rounds end within one per part.
+    bool damaged = true;
+    while (damaged) {
+        m_built = build();
+        m_solution = solveNetwork(m_built.network);
+        damaged = false;
+        for (const QString &id : m_project.partIds()) {
+            const PartType &type = *partType(id);
+            if (!type.ratedPressure || m_damage.contains(id))
+                continue;
+            double highest = 0;
+            for (const PortSpec &port : type.ports)
+                highest = std::max(highest, pressure(id, port.name));
+            if (highest > *type.ratedPressure) {
+                m_damage.insert(id, highest);
+                damaged = true;
+            }
+        }
+    }
     if (!m_solution.settled)
         qWarning("The hydraulic solve did not settle; the readings show its last round");
     emit solved();

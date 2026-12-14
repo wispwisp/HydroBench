@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/hydraulics.h"
+#include "core/leaks.h"
 #include "core/project.h"
 
 #include <QHash>
@@ -51,6 +52,14 @@ public:
     [[nodiscard]] double pipeFlow(QStringView pipeId) const;      // L/min from outlet to inlet
     [[nodiscard]] double fixtureFlow(QStringView fixtureId) const; // L/min out of it
     [[nodiscard]] QList<Pour> pours() const; // at least MinShownFlow; partIds() order, then ports'
+    // On a fixture of the project; false if not one or unchanged. Solves.
+    bool setFault(const QString &fixtureId, FixtureFault fault);
+    [[nodiscard]] FixtureFault fault(QStringView fixtureId) const; // None if never set
+    [[nodiscard]] double
+    damagePressure(QStringView partId) const; // bar it was damaged at; 0: whole
+    // Every leak with at least LeakingFlow: pours in pours()' order, then joints in joints()'
+    // order, fixture faults in fixtures()' order, damaged parts in partIds()' order.
+    [[nodiscard]] QList<Leak> leaks() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
@@ -65,15 +74,15 @@ private:
     // A network built from the project and the settings, with where each port and object is in it.
     struct Built
     {
-        struct OpenPort
+        struct Opening // where water can leave for the open air
         {
-            QString id, port;
-            int element = 0; // its pour to the open air
+            Leak leak;       // its flow is the solution's
+            int element = 0; // its element to the open air
         };
         Network network;
         QHash<QString, int> nodes;    // by "<id>/<port>"
         QHash<QString, int> elements; // by part, pipe or fixture id
-        QList<OpenPort> openPorts;    // partIds() order, then ports'
+        QList<Opening> openings;      // in leaks()' order
     };
     [[nodiscard]] Built build() const;
     void solve(); // builds, solves and emits solved()
@@ -83,10 +92,12 @@ private:
     const Project &m_project;
     std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // by Line
     // What was set, by object; a missing entry is the starting state.
-    QHash<QString, bool> m_open;     // by "<id>#<outlet>"
-    QHash<QString, bool> m_on;       // by fixture id
-    QHash<QString, double> m_level;  // L, by cistern id
-    QHash<QString, double> m_litres; // by meter id
+    QHash<QString, bool> m_open;           // by "<id>#<outlet>"
+    QHash<QString, bool> m_on;             // by fixture id
+    QHash<QString, FixtureFault> m_faults; // by fixture id
+    QHash<QString, double> m_damage;       // bar it was damaged at, by part id
+    QHash<QString, double> m_level;        // L, by cistern id
+    QHash<QString, double> m_litres;       // by meter id
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;
