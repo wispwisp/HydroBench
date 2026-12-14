@@ -650,6 +650,84 @@
     </message>
 </context>
 <context>
+    <name>Conditions</name>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="28"/>
+        <source>cold riser</source>
+        <translation>суық су тік құбыры</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="30"/>
+        <source>hot riser</source>
+        <translation>ыстық су тік құбыры</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="53"/>
+        <source>a gasket on a thread</source>
+        <translation>бұрандадағы тығыздама</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="55"/>
+        <source>winding on a union nut</source>
+        <translation>бұрандалы гайкадағы орама</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="57"/>
+        <source>PTFE tape alone on ¾″</source>
+        <translation>¾″ бұрандада тек ФУМ лентасы</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="71"/>
+        <source>Joint %1 – %2 leaks: %3</source>
+        <translation>Қосылыс %1 – %2 ағып тұр: %3</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="82"/>
+        <source>%1: burst hose</source>
+        <translation>%1: шлангтың жарылуы</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="85"/>
+        <source>%1 drips</source>
+        <translation>%1: тамшылайды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="97"/>
+        <source>%1 leaks: damaged at %2, rated %3</source>
+        <translation>%1 ағып тұр: %2 кезінде зақымданды, есептік қысымы %3</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="123"/>
+        <source>%1: leak alarm</source>
+        <translation>%1: ағу дабылы</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="146"/>
+        <source>%1 is wet</source>
+        <translation>%1 су болды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="155"/>
+        <source>%1 has shut %2</source>
+        <translation>%1 %2 жапты</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="168"/>
+        <source>%1 opened %2</source>
+        <translation>%1 %2 ашты</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="174"/>
+        <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
+        <translation>%1 %2 кранын жабық ұстап тұр: сулы датчиктерді құрғатып, содан кейін %1 басыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="181"/>
+        <source>%1 is still wet: click it to mop up.</source>
+        <translation>%1 әлі сулы: суды сүрту үшін оны басыңыз.</translation>
+    </message>
+</context>
+<context>
     <name>Editor</name>
     <message>
         <location filename="../src/app/editor.cpp" line="256"/>
@@ -750,7 +828,7 @@
         <translation>Коллектор шығысын басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="822"/>
+        <location filename="../src/app/editorscene.cpp" line="843"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Құбыр коллектор шығысынан құралдың кірісіне тартылады.</translation>
     </message>

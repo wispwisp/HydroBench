@@ -650,6 +650,84 @@
     </message>
 </context>
 <context>
+    <name>Conditions</name>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="28"/>
+        <source>cold riser</source>
+        <translation>холодный стояк</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="30"/>
+        <source>hot riser</source>
+        <translation>горячий стояк</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="53"/>
+        <source>a gasket on a thread</source>
+        <translation>прокладка на резьбе</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="55"/>
+        <source>winding on a union nut</source>
+        <translation>намотка под накидной гайкой</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="57"/>
+        <source>PTFE tape alone on ¾″</source>
+        <translation>одна лента ФУМ на ¾″</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="71"/>
+        <source>Joint %1 – %2 leaks: %3</source>
+        <translation>Соединение %1 – %2 течёт: %3</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="82"/>
+        <source>%1: burst hose</source>
+        <translation>%1: разрыв шланга</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="85"/>
+        <source>%1 drips</source>
+        <translation>%1: подтекает</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="97"/>
+        <source>%1 leaks: damaged at %2, rated %3</source>
+        <translation>%1 течёт: повреждён при %2, рассчитан на %3</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="123"/>
+        <source>%1: leak alarm</source>
+        <translation>%1: тревога, протечка</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="146"/>
+        <source>%1 is wet</source>
+        <translation>%1 намок</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="155"/>
+        <source>%1 has shut %2</source>
+        <translation>%1 перекрыл %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="168"/>
+        <source>%1 opened %2</source>
+        <translation>%1 открыл %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="174"/>
+        <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
+        <translation>%1 держит %2 закрытым: просушите мокрые датчики, затем нажмите на %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="181"/>
+        <source>%1 is still wet: click it to mop up.</source>
+        <translation>%1 ещё мокрый: нажмите на него, чтобы вытереть воду.</translation>
+    </message>
+</context>
+<context>
     <name>Editor</name>
     <message>
         <location filename="../src/app/editor.cpp" line="256"/>
@@ -750,7 +828,7 @@
         <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="822"/>
+        <location filename="../src/app/editorscene.cpp" line="843"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>

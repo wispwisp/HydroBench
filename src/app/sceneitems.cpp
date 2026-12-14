@@ -56,6 +56,15 @@ constexpr qreal kBreakLength = 8;               // the gap in the middle of such
 constexpr qreal kNutAcross = 16;
 constexpr qreal kNutAlong = 8;
 constexpr qreal kNutOutlineWidth = 2;
+constexpr int kWetAlpha = 140;   // a wet sensor's film
+constexpr int kHaloAlpha = 90;   // around the alarm light
+constexpr qreal kHaloScale = 2;  // the halo's radius, in the light's radii
+constexpr qreal kDropOffset = 6; // mm, from the leak's point to the first drop's top
+constexpr qreal kDropWidth = 4;  // mm
+constexpr qreal kDropHeight = 6; // mm
+constexpr int kPuddleAlpha = 160;
+constexpr qreal kPuddleClickAbove = 12; // mm above the floor that a puddle takes clicks
+constexpr qreal kPuddleClickBelow = 4;  // mm below it
 // A selected pipe: a casing as wide as the routes' 9 mm pitch, so that it never touches a
 // neighbour, around a core of the pipe's colour.
 constexpr qreal kSelectedPipeWidth = 9;
@@ -241,6 +250,32 @@ double PartItem::needle() const
     return m_needle.value_or(0);
 }
 
+void PartItem::setWet(bool wet)
+{
+    if (wet == m_wet)
+        return;
+    m_wet = wet;
+    update();
+}
+
+bool PartItem::isWet() const
+{
+    return m_wet;
+}
+
+void PartItem::setAlarm(bool on)
+{
+    if (on == m_alarm)
+        return;
+    m_alarm = on;
+    update();
+}
+
+bool PartItem::alarm() const
+{
+    return m_alarm;
+}
+
 void PartItem::setButton(std::optional<bool> on)
 {
     if (on == m_button)
@@ -358,6 +393,25 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
                                / ratio,
                        m_image);
     painter->restore();
+    if (m_wet) {
+        QColor film = Theme::coldWaterColor();
+        film.setAlpha(kWetAlpha);
+        const qreal half = m_size.height() / 2;
+        painter->fillRect(QRectF(0, half, m_size.width(), half), film);
+    }
+    if (m_alarm) {
+        const QRectF light = renderer()
+                                     .transformForElement(u"light"_s)
+                                     .mapRect(renderer().boundsOnElement(u"light"_s));
+        QColor halo = kNoFitColor; // the alarm is the no-fit red, as leaks are
+        halo.setAlpha(kHaloAlpha);
+        const qreal radius = kHaloScale * light.width() / 2;
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(halo);
+        painter->drawEllipse(light.center(), radius, radius);
+        painter->setBrush(kNoFitColor);
+        painter->drawEllipse(light);
+    }
     if (m_button) {
         const QPointF centre = buttonTarget().center();
         painter->setPen(Qt::NoPen);
@@ -702,4 +756,78 @@ void PipeItem::paintArrows(QPainter *painter) const
                                             back - across * (ArrowLength / 2) };
         painter->drawPolyline(QList<QPointF>{ wings[0], tip, wings[1] }.constData(), 3);
     }
+}
+
+DropsItem::DropsItem(QPointF point)
+    : m_point(point)
+{
+}
+
+void DropsItem::setPoint(QPointF point)
+{
+    prepareGeometryChange();
+    m_point = point;
+}
+
+QPointF DropsItem::point() const
+{
+    return m_point;
+}
+
+QRectF DropsItem::boundingRect() const
+{
+    return { m_point.x() - kDropWidth / 2, m_point.y() + kDropOffset, kDropWidth,
+             (Count - 1) * Spacing + kDropHeight };
+}
+
+// Each drop a point at the top over a round bottom.
+void DropsItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    const qreal radius = kDropWidth / 2;
+    const qreal x = m_point.x();
+    QPainterPath drops;
+    for (int n = 0; n < Count; ++n) {
+        const qreal top = m_point.y() + kDropOffset + n * Spacing;
+        const qreal round = top + kDropHeight - radius; // the bottom's centre
+        drops.moveTo(x, top);
+        drops.cubicTo(x, top + 1, x + radius, round - 2, x + radius, round);
+        drops.arcTo(QRectF(x - radius, round - radius, kDropWidth, kDropWidth), 0, -180);
+        drops.cubicTo(x - radius, round - 2, x, top + 1, x, top);
+        drops.closeSubpath();
+    }
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(Theme::coldWaterColor());
+    painter->drawPath(drops);
+}
+
+PuddleItem::PuddleItem() = default;
+
+void PuddleItem::setSpan(double left, double right)
+{
+    prepareGeometryChange();
+    m_left = left;
+    m_right = right;
+}
+
+double PuddleItem::left() const
+{
+    return m_left;
+}
+
+double PuddleItem::right() const
+{
+    return m_right;
+}
+
+QRectF PuddleItem::boundingRect() const
+{
+    return { m_left, Board::FloorY - kPuddleClickAbove, m_right - m_left,
+             kPuddleClickAbove + kPuddleClickBelow };
+}
+
+void PuddleItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    QColor water = Theme::coldWaterColor();
+    water.setAlpha(kPuddleAlpha);
+    painter->fillRect(QRectF(m_left, Board::FloorY - Height, m_right - m_left, Height), water);
 }

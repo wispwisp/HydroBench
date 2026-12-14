@@ -73,6 +73,10 @@ public:
     [[nodiscard]] bool isValveClosed(int handle) const;
     void setNeedle(double fraction); // 0 at zero, 1 at full scale; clamped to 0..1
     [[nodiscard]] double needle() const;
+    void setWet(bool wet); // a floor sensor's water: a film over its lower half
+    [[nodiscard]] bool isWet() const;
+    void setAlarm(bool on); // the controller's "light" element drawn lit red, with a halo
+    [[nodiscard]] bool alarm() const;
     void setButton(std::optional<bool> on); // a fixture's on/off button; nullopt: none
     [[nodiscard]] std::optional<bool> button() const;
     // The square around the circle that takes the button's clicks, in item coordinates; empty
@@ -99,6 +103,8 @@ private:
     QSet<int> m_closed;
     std::optional<double> m_needle;
     std::optional<bool> m_button;
+    bool m_wet = false;
+    bool m_alarm = false;
     std::unique_ptr<QSvgRenderer> m_renderer; // the picture with handles and needle set; else null
     // The picture as drawn, mirrored if flipped and tinted if refused, at the last device size and
     // ratio.
@@ -196,4 +202,40 @@ private:
     bool m_arrows = true;
     bool m_selected = false;
     QPainterPath m_shape;
+};
+
+// Drops falling from a leak's point, in scene coordinates, in the cold water's colour.
+class DropsItem : public QGraphicsItem
+{
+public:
+    static constexpr int Count = 3;
+    static constexpr qreal Spacing = 12; // mm
+    explicit DropsItem(QPointF point);
+    void setPoint(QPointF point);
+    [[nodiscard]] QPointF point() const;
+    [[nodiscard]] QRectF boundingRect() const override; // the drops
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+
+private:
+    QPointF m_point;
+};
+
+// A wet stretch of floor, in scene coordinates: a strip in the cold water's colour along the
+// floor line.
+class PuddleItem : public QGraphicsItem
+{
+public:
+    static constexpr qreal Height = 4;     // mm, above Board::FloorY
+    static constexpr qreal PuddleZ = -0.6; // above the board, below joints and parts
+    PuddleItem();
+    void setSpan(double left, double right); // mm
+    [[nodiscard]] double left() const;
+    [[nodiscard]] double right() const;
+    // The span from FloorY − 12 to FloorY + 4: the area that takes clicks.
+    [[nodiscard]] QRectF boundingRect() const override;
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
+
+private:
+    double m_left = 0;
+    double m_right = 0;
 };
