@@ -360,7 +360,7 @@ void MainWindow::retranslateUi()
 
 QString MainWindow::idleText() const
 {
-    const QString instruction = m_scene->pipeInstruction();
+    QString instruction = m_scene->pipeInstruction();
     if (!instruction.isEmpty())
         return instruction;
     const QList<Condition> conditions = m_simulation->conditions();
