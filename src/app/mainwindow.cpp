@@ -2,6 +2,7 @@
 #include "app/mainwindow.h"
 
 #include "app/canvasview.h"
+#include "app/conditiontext.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
 #include "app/language.h"
@@ -271,6 +272,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_scene, &EditorScene::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
     connect(m_scene, &EditorScene::pipeInstructionChanged, this, &MainWindow::showIdleMessage);
+    connect(m_simulation, &Simulation::solved, this, &MainWindow::refreshIdleMessage);
+    connect(m_simulation, &Simulation::advanced, this, &MainWindow::refreshIdleMessage);
     // A hint explains the last refusal; an edit that went through makes it stale.
     connect(m_undoStack, &QUndoStack::indexChanged, statusBar(), &QStatusBar::clearMessage);
 
@@ -286,6 +289,8 @@ MainWindow::MainWindow(QWidget *parent)
 // it goes before them.
 MainWindow::~MainWindow()
 {
+    // Clearing the undo stack clears the status bar, whose idle text reads what is deleted first.
+    statusBar()->disconnect(this);
     delete m_properties;
     delete m_scene;
     delete m_simulation;
@@ -350,11 +355,31 @@ void MainWindow::retranslateUi()
     m_palette->setWindowTitle(tr("Components"));
     m_properties->setWindowTitle(tr("Properties"));
     m_scene->retranslate();
-    showIdleMessage();
+    refreshIdleMessage();
+}
+
+QString MainWindow::idleText() const
+{
+    const QString instruction = m_scene->pipeInstruction();
+    if (!instruction.isEmpty())
+        return instruction;
+    const QList<Condition> conditions = m_simulation->conditions();
+    if (!conditions.isEmpty())
+        return conditionText(*m_project, *m_simulation, conditions.last());
+    return tr("Ready");
 }
 
 void MainWindow::showIdleMessage()
 {
-    const QString instruction = m_scene->pipeInstruction();
-    statusBar()->showMessage(instruction.isEmpty() ? tr("Ready") : instruction);
+    m_idleText = idleText();
+    statusBar()->showMessage(m_idleText);
+}
+
+void MainWindow::refreshIdleMessage()
+{
+    // A hint showing keeps its time; the idle text comes back when it ends.
+    const bool idleShowing = statusBar()->currentMessage() == m_idleText;
+    m_idleText = idleText();
+    if (idleShowing)
+        statusBar()->showMessage(m_idleText);
 }

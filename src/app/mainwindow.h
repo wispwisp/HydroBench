@@ -35,8 +35,13 @@ protected:
 
 private:
     void retranslateUi();
-    // The pipe tool's instruction while it is on, else "Ready", with no timeout.
+    // The pipe tool's instruction while it is on, else the newest condition still going, else
+    // "Ready".
+    [[nodiscard]] QString idleText() const;
+    // Shows the idle text, with no timeout.
     void showIdleMessage();
+    // Brings the idle text up to date, unless a hint is showing.
+    void refreshIdleMessage();
 
     Project *m_project = nullptr;
     Simulation *m_simulation = nullptr;
@@ -65,5 +70,6 @@ private:
     QLabel *m_timeLabel = nullptr;
     QAction *m_pauseAction = nullptr;
     QTimer *m_simulationTimer = nullptr;
-    int m_speed = 1; // simulated seconds per second
+    QString m_idleText; // what showIdleMessage() last showed
+    int m_speed = 1;    // simulated seconds per second
 };

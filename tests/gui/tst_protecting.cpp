@@ -382,6 +382,10 @@ private slots:
     void controllerDeletedDuringThePressDoesNothing();
     void clicksAreNotEdits();
     void menuAndHintsFollowLanguage();
+    void statusBarShowsTheNewestCondition();
+    void poursAreNotConditions();
+    void hintStaysUntilItsTimeout();
+    void conditionsFollowLanguage();
 
 private:
     [[nodiscard]] QGraphicsScene *scene() const;
@@ -1626,6 +1630,95 @@ void TestProtecting::menuAndHintsFollowLanguage()
              u"LC1 держит MV1 закрытым: просушите мокрые датчики, затем нажмите на LC1."_s);
     chooseLanguage(*window, u"en"_s);
     QCOMPARE(texts()[0], u"Fault"_s);
+}
+
+void TestProtecting::statusBarShowsTheNewestCondition()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    QCOMPARE(message(), u"Ready"_s);
+
+    // A cold ball valve and a motorized valve; the riser joint seals wrong, with a gasket.
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+    add(project, u"motorized-valve"_s, Line::Cold, 1);
+    const QString joint = riserId(Line::Cold) + u'|' + valve;
+    project.setJointChoice(joint, { FittingWay::Plain, { u"gasket"_s } });
+    QCOMPARE(message(), u"Joint cold riser \u2013 BV1 leaks: a gasket on a thread"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"status-leak"_s));
+
+    addSensorAround(project, ColdX);
+    simulation.step(1);
+    QCOMPARE(message(), u"LS1 is wet"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"status-wet"_s));
+
+    addController(project);
+    QCOMPARE(message(), u"LC1: leak alarm"_s);
+    simulation.step(5);
+    QCOMPARE(message(), u"LC1: leak alarm"_s);
+    simulation.step(4);
+    simulation.step(1);
+    QCOMPARE(message(), u"LC1 has shut MV1"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"status-shut"_s));
+
+    // The water is mopped up and the reset reopens the valve: its moment, then the leak again.
+    QVERIFY(simulation.mop(-1e6, 1e6));
+    QCOMPARE(message(), u"LC1 has shut MV1"_s);
+    click(project.partRect(project.controller()->id).center());
+    QCOMPARE(message(), u"LC1 opened MV1"_s);
+    window->statusBar()->clearMessage(); // what the hint's timeout does
+    QCOMPARE(message(), u"Joint cold riser \u2013 BV1 leaks: a gasket on a thread"_s);
+
+    project.setJointChoice(joint, { FittingWay::Plain, { u"ptfe-tape"_s } });
+    QVERIFY(simulation.conditions().isEmpty());
+    QCOMPARE(message(), u"Ready"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"status-ready"_s));
+}
+
+void TestProtecting::poursAreNotConditions()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    addAt(project, u"meter"_s, { .line = Line::Cold });
+    QVERIFY(!simulation.leaks().isEmpty());
+    QVERIFY(simulation.conditions().isEmpty());
+    QCOMPARE(message(), u"Ready"_s);
+}
+
+void TestProtecting::hintStaysUntilItsTimeout()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString machine = machineUnit(project, simulation);
+    KindGate gate;
+    gate.refused = { UserAction::Kind::SetFault };
+    window->setActionGate(&gate);
+    QVERIFY(chooseFault(machine, u"burstHoseAction"_s));
+    QCOMPARE(message(), u"Not now."_s);
+
+    simulation.setFault(machine, FixtureFault::Drip);
+    QCOMPARE(simulation.conditions().size(), 1);
+    QCOMPARE(message(), u"Not now."_s);
+    window->statusBar()->clearMessage();
+    QCOMPARE(message(), u"Washing machine drips"_s);
+}
+
+void TestProtecting::conditionsFollowLanguage()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    addSensorAround(project, ColdX);
+    simulation.step(1);
+    QCOMPARE(message(), u"LS1 is wet"_s);
+
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(message(), u"LS1 \u043d\u0430\u043c\u043e\u043a"_s);
+    chooseLanguage(*window, u"kk"_s);
+    QCOMPARE(message(), u"LS1 \u0441\u0443 \u0431\u043e\u043b\u0434\u044b"_s);
 }
 
 QTEST_MAIN(TestProtecting)
