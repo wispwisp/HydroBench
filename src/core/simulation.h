@@ -35,11 +35,11 @@ struct Condition // something still going that the status bar names
     friend bool operator==(const Condition &, const Condition &) = default;
 };
 
-// The live water of a project (ADR 0023, 0024): valve and fixture settings, cistern tanks and
-// meter counts by object id, kept after the object is removed so that an undo brings them back,
-// the latest solve, and the puddles on the floor. Solves after every Project::changed() and every
-// setting that changes; meters, tanks and puddles grow only with step(), and only mop() takes
-// puddles away.
+// The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, part
+// damage, the controllers' alarms, cistern tanks and meter counts by object id, kept after the
+// object is removed so that an undo brings them back, the latest solve, and the puddles on the
+// floor. Solves after every Project::changed() and every setting that changes; meters, tanks and
+// puddles grow only with step(), and only mop() takes puddles away.
 class Simulation : public QObject
 {
     Q_OBJECT
@@ -77,14 +77,16 @@ public:
     [[nodiscard]] QList<Stretch> floor() const;           // stretches(puddles())
     [[nodiscard]] bool isWet(QStringView sensorId) const; // a puddle reaches its picture's width
     [[nodiscard]] QStringList wetSensors() const;         // in sensors()' order
-    // Mops up every stretch overlapping [left, right], mm; false if none. Emits advanced().
+    // Mops up every stretch overlapping [left, right], mm; false if none. Emits advanced() when
+    // true.
     bool mop(double left, double right);
     [[nodiscard]] AlarmState alarmState() const; // Watching without a controller
     [[nodiscard]] double driveTimeLeft() const;  // s until the valves shut; infinity unless closing
     [[nodiscard]] bool holdsValves() const;      // a controller is placed and not watching
     [[nodiscard]] bool isMotorized(QStringView id) const; // a part whose type has a driveTime
-    // Opens every motorized valve the alarm shut (none during the drive) and goes back to watching,
-    // then solves; false without a controller, while watching, or with a sensor wet.
+    // Goes back to watching and solves. If the alarm was Shut, opens every placed motorized valve;
+    // a reset during the drive cancels it and leaves the valves as they are. false without a
+    // controller, while watching, or with a sensor wet.
     bool resetController();
     // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
     // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves

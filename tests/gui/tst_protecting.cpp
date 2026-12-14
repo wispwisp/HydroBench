@@ -454,6 +454,9 @@ private slots:
     void pipeToolClicksDoNotMopOrReset();
     void dragOffTheControllerDoesNotReset();
     void dragOffAPuddleDoesNotMop();
+    void resetDuringTheDriveClaimsNothingOpened();
+    void escCancelsAPressOnTheController();
+    void escCancelsAPressOnAPuddle();
     void controllerDeletedDuringThePressDoesNothing();
     void clicksAreNotEdits();
     void menuAndHintsFollowLanguage();
@@ -1645,6 +1648,74 @@ void TestProtecting::dragOffAPuddleDoesNotMop()
     window->setActionGate(&gate);
 
     dragAwayAndBack({ (floor[0].left + floor[0].right) / 2, Board::FloorY - 2 });
+    QCOMPARE(simulation.floor(), floor);
+    QVERIFY(gate.asked.isEmpty());
+}
+
+// A reset while the valves are still closing cancels the drive: nothing was opened.
+void TestProtecting::resetDuringTheDriveClaimsNothingOpened()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    simulation.step(5); // within the drive time
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    click(project.partRect(sensor).center());
+    QVERIFY(simulation.wetSensors().isEmpty());
+    window->statusBar()->clearMessage();
+
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(!message().contains(u"opened"_s));
+}
+
+// Esc cancels a press on the controller as it does one on a handle.
+void TestProtecting::escCancelsAPressOnTheController()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    simulation.step(11); // past the drive time
+    const QRectF picture = project.partRect(sensor);
+    QVERIFY(simulation.mop(picture.left(), picture.right()));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    QWidget *viewport = canvas()->viewport();
+    const QPoint onController = at(project.partRect(controller).center());
+    QTest::mousePress(viewport, Qt::LeftButton, {}, onController);
+    QTest::keyClick(canvas(), Qt::Key_Escape);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, onController);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(motor));
+    QVERIFY(gate.asked.isEmpty());
+}
+
+void TestProtecting::escCancelsAPressOnAPuddle()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    simulation.step(60);
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 1);
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    QWidget *viewport = canvas()->viewport();
+    const QPoint onPuddle = at({ (floor[0].left + floor[0].right) / 2, Board::FloorY - 2 });
+    QTest::mousePress(viewport, Qt::LeftButton, {}, onPuddle);
+    QTest::keyClick(canvas(), Qt::Key_Escape);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, onPuddle);
     QCOMPARE(simulation.floor(), floor);
     QVERIFY(gate.asked.isEmpty());
 }

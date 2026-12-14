@@ -28,7 +28,9 @@ struct UserAction
         SetValve,
         SwitchFixture,
         SetFault,        // id: the fixture; fault
-        Mop,             // id: the sensor clicked, "" for a puddle; spot.x: the click's x
+        Mop,             // id: the sensor clicked, "" for a puddle; spot.x: the click's x, or the
+                         // sensor picture's centre for a sensor (it mops every stretch the
+                         // picture touches)
         ResetController, // id: the controller
         Undo,
         Redo
@@ -36,8 +38,9 @@ struct UserAction
     Kind kind = Kind::PlacePart;
     QString type{};  // PlacePart, PlaceFixture: the catalog id
     QString id{};    // MovePart, DeletePart, FlipPart, EditPart, MoveFixture, DeleteFixture,
-                     // DeletePipe, EditPipe, SetValve, SwitchFixture
-    Spot spot{};     // PlacePart, MovePart; PlaceFixture and MoveFixture use spot.x
+                     // DeletePipe, EditPipe, SetValve, SwitchFixture, SetFault, Mop,
+                     // ResetController
+    Spot spot{};     // PlacePart, MovePart; PlaceFixture, MoveFixture and Mop use spot.x
     QString joint{}; // EditJoint: the joint's key
     PortRef outlet{}, inlet{}; // AddPipe
     int valveOutlet = 0; // SetValve: 0 the part's own valve, n a manifold section's outlet-<n>

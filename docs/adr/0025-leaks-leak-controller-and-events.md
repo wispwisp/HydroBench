@@ -203,8 +203,9 @@ As F08's valves and buttons (ADR 0024):
     nothing, so it stops before the gate and says nothing, as such an edit
     does (ADR 0018). A part's menu stays Flip and Delete only.
   - **`Mop`** (`id` the sensor clicked, empty for a click on the water;
-    `spot.x` the click's x): a click on a wet sensor mops up the stretch it
-    is in, a click on a puddle mops up its stretch. The mopped litres are
+    `spot.x` the click's x, or the sensor picture's centre for a sensor): a
+    click on a wet sensor mops up every stretch its picture touches, a click
+    on a puddle mops up its stretch. The mopped litres are
     gone, and every sensor in that stretch is dry.
   - **`ResetController`** (`id` the controller): the reset above.
 - The controller shutting the valves is not the user acting and asks

@@ -783,7 +783,7 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 // Esc cancels a move.
 void EditorScene::keyPressEvent(QKeyEvent *event)
 {
-    if (event->key() != Qt::Key_Escape || m_movingId.isEmpty()) {
+    if (event->key() != Qt::Key_Escape || (m_movingId.isEmpty() && !m_stillPress)) {
         QGraphicsScene::keyPressEvent(event);
         return;
     }
@@ -962,11 +962,13 @@ void EditorScene::controllerPressed(const QString &id)
         emit hint(stillWetText(m_project, wet.first()));
         return;
     }
+    // A reset during the drive only cancels it: nothing was opened.
+    const bool wasShut = m_simulation.alarmState() == AlarmState::Shut;
     if (!m_editor.allowed({ .kind = UserAction::Kind::ResetController, .id = id })
         || !m_simulation.resetController())
         return;
     // Empty when there is no motorized valve: nothing was opened.
-    if (const QString text = reopenedText(m_project, m_simulation, id); !text.isEmpty())
+    if (const QString text = reopenedText(m_project, m_simulation, id); wasShut && !text.isEmpty())
         emit hint(text);
 }
 
