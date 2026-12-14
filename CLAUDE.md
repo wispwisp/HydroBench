@@ -19,6 +19,7 @@ Never edit this file - The most you can do if you need to write down something n
 
 ## Quality gates
 * Always run quality gates after finishing developement.
+* Background shells (yours and subagents'): wait for ctest and quality gates in the foreground with a timeout or by the background-task notice, never with a `pgrep -f` loop (it matches itself and never ends); give every wait loop a deadline and stop every shell you started, by PID, before reporting.
 
 
 ### Claude directives about tests (Use red/green TDD)
