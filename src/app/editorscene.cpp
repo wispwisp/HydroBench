@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/editorscene.h"
 
+#include "app/conditiontext.h"
 #include "app/editor.h"
 #include "app/palettewidget.h"
 #include "app/readings.h"
@@ -11,6 +12,7 @@
 #include "core/simulation.h"
 #include "core/useraction.h"
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsLineItem>
@@ -137,6 +139,19 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
     };
     addOverlay(m_portRing, QStringLiteral("portRing"));
     addOverlay(m_pipePreview, QStringLiteral("pipePreview"));
+    m_faultActions = new QActionGroup(this);
+    for (const QString &name : { u"noFaultAction"_s, u"burstHoseAction"_s, u"dripAction"_s }) {
+        QAction *action = m_faultActions->addAction(QString());
+        action->setObjectName(name);
+        action->setCheckable(true);
+    }
+    // The fixture right-clicked is the one selected.
+    connect(m_faultActions, &QActionGroup::triggered, this, [this](QAction *action) {
+        const auto fault = FixtureFault(m_faultActions->actions().indexOf(action));
+        if (m_editor.allowed(
+                    { .kind = UserAction::Kind::SetFault, .id = m_selectedId, .fault = fault }))
+            m_simulation.setFault(m_selectedId, fault);
+    });
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
     connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
     connect(&m_simulation, &Simulation::advanced, this, &EditorScene::showWater);
@@ -337,6 +352,12 @@ void EditorScene::escapePipeTool()
 void EditorScene::retranslate()
 {
     m_board->setRiserLabels(tr("Cold"), tr("Hot"));
+    const QList<QAction *> faults = m_faultActions->actions();
+    faults[0]->setText(tr("None"));
+    faults[1]->setText(tr("Burst hose"));
+    faults[2]->setText(tr("Drip"));
+    if (m_faultMenu)
+        m_faultMenu->setTitle(tr("Fault"));
     showWater();
 }
 
@@ -655,12 +676,15 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         selectPipe({});
     }
     event->accept();
-    // The controller has one place.
-    const PlacedPart *part = m_project.part(id);
-    if (id.isEmpty() || (part && m_project.catalog().part(part->type)->mount == Mount::Board))
-        return;
-    m_movingId = id;
     m_pressScreenPos = event->screenPos();
+    // The controller has one place, and a puddle doesn't move: a click on them acts on the release.
+    const PlacedPart *part = m_project.part(id);
+    if (id.isEmpty() || (part && m_project.catalog().part(part->type)->mount == Mount::Board)) {
+        if (!id.isEmpty() || puddleAt(event->scenePos()))
+            m_stillPress = event->scenePos();
+        return;
+    }
+    m_movingId = id;
     m_grabOffset = event->scenePos() - modelRect(id).center();
     if (const std::optional<int> handle = switchHandleAt(id, event->scenePos())) {
         m_switchId = id;
@@ -704,7 +728,19 @@ void EditorScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 {
     QGraphicsScene::mouseReleaseEvent(event);
-    if (event->button() != Qt::LeftButton || m_movingId.isEmpty())
+    if (event->button() != Qt::LeftButton)
+        return;
+    if (const std::optional<QPointF> press = std::exchange(m_stillPress, std::nullopt)) {
+        if ((event->screenPos() - m_pressScreenPos).manhattanLength()
+            >= QApplication::startDragDistance())
+            return;
+        if (partAt(*press).isEmpty()) // the puddle
+            mopPressed({}, press->x(), press->x());
+        else
+            controllerPressed();
+        return;
+    }
+    if (m_movingId.isEmpty())
         return;
     const QString id = m_movingId;
     const bool lifted = m_lifted;
@@ -713,8 +749,12 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
     // Back where the model has it; a move that goes through then syncs it to its new place.
     cancelMove();
     if (!lifted) {
-        if (!switchId.isEmpty())
+        if (!switchId.isEmpty()) {
             switchPressed(switchId, switchHandle);
+        } else if (m_simulation.isWet(id)) {
+            const QRectF picture = m_project.partRect(id);
+            mopPressed(id, picture.left(), picture.right());
+        }
         return;
     }
     if (const PlacedFixture *fixture = m_project.fixture(id)) {
@@ -786,12 +826,28 @@ QString EditorScene::pipeAt(QPointF scenePos) const
     return nearest;
 }
 
+bool EditorScene::puddleAt(QPointF scenePos) const
+{
+    const QList<QGraphicsItem *> hits = items(scenePos);
+    return std::ranges::any_of(hits,
+                               [this](QGraphicsItem *hit) { return m_puddles.contains(hit); });
+}
+
 void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
 {
     if (!m_contextMenu) {
         m_contextMenu = new QMenu(event->widget());
         m_contextMenu->setObjectName(QStringLiteral("partContextMenu"));
-        m_contextMenu->addActions(m_contextActions);
+        m_faultMenu = new QMenu(tr("Fault"), m_contextMenu);
+        m_faultMenu->setObjectName(QStringLiteral("faultMenu"));
+        m_faultMenu->addActions(m_faultActions->actions());
+    }
+    m_contextMenu->clear(); // deletes only its own separator
+    m_contextMenu->addActions(m_contextActions);
+    if (m_project.fixture(m_selectedId)) {
+        m_contextMenu->addSeparator();
+        m_contextMenu->addMenu(m_faultMenu);
+        m_faultActions->actions().at(int(m_simulation.fault(m_selectedId)))->setChecked(true);
     }
     m_contextMenu->popup(event->screenPos());
 }
@@ -835,7 +891,15 @@ void EditorScene::liftTo(QPointF centre)
 
 bool EditorScene::switchAt(QPointF scenePos) const
 {
-    return !m_pipeTool && !m_lifted && switchHandleAt(partAt(scenePos), scenePos);
+    if (m_pipeTool || m_lifted)
+        return false;
+    const QString id = partAt(scenePos);
+    // A press on a joint or a pipe selects it, even over a puddle.
+    if (id.isEmpty())
+        return jointAt(scenePos).isEmpty() && pipeAt(scenePos).isEmpty() && puddleAt(scenePos);
+    const PlacedPart *controller = m_project.controller();
+    return switchHandleAt(id, scenePos) || m_simulation.isWet(id)
+            || (controller && controller->id == id && m_simulation.holdsValves());
 }
 
 std::optional<int> EditorScene::switchHandleAt(const QString &id, QPointF scenePos) const
@@ -853,6 +917,10 @@ std::optional<int> EditorScene::switchHandleAt(const QString &id, QPointF sceneP
 void EditorScene::switchPressed(const QString &id, int handle)
 {
     if (handle >= 0) {
+        if (m_simulation.isMotorized(id) && m_simulation.holdsValves()) {
+            emit hint(holdText(m_project, m_project.controller()->id, id));
+            return;
+        }
         const bool open = !m_simulation.isOpen(id, handle);
         if (m_editor.allowed({ .kind = UserAction::Kind::SetValve,
                                .id = id,
@@ -871,10 +939,36 @@ void EditorScene::switchPressed(const QString &id, int handle)
         m_simulation.setOn(id, on);
 }
 
+void EditorScene::mopPressed(const QString &sensorId, double left, double right)
+{
+    if (m_editor.allowed({ .kind = UserAction::Kind::Mop,
+                           .id = sensorId,
+                           .spot = { .x = (left + right) / 2 } }))
+        m_simulation.mop(left, right);
+}
+
+void EditorScene::controllerPressed()
+{
+    if (!m_simulation.holdsValves())
+        return;
+    if (const QStringList wet = m_simulation.wetSensors(); !wet.isEmpty()) {
+        emit hint(stillWetText(m_project, wet.first()));
+        return;
+    }
+    const QString id = m_project.controller()->id;
+    if (!m_editor.allowed({ .kind = UserAction::Kind::ResetController, .id = id })
+        || !m_simulation.resetController())
+        return;
+    // Empty when there is no motorized valve: nothing was opened.
+    if (const QString text = reopenedText(m_project, m_simulation, id); !text.isEmpty())
+        emit hint(text);
+}
+
 void EditorScene::cancelMove()
 {
     m_movingId.clear();
     m_switchId.clear();
+    m_stillPress.reset();
     m_lifted = false;
     for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
         it.value()->setZValue(PartItem::PlacedZ);

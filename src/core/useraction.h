@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/leaks.h"
 #include "core/project.h"
 
 #include <QString>
@@ -26,6 +27,9 @@ struct UserAction
         EditPipe,
         SetValve,
         SwitchFixture,
+        SetFault,        // id: the fixture; fault
+        Mop,             // id: the sensor clicked, "" for a puddle; spot.x: the click's x
+        ResetController, // id: the controller
         Undo,
         Redo
     };
@@ -38,4 +42,5 @@ struct UserAction
     PortRef outlet{}, inlet{}; // AddPipe
     int valveOutlet = 0; // SetValve: 0 the part's own valve, n a manifold section's outlet-<n>
     bool on = false;     // SetValve: to open it; SwitchFixture: to turn it on
+    FixtureFault fault = FixtureFault::None; // SetFault
 };

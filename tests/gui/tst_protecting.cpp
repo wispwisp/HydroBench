@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/actiongate.h"
 #include "app/appsetup.h"
 #include "app/canvasview.h"
 #include "app/conditiontext.h"
+#include "app/editor.h"
+#include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/readings.h"
@@ -13,6 +16,7 @@
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
+#include "core/useraction.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
@@ -20,16 +24,21 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDir>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QImage>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPixmap>
+#include <QSignalSpy>
+#include <QStatusBar>
 #include <QStyleOptionGraphicsItem>
 #include <QSvgRenderer>
 #include <QTest>
 #include <QToolBar>
+#include <QUndoStack>
 
 #include <cstdint>
 #include <cstdlib>
@@ -296,6 +305,35 @@ std::optional<Condition> firstOf(const QList<Condition> &conditions, Condition::
     }
     return std::nullopt;
 }
+
+// Refuses the kinds in refused with its answer, lets the rest through, and records every action
+// it is asked about.
+class KindGate : public ActionGate
+{
+public:
+    QList<UserAction::Kind> refused;
+    QList<UserAction> asked;
+    QString refusal(const UserAction &action) override
+    {
+        asked << action;
+        return refused.contains(action.kind) ? u"Not now."_s : QString();
+    }
+};
+
+// The window with its open popups painted over it where they show, saved as saveScreenshot()
+// saves a widget.
+bool saveWithPopups(QWidget &window, const QList<QWidget *> &popups, const QString &step)
+{
+    const QString dir = QStringLiteral(SCREENSHOT_DIR);
+    if (!QDir().mkpath(dir))
+        return false;
+    QPixmap pixmap = window.grab();
+    QPainter painter(&pixmap);
+    for (QWidget *popup : popups)
+        painter.drawPixmap(window.mapFromGlobal(popup->pos()), popup->grab());
+    painter.end();
+    return pixmap.save(dir + u"/f09-"_s + step + u".png"_s);
+}
 } // namespace
 
 class TestProtecting : public QObject
@@ -324,10 +362,40 @@ private slots:
     void dropsHideWhileAPartIsMoved();
     void dropsStayAboveARestoredPart();
     void boardWithLeaks();
+    void faultMenuOnFixturesOnly();
+    void faultMenuSetsTheFault();
+    void refusedFaultChangesNothing();
+    void clickOnWetSensorMops();
+    void dragFromWetSensorMovesWithoutMopping();
+    void clickOnPuddleMops();
+    void controllerClickResets();
+    void controllerRefusesWhileWet();
+    void resetWithoutAMotorizedValveSaysNothing();
+    void knobRefusedWhileTheAlarmHolds();
+    void mopAndResetAskTheGate();
+    void pointerShowsMopAndReset();
+    void pipeToolClicksDoNotMopOrReset();
+    void clicksAreNotEdits();
+    void menuAndHintsFollowLanguage();
 
 private:
     [[nodiscard]] QGraphicsScene *scene() const;
     [[nodiscard]] PartItem *partItem(const QString &id) const;
+    [[nodiscard]] CanvasView *canvas() const;
+    [[nodiscard]] EditorScene *editorScene() const;
+    [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
+    void click(QPointF scenePos, Qt::MouseButton button = Qt::LeftButton);
+    // The scene point over a motorized or ball valve's handle.
+    [[nodiscard]] QPointF handleOf(const QString &valve) const;
+    // The shape of the canvas's cursor once the mouse has moved over the scene point.
+    Qt::CursorShape pointerOver(QPointF scenePos);
+    // Right-clicks the fixture and opens the Fault submenu of its menu; nullptr if it has none.
+    QMenu *openFaultMenu(const QString &fixture);
+    // Chooses the action, by object name, in the fixture's Fault menu; false if it isn't there.
+    bool chooseFault(const QString &fixture, const QString &action);
+    void closeMenus(); // the part menu and its submenu
+    [[nodiscard]] QAction *action(const QString &name) const;
+    [[nodiscard]] QString message() const; // the status bar's
 
     std::unique_ptr<MainWindow> window;
 };
@@ -361,6 +429,87 @@ QGraphicsScene *TestProtecting::scene() const
 PartItem *TestProtecting::partItem(const QString &id) const
 {
     return static_cast<PartItem *>(sceneItem(scene(), id));
+}
+
+CanvasView *TestProtecting::canvas() const
+{
+    return window->findChild<CanvasView *>(u"canvasView"_s);
+}
+
+EditorScene *TestProtecting::editorScene() const
+{
+    return window->findChild<EditorScene *>();
+}
+
+QPoint TestProtecting::at(QPointF scenePos) const
+{
+    return viewportPoint(canvas(), scenePos);
+}
+
+void TestProtecting::click(QPointF scenePos, Qt::MouseButton button)
+{
+    QTest::mouseClick(canvas()->viewport(), button, {}, at(scenePos));
+}
+
+QPointF TestProtecting::handleOf(const QString &valve) const
+{
+    const PartItem *item = partItem(valve);
+    return item->mapToScene(item->handleTarget(0).center());
+}
+
+Qt::CursorShape TestProtecting::pointerOver(QPointF scenePos)
+{
+    QWidget *viewport = canvas()->viewport();
+    const QPoint point = at(scenePos);
+    QMouseEvent move(QEvent::MouseMove, point, viewport->mapToGlobal(point), Qt::NoButton,
+                     Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(viewport, &move);
+    return viewport->cursor().shape();
+}
+
+QMenu *TestProtecting::openFaultMenu(const QString &fixture)
+{
+    // The pointer goes there first, as a user's does: a menu ignores a click that lands where the
+    // pointer was when it opened.
+    const QPoint point = at(window->project().fixtureRect(fixture).center());
+    QTest::mouseMove(canvas()->viewport(), point);
+    QTest::mouseClick(canvas()->viewport(), Qt::RightButton, {}, point);
+    auto *menu = window->findChild<QMenu *>(u"partContextMenu"_s);
+    auto *faults = window->findChild<QMenu *>(u"faultMenu"_s);
+    if (!menu || !faults || !QTest::qWaitFor([&] { return menu->isVisible(); })
+        || !menu->actions().contains(faults->menuAction()))
+        return nullptr;
+    openSubmenu(menu, faults);
+    return faults->isVisible() ? faults : nullptr;
+}
+
+bool TestProtecting::chooseFault(const QString &fixture, const QString &action)
+{
+    QMenu *faults = openFaultMenu(fixture);
+    auto *choice = window->findChild<QAction *>(action);
+    if (!faults || !choice || !faults->actions().contains(choice))
+        return false;
+    clickMenuItem(faults, choice);
+    return true;
+}
+
+void TestProtecting::closeMenus()
+{
+    for (const QString &name : { u"faultMenu"_s, u"partContextMenu"_s }) {
+        auto *menu = window->findChild<QMenu *>(name);
+        if (menu && menu->isVisible())
+            QTest::keyClick(menu, Qt::Key_Escape);
+    }
+}
+
+QAction *TestProtecting::action(const QString &name) const
+{
+    return window->findChild<QAction *>(name);
+}
+
+QString TestProtecting::message() const
+{
+    return window->statusBar()->currentMessage();
 }
 
 void TestProtecting::wetSensorDrawsWater()
@@ -889,6 +1038,477 @@ void TestProtecting::boardWithLeaks()
     QVERIFY(closeUp({ ColdX - 100, Board::FloorY - 90, 200, 130 }, u"leaks-close-sensor"_s));
     QVERIFY(closeUp(project.partRect(project.controller()->id).adjusted(-30, -30, 30, 30),
                     u"leaks-close-controller"_s));
+}
+
+// A fixture's menu has Flip, Delete and the Fault submenu with the fixture's fault checked; a
+// part's has Flip and Delete only.
+void TestProtecting::faultMenuOnFixturesOnly()
+{
+    Project &project = window->project();
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    QAction *flip = action(u"flipAction"_s);
+    QAction *del = action(u"deleteAction"_s);
+    QVERIFY(flip && del);
+
+    QMenu *faults = openFaultMenu(machine);
+    QVERIFY(faults);
+    auto *menu = window->findChild<QMenu *>(u"partContextMenu"_s);
+    QCOMPARE(editorScene()->selectedPartId(), machine);
+    const QList<QAction *> actions = menu->actions();
+    QCOMPARE(actions.size(), 4);
+    QCOMPARE(actions[0], flip);
+    QCOMPARE(actions[1], del);
+    QVERIFY(actions[2]->isSeparator());
+    QCOMPARE(actions[3], faults->menuAction());
+    QCOMPARE(faults->title(), u"Fault"_s);
+    QAction *none = action(u"noFaultAction"_s);
+    QAction *burst = action(u"burstHoseAction"_s);
+    QAction *drip = action(u"dripAction"_s);
+    QCOMPARE(faults->actions(), (QList<QAction *>{ none, burst, drip }));
+    QCOMPARE(none->text(), u"None"_s);
+    QCOMPARE(burst->text(), u"Burst hose"_s);
+    QCOMPARE(drip->text(), u"Drip"_s);
+    for (const QAction *fault : { none, burst, drip })
+        QVERIFY(fault->isCheckable());
+    QVERIFY(none->isChecked());
+    QVERIFY(!burst->isChecked());
+    QVERIFY(!drip->isChecked());
+    QVERIFY(saveWithPopups(*window, { menu, faults }, u"fault-menu"_s));
+    closeMenus();
+
+    click(project.partRect(valve).center(), Qt::RightButton);
+    QTRY_VERIFY(menu->isVisible());
+    QCOMPARE(editorScene()->selectedPartId(), valve);
+    QCOMPARE(menu->actions(), (QList<QAction *>{ flip, del }));
+    closeMenus();
+}
+
+void TestProtecting::faultMenuSetsTheFault()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString machine = machineUnit(project, simulation);
+    const int edits = window->undoStack().count();
+
+    QVERIFY(chooseFault(machine, u"burstHoseAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::BurstHose);
+    QVERIFY(sceneItem(scene(), u"fault:"_s + machine)); // its red flow
+    QMenu *faults = openFaultMenu(machine);
+    QVERIFY(faults);
+    QVERIFY(action(u"burstHoseAction"_s)->isChecked());
+    QVERIFY(!action(u"noFaultAction"_s)->isChecked());
+    clickMenuItem(faults, action(u"dripAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::Drip);
+    QVERIFY(chooseFault(machine, u"noFaultAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::None);
+    QVERIFY(!sceneItem(scene(), u"fault:"_s + machine));
+    QCOMPARE(window->undoStack().count(), edits);
+}
+
+void TestProtecting::refusedFaultChangesNothing()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString machine = machineUnit(project, simulation);
+    KindGate gate;
+    gate.refused = { UserAction::Kind::SetFault };
+    window->setActionGate(&gate);
+
+    QVERIFY(chooseFault(machine, u"burstHoseAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::None);
+    QCOMPARE(message(), u"Not now."_s);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::SetFault);
+    QCOMPARE(gate.asked[0].id, machine);
+    QCOMPARE(gate.asked[0].fault, FixtureFault::BurstHose);
+
+    // Opened again, the menu still checks None.
+    QVERIFY(openFaultMenu(machine));
+    QVERIFY(action(u"noFaultAction"_s)->isChecked());
+    QVERIFY(!action(u"burstHoseAction"_s)->isChecked());
+    closeMenus();
+}
+
+void TestProtecting::clickOnWetSensorMops()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project, Line::Cold);
+    riserSeep(project, Line::Hot);
+    const QString sensor = addSensorAround(project, ColdX);
+    simulation.step(60);
+    QVERIFY(simulation.isWet(sensor));
+    QCOMPARE(simulation.floor().size(), 2);
+    const Stretch hot = simulation.floor()[1];
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    const QRectF picture = project.partRect(sensor);
+    click(picture.center());
+    QVERIFY(!simulation.isWet(sensor));
+    QVERIFY(!partItem(sensor)->isWet());
+    QCOMPARE(simulation.floor(), QList<Stretch>{ hot }); // its stretch only
+    QCOMPARE(editorScene()->selectedPartId(), sensor);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::Mop);
+    QCOMPARE(gate.asked[0].id, sensor);
+    QCOMPARE(gate.asked[0].spot.x, picture.center().x());
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"sensor-mopped"_s));
+}
+
+void TestProtecting::dragFromWetSensorMovesWithoutMopping()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    const QString sensor = addSensorAround(project, ColdX);
+    simulation.step(60);
+    QVERIFY(simulation.isWet(sensor));
+    const QList<Puddle> puddles = simulation.puddles();
+
+    const QRectF picture = project.partRect(sensor);
+    const QPoint from = at(picture.center());
+    const QPoint to = at(picture.center() + QPointF(400, 0));
+    mouseDrag(canvas()->viewport(), from, to);
+    const double moved = (canvas()->mapToScene(to) - canvas()->mapToScene(from)).x();
+    QCOMPARE(project.partRect(sensor), picture.translated(moved, 0));
+    QVERIFY(!simulation.isWet(sensor));
+    QCOMPARE(simulation.puddles(), puddles);
+}
+
+void TestProtecting::clickOnPuddleMops()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project, Line::Cold);
+    riserSeep(project, Line::Hot);
+    simulation.step(60);
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 2);
+    editorScene()->select(project.lineParts(Line::Cold)[0].id);
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    // On the strip, under the cold riser's joint.
+    const QPointF water((floor[0].left + floor[0].right) / 2, Board::FloorY - 2);
+    click(water);
+    QCOMPARE(simulation.floor(), QList<Stretch>{ floor[1] });
+    QVERIFY(!sceneItem(scene(), u"puddle:2"_s));
+    QCOMPARE(editorScene()->selectedPartId(), QString());
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::Mop);
+    QCOMPARE(gate.asked[0].id, QString());
+    QCOMPARE(gate.asked[0].spot.x, canvas()->mapToScene(at(water)).x());
+}
+
+void TestProtecting::controllerClickResets()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString coldMotor = project.lineParts(Line::Cold)[1].id;
+    const QString hotMotor = project.lineParts(Line::Hot)[1].id;
+    simulation.step(11); // past the drive time
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(coldMotor));
+    QVERIFY(!simulation.isOpen(hotMotor));
+    const QRectF picture = project.partRect(sensor);
+    QVERIFY(simulation.mop(picture.left(), picture.right()));
+    QVERIFY(simulation.wetSensors().isEmpty());
+    QVERIFY(partItem(controller)->alarm());
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    click(project.partRect(controller).center());
+    QVERIFY(simulation.isOpen(coldMotor));
+    QVERIFY(simulation.isOpen(hotMotor));
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(!partItem(controller)->alarm());
+    QCOMPARE(message(), reopenedText(project, simulation, controller));
+    QCOMPARE(message(), u"LC1 opened MV1, MV2"_s);
+    QCOMPARE(editorScene()->selectedPartId(), controller);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::ResetController);
+    QCOMPARE(gate.asked[0].id, controller);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"controller-reset"_s));
+
+    // Calm, a click only selects it.
+    editorScene()->select({});
+    click(project.partRect(controller).center());
+    QCOMPARE(editorScene()->selectedPartId(), controller);
+    QCOMPARE(gate.asked.size(), 1);
+}
+
+void TestProtecting::controllerRefusesWhileWet()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    // The hot riser's joint seeps too, onto a second sensor.
+    project.setJointChoice(riserId(Line::Hot) + u'|' + project.lineParts(Line::Hot)[0].id,
+                           { FittingWay::Plain, { u"gasket"_s } });
+    const QString second = addSensorAround(project, Board::HotAxis);
+    const QString first = project.sensors().first().id;
+    const QString controller = project.controller()->id;
+    const QString coldMotor = project.lineParts(Line::Cold)[1].id;
+    simulation.step(11);
+    QCOMPARE(simulation.wetSensors(), (QStringList{ first, second }));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    const QRectF picture = project.partRect(first);
+    QVERIFY(simulation.mop(picture.left(), picture.right()));
+    QCOMPARE(simulation.wetSensors(), QStringList{ second });
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(coldMotor));
+    QVERIFY(partItem(controller)->alarm());
+    QCOMPARE(message(), stillWetText(project, second));
+    QCOMPARE(message(), u"LS2 is still wet: click it to mop up."_s);
+    QVERIFY(gate.asked.isEmpty());
+}
+
+// Nothing was opened, so there is nothing to say.
+void TestProtecting::resetWithoutAMotorizedValveSaysNothing()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    const QString controller = addController(project);
+    const QString sensor = addSensorAround(project, ColdX);
+    simulation.step(11); // past the drive time
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    const QRectF picture = project.partRect(sensor);
+    QVERIFY(simulation.mop(picture.left(), picture.right()));
+    QSignalSpy hints(editorScene(), &EditorScene::hint);
+
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QCOMPARE(hints.count(), 0);
+}
+
+void TestProtecting::knobRefusedWhileTheAlarmHolds()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    simulation.step(1);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(simulation.isOpen(motor));
+    click(handleOf(motor));
+    QVERIFY(simulation.isOpen(motor));
+    QCOMPARE(message(), holdText(project, controller, motor));
+    QCOMPARE(message(), u"LC1 holds MV1 shut: dry the wet sensors, then click LC1."_s);
+
+    window->statusBar()->clearMessage();
+    simulation.step(10); // past the drive time
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(motor));
+    click(handleOf(motor));
+    QVERIFY(!simulation.isOpen(motor));
+    QCOMPARE(message(), holdText(project, controller, motor));
+    QVERIFY(gate.asked.isEmpty());
+}
+
+void TestProtecting::mopAndResetAskTheGate()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    // Shut, then the water spreads well past the sensor: a step that shuts the valves shows the
+    // board as it was then, so the spreading is a step of its own.
+    simulation.step(11);
+    simulation.step(600);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(simulation.isWet(sensor));
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 1);
+    const QPointF water(ColdX + 100, Board::FloorY - 2); // right of the sensor
+    QVERIFY(water.x() < floor[0].right);
+    KindGate gate;
+    gate.refused = { UserAction::Kind::Mop, UserAction::Kind::ResetController };
+    window->setActionGate(&gate);
+
+    click(project.partRect(sensor).center());
+    QVERIFY(simulation.isWet(sensor));
+    QCOMPARE(simulation.floor(), floor);
+    QCOMPARE(message(), u"Not now."_s);
+    window->statusBar()->clearMessage();
+    click(water);
+    QCOMPARE(simulation.floor(), floor);
+    QCOMPARE(message(), u"Not now."_s);
+    window->statusBar()->clearMessage();
+    QVERIFY(simulation.mop(floor[0].left, floor[0].right));
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(motor));
+    QVERIFY(partItem(controller)->alarm());
+    QCOMPARE(message(), u"Not now."_s);
+
+    QCOMPARE(gate.asked.size(), 3);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::Mop);
+    QCOMPARE(gate.asked[0].id, sensor);
+    QCOMPARE(gate.asked[1].kind, UserAction::Kind::Mop);
+    QCOMPARE(gate.asked[1].id, QString());
+    QCOMPARE(gate.asked[2].kind, UserAction::Kind::ResetController);
+    QCOMPARE(gate.asked[2].id, controller);
+}
+
+void TestProtecting::pointerShowsMopAndReset()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString wet = project.sensors().first().id;
+    const QString dry = addSensorAround(project, 1000);
+    QCOMPARE(pointerOver(project.partRect(controller).center()), Qt::ArrowCursor);
+    QCOMPARE(pointerOver(project.partRect(wet).center()), Qt::ArrowCursor);
+
+    simulation.step(11);  // shut
+    simulation.step(600); // the water spreads well past the sensor
+    QVERIFY(simulation.isWet(wet));
+    QVERIFY(!simulation.isWet(dry));
+    QCOMPARE(pointerOver(project.partRect(wet).center()), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver({ ColdX + 100, Board::FloorY - 2 }), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver(project.partRect(controller).center()), Qt::PointingHandCursor);
+    QCOMPARE(pointerOver(project.partRect(dry).center()), Qt::ArrowCursor);
+    QCOMPARE(pointerOver({ 600, Board::FloorY - 2 }), Qt::ArrowCursor); // a dry floor
+
+    editorScene()->setPipeTool(true);
+    QCOMPARE(pointerOver(project.partRect(wet).center()), Qt::ArrowCursor);
+    QCOMPARE(pointerOver({ ColdX + 100, Board::FloorY - 2 }), Qt::ArrowCursor);
+    QCOMPARE(pointerOver(project.partRect(controller).center()), Qt::ArrowCursor);
+}
+
+void TestProtecting::pipeToolClicksDoNotMopOrReset()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    simulation.step(11);  // shut
+    simulation.step(600); // the water spreads well past the sensor
+    const QList<Stretch> floor = simulation.floor();
+    QVERIFY(ColdX + 100 < floor[0].right);
+    KindGate gate;
+    window->setActionGate(&gate);
+    editorScene()->setPipeTool(true);
+
+    click(project.partRect(sensor).center());
+    QVERIFY(simulation.isWet(sensor));
+    click({ ColdX + 100, Board::FloorY - 2 });
+    QCOMPARE(simulation.floor(), floor);
+    click(handleOf(motor));
+    QVERIFY(simulation.mop(floor[0].left, floor[0].right));
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(motor));
+    QCOMPARE(message(), editorScene()->pipeInstruction());
+    QVERIFY(gate.asked.isEmpty());
+}
+
+void TestProtecting::clicksAreNotEdits()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    QVERIFY(window->findChild<Editor *>()->placeFixture(u"washing-machine"_s, 900));
+    const QString machine = project.fixtures().first().id;
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    QUndoStack &stack = window->undoStack();
+    QCOMPARE(stack.count(), 1);
+    simulation.step(11);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+
+    QVERIFY(chooseFault(machine, u"burstHoseAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::BurstHose);
+    click(project.partRect(sensor).center());
+    QVERIFY(simulation.floor().isEmpty());
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QCOMPARE(stack.count(), 1);
+
+    const auto unchanged = [&] {
+        QCOMPARE(simulation.fault(machine), FixtureFault::BurstHose);
+        QVERIFY(simulation.floor().isEmpty());
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(simulation.isOpen(motor));
+    };
+    stack.undo();
+    QVERIFY(!project.fixture(machine));
+    unchanged();
+    stack.redo();
+    QVERIFY(project.fixture(machine));
+    unchanged();
+}
+
+void TestProtecting::menuAndHintsFollowLanguage()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    const auto texts = [&] {
+        const auto *faults = window->findChild<QMenu *>(u"faultMenu"_s);
+        return QStringList{ faults ? faults->title() : QString(),
+                            action(u"noFaultAction"_s)->text(),
+                            action(u"burstHoseAction"_s)->text(), action(u"dripAction"_s)->text() };
+    };
+
+    chooseLanguage(*window, u"ru"_s);
+    QVERIFY(openFaultMenu(machine));
+    QCOMPARE(texts(),
+             (QStringList{ u"Неисправность"_s, u"Нет"_s, u"Разрыв шланга"_s, u"Подтекание"_s }));
+    closeMenus();
+    chooseLanguage(*window, u"kk"_s);
+    QCOMPARE(texts(), (QStringList{ u"Ақау"_s, u"Жоқ"_s, u"Шлангтың жарылуы"_s, u"Тамшылау"_s }));
+    QMenu *faults = openFaultMenu(machine);
+    QVERIFY(faults);
+    QVERIFY(saveWithPopups(*window, { window->findChild<QMenu *>(u"partContextMenu"_s), faults },
+                           u"fault-menu-kk"_s));
+    closeMenus();
+
+    simulation.step(1); // the alarm holds the valves
+    click(handleOf(motor));
+    QCOMPARE(
+            message(),
+            u"LC1 MV1 кранын жабық ұстап тұр: сулы датчиктерді құрғатып, содан кейін LC1 басыңыз."_s);
+    chooseLanguage(*window, u"ru"_s);
+    click(handleOf(motor));
+    QCOMPARE(message(),
+             u"LC1 держит MV1 закрытым: просушите мокрые датчики, затем нажмите на LC1."_s);
+    chooseLanguage(*window, u"en"_s);
+    QCOMPARE(texts()[0], u"Fault"_s);
 }
 
 QTEST_MAIN(TestProtecting)

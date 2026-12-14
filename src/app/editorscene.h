@@ -19,6 +19,7 @@ class PartItem;
 class PipeItem;
 class PuddleItem;
 class QAction;
+class QActionGroup;
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
 class QMenu;
@@ -54,7 +55,7 @@ public:
     void retranslate(); // riser labels, and the readings, whose units are in the UI language
     void setFlowArrowsShown(bool shown);
     [[nodiscard]] bool flowArrowsShown() const; // true at first
-    // Right-clicking a part selects it and shows these.
+    // Right-clicking a part selects it and shows these; a fixture's menu adds the Fault submenu.
     void setPartContextActions(const QList<QAction *> &actions);
     // Where a part of that type centred at the point would go; nullopt with the reason (NoSidePort,
     // OffFloor or Outside; Invalid for an unknown type) when there is no spot.
@@ -72,8 +73,8 @@ public:
     // What the tool asks for next, for the status bar; "" with the tool off.
     [[nodiscard]] QString pipeInstruction() const;
     void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
-    // A click at the point would switch a valve or a fixture: false with the pipe tool on and while
-    // a part is moved.
+    // A click at the point would switch a valve or a fixture, mop a wet sensor or a puddle, or
+    // reset the controller in alarm: false with the pipe tool on and while a part is moved.
     [[nodiscard]] bool switchAt(QPointF scenePos) const;
 
 signals:
@@ -81,7 +82,7 @@ signals:
     void jointSelectionChangedTo(const QString &key);
     void pipeSelectionChangedTo(const QString &id);
     void pipeToolChanged(bool on);
-    void hint(const QString &text); // the tool's refusals, for the status bar
+    void hint(const QString &text); // refusals and the controller's hints, for the status bar
     void pipeInstructionChanged();  // not sent on a language change, which changes it too
 
 protected:
@@ -113,6 +114,7 @@ private:
     [[nodiscard]] QString partAt(QPointF scenePos) const;  // the part or fixture there; "" if none
     [[nodiscard]] QString jointAt(QPointF scenePos) const; // the joint there; "" if none
     [[nodiscard]] QString pipeAt(QPointF scenePos) const;  // the pipe there; "" if none
+    [[nodiscard]] bool puddleAt(QPointF scenePos) const;   // a puddle's click area is there
     void showContextMenu(QGraphicsSceneMouseEvent *event);
     // Shows the part being moved, with its side part, where a release with the part centred at the
     // point would put it, and the other parts making room; tinted where it can't go, with the
@@ -123,8 +125,15 @@ private:
     // The handle of the part or fixture that a click at the point would switch, -1 for a fixture's
     // button; nullopt if none.
     [[nodiscard]] std::optional<int> switchHandleAt(const QString &id, QPointF scenePos) const;
-    // A click's end on a handle or button: asks the gate, then switches the valve or fixture.
+    // A click's end on a handle or button: asks the gate, then switches the valve or fixture; a
+    // motorized valve the controller holds only gets a hint.
     void switchPressed(const QString &id, int handle);
+    // A click's end on a wet sensor (its id) or on a puddle (""): asks the gate with the middle's
+    // x, then mops [left, right].
+    void mopPressed(const QString &sensorId, double left, double right);
+    // A click's end on the controller: while it holds the valves, a hint if a sensor is still wet,
+    // else asks the gate and resets it.
+    void controllerPressed();
     // A part's or a fixture's picture, where the model has it.
     [[nodiscard]] QRectF modelRect(QStringView id) const;
     // The pipe tool's part of a press: a left press on a port, or a right press with a pipe in
@@ -154,11 +163,15 @@ private:
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
+    QPointer<QMenu> m_faultMenu;   // a fixture's Fault submenu, made with the context menu
+    QActionGroup *m_faultActions;  // None, Burst hose, Drip: in FixtureFault's order
     QString m_movingId;            // pressed with the left button, until the release
     bool m_lifted = false;         // dragged past the start distance
     QString m_switchId;     // the part or fixture whose handle or button the press is on, until the
                             // release
     int m_switchHandle = 0; // that handle, 0 for the part's own; -1 for a fixture's button
+    // A left press on the controller or on a puddle, which don't move, until the release.
+    std::optional<QPointF> m_stillPress;
     QPoint m_pressScreenPos;
     QPointF m_grabOffset; // from the part's centre to the press
     bool m_pipeTool = false;
