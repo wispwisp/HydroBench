@@ -12,10 +12,12 @@
 #include <optional>
 
 class BoardItem;
+class DropsItem;
 class Editor;
 class JointItem;
 class PartItem;
 class PipeItem;
+class PuddleItem;
 class QAction;
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
@@ -101,8 +103,11 @@ private:
     // shown where the model has it when the layout is empty. The joints hide while a part is
     // dragged or lifted.
     void placeItems(const QHash<QString, QRectF> &layout = {});
-    void showJoints(); // and the pipes and pours, unless a part is dragged over the scene or lifted
-    // The simulation's water: handles, needles, readings, buttons, the pipes' flow and the pours.
+    // And the pipes and the leaks' labels and drops, unless a part is dragged over the scene or
+    // lifted.
+    void showJoints();
+    // The simulation's water: handles, needles, readings, buttons, the pipes' flow, the leaks, the
+    // puddles with their litres, the wet sensors and the controller's alarm.
     void showWater();
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const;  // the part or fixture there; "" if none
@@ -141,7 +146,10 @@ private:
     QString m_selectedJoint;
     QHash<QString, PipeItem *> m_pipes; // by id
     QString m_selectedPipe;
-    QHash<QString, TextItem *> m_pours; // by "pour:<part id>/<port>"
+    QHash<QString, TextItem *> m_leakLabels; // by the leak's key
+    QHash<QString, DropsItem *> m_drops;     // by the leak's key
+    QList<PuddleItem *> m_puddles;           // one per stretch of the floor, left to right
+    QList<TextItem *> m_litres;              // each puddle's litres
     bool m_arrowsShown = true;
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;

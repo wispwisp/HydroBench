@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
+#include "app/canvasview.h"
 #include "app/conditiontext.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/readings.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/svgpixmap.h"
@@ -11,6 +13,7 @@
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
+#include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
@@ -21,9 +24,12 @@
 #include <QGraphicsView>
 #include <QImage>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QStyleOptionGraphicsItem>
 #include <QSvgRenderer>
 #include <QTest>
+#include <QToolBar>
 
 #include <cstdint>
 #include <cstdlib>
@@ -40,6 +46,27 @@ void chooseLanguage(MainWindow &window, const QString &code)
     auto *menu = window.findChild<QMenu *>(u"languageMenu"_s);
     clickMenuBarItem(window, menu);
     clickMenuItem(menu, window.findChild<QAction *>("languageAction_" + code));
+}
+
+void chooseTheme(MainWindow &window, const QString &mode)
+{
+    auto *settingsMenu = window.findChild<QMenu *>(u"settingsMenu"_s);
+    auto *themeMenu = window.findChild<QMenu *>(u"themeMenu"_s);
+    clickMenuBarItem(window, settingsMenu);
+    openSubmenu(settingsMenu, themeMenu);
+    clickMenuItem(themeMenu, window.findChild<QAction *>("themeAction_" + mode));
+}
+
+// Clicks Pause on the simulation toolbar, so that only the test's own steps move time; false if
+// time still runs.
+bool pause(MainWindow &window)
+{
+    auto *bar = window.findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *action = window.findChild<QAction *>(u"pauseAction"_s);
+    if (!bar || !action)
+        return false;
+    QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+    return action->isChecked();
 }
 
 constexpr int kPixelsPerMm = 10;
@@ -86,6 +113,28 @@ bool near(const QColor &color, const QColor &expected)
 
 const QColor kAlarmRed(0xE0, 0x40, 0x40);
 
+// The item paints some pixel in kAlarmRed, the leaks' red; painted on its own, so it stays in its
+// scene.
+bool paintsRed(QGraphicsItem &item)
+{
+    const QRectF box = item.boundingRect();
+    QImage image((box.size() * kPixelsPerMm).toSize(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.scale(kPixelsPerMm, kPixelsPerMm);
+    painter.translate(-box.topLeft());
+    const QStyleOptionGraphicsItem option;
+    item.paint(&painter, &option, nullptr);
+    painter.end();
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (near(image.pixelColor(x, y), kAlarmRed))
+                return true;
+        }
+    }
+    return false;
+}
+
 QString add(Project &project, const QString &type, Line line, int index)
 {
     return project.addPart(partFromType(*project.catalog().part(type)),
@@ -99,14 +148,23 @@ QString addAt(Project &project, const QString &type, const Spot &spot)
 
 constexpr double ColdX = 130; // mm, the cold axis: where the cold riser joint's water lands
 
-// Two closed ball valves on the cold line, the riser joint sealed with a gasket on its thread, so
-// it seeps with every valve closed.
-void riserSeep(Project &project)
+// Two closed ball valves on the line, the riser joint sealed with a gasket on its thread, so it
+// seeps with every valve closed.
+void riserSeep(Project &project, Line line = Line::Cold)
 {
-    const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
-    add(project, u"ball-valve"_s, Line::Cold, 1);
-    project.setJointChoice(riserId(Line::Cold) + u'|' + first,
-                           { FittingWay::Plain, { u"gasket"_s } });
+    const QString first = add(project, u"ball-valve"_s, line, 0);
+    add(project, u"ball-valve"_s, line, 1);
+    project.setJointChoice(riserId(line) + u'|' + first, { FittingWay::Plain, { u"gasket"_s } });
+}
+
+// The joint leak at the cold riser that riserSeep() makes; a default Leak if none.
+Leak riserLeak(const Simulation &simulation)
+{
+    for (const Leak &leak : simulation.leaks()) {
+        if (leak.kind == LeakKind::Joint && leak.id.startsWith(riserId(Line::Cold)))
+            return leak;
+    }
+    return {};
 }
 
 // A floor sensor whose picture is centred on x; it is 70 mm wide.
@@ -257,8 +315,19 @@ private slots:
     void nothingReopenedWithoutAMotorizedValve();
     void conditionTextsFollowLanguage();
     void pictures();
+    void leaksShowTheirFlowAndDrops();
+    void poursKeepTheirLabels();
+    void floorShowsStretchesAndLitres_data();
+    void floorShowsStretchesAndLitres();
+    void litresKeepClearOfFixtureReadings();
+    void wetSensorAndAlarmFollowTheSimulation();
+    void dropsHideWhileAPartIsMoved();
+    void boardWithLeaks();
 
 private:
+    [[nodiscard]] QGraphicsScene *scene() const;
+    [[nodiscard]] PartItem *partItem(const QString &id) const;
+
     std::unique_ptr<MainWindow> window;
 };
 
@@ -281,6 +350,16 @@ void TestProtecting::init()
 void TestProtecting::cleanup()
 {
     window.reset();
+}
+
+QGraphicsScene *TestProtecting::scene() const
+{
+    return window->findChild<CanvasView *>(u"canvasView"_s)->scene();
+}
+
+PartItem *TestProtecting::partItem(const QString &id) const
+{
+    return static_cast<PartItem *>(sceneItem(scene(), id));
 }
 
 void TestProtecting::wetSensorDrawsWater()
@@ -503,6 +582,270 @@ void TestProtecting::pictures()
                        Qt::KeepAspectRatio);
         QVERIFY(saveScreenshot(view, u"f09"_s, u"alarm-"_s + name));
     }
+}
+
+void TestProtecting::leaksShowTheirFlowAndDrops()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    const Leak leak = riserLeak(simulation);
+    QVERIFY(leak.flow >= MinShownFlow);
+    QCOMPARE(leak.key, u"joint:"_s + leak.id);
+
+    auto *label = static_cast<TextItem *>(sceneItem(scene(), leak.key));
+    QVERIFY(label);
+    QVERIFY(label->isVisible());
+    QCOMPARE(label->text(), flowText(leak.flow));
+    QCOMPARE(label->pos(), leak.point + QPointF(4, 4));
+    QVERIFY(label->data(PartItem::ReadingKey).toBool());
+    QVERIFY(paintsRed(*label));
+    const auto *drops = static_cast<DropsItem *>(sceneItem(scene(), u"drops:"_s + leak.key));
+    QVERIFY(drops);
+    QVERIFY(drops->isVisible());
+    QCOMPARE(drops->point(), leak.point);
+
+    // Sealed right, the joint stops leaking: its label and drops go.
+    project.setJointChoice(leak.id, { FittingWay::Plain, { u"flax-paste"_s } });
+    QCOMPARE(riserLeak(simulation).key, QString());
+    QVERIFY(!sceneItem(scene(), leak.key));
+    QVERIFY(!sceneItem(scene(), u"drops:"_s + leak.key));
+}
+
+void TestProtecting::poursKeepTheirLabels()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString section = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+    QVERIFY(simulation.setOpen(valve, 0, true));
+    QVERIFY(simulation.setOpen(section, 1, true));
+    QCOMPARE(simulation.pours().size(), 1);
+    const QPointF port = project.portPosition(section, u"outlet-1"_s);
+
+    const QString key = u"pour:%1/outlet-1"_s.arg(section);
+    const auto *label = static_cast<TextItem *>(sceneItem(scene(), key));
+    QVERIFY(label);
+    QCOMPARE(label->text(), flowText(simulation.pours().first().flow));
+    QCOMPARE(label->pos(), port + QPointF(4, 4));
+    const auto *drops = static_cast<DropsItem *>(sceneItem(scene(), u"drops:"_s + key));
+    QVERIFY(drops);
+    QVERIFY(drops->isVisible());
+    QCOMPARE(drops->point(), port);
+}
+
+void TestProtecting::floorShowsStretchesAndLitres_data()
+{
+    QTest::addColumn<bool>("farApart");
+    QTest::newRow("far apart") << true;
+    QTest::newRow("close together") << false;
+}
+
+void TestProtecting::floorShowsStretchesAndLitres()
+{
+    QFETCH(bool, farApart);
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    if (farApart) {
+        // The two risers' joints, 580 mm apart.
+        riserSeep(project, Line::Cold);
+        riserSeep(project, Line::Hot);
+    } else {
+        // The cold riser's joint and the one under it, both on the cold axis.
+        build(GasketOnThread, project, simulation);
+        project.setJointChoice(riserId(Line::Cold) + u'|' + project.lineParts(Line::Cold)[0].id,
+                               { FittingWay::Plain, { u"gasket"_s } });
+    }
+    QCOMPARE(simulation.leaks().size(), 2);
+    simulation.step(60);
+    QCOMPARE(simulation.puddles().size(), 2);
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), farApart ? 2 : 1);
+
+    for (qsizetype n = 0; n < floor.size(); ++n) {
+        const QString number = QString::number(n + 1);
+        const auto *puddle = static_cast<PuddleItem *>(sceneItem(scene(), u"puddle:"_s + number));
+        QVERIFY(puddle);
+        QCOMPARE(puddle->left(), floor[n].left);
+        QCOMPARE(puddle->right(), floor[n].right);
+        QCOMPARE(puddle->zValue(), PuddleItem::PuddleZ);
+        const auto *litres = static_cast<TextItem *>(sceneItem(scene(), u"litres:"_s + number));
+        QVERIFY(litres);
+        QCOMPARE(litres->text(), litresText(floor[n].litres));
+        QVERIFY(litres->data(PartItem::ReadingKey).toBool());
+        // Centred under its stretch, just below the floor line.
+        const QRectF rect = litres->sceneBoundingRect();
+        QCOMPARE(rect.center().x(), (floor[n].left + floor[n].right) / 2);
+        QCOMPARE(rect.top(), Board::FloorY + PartItem::ReadingGap);
+    }
+    const QString next = QString::number(floor.size() + 1);
+    QVERIFY(!sceneItem(scene(), u"puddle:"_s + next));
+    QVERIFY(!sceneItem(scene(), u"litres:"_s + next));
+    QVERIFY(saveScreenshot(*window, u"f09"_s,
+                           farApart ? u"leaks-floor-apart"_s : u"leaks-floor-together"_s));
+
+    if (farApart) {
+        // The second stretch mopped up: its puddle and litres go, the first stays.
+        const QGraphicsItem *first = sceneItem(scene(), u"puddle:1"_s);
+        QVERIFY(simulation.mop(floor[1].left, floor[1].right));
+        QCOMPARE(sceneItem(scene(), u"puddle:1"_s), first);
+        QVERIFY(!sceneItem(scene(), u"puddle:2"_s));
+        QVERIFY(!sceneItem(scene(), u"litres:2"_s));
+    }
+}
+
+void TestProtecting::litresKeepClearOfFixtureReadings()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString machine = machineUnit(project, simulation);
+    QVERIFY(simulation.setOn(machine, true));
+    QVERIFY(simulation.setFault(machine, FixtureFault::Drip));
+    simulation.step(60);
+    QCOMPARE(simulation.floor().size(), 1);
+
+    const TextItem *reading = partItem(machine)->readingItem();
+    QVERIFY(reading);
+    QVERIFY(reading->isVisible());
+    const QRectF readingRect = reading->sceneBoundingRect();
+    const QGraphicsItem *litres = sceneItem(scene(), u"litres:1"_s);
+    QVERIFY(litres);
+    const QRectF rect = litres->sceneBoundingRect();
+    // Under the stretch it would cover the reading, so it goes just below it.
+    QVERIFY(rect.left() < readingRect.right() && readingRect.left() < rect.right());
+    QVERIFY(!rect.intersects(readingRect));
+    QCOMPARE(rect.top(), readingRect.bottom());
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"leaks-litres"_s));
+}
+
+void TestProtecting::wetSensorAndAlarmFollowTheSimulation()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    const QString controller = addController(project);
+    const QString sensor = addSensorAround(project, ColdX);
+    const PartItem *sensorItem = partItem(sensor);
+    const PartItem *controllerItem = partItem(controller);
+    QVERIFY(!sensorItem->isWet());
+    QVERIFY(!controllerItem->alarm());
+
+    simulation.step(1);
+    QVERIFY(simulation.isWet(sensor));
+    QVERIFY(sensorItem->isWet());
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(controllerItem->alarm());
+    simulation.step(10); // past the drive time
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(controllerItem->alarm());
+
+    const Stretch stretch = simulation.floor().first();
+    QVERIFY(simulation.mop(stretch.left, stretch.right));
+    QVERIFY(!sensorItem->isWet());
+    QVERIFY(controllerItem->alarm()); // until the reset
+    QVERIFY(simulation.resetController());
+    QVERIFY(!controllerItem->alarm());
+}
+
+void TestProtecting::dropsHideWhileAPartIsMoved()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    riserSeep(project);
+    simulation.step(60);
+    const QString key = riserLeak(simulation).key;
+    const auto item = [&](const QString &id) { return sceneItem(scene(), id); };
+    const QStringList leakItems{ key, u"drops:"_s + key };
+    const QStringList floorItems{ u"puddle:1"_s, u"litres:1"_s };
+    for (const QString &id : leakItems + floorItems) {
+        QVERIFY2(item(id), qPrintable(id));
+        QVERIFY2(item(id)->isVisible(), qPrintable(id));
+    }
+
+    const QString moved = project.lineParts(Line::Cold)[1].id;
+    QWidget *viewport = canvas->viewport();
+    const QPoint from = viewportPoint(canvas, project.partRect(moved).center());
+    const QPoint away = from + QPoint(60, 0);
+    const auto moveHeld = [&](QPoint pos) {
+        QMouseEvent move(QEvent::MouseMove, pos, viewport->mapToGlobal(pos), Qt::NoButton,
+                         Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+    };
+    QTest::mousePress(viewport, Qt::LeftButton, {}, from);
+    for (int i = 1; i <= 5; ++i)
+        moveHeld(from + (away - from) * i / 5);
+    QCOMPARE(partItem(moved)->zValue(), PartItem::LiftedZ);
+    const auto hiddenWhileLifted = [&] {
+        for (const QString &id : leakItems)
+            QVERIFY2(!item(id)->isVisible(), qPrintable(id));
+        for (const QString &id : floorItems)
+            QVERIFY2(item(id)->isVisible(), qPrintable(id));
+    };
+    hiddenWhileLifted();
+    simulation.step(1); // time goes on during the move
+    hiddenWhileLifted();
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"leaks-lifted"_s));
+
+    // Dropped where it started: the model doesn't change.
+    moveHeld(from);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, from);
+    for (const QString &id : leakItems + floorItems)
+        QVERIFY2(item(id)->isVisible(), qPrintable(id));
+}
+
+// A guarded unit whose cold riser joint seeps onto the sensor, with a washing machine whose hose
+// has burst: the sensor wet and the alarm raised, the drive time still running.
+void TestProtecting::boardWithLeaks()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString valve = guardedUnit(project);
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    project.addPipe({ {}, { section, u"outlet-1"_s }, { machine, u"cold"_s }, u"ppr-20"_s, 8 });
+    QVERIFY(simulation.setOpen(valve, 0, true));
+    QVERIFY(simulation.setOpen(section, 1, true));
+    QVERIFY(simulation.setFault(machine, FixtureFault::BurstHose));
+    simulation.step(5);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+
+    const QString sensor = project.sensors().first().id;
+    QVERIFY(partItem(sensor)->isWet());
+    QVERIFY(partItem(project.controller()->id)->alarm());
+    for (const QString &key : { riserLeak(simulation).key, u"fault:"_s + machine }) {
+        QVERIFY2(sceneItem(scene(), key), qPrintable(key));
+        QVERIFY2(sceneItem(scene(), u"drops:"_s + key), qPrintable(key));
+    }
+    QCOMPARE(simulation.floor().size(), 2);
+    QVERIFY(sceneItem(scene(), u"puddle:2"_s));
+
+    chooseTheme(*window, u"dark"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"leaks-dark"_s));
+    chooseTheme(*window, u"light"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"leaks-light"_s));
+
+    // Closer, zoomed in with the wheel and centred: the machine with its drops and puddle, the
+    // riser's joint, the wet sensor and the controller's light.
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    const auto zoomInAt = [&](QPointF point, const QString &step) {
+        canvas->fitToBoard();
+        wheel(canvas->viewport(), viewportPoint(canvas, point),
+              6 * QWheelEvent::DefaultDeltasPerStep);
+        canvas->centerOn(point);
+        return saveScreenshot(*window, u"f09"_s, step);
+    };
+    QVERIFY(zoomInAt(project.fixtureRect(machine).bottomRight(), u"leaks-close-machine"_s));
+    QVERIFY(zoomInAt({ ColdX, 300 }, u"leaks-close-riser"_s));
+    QVERIFY(zoomInAt({ ColdX, Board::FloorY - 100 }, u"leaks-close-sensor"_s));
+    QVERIFY(zoomInAt(project.partRect(project.controller()->id).center(),
+                     u"leaks-close-controller"_s));
 }
 
 QTEST_MAIN(TestProtecting)

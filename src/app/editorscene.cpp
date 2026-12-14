@@ -34,7 +34,7 @@ constexpr double kPortReach = 14; // mm: a press this close to a port is on it
 constexpr qreal kPortRingRadius = 11;
 constexpr qreal kPortRingWidth = 3;
 constexpr qreal kPipePreviewWidth = 3;
-constexpr qreal kPourOffset = 4; // mm, a pour label's top-left from its port, right and below
+constexpr qreal kPourOffset = 4; // mm, a leak label's top-left from where it leaks, right and below
 const QColor kPourColor(0xE0, 0x40, 0x40); // the no-fit red
 constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lifted part
 
@@ -75,6 +75,20 @@ double distanceToRoute(const QList<QPointF> &route, QPointF point)
         nearest = std::min(nearest, QLineF(point, from + along * t).length());
     }
     return nearest;
+}
+
+// The rect moved down below every taken rect it would cover.
+QRectF clearOf(QRectF rect, const QList<QRectF> &taken)
+{
+    for (auto other = taken.cbegin(); other != taken.cend();) {
+        if (other->intersects(rect)) {
+            rect.moveTop(other->bottom());
+            other = taken.cbegin();
+        } else {
+            ++other;
+        }
+    }
+    return rect;
 }
 
 // The host of the nearest taken side port within reach, so that the model can say the port is
@@ -366,42 +380,106 @@ void EditorScene::showWater()
         item->setArrowsShown(m_arrowsShown);
     }
 
-    QHash<QString, TextItem *> previous = std::exchange(m_pours, {});
+    QHash<QString, TextItem *> previous = std::exchange(m_leakLabels, {});
+    QHash<QString, DropsItem *> previousDrops = std::exchange(m_drops, {});
     const bool shown = !m_preview && !m_lifted;
-    QList<QRectF> placed; // the pour labels so far
-    for (const Pour &pour : m_simulation.pours()) {
-        const QString key = u"pour:%1/%2"_s.arg(pour.id, pour.port);
-        TextItem *label = previous.take(key);
+    QList<QRectF> placed; // the leak labels so far
+    for (const Leak &leak : m_simulation.leaks()) {
+        DropsItem *drops = previousDrops.take(leak.key);
+        if (!drops) {
+            drops = new DropsItem(leak.point);
+            drops->setData(PartItem::IdKey, u"drops:"_s + leak.key);
+            drops->setAcceptedMouseButtons(Qt::NoButton);
+            addItem(drops);
+        }
+        if (drops->point() != leak.point)
+            drops->setPoint(leak.point);
+        drops->setVisible(shown);
+        m_drops.insert(leak.key, drops);
+        if (leak.flow < MinShownFlow)
+            continue;
+        TextItem *label = previous.take(leak.key);
         if (!label) {
             label = new TextItem(PartItem::ReadingPixelSize);
             label->setColor(kPourColor);
-            label->setData(PartItem::IdKey, key);
+            label->setData(PartItem::IdKey, leak.key);
             label->setData(PartItem::ReadingKey, true);
             label->setAcceptedMouseButtons(Qt::NoButton);
             addItem(label);
         }
-        const QString text = flowText(pour.flow);
+        const QString text = flowText(leak.flow);
         if (label->text() != text)
             label->setText(text);
-        // A label that would cover an earlier one moves down below it, so the pours of
-        // neighbouring outlets stack in rows, each still starting right of its own port.
-        QRectF rect(m_project.portPosition(pour.id, pour.port) + QPointF(kPourOffset, kPourOffset),
-                    label->boundingRect().size());
-        for (auto other = placed.cbegin(); other != placed.cend();) {
-            if (other->intersects(rect)) {
-                rect.moveTop(other->bottom());
-                other = placed.cbegin();
-            } else {
-                ++other;
-            }
-        }
+        // A label that would cover an earlier one moves down below it, so the leaks of
+        // neighbouring outlets stack in rows, each still starting right of its own point.
+        const QRectF rect = clearOf(
+                { leak.point + QPointF(kPourOffset, kPourOffset), label->boundingRect().size() },
+                placed);
         placed << rect;
         if (label->pos() != rect.topLeft())
             label->setPos(rect.topLeft());
         label->setVisible(shown);
-        m_pours.insert(key, label);
+        m_leakLabels.insert(leak.key, label);
     }
     qDeleteAll(previous);
+    qDeleteAll(previousDrops);
+
+    // A puddle per wet stretch of the floor, with its litres under it, clear of the fixtures'
+    // readings where the model has the fixtures; shown during a move too.
+    QList<QRectF> taken; // the fixtures' readings, then the litres labels so far
+    for (const PlacedFixture &fixture : m_project.fixtures()) {
+        const PartItem *item = m_parts.value(fixture.id);
+        const TextItem *reading = item ? item->readingItem() : nullptr;
+        if (reading && !reading->text().isEmpty())
+            taken << reading->mapRectToParent(reading->boundingRect())
+                             .translated(modelRect(fixture.id).topLeft());
+    }
+    const QList<Stretch> stretches = m_simulation.floor();
+    while (m_puddles.size() > stretches.size()) {
+        delete m_puddles.takeLast();
+        delete m_litres.takeLast();
+    }
+    for (qsizetype n = 0; n < stretches.size(); ++n) {
+        if (n == m_puddles.size()) {
+            auto *puddle = new PuddleItem;
+            puddle->setZValue(PuddleItem::PuddleZ);
+            puddle->setData(PartItem::IdKey, u"puddle:%1"_s.arg(n + 1));
+            puddle->setAcceptedMouseButtons(Qt::NoButton);
+            addItem(puddle);
+            m_puddles << puddle;
+            auto *litres = new TextItem(PartItem::ReadingPixelSize);
+            litres->setData(PartItem::IdKey, u"litres:%1"_s.arg(n + 1));
+            litres->setData(PartItem::ReadingKey, true);
+            litres->setAcceptedMouseButtons(Qt::NoButton);
+            addItem(litres);
+            m_litres << litres;
+        }
+        const Stretch &stretch = stretches[n];
+        PuddleItem *puddle = m_puddles[n];
+        if (puddle->left() != stretch.left || puddle->right() != stretch.right)
+            puddle->setSpan(stretch.left, stretch.right);
+        TextItem *litres = m_litres[n];
+        const QString text = litresText(stretch.litres);
+        if (litres->text() != text)
+            litres->setText(text);
+        const QSizeF size = litres->boundingRect().size();
+        const QRectF rect = clearOf({ QPointF((stretch.left + stretch.right - size.width()) / 2,
+                                              Board::FloorY + PartItem::ReadingGap),
+                                      size },
+                                    taken);
+        taken << rect;
+        if (litres->pos() != rect.topLeft())
+            litres->setPos(rect.topLeft());
+    }
+
+    for (const PlacedPart &sensor : m_project.sensors()) {
+        if (PartItem *item = m_parts.value(sensor.id))
+            item->setWet(m_simulation.isWet(sensor.id));
+    }
+    if (const PlacedPart *controller = m_project.controller()) {
+        if (PartItem *item = m_parts.value(controller->id))
+            item->setAlarm(m_simulation.alarmState() != AlarmState::Watching);
+    }
 }
 
 void EditorScene::setPartContextActions(const QList<QAction *> &actions)
@@ -508,8 +586,10 @@ void EditorScene::showJoints()
         item->setVisible(shown);
     for (PipeItem *item : std::as_const(m_pipes))
         item->setVisible(shown);
-    for (TextItem *label : std::as_const(m_pours))
+    for (TextItem *label : std::as_const(m_leakLabels))
         label->setVisible(shown);
+    for (DropsItem *drops : std::as_const(m_drops))
+        drops->setVisible(shown);
 }
 
 bool EditorScene::event(QEvent *event)
