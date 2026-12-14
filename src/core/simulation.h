@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/hydraulics.h"
+#include "core/leakcontroller.h"
 #include "core/leaks.h"
 #include "core/project.h"
 
@@ -13,6 +14,7 @@
 #include <QStringView>
 
 #include <array>
+#include <cstdint>
 
 inline constexpr double RiserPressure = 4;   // bar, by day, each riser (ADR 0014)
 inline constexpr double MinShownFlow = 0.05; // L/min: a smaller flow shows as none
@@ -23,6 +25,14 @@ struct Pour
     QString port;    // its open port, by catalog name
     double flow = 0; // L/min out of it
     friend bool operator==(const Pour &, const Pour &) = default;
+};
+
+struct Condition // something still going that the status bar names
+{
+    enum class Kind : std::uint8_t { Leak, WetSensor, Alarm, ValvesShut };
+    Kind kind = Kind::Leak;
+    QString key; // Leak: the leak's key; WetSensor: the sensor's id; else the controller's id
+    friend bool operator==(const Condition &, const Condition &) = default;
 };
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, cistern tanks and
@@ -41,8 +51,9 @@ public:
     // outlet-<n>.
     [[nodiscard]] bool hasValve(QStringView id, int outlet = 0) const;
     [[nodiscard]] bool isOpen(QStringView id, int outlet = 0) const; // false without a valve
-    bool setOpen(const QString &id, int outlet, bool open); // false if no such valve or unchanged
-    [[nodiscard]] bool isOn(QStringView fixtureId) const;   // running; a cistern while it fills
+    // False if no such valve, unchanged, or a motorized valve while holdsValves().
+    bool setOpen(const QString &id, int outlet, bool open);
+    [[nodiscard]] bool isOn(QStringView fixtureId) const; // running; a cistern while it fills
     // On flushes a full cistern; a cistern refuses anything else. False if unchanged, or not a
     // fixture of the project.
     bool setOn(const QString &fixtureId, bool on);
@@ -68,6 +79,17 @@ public:
     [[nodiscard]] QStringList wetSensors() const;         // in sensors()' order
     // Mops up every stretch overlapping [left, right], mm; false if none. Emits advanced().
     bool mop(double left, double right);
+    [[nodiscard]] AlarmState alarmState() const; // Watching without a controller
+    [[nodiscard]] double driveTimeLeft() const;  // s until the valves shut; infinity unless closing
+    [[nodiscard]] bool holdsValves() const;      // a controller is placed and not watching
+    [[nodiscard]] bool isMotorized(QStringView id) const; // a part whose type has a driveTime
+    // Opens every motorized valve the alarm shut (none during the drive) and goes back to watching,
+    // then solves; false without a controller, while watching, or with a sensor wet.
+    bool resetController();
+    // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
+    // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves
+    // shut.
+    [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
@@ -96,6 +118,13 @@ private:
     void solve(); // builds, solves and emits solved()
     [[nodiscard]] const PartType *partType(QStringView id) const; // nullptr if not a part
     [[nodiscard]] double elementFlow(QStringView object) const;   // 0 without an element
+    // The placed controller's alarm, made when first needed; nullptr without a controller.
+    LeakController *placedController();
+    // The placed controller's alarm; a watching one without a controller.
+    [[nodiscard]] LeakController alarm() const;
+    void setMotorizedOpen(bool open); // every placed motorized valve, straight in m_open
+    // The placed controller sees whether any sensor is wet; then the conditions are worked out.
+    void watch();
 
     const Project &m_project;
     std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // by Line
@@ -107,6 +136,9 @@ private:
     QHash<QString, double> m_level;        // L, by cistern id
     QHash<QString, double> m_litres;       // by meter id
     QList<Puddle> m_puddles;               // kept for the session; only a mop takes them
+    // The alarms, by controller id.
+    QHash<QString, LeakController> m_controllers;
+    QList<Condition> m_conditions; // going, oldest first
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

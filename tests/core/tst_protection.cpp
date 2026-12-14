@@ -24,6 +24,12 @@ using namespace Qt::StringLiterals;
              qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
                                 .arg(double(expected), 0, 'g', 12)))
 
+// Within 1e-6 s of the hand value.
+#define VERIFY_SECONDS(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
 namespace {
 
 // The laws of the plan's global constraints, written out: bar per (L/min)².
@@ -145,6 +151,77 @@ QStringList sources(const QList<Puddle> &puddles)
     QStringList listed;
     for (const Puddle &puddle : puddles)
         listed << puddle.source;
+    return listed;
+}
+
+constexpr double HotX = 710;     // mm, the hot axis: where the hot riser joint's water lands
+constexpr double DriveTime = 10; // s, the motorized valve's (catalog)
+
+struct GuardedLine
+{
+    QString valve, motorized, section;
+};
+
+// A ball valve, a motorized valve and a manifold-2 with a cap.
+GuardedLine guardedLine(Project &project, Line line)
+{
+    GuardedLine built;
+    built.valve = add(project, u"ball-valve"_s, line, 0);
+    built.motorized = add(project, u"motorized-valve"_s, line, 1);
+    built.section = addAt(project, u"manifold-2"_s, { .line = line, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = line });
+    return built;
+}
+
+struct GuardedUnit
+{
+    GuardedLine cold, hot;
+    QString riserKey; // the cold riser joint's
+};
+
+// A guarded cold line and a guarded hot line, every valve as it starts, and the cold riser joint
+// sealed with a gasket on its thread, so it seeps riserQ at x 130. No controller, no sensor.
+GuardedUnit guardedUnit(Project &project)
+{
+    GuardedUnit unit{ guardedLine(project, Line::Cold), guardedLine(project, Line::Hot), {} };
+    unit.riserKey = riserId(Line::Cold) + u'|' + unit.cold.valve;
+    project.setJointChoice(unit.riserKey, { FittingWay::Plain, { u"gasket"_s } });
+    return unit;
+}
+
+QString addController(Project &project)
+{
+    return addAt(project, u"leak-controller"_s, {});
+}
+
+// A sensor whose picture is centred on x.
+QString addSensorAround(Project &project, double x)
+{
+    return addSensor(project, x - 35);
+}
+
+// The conditions as "<kind> <key>", so that a failure shows them.
+QStringList named(const QList<Condition> &conditions)
+{
+    QStringList listed;
+    for (const Condition &condition : conditions) {
+        QString kind;
+        switch (condition.kind) {
+        case Condition::Kind::Leak:
+            kind = u"Leak"_s;
+            break;
+        case Condition::Kind::WetSensor:
+            kind = u"WetSensor"_s;
+            break;
+        case Condition::Kind::Alarm:
+            kind = u"Alarm"_s;
+            break;
+        case Condition::Kind::ValvesShut:
+            kind = u"ValvesShut"_s;
+            break;
+        }
+        listed << kind + u' ' + condition.key;
+    }
     return listed;
 }
 
@@ -594,6 +671,323 @@ private slots:
 
         simulation.step(60);
         QVERIFY(simulation.isOpen(motorized));
+    }
+
+    // The sensor's picture covers x 130, so the riser's water wets it once the puddle holds
+    // WettingLitres; the cold ball valve is open and the hot one closed.
+    void alarmShutsEveryMotorizedValveAfterTheDrive()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        QVERIFY(!addController(project).isEmpty());
+        QVERIFY(!addSensorAround(project, ColdX).isEmpty());
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, true));
+        const double wetAt = WettingLitres / riserQ * 60;
+
+        simulation.step(1);
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+        VERIFY_SECONDS(simulation.driveTimeLeft(), DriveTime - (1 - wetAt));
+        QVERIFY(simulation.isOpen(unit.cold.motorized));
+        QVERIFY(simulation.isOpen(unit.hot.motorized));
+
+        simulation.step(9.5);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(!simulation.isOpen(unit.cold.motorized));
+        QVERIFY(!simulation.isOpen(unit.hot.motorized));
+        QVERIFY(simulation.isOpen(unit.cold.valve));
+        QVERIFY(!simulation.isOpen(unit.hot.valve));
+    }
+
+    void leakAboveTheMotorizedValveKeepsGoing()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        QVERIFY(!addController(project).isEmpty());
+        QVERIFY(!addSensorAround(project, ColdX).isEmpty());
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, true));
+        simulation.step(10.5);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QCOMPARE(simulation.puddles().size(), 1);
+        const double before = simulation.puddles()[0].litres;
+
+        simulation.step(60);
+        const QList<Leak> leaks = simulation.leaks();
+        QCOMPARE(leaks.size(), 1);
+        QCOMPARE(leaks[0].key, u"joint:"_s + unit.riserKey);
+        VERIFY_NEAR(leaks[0].flow, riserQ);
+        QCOMPARE(simulation.puddles().size(), 1);
+        VERIFY_LITRES(simulation.puddles()[0].litres - before, riserQ * 60 / 60);
+    }
+
+    void heldValvesRefuseSetOpen()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        QVERIFY(!addController(project).isEmpty());
+        QVERIFY(!addSensorAround(project, ColdX).isEmpty());
+        QVERIFY(simulation.isMotorized(unit.cold.motorized));
+        QVERIFY(!simulation.isMotorized(unit.cold.valve));
+        QVERIFY(!simulation.holdsValves());
+
+        simulation.step(1);
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+        QVERIFY(simulation.holdsValves());
+        QVERIFY(!simulation.setOpen(unit.cold.motorized, 0, true));
+        QVERIFY(!simulation.setOpen(unit.cold.motorized, 0, false));
+        QVERIFY(simulation.isOpen(unit.cold.motorized));
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, true));
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, false));
+
+        simulation.step(10);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(simulation.holdsValves());
+        QVERIFY(!simulation.setOpen(unit.cold.motorized, 0, true));
+        QVERIFY(!simulation.setOpen(unit.cold.motorized, 0, false));
+        QVERIFY(!simulation.isOpen(unit.cold.motorized));
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, true));
+        QVERIFY(simulation.setOpen(unit.cold.valve, 0, false));
+    }
+
+    // The hot riser joint seeps too, at x 710; each riser's water wets its own sensor.
+    void resetNeedsEverySensorDry()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        QVERIFY(project.setJointChoice(riserId(Line::Hot) + u'|' + unit.hot.valve,
+                                       { FittingWay::Plain, { u"gasket"_s } }));
+        QVERIFY(!addController(project).isEmpty());
+        const QString cold = addSensorAround(project, ColdX);
+        const QString hot = addSensorAround(project, HotX);
+        simulation.step(10.5);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QCOMPARE(simulation.wetSensors(), (QStringList{ cold, hot }));
+        QVERIFY(!simulation.resetController());
+
+        const QRectF coldPicture = project.partRect(cold);
+        QVERIFY(simulation.mop(coldPicture.left(), coldPicture.right()));
+        QCOMPARE(simulation.wetSensors(), QStringList{ hot });
+        QVERIFY(!simulation.resetController());
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(!simulation.isOpen(unit.cold.motorized));
+
+        const QRectF hotPicture = project.partRect(hot);
+        QVERIFY(simulation.mop(hotPicture.left(), hotPicture.right()));
+        QVERIFY(simulation.resetController());
+        QVERIFY(simulation.isOpen(unit.cold.motorized));
+        QVERIFY(simulation.isOpen(unit.hot.motorized));
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(!simulation.holdsValves());
+
+        simulation.step(1);
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    }
+
+    void resetDuringTheDriveCancelsIt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        QVERIFY(!addController(project).isEmpty());
+        const QString sensor = addSensorAround(project, ColdX);
+        simulation.step(1);
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+
+        QVERIFY(project.setJointChoice(unit.riserKey, {}));
+        QVERIFY(simulation.leaks().isEmpty());
+        const QRectF picture = project.partRect(sensor);
+        QVERIFY(simulation.mop(picture.left(), picture.right()));
+        QVERIFY(simulation.resetController());
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(std::isinf(simulation.driveTimeLeft()));
+
+        simulation.step(20);
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(simulation.isOpen(unit.cold.motorized));
+        QVERIFY(simulation.isOpen(unit.hot.motorized));
+    }
+
+    void resetRefusedWhileWatchingOrWithoutAController()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        guardedUnit(project);
+        const QString sensor = addSensorAround(project, ColdX);
+        const QRectF picture = project.partRect(sensor);
+        QVERIFY(!simulation.resetController());
+        simulation.step(1);
+        QVERIFY(!simulation.resetController());
+        QVERIFY(simulation.mop(picture.left(), picture.right()));
+        QVERIFY(!simulation.resetController());
+
+        // Watching, every sensor dry.
+        const QString controller = addController(project);
+        QVERIFY(!controller.isEmpty());
+        QVERIFY(!simulation.resetController());
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+
+        // The controller is taken away after its drive, and every sensor is dried.
+        simulation.step(11);
+        QVERIFY(project.removePart(controller));
+        QVERIFY(simulation.mop(picture.left(), picture.right()));
+        QVERIFY(!simulation.resetController());
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(!simulation.holdsValves());
+    }
+
+    // Two ball valves, the first open, and no motorized valve.
+    void noMotorizedValveStillAlarms()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString key = riserSeep(project);
+        QVERIFY(!addController(project).isEmpty());
+        QVERIFY(!addSensorAround(project, ColdX).isEmpty());
+        const QString first = project.lineParts(Line::Cold)[0].id;
+        const QString second = project.lineParts(Line::Cold)[1].id;
+        QVERIFY(simulation.setOpen(first, 0, true));
+
+        simulation.step(10.5);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(simulation.holdsValves());
+        QVERIFY(simulation.isOpen(first));
+        QVERIFY(!simulation.isOpen(second));
+        const QList<Leak> leaks = simulation.leaks();
+        QCOMPARE(leaks.size(), 1);
+        QCOMPARE(leaks[0].key, u"joint:"_s + key);
+        VERIFY_NEAR(leaks[0].flow, riserQ);
+    }
+
+    void controllerPlacedWhileWetAlarmsAtOnce()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        const QString sensor = addSensorAround(project, ColdX);
+        simulation.step(1);
+        QVERIFY(simulation.isWet(sensor));
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+
+        QVERIFY(!addController(project).isEmpty());
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+        QCOMPARE(simulation.driveTimeLeft(), DriveTime);
+        QVERIFY(simulation.isOpen(unit.cold.motorized));
+    }
+
+    void controllerStateSurvivesRemoveAndUndo()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        const QString controller = addController(project);
+        QVERIFY(!addSensorAround(project, ColdX).isEmpty());
+        simulation.step(10.5);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(simulation.holdsValves());
+
+        const PlacedPart part = *project.part(controller);
+        const std::optional<Spot> spot = project.spot(controller);
+        if (!spot)
+            QFAIL("no spot for the controller");
+        QVERIFY(project.removePart(controller));
+        QVERIFY(!simulation.holdsValves());
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(simulation.setOpen(unit.cold.motorized, 0, true));
+
+        QCOMPARE(project.addPart(part, *spot), controller);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(simulation.holdsValves());
+        QVERIFY(!simulation.setOpen(unit.hot.motorized, 0, true));
+    }
+
+    // The sensor's picture starts 100 mm right of the cold riser's water, as in
+    // sensorGetsWetAtTheExactMoment. The hot line pours from its outlet 1 until the hot motorized
+    // valve shuts, so that pour's puddle tells the moment the valves shut.
+    void alarmMomentIsTheSameAtEverySpeed()
+    {
+        const auto setUp = [](Project &project, Simulation &simulation) {
+            const GuardedUnit unit = guardedUnit(project);
+            addController(project);
+            addSensor(project, ColdX + 100);
+            simulation.setOpen(unit.hot.valve, 0, true);
+            simulation.setOpen(unit.hot.section, 1, true);
+            return unit;
+        };
+        Project whole(embeddedCatalog());
+        Simulation wholeSimulation(whole);
+        const GuardedUnit wholeUnit = setUp(whole, wholeSimulation);
+        Project parts(embeddedCatalog());
+        Simulation partsSimulation(parts);
+        const GuardedUnit partsUnit = setUp(parts, partsSimulation);
+        const QString pourKey = u"pour:"_s + wholeUnit.hot.section + u"/outlet-1"_s;
+        const QList<Pour> pours = wholeSimulation.pours();
+        QCOMPARE(pours.size(), 1);
+        QCOMPARE(pours[0].id, wholeUnit.hot.section);
+        VERIFY_NEAR(pours[0].flow, std::sqrt(4 / (bv + zeta15(0.3) + outletR + pourR(15))));
+        const double wetAt = (2 * 100.0 / 300) * (2 * 100.0 / 300) / riserQ * 60;
+
+        wholeSimulation.step(300);
+        for (int i = 0; i < 100; ++i)
+            partsSimulation.step(3);
+        QCOMPARE(partsSimulation.elapsed(), wholeSimulation.elapsed());
+        QCOMPARE(wholeSimulation.alarmState(), AlarmState::Shut);
+        QCOMPARE(partsSimulation.alarmState(), AlarmState::Shut);
+        QVERIFY(!wholeSimulation.isOpen(wholeUnit.cold.motorized));
+        QVERIFY(!wholeSimulation.isOpen(wholeUnit.hot.motorized));
+        QVERIFY(!partsSimulation.isOpen(partsUnit.cold.motorized));
+        QVERIFY(!partsSimulation.isOpen(partsUnit.hot.motorized));
+        const QList<Puddle> wholePuddles = wholeSimulation.puddles();
+        const QList<Puddle> partsPuddles = partsSimulation.puddles();
+        QCOMPARE(sources(partsPuddles), sources(wholePuddles));
+        QCOMPARE(sources(wholePuddles), (QStringList{ pourKey, u"joint:"_s + wholeUnit.riserKey }));
+        for (qsizetype i = 0; i < wholePuddles.size(); ++i)
+            QVERIFY2(std::abs(partsPuddles[i].litres - wholePuddles[i].litres) <= 1e-9,
+                     qPrintable(u"%1: %2 L, against %3 L in one step"_s.arg(wholePuddles[i].source)
+                                        .arg(partsPuddles[i].litres, 0, 'g', 15)
+                                        .arg(wholePuddles[i].litres, 0, 'g', 15)));
+        // The pour ran from the start until the valves shut.
+        VERIFY_SECONDS(wholePuddles[0].litres / pours[0].flow * 60, wetAt + DriveTime);
+    }
+
+    void conditionsInTheOrderTheyStarted()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const GuardedUnit unit = guardedUnit(project);
+        const QString controller = addController(project);
+        const QString sensor = addSensorAround(project, ColdX);
+        const Condition leak{ Condition::Kind::Leak, u"joint:"_s + unit.riserKey };
+        const Condition wet{ Condition::Kind::WetSensor, sensor };
+        const Condition alarm{ Condition::Kind::Alarm, controller };
+        const Condition shut{ Condition::Kind::ValvesShut, controller };
+        QCOMPARE(named(simulation.conditions()), named({ leak }));
+
+        QVERIFY(simulation.setOpen(unit.hot.valve, 0, true));
+        QVERIFY(simulation.setOpen(unit.hot.section, 1, true));
+        QCOMPARE(simulation.pours().size(), 1);
+        QCOMPARE(named(simulation.conditions()), named({ leak }));
+
+        simulation.step(1);
+        QCOMPARE(named(simulation.conditions()), named({ leak, wet, alarm }));
+        simulation.step(10);
+        QCOMPARE(named(simulation.conditions()), named({ leak, wet, alarm, shut }));
+
+        // A leak that starts last is listed last.
+        const QString hotKey = riserId(Line::Hot) + u'|' + unit.hot.valve;
+        QVERIFY(project.setJointChoice(hotKey, { FittingWay::Plain, { u"gasket"_s } }));
+        const Condition hotLeak{ Condition::Kind::Leak, u"joint:"_s + hotKey };
+        QCOMPARE(named(simulation.conditions()), named({ leak, wet, alarm, shut, hotLeak }));
+        QVERIFY(project.setJointChoice(hotKey, {}));
+        QCOMPARE(named(simulation.conditions()), named({ leak, wet, alarm, shut }));
+
+        const QRectF picture = project.partRect(sensor);
+        QVERIFY(simulation.mop(picture.left(), picture.right()));
+        QCOMPARE(named(simulation.conditions()), named({ leak, alarm, shut }));
+        QVERIFY(simulation.resetController());
+        QCOMPARE(named(simulation.conditions()), named({ leak }));
     }
 };
 
