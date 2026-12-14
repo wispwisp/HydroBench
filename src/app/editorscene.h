@@ -121,7 +121,9 @@ private:
     // others where the model has them; where it has no place, under the cursor. A fixture shows on
     // the floor under the point, tinted where it can't stand.
     void liftTo(QPointF centre);
-    void cancelMove(); // every item back where the model has it, and the pending switch dropped
+    // Every item back where the model has it, and the pending click dropped: a switch, a mop or a
+    // reset.
+    void cancelMove();
     // The handle of the part or fixture that a click at the point would switch, -1 for a fixture's
     // button; nullopt if none.
     [[nodiscard]] std::optional<int> switchHandleAt(const QString &id, QPointF scenePos) const;
@@ -133,7 +135,7 @@ private:
     void mopPressed(const QString &sensorId, double left, double right);
     // A click's end on the controller: while it holds the valves, a hint if a sensor is still wet,
     // else asks the gate and resets it.
-    void controllerPressed();
+    void controllerPressed(const QString &id);
     // A part's or a fixture's picture, where the model has it.
     [[nodiscard]] QRectF modelRect(QStringView id) const;
     // The pipe tool's part of a press: a left press on a port, or a right press with a pipe in
@@ -170,8 +172,14 @@ private:
     QString m_switchId;     // the part or fixture whose handle or button the press is on, until the
                             // release
     int m_switchHandle = 0; // that handle, 0 for the part's own; -1 for a fixture's button
-    // A left press on the controller or on a puddle, which don't move, until the release.
-    std::optional<QPointF> m_stillPress;
+    // A left press on the controller or a puddle, which don't move: a click at the release, unless
+    // the mouse moves past the drag distance first.
+    struct StillPress
+    {
+        QString controllerId; // "" for a puddle
+        double x = 0;         // mm, where the press was
+    };
+    std::optional<StillPress> m_stillPress;
     QPoint m_pressScreenPos;
     QPointF m_grabOffset; // from the part's centre to the press
     bool m_pipeTool = false;

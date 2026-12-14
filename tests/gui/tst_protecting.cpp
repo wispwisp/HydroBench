@@ -40,6 +40,7 @@
 #include <QToolBar>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <initializer_list>
@@ -365,6 +366,7 @@ private slots:
     void faultMenuOnFixturesOnly();
     void faultMenuSetsTheFault();
     void refusedFaultChangesNothing();
+    void choosingTheSameFaultAsksNothing();
     void clickOnWetSensorMops();
     void dragFromWetSensorMovesWithoutMopping();
     void clickOnPuddleMops();
@@ -375,6 +377,9 @@ private slots:
     void mopAndResetAskTheGate();
     void pointerShowsMopAndReset();
     void pipeToolClicksDoNotMopOrReset();
+    void dragOffTheControllerDoesNotReset();
+    void dragOffAPuddleDoesNotMop();
+    void controllerDeletedDuringThePressDoesNothing();
     void clicksAreNotEdits();
     void menuAndHintsFollowLanguage();
 
@@ -387,6 +392,9 @@ private:
     void click(QPointF scenePos, Qt::MouseButton button = Qt::LeftButton);
     // The scene point over a motorized or ball valve's handle.
     [[nodiscard]] QPointF handleOf(const QString &valve) const;
+    // A left press at the scene point, a move past the drag distance and back, and the release
+    // there.
+    void dragAwayAndBack(QPointF scenePos);
     // The shape of the canvas's cursor once the mouse has moved over the scene point.
     Qt::CursorShape pointerOver(QPointF scenePos);
     // Right-clicks the fixture and opens the Fault submenu of its menu; nullptr if it has none.
@@ -455,6 +463,21 @@ QPointF TestProtecting::handleOf(const QString &valve) const
 {
     const PartItem *item = partItem(valve);
     return item->mapToScene(item->handleTarget(0).center());
+}
+
+void TestProtecting::dragAwayAndBack(QPointF scenePos)
+{
+    QWidget *viewport = canvas()->viewport();
+    const QPoint from = at(scenePos);
+    const auto moveHeld = [&](QPoint pos) {
+        QMouseEvent move(QEvent::MouseMove, pos, viewport->mapToGlobal(pos), Qt::NoButton,
+                         Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &move);
+    };
+    QTest::mousePress(viewport, Qt::LeftButton, {}, from);
+    moveHeld(from + QPoint(QApplication::startDragDistance() + 10, 0));
+    moveHeld(from);
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, from);
 }
 
 Qt::CursorShape TestProtecting::pointerOver(QPointF scenePos)
@@ -1130,6 +1153,27 @@ void TestProtecting::refusedFaultChangesNothing()
     closeMenus();
 }
 
+// The fault a fixture already has changes nothing, so the gate isn't asked (ADR 0018).
+void TestProtecting::choosingTheSameFaultAsksNothing()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString machine = machineUnit(project, simulation);
+    KindGate gate;
+    gate.refused = { UserAction::Kind::SetFault };
+    window->setActionGate(&gate);
+    const QString before = message();
+
+    QVERIFY(chooseFault(machine, u"noFaultAction"_s));
+    QCOMPARE(simulation.fault(machine), FixtureFault::None);
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(message(), before);
+
+    QVERIFY(chooseFault(machine, u"burstHoseAction"_s));
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::SetFault);
+}
+
 void TestProtecting::clickOnWetSensorMops()
 {
     QVERIFY(pause(*window));
@@ -1430,6 +1474,79 @@ void TestProtecting::pipeToolClicksDoNotMopOrReset()
     QVERIFY(!simulation.isOpen(motor));
     QCOMPARE(message(), editorScene()->pipeInstruction());
     QVERIFY(gate.asked.isEmpty());
+}
+
+// As on a handle, a press that moves past the drag distance is no click, even if it comes back.
+void TestProtecting::dragOffTheControllerDoesNotReset()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString motor = project.lineParts(Line::Cold)[1].id;
+    simulation.step(11); // past the drive time
+    const QRectF picture = project.partRect(sensor);
+    QVERIFY(simulation.mop(picture.left(), picture.right()));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    dragAwayAndBack(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(motor));
+    QVERIFY(gate.asked.isEmpty());
+}
+
+void TestProtecting::dragOffAPuddleDoesNotMop()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    riserSeep(project);
+    simulation.step(60);
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 1);
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    dragAwayAndBack({ (floor[0].left + floor[0].right) / 2, Board::FloorY - 2 });
+    QCOMPARE(simulation.floor(), floor);
+    QVERIFY(gate.asked.isEmpty());
+}
+
+// The press was on the controller, which is gone by the release: nothing is clicked.
+void TestProtecting::controllerDeletedDuringThePressDoesNothing()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    // The hot riser's joint seeps too, so that the floor is wet under the controller.
+    project.setJointChoice(riserId(Line::Hot) + u'|' + project.lineParts(Line::Hot)[0].id,
+                           { FittingWay::Plain, { u"gasket"_s } });
+    const QString controller = project.controller()->id;
+    simulation.step(11); // past the drive time
+    simulation.step(3000);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    const QPointF centre = project.partRect(controller).center();
+    const QList<Stretch> floor = simulation.floor();
+    QVERIFY(std::ranges::any_of(floor, [&](const Stretch &stretch) {
+        return stretch.left <= centre.x() && centre.x() <= stretch.right;
+    }));
+    KindGate gate;
+    window->setActionGate(&gate);
+
+    QWidget *viewport = canvas()->viewport();
+    QTest::mousePress(viewport, Qt::LeftButton, {}, at(centre));
+    QCOMPARE(editorScene()->selectedPartId(), controller);
+    QTest::keyClick(canvas(), Qt::Key_Delete);
+    QVERIFY(!project.controller());
+    QTest::mouseRelease(viewport, Qt::LeftButton, {}, at(centre));
+    QCOMPARE(simulation.floor(), floor);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::DeletePart);
 }
 
 void TestProtecting::clicksAreNotEdits()

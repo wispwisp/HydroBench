@@ -148,6 +148,9 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
     // The fixture right-clicked is the one selected.
     connect(m_faultActions, &QActionGroup::triggered, this, [this](QAction *action) {
         const auto fault = FixtureFault(m_faultActions->actions().indexOf(action));
+        // The fault it already has would change nothing, so the gate isn't asked (ADR 0018).
+        if (fault == m_simulation.fault(m_selectedId))
+            return;
         if (m_editor.allowed(
                     { .kind = UserAction::Kind::SetFault, .id = m_selectedId, .fault = fault }))
             m_simulation.setFault(m_selectedId, fault);
@@ -580,8 +583,9 @@ void EditorScene::sync()
         m_selectedPipe.clear();
         emit pipeSelectionChangedTo(m_selectedPipe);
     }
-    // A change during a move, an undo or a delete say, cancels the move: the part may be gone.
-    if (!m_movingId.isEmpty())
+    // A change during a move or a press on the controller or a puddle, an undo or a delete say,
+    // cancels it: what was pressed may be gone.
+    if (!m_movingId.isEmpty() || m_stillPress)
         cancelMove();
     // The same goes for the pipe in progress's start; the port under the cursor may be taken now.
     if (m_pipeStart && !m_project.isOutlet(*m_pipeStart) && !m_project.isInlet(*m_pipeStart))
@@ -681,7 +685,7 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     const PlacedPart *part = m_project.part(id);
     if (id.isEmpty() || (part && m_project.catalog().part(part->type)->mount == Mount::Board)) {
         if (!id.isEmpty() || puddleAt(event->scenePos()))
-            m_stillPress = event->scenePos();
+            m_stillPress = StillPress{ id, event->scenePos().x() };
         return;
     }
     m_movingId = id;
@@ -711,6 +715,12 @@ void EditorScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
         m_cursorOnCanvas = true;
         updatePipeOverlays();
     }
+    // As on a handle, a press that moves past the drag distance is no click.
+    if (m_stillPress
+        && (!(event->buttons() & Qt::LeftButton)
+            || (event->screenPos() - m_pressScreenPos).manhattanLength()
+                    >= QApplication::startDragDistance()))
+        m_stillPress.reset();
     if (m_movingId.isEmpty())
         return;
     if (!(event->buttons() & Qt::LeftButton)) { // the release went elsewhere, to a popup say
@@ -730,14 +740,11 @@ void EditorScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
     QGraphicsScene::mouseReleaseEvent(event);
     if (event->button() != Qt::LeftButton)
         return;
-    if (const std::optional<QPointF> press = std::exchange(m_stillPress, std::nullopt)) {
-        if ((event->screenPos() - m_pressScreenPos).manhattanLength()
-            >= QApplication::startDragDistance())
-            return;
-        if (partAt(*press).isEmpty()) // the puddle
-            mopPressed({}, press->x(), press->x());
+    if (const std::optional<StillPress> press = std::exchange(m_stillPress, std::nullopt)) {
+        if (press->controllerId.isEmpty())
+            mopPressed({}, press->x, press->x);
         else
-            controllerPressed();
+            controllerPressed(press->controllerId);
         return;
     }
     if (m_movingId.isEmpty())
@@ -947,7 +954,7 @@ void EditorScene::mopPressed(const QString &sensorId, double left, double right)
         m_simulation.mop(left, right);
 }
 
-void EditorScene::controllerPressed()
+void EditorScene::controllerPressed(const QString &id)
 {
     if (!m_simulation.holdsValves())
         return;
@@ -955,7 +962,6 @@ void EditorScene::controllerPressed()
         emit hint(stillWetText(m_project, wet.first()));
         return;
     }
-    const QString id = m_project.controller()->id;
     if (!m_editor.allowed({ .kind = UserAction::Kind::ResetController, .id = id })
         || !m_simulation.resetController())
         return;
