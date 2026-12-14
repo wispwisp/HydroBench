@@ -53,6 +53,7 @@ struct PartType
     bool oneWay = false;   // passes water only along its arrow: a check valve
     bool counts = false;   // counts the litres along its arrow: a meter
     double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
+    double driveTime = 0;  // s, a motorized valve's: shut this long after the alarm
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 

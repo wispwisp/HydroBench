@@ -107,6 +107,7 @@ private slots:
     void rejectsInvalidProducts();
     void embeddedCatalogLoadsWithoutErrors();
     void simulationDataMatchesSpec();
+    void leakDataMatchesSpec();
     void partsMatchSpec();
     void partsFollowOrientation();
     void fixturesMatchSpec();
@@ -419,6 +420,19 @@ void TestCatalog::rejectsInvalidCatalog_data()
             },
             u"outletLoss"_s);
     row(
+            "zero driveTime",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)",
+                        R"("scale": 10, "valve": "open", "driveTime": 0,)");
+            },
+            u"driveTime"_s);
+    row(
+            "driveTime without valve",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "driveTime": 10,)");
+            },
+            u"driveTime"_s);
+    row(
             "zero tank",
             [](CatalogSources &s) {
                 replace(s.fixtures, R"("pipeLength": 2)", R"("pipeLength": 2, "tank": 0)");
@@ -649,6 +663,12 @@ void TestCatalog::simulationDataMatchesSpec()
     }
     for (const FixtureType &fixture : c.fixtures)
         QCOMPARE(fixture.tank, fixture.id == u"toilet-cistern" ? 6.0 : 0.0);
+}
+
+void TestCatalog::leakDataMatchesSpec()
+{
+    for (const PartType &part : embeddedCatalog().parts)
+        QCOMPARE(part.driveTime, part.id == u"motorized-valve" ? 10.0 : 0.0);
 }
 
 void TestCatalog::embeddedCatalogLoadsWithoutErrors()

@@ -327,6 +327,7 @@
             "ratedPressure": 40,
             "loss": 0.3,
             "valve": "open",
+            "driveTime": 10,
             "ports": [
                 {"name": "in", "x": 70, "y": 0, "thread": "1/2", "gender": "female"},
                 {"name": "out", "x": 70, "y": 60, "thread": "1/2", "gender": "female"}

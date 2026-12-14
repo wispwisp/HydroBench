@@ -229,6 +229,13 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             if (!isPositive(part.outletLoss))
                 errors << u"%1: outletLoss must be positive"_s.arg(where);
         }
+        if (o.contains("driveTime")) {
+            part.driveTime = o.value("driveTime").toDouble();
+            if (!isPositive(part.driveTime))
+                errors << u"%1: driveTime must be positive"_s.arg(where);
+            if (part.valve == Valve::None)
+                errors << u"%1: driveTime needs valve"_s.arg(where);
+        }
         part.designation = o.value("designation").toString();
         static const QRegularExpression designationPattern(
                 QRegularExpression::anchoredPattern(u"[A-Z]{1,3}"_s));
