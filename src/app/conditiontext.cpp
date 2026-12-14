@@ -31,19 +31,6 @@ QString sideName(const Project &project, const QString &id)
     return project.designation(id);
 }
 
-// The type's name, with its number when there are more of its type, as the properties panel
-// names a fixture.
-QString fixtureName(const Project &project, const QString &id)
-{
-    const PlacedFixture *placed = project.fixture(id);
-    const FixtureType *type = placed ? project.catalog().fixture(placed->type) : nullptr;
-    if (!type)
-        return {};
-    const QString name = catalogText(type->name);
-    const int number = project.fixtureNumber(id);
-    return number == 0 ? name : u"%1 %2"_s.arg(name).arg(number);
-}
-
 QString reason(SealingFault fault)
 {
     switch (fault) {
@@ -135,6 +122,17 @@ QString motorizedValves(const Project &project, const Simulation &simulation)
     return valves.join(u", "_s);
 }
 } // namespace
+
+QString fixtureName(const Project &project, const QString &id)
+{
+    const PlacedFixture *placed = project.fixture(id);
+    const FixtureType *type = placed ? project.catalog().fixture(placed->type) : nullptr;
+    if (!type)
+        return {};
+    const QString name = catalogText(type->name);
+    const int number = project.fixtureNumber(id);
+    return number == 0 ? name : u"%1 %2"_s.arg(name).arg(number);
+}
 
 QString conditionText(const Project &project, const Simulation &simulation,
                       const Condition &condition)

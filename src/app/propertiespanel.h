@@ -43,7 +43,6 @@ private:
     void refreshFixture();
     void refreshPipe();
     void addSealRow();
-    [[nodiscard]] QString fixtureName(const QString &id) const;    // the type's name and its number
     [[nodiscard]] QString outletName(const PortRef &outlet) const; // "M1 outlet 2"
     [[nodiscard]] QString sideName(const QString &id) const;       // the designation, or the riser
 

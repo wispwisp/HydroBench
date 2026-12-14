@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/propertiespanel.h"
 
+#include "app/conditiontext.h"
 #include "app/editor.h"
 #include "app/svgpixmap.h"
 #include "core/catalog.h"
@@ -284,7 +285,7 @@ void PropertiesPanel::refreshFixture()
 
     m_picture->setPixmap(
             svgPixmap(fixturePicturePath(type->picture), kPictureHeight, devicePixelRatioF()));
-    m_name->setText(fixtureName(m_id));
+    m_name->setText(fixtureName(m_project, m_id));
     QStringList lines;
     for (const PortSpec &port : type->ports) {
         const QString line = port.name == u"hot" ? tr("Hot: %1") : tr("Cold: %1");
@@ -311,7 +312,7 @@ void PropertiesPanel::refreshPipe()
         return;
 
     m_pipeTitle->setText(tr("Pipe"));
-    const QString inlet = fixtureName(pipe->inlet.id);
+    const QString inlet = fixtureName(m_project, pipe->inlet.id);
     m_pipeEnds->setText(QStringLiteral("%1 → %2").arg(
             outletName(pipe->outlet),
             pipe->inlet.port == u"hot" ? tr("%1, hot").arg(inlet) : tr("%1, cold").arg(inlet)));
@@ -411,17 +412,6 @@ void PropertiesPanel::addSealRow()
         refresh();
     });
     m_sealRows << row;
-}
-
-QString PropertiesPanel::fixtureName(const QString &id) const
-{
-    const PlacedFixture *placed = m_project.fixture(id);
-    const FixtureType *type = placed ? m_project.catalog().fixture(placed->type) : nullptr;
-    if (!type)
-        return {};
-    const QString name = catalogText(type->name);
-    const int number = m_project.fixtureNumber(id);
-    return number == 0 ? name : QStringLiteral("%1 %2").arg(name).arg(number);
 }
 
 QString PropertiesPanel::outletName(const PortRef &outlet) const

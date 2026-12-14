@@ -7,6 +7,9 @@ class Project;
 class Simulation;
 struct Condition;
 
+// The fixture's translated type name, with its number when it has one, as the properties panel
+// names it.
+[[nodiscard]] QString fixtureName(const Project &project, const QString &id);
 // What the status bar says, in the current language.
 [[nodiscard]] QString conditionText(const Project &project, const Simulation &simulation,
                                     const Condition &condition);
