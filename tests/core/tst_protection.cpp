@@ -4,6 +4,7 @@
 #include "core/project.h"
 #include "core/simulation.h"
 
+#include <QSignalSpy>
 #include <QTest>
 
 #include <cmath>
@@ -115,6 +116,35 @@ QList<LeakKind> kinds(const QList<Leak> &leaks)
     QList<LeakKind> listed;
     for (const Leak &leak : leaks)
         listed << leak.kind;
+    return listed;
+}
+
+constexpr double ColdX = 130; // mm, the cold axis: where the cold riser joint's water lands
+const double riserQ = std::sqrt(4 / S); // L/min, a riser joint's seep
+
+// Two closed ball valves on the line, the riser joint sealed with a gasket on its thread, so it
+// seeps riserQ. Returns the joint's key.
+QString riserSeep(Project &project, Line line = Line::Cold)
+{
+    const QString first = add(project, u"ball-valve"_s, line, 0);
+    add(project, u"ball-valve"_s, line, 1);
+    const QString key = riserId(line) + u'|' + first;
+    project.setJointChoice(key, { FittingWay::Plain, { u"gasket"_s } });
+    return key;
+}
+
+// A floor sensor whose picture's left edge is at x, mm; it is 70 mm wide.
+QString addSensor(Project &project, double x)
+{
+    return addAt(project, u"floor-sensor"_s, { .x = x });
+}
+
+// The sources of the puddles, in order.
+QStringList sources(const QList<Puddle> &puddles)
+{
+    QStringList listed;
+    for (const Puddle &puddle : puddles)
+        listed << puddle.source;
     return listed;
 }
 
@@ -386,6 +416,184 @@ private slots:
             QCOMPARE(leaks[i].flow, pour.flow);
             QCOMPARE(leaks[i].point, project.portPosition(pour.id, pour.port));
         }
+    }
+
+    void leaksFillTheirPuddles()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString key = riserSeep(project);
+        QCOMPARE(simulation.leaks().size(), 1);
+        QVERIFY(simulation.puddles().isEmpty());
+
+        simulation.step(60);
+        const QList<Puddle> puddles = simulation.puddles();
+        QCOMPARE(puddles.size(), 1);
+        QCOMPARE(puddles[0].source, u"joint:"_s + key);
+        QCOMPARE(puddles[0].x, ColdX);
+        VERIFY_LITRES(puddles[0].litres, riserQ * 60 / 60);
+        const QList<Stretch> wet = simulation.floor();
+        QCOMPARE(wet.size(), 1);
+        const double half = 300 * std::sqrt(riserQ) / 2;
+        VERIFY_NEAR(wet[0].left, ColdX - half);
+        VERIFY_NEAR(wet[0].right, ColdX + half);
+        VERIFY_LITRES(wet[0].litres, riserQ);
+    }
+
+    void waterStaysWhenTheLeakStops()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString key = riserSeep(project);
+        const QHash<QString, JointChoice> wrong = project.jointChoices();
+        simulation.step(60);
+
+        QVERIFY(project.setJointChoice(key, {}));
+        QVERIFY(simulation.leaks().isEmpty());
+        simulation.step(60);
+        QCOMPARE(simulation.puddles().size(), 1);
+        VERIFY_LITRES(simulation.puddles()[0].litres, riserQ);
+
+        project.restoreJointChoices(wrong);
+        QCOMPARE(simulation.leaks().size(), 1);
+        simulation.step(60);
+        QCOMPARE(simulation.puddles().size(), 1);
+        VERIFY_LITRES(simulation.puddles()[0].litres, 2 * riserQ);
+    }
+
+    void movedLeakStartsANewPuddle()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineUnit unit = machineUnit(project, simulation);
+        QVERIFY(simulation.setFault(unit.machine, FixtureFault::BurstHose));
+        const double flow = std::sqrt(4 / (bv + outletR + pipe8 + pourR(15)));
+        const double oldX = project.portPosition(unit.machine, u"cold"_s).x();
+        simulation.step(10);
+
+        QVERIFY(project.moveFixture(unit.machine, project.fixture(unit.machine)->x + 300));
+        const double newX = project.portPosition(unit.machine, u"cold"_s).x();
+        QCOMPARE(newX, oldX + 300);
+        simulation.step(10);
+        const QList<Puddle> puddles = simulation.puddles();
+        QCOMPARE(puddles.size(), 2);
+        QCOMPARE(puddles[0].source, u"fault:"_s + unit.machine);
+        QCOMPARE(puddles[0].x, oldX);
+        VERIFY_LITRES(puddles[0].litres, flow * 10 / 60);
+        QCOMPARE(puddles[1].source, u"fault:"_s + unit.machine);
+        QCOMPARE(puddles[1].x, newX);
+        VERIFY_LITRES(puddles[1].litres, flow * 10 / 60);
+    }
+
+    void sensorGetsWetAtTheExactMoment()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        riserSeep(project);
+        const QString sensor = addSensor(project, ColdX + 100);
+        QVERIFY(!sensor.isEmpty());
+        // The puddle reaches 100 mm from its centre when it is 200 mm across: 300·√L = 2·100.
+        const double wetAt = (2 * 100.0 / 300) * (2 * 100.0 / 300) / riserQ * 60;
+
+        simulation.step(wetAt - 1);
+        QVERIFY(!simulation.isWet(sensor));
+        QVERIFY(simulation.wetSensors().isEmpty());
+        simulation.step(2);
+        QVERIFY(simulation.isWet(sensor));
+        QCOMPARE(simulation.wetSensors(), QStringList{ sensor });
+        QCOMPARE(simulation.puddles().size(), 1);
+        VERIFY_LITRES(simulation.puddles()[0].litres, riserQ * (wetAt + 1) / 60);
+    }
+
+    void sensorPlacedInAPuddleIsWet()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        riserSeep(project);
+        simulation.step(60);
+
+        // riserQ L is 300·√riserQ ≈ 102 mm across; the sensor's picture is centred on it.
+        const QString sensor = addSensor(project, ColdX - 35);
+        QVERIFY(!sensor.isEmpty());
+        QVERIFY(simulation.isWet(sensor));
+        QCOMPARE(simulation.wetSensors(), QStringList{ sensor });
+        QCOMPARE(simulation.elapsed(), 60.0);
+    }
+
+    void puddleStopsAtItsCap()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        riserSeep(project);
+        const QString sensor = addSensor(project, ColdX + 301);
+        QVERIFY(!sensor.isEmpty());
+
+        simulation.step(3600);
+        QVERIFY(!simulation.isWet(sensor));
+        QCOMPARE(simulation.puddles().size(), 1);
+        VERIFY_LITRES(simulation.puddles()[0].litres, riserQ * 60);
+    }
+
+    // The cold riser seeps at x 130 and a washing machine's cold hose drips at x 220, so their
+    // puddles join in one stretch; the hot riser seeps at x 710, a stretch of its own. The sensor
+    // is reached by the cold riser's puddle only.
+    void mopDriesTheSensorAndClearsItsStretch()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const SectionLine cold = sectionLine(project, Line::Cold);
+        const QString machine = project.addFixture({ {}, u"washing-machine"_s, 220 - 88 });
+        QCOMPARE(project.portPosition(machine, u"cold"_s).x(), 220.0);
+        QVERIFY(!addPipe(project, cold.section, 1, machine, u"cold"_s).isEmpty());
+        QVERIFY(simulation.setOpen(cold.valve, 0, true));
+        QVERIFY(simulation.setOpen(cold.section, 1, true));
+        QVERIFY(simulation.setFault(machine, FixtureFault::Drip));
+        const QString coldKey = riserId(Line::Cold) + u'|' + cold.valve;
+        QVERIFY(project.setJointChoice(coldKey, { FittingWay::Plain, { u"gasket"_s } }));
+        const QString hotKey = riserSeep(project, Line::Hot);
+        QCOMPARE(simulation.leaks().size(), 3);
+        const QString sensor = addSensor(project, 40);
+        QVERIFY(!sensor.isEmpty());
+
+        simulation.step(60);
+        QCOMPARE(simulation.puddles().size(), 3);
+        QCOMPARE(simulation.floor().size(), 2);
+        QVERIFY(simulation.isWet(sensor));
+
+        QSignalSpy advanced(&simulation, &Simulation::advanced);
+        const QRectF picture = project.partRect(sensor);
+        QVERIFY(simulation.mop(picture.left(), picture.right()));
+        QCOMPARE(advanced.count(), 1);
+        QCOMPARE(sources(simulation.puddles()), QStringList{ u"joint:"_s + hotKey });
+        VERIFY_LITRES(simulation.puddles()[0].litres, riserQ);
+        QCOMPARE(simulation.floor().size(), 1);
+        QVERIFY(!simulation.isWet(sensor));
+        QVERIFY(simulation.wetSensors().isEmpty());
+        QVERIFY(!simulation.mop(picture.left(), picture.right()));
+
+        simulation.step(60);
+        const QList<Puddle> puddles = simulation.puddles();
+        QCOMPARE(sources(puddles),
+                 (QStringList{ u"joint:"_s + hotKey, u"joint:"_s + coldKey,
+                               u"fault:"_s + machine }));
+        VERIFY_LITRES(puddles[0].litres, 2 * riserQ);
+        VERIFY_LITRES(puddles[1].litres, riserQ);
+    }
+
+    // The sensor is centred on the cold riser's water, as in sensorPlacedInAPuddleIsWet.
+    void wetSensorsWithoutAControllerCloseNothing()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+        const QString motorized = add(project, u"motorized-valve"_s, Line::Cold, 1);
+        QVERIFY(project.setJointChoice(riserId(Line::Cold) + u'|' + first,
+                                       { FittingWay::Plain, { u"gasket"_s } }));
+        QVERIFY(!addSensor(project, ColdX - 35).isEmpty());
+        QVERIFY(simulation.isOpen(motorized));
+
+        simulation.step(60);
+        QVERIFY(simulation.isOpen(motorized));
     }
 };
 

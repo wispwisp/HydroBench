@@ -9,6 +9,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QStringView>
 
 #include <array>
@@ -26,8 +27,9 @@ struct Pour
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, cistern tanks and
 // meter counts by object id, kept after the object is removed so that an undo brings them back,
-// and the latest solve. Solves after every Project::changed() and every setting that changes;
-// meters and tanks move only with step().
+// the latest solve, and the puddles on the floor. Solves after every Project::changed() and every
+// setting that changes; meters, tanks and puddles grow only with step(), and only mop() takes
+// puddles away.
 class Simulation : public QObject
 {
     Q_OBJECT
@@ -60,6 +62,12 @@ public:
     // Every leak with at least LeakingFlow: pours in pours()' order, then joints in joints()'
     // order, fixture faults in fixtures()' order, damaged parts in partIds()' order.
     [[nodiscard]] QList<Leak> leaks() const;
+    [[nodiscard]] const QList<Puddle> &puddles() const;   // in the order they formed
+    [[nodiscard]] QList<Stretch> floor() const;           // stretches(puddles())
+    [[nodiscard]] bool isWet(QStringView sensorId) const; // a puddle reaches its picture's width
+    [[nodiscard]] QStringList wetSensors() const;         // in sensors()' order
+    // Mops up every stretch overlapping [left, right], mm; false if none. Emits advanced().
+    bool mop(double left, double right);
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
@@ -68,7 +76,7 @@ public:
     void step(double seconds);                                   // simulated s
 signals:
     void solved();   // after every solve
-    void advanced(); // after a step that didn't solve
+    void advanced(); // after a step that didn't solve, and after a mop
 
 private:
     // A network built from the project and the settings, with where each port and object is in it.
@@ -98,6 +106,7 @@ private:
     QHash<QString, double> m_damage;       // bar it was damaged at, by part id
     QHash<QString, double> m_level;        // L, by cistern id
     QHash<QString, double> m_litres;       // by meter id
+    QList<Puddle> m_puddles;               // kept for the session; only a mop takes them
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

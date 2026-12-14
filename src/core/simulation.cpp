@@ -174,6 +174,66 @@ QList<Leak> Simulation::leaks() const
     return leaking;
 }
 
+const QList<Puddle> &Simulation::puddles() const
+{
+    return m_puddles;
+}
+
+QList<Stretch> Simulation::floor() const
+{
+    return stretches(m_puddles);
+}
+
+bool Simulation::isWet(QStringView sensorId) const
+{
+    const PartType *type = partType(sensorId);
+    if (!type || type->mount != Mount::Floor)
+        return false;
+    const QRectF picture = m_project.partRect(sensorId);
+    return std::ranges::any_of(m_puddles, [&](const Puddle &puddle) {
+        return reaches(puddle, picture.left(), picture.right());
+    });
+}
+
+QStringList Simulation::wetSensors() const
+{
+    QStringList wet;
+    for (const PlacedPart &sensor : m_project.sensors()) {
+        if (isWet(sensor.id))
+            wet << sensor.id;
+    }
+    return wet;
+}
+
+bool Simulation::mop(double left, double right)
+{
+    // A puddle is on the span where it overlaps it or reaches() it: a step cut at the moment it
+    // wets a sensor may leave its edge a rounding short of the sensor's picture.
+    const auto onSpan = [&](const Puddle &puddle) {
+        const double half = puddleWidth(puddle.litres) / 2;
+        return (puddle.x - half <= right && left <= puddle.x + half)
+                || reaches(puddle, left, right);
+    };
+    const auto holds = [](const Stretch &stretch, const Puddle &puddle) {
+        return stretch.left <= puddle.x && puddle.x <= stretch.right;
+    };
+    QList<Stretch> mopped;
+    for (const Stretch &stretch : floor()) {
+        if (std::ranges::any_of(m_puddles, [&](const Puddle &puddle) {
+                return holds(stretch, puddle) && onSpan(puddle);
+            }))
+            mopped.append(stretch);
+    }
+    if (mopped.isEmpty())
+        return false;
+    m_puddles.removeIf([&](const Puddle &puddle) {
+        return std::ranges::any_of(mopped,
+                                   [&](const Stretch &stretch) { return holds(stretch, puddle); });
+    });
+    emit advanced();
+    return true;
+}
+
 double Simulation::meterLitres(QStringView meterId) const
 {
     return m_litres.value(meterId);
@@ -201,6 +261,11 @@ const Solution &Simulation::solution() const
 
 void Simulation::step(double seconds)
 {
+    const auto puddleOf = [this](const Leak &leak) {
+        return std::ranges::find_if(m_puddles, [&](const Puddle &puddle) {
+            return puddle.source == leak.key && puddle.x == leak.point.x();
+        });
+    };
     bool solvedAny = false;
     while (seconds > 0) {
         // A moment ends where the first filling cistern gets full, as the flows change there.
@@ -213,6 +278,29 @@ void Simulation::step(double seconds)
                 filling << fixture.id;
                 moment = std::min(moment, (tank - tankLevel(fixture.id)) / flow * 60);
             }
+        }
+        // It also ends where the first dry sensor gets wet: where a leak's puddle, growing by the
+        // leak's flow, has the litres to reach the sensor's picture.
+        const QList<Leak> leaking = leaks();
+        for (const PlacedPart &sensor : m_project.sensors()) {
+            if (isWet(sensor.id))
+                continue;
+            const QRectF picture = m_project.partRect(sensor.id);
+            for (const Leak &leak : leaking) {
+                const auto puddle = puddleOf(leak);
+                const double held = puddle == m_puddles.end() ? 0 : puddle->litres;
+                const double needed
+                        = litresToReach(leak.point.x(), picture.left(), picture.right());
+                moment = std::min(moment, (needed - held) / leak.flow * 60);
+            }
+        }
+        for (const Leak &leak : leaking) {
+            const double litres = leak.flow * moment / 60;
+            const auto puddle = puddleOf(leak);
+            if (puddle == m_puddles.end())
+                m_puddles.append({ leak.key, leak.point.x(), litres });
+            else
+                puddle->litres += litres;
         }
         for (const QString &id : m_project.partIds()) {
             if (partType(id)->counts)
