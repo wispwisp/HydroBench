@@ -322,6 +322,7 @@ private slots:
     void litresKeepClearOfFixtureReadings();
     void wetSensorAndAlarmFollowTheSimulation();
     void dropsHideWhileAPartIsMoved();
+    void dropsStayAboveARestoredPart();
     void boardWithLeaks();
 
 private:
@@ -799,6 +800,41 @@ void TestProtecting::dropsHideWhileAPartIsMoved()
         QVERIFY2(item(id)->isVisible(), qPrintable(id));
 }
 
+// An undo brings back a part and its leak in one change: the leak's drops and label, made when
+// the simulation solves before the scene has the part's item again, still show over the part.
+void TestProtecting::dropsStayAboveARestoredPart()
+{
+    Project &project = window->project();
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    riserSeep(project);
+    const QString valve = project.lineParts(Line::Cold)[0].id;
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      viewportPoint(canvas, partItem(valve)->mapToScene({ 22, 6 })));
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!project.part(valve));
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, window->findChild<QAction *>(u"undoAction"_s));
+    QVERIFY(project.part(valve));
+
+    const QString key = riserLeak(window->simulation()).key;
+    QGraphicsItem *label = sceneItem(scene(), key);
+    QGraphicsItem *drops = sceneItem(scene(), u"drops:"_s + key);
+    QGraphicsItem *part = partItem(valve);
+    QVERIFY(label && drops && part);
+    const auto drawnOver = [&](QGraphicsItem *item, QPointF at) {
+        const QList<QGraphicsItem *> stack = scene()->items(at); // topmost first
+        return stack.contains(part) && stack.indexOf(item) >= 0
+                && stack.indexOf(item) < stack.indexOf(part);
+    };
+    const QPointF dropsCentre = drops->sceneBoundingRect().center();
+    QVERIFY(part->sceneBoundingRect().contains(dropsCentre));
+    QVERIFY(drawnOver(drops, dropsCentre));
+    const QRectF shared = label->sceneBoundingRect() & part->sceneBoundingRect();
+    QVERIFY(!shared.isEmpty());
+    QVERIFY(drawnOver(label, shared.center()));
+}
+
 // A guarded unit whose cold riser joint seeps onto the sensor, with a washing machine whose hose
 // has burst: the sensor wet and the alarm raised, the drive time still running.
 void TestProtecting::boardWithLeaks()
@@ -831,21 +867,28 @@ void TestProtecting::boardWithLeaks()
     chooseTheme(*window, u"light"_s);
     QVERIFY(saveScreenshot(*window, u"f09"_s, u"leaks-light"_s));
 
-    // Closer, zoomed in with the wheel and centred: the machine with its drops and puddle, the
-    // riser's joint, the wet sensor and the controller's light.
+    // Close-ups, each fitted to a small box: the machine's drops and label, the machine on its
+    // puddle, the riser joint's drops and label, the wet sensor and the controller's light.
     auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
-    const auto zoomInAt = [&](QPointF point, const QString &step) {
-        canvas->fitToBoard();
-        wheel(canvas->viewport(), viewportPoint(canvas, point),
-              6 * QWheelEvent::DefaultDeltasPerStep);
-        canvas->centerOn(point);
+    const auto closeUp = [&](const QRectF &box, const QString &step) {
+        canvas->fitInView(box, Qt::KeepAspectRatio);
         return saveScreenshot(*window, u"f09"_s, step);
     };
-    QVERIFY(zoomInAt(project.fixtureRect(machine).bottomRight(), u"leaks-close-machine"_s));
-    QVERIFY(zoomInAt({ ColdX, 300 }, u"leaks-close-riser"_s));
-    QVERIFY(zoomInAt({ ColdX, Board::FloorY - 100 }, u"leaks-close-sensor"_s));
-    QVERIFY(zoomInAt(project.partRect(project.controller()->id).center(),
-                     u"leaks-close-controller"_s));
+    const auto pointOf = [&](const QString &key) {
+        for (const Leak &leak : simulation.leaks()) {
+            if (leak.key == key)
+                return leak.point;
+        }
+        return QPointF();
+    };
+    const QPointF inlet = pointOf(u"fault:"_s + machine);
+    QVERIFY(closeUp({ inlet.x() - 60, inlet.y() - 20, 200, 110 }, u"leaks-close-machine"_s));
+    QVERIFY(closeUp({ inlet.x() - 150, inlet.y() - 30, 300, 200 }, u"leaks-close-floor"_s));
+    const QPointF joint = riserLeak(simulation).point;
+    QVERIFY(closeUp({ joint.x() - 60, joint.y() - 20, 200, 110 }, u"leaks-close-riser"_s));
+    QVERIFY(closeUp({ ColdX - 100, Board::FloorY - 90, 200, 130 }, u"leaks-close-sensor"_s));
+    QVERIFY(closeUp(project.partRect(project.controller()->id).adjusted(-30, -30, 30, 30),
+                    u"leaks-close-controller"_s));
 }
 
 QTEST_MAIN(TestProtecting)

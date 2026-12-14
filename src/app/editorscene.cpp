@@ -37,6 +37,8 @@ constexpr qreal kPipePreviewWidth = 3;
 constexpr qreal kPourOffset = 4; // mm, a leak label's top-left from where it leaks, right and below
 const QColor kPourColor(0xE0, 0x40, 0x40); // the no-fit red
 constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lifted part
+// Drops and leak labels: over the placed parts, even one made after them, and under a lifted one.
+constexpr qreal kLeakZ = (PartItem::PlacedZ + PartItem::LiftedZ) / 2;
 
 Line lineAt(double x)
 {
@@ -388,6 +390,7 @@ void EditorScene::showWater()
         DropsItem *drops = previousDrops.take(leak.key);
         if (!drops) {
             drops = new DropsItem(leak.point);
+            drops->setZValue(kLeakZ);
             drops->setData(PartItem::IdKey, u"drops:"_s + leak.key);
             drops->setAcceptedMouseButtons(Qt::NoButton);
             addItem(drops);
@@ -401,6 +404,7 @@ void EditorScene::showWater()
         TextItem *label = previous.take(leak.key);
         if (!label) {
             label = new TextItem(PartItem::ReadingPixelSize);
+            label->setZValue(kLeakZ);
             label->setColor(kPourColor);
             label->setData(PartItem::IdKey, leak.key);
             label->setData(PartItem::ReadingKey, true);
