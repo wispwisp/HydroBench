@@ -42,7 +42,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F06 | Joints: fittings and sealing | ☑ |
 | F07 | Pipes and fixtures | ☑ |
 | F08 | Live simulation: pressure and flow | ☑ |
-| F09 | Leaks and leak protection | ☐ |
+| F09 | Leaks and leak protection | ☑ |
 | F10 | Project files | ☐ |
 | F11 | Riser pressure events, water hammer, strainer clogging | ☐ |
 | F12 | Pressure test | ☐ |
@@ -348,6 +348,8 @@ Screenshots.
 
 ## F09. Leaks and leak protection
 
+Design: [docs/superpowers/specs/2026-12-14-f09-leaks-and-leak-protection-design.md](superpowers/specs/2026-12-14-f09-leaks-and-leak-protection-design.md). Plan: [docs/superpowers/plans/2026-12-14-f09-leaks-and-leak-protection.md](superpowers/plans/2026-12-14-f09-leaks-and-leak-protection.md).
+
 **Goal:** wrong joints and faults leak water. Sensors and the controller
 close the motorized valves.
 
@@ -403,6 +405,9 @@ scaffold for version 1.
 
 **Goal:** show why the reducer, the check valve, the arrestor and the
 strainer are there.
+
+From F09: parts above their rating are damaged in the core and keep leaking;
+F11's spike is what shows it in the app.
 
 - **Simulation toolbar:**
   - a readout of each riser's pressure;

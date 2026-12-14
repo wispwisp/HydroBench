@@ -24,6 +24,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QGraphicsScene>
 #include <QGraphicsView>
@@ -41,14 +42,34 @@
 #include <QUndoStack>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <initializer_list>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <utility>
 
 using namespace Qt::StringLiterals;
+
+// Within 1e-3 L/min of the hand value.
+#define VERIFY_NEAR(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-3, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
+// Within 1e-6 L of the hand value.
+#define VERIFY_LITRES(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
+// Within 1e-6 s of the hand value.
+#define VERIFY_SECONDS(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
 
 namespace {
 void chooseLanguage(MainWindow &window, const QString &code)
@@ -335,6 +356,60 @@ bool saveWithPopups(QWidget &window, const QList<QWidget *> &popups, const QStri
     painter.end();
     return pixmap.save(dir + u"/f09-"_s + step + u".png"_s);
 }
+
+// Clicks ×60 on the simulation toolbar; false if time doesn't run.
+bool runAt60(MainWindow &window)
+{
+    auto *bar = window.findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *action = window.findChild<QAction *>(u"speed60Action"_s);
+    if (!bar || !action)
+        return false;
+    QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+    return action->isChecked();
+}
+
+// Runs time at ×60 until done() holds after a tick, then clicks Pause; false if it never holds
+// or time doesn't stop.
+template<typename Done>
+bool runUntil(MainWindow &window, Done done)
+{
+    const bool reached = runAt60(window) && QTest::qWaitFor(done, 30000);
+    return pause(window) && reached;
+}
+
+// The laws of the plan's global constraints, written out for the scenario's hand values: bar per
+// (L/min)².
+double lossR(double zeta, double boreMm) // ζ·ρ/(2A²)
+{
+    const double area = std::numbers::pi * (boreMm / 2000) * (boreMm / 2000);
+    return zeta * 500 / (3.6e14 * area * area);
+}
+
+constexpr double DriveTime = 10; // s, the motorized valve's (catalog)
+
+// The simulation's leak with that key; a default Leak if none.
+Leak leakOf(const Simulation &simulation, const QString &key)
+{
+    for (const Leak &leak : simulation.leaks()) {
+        if (leak.key == key)
+            return leak;
+    }
+    return {};
+}
+
+double floorLitres(const Simulation &simulation) // on the whole floor
+{
+    double litres = 0;
+    for (const Stretch &stretch : simulation.floor())
+        litres += stretch.litres;
+    return litres;
+}
+
+// The scenario's unit, by id.
+struct ScenarioUnit
+{
+    QString coldValve, coldMotor, coldSection, hotValve, hotMotor, controller, machine;
+};
 } // namespace
 
 class TestProtecting : public QObject
@@ -386,6 +461,9 @@ private slots:
     void poursAreNotConditions();
     void hintStaysUntilItsTimeout();
     void conditionsFollowLanguage();
+    void scenarioFlaxOnAUnion();
+    void scenarioBurstHoseToReset();
+    void scenarioWithoutASensorWaterPilesUp();
 
 private:
     [[nodiscard]] QGraphicsScene *scene() const;
@@ -394,8 +472,9 @@ private:
     [[nodiscard]] EditorScene *editorScene() const;
     [[nodiscard]] QPoint at(QPointF scenePos) const; // the viewport point over the scene point
     void click(QPointF scenePos, Qt::MouseButton button = Qt::LeftButton);
-    // The scene point over a motorized or ball valve's handle.
-    [[nodiscard]] QPointF handleOf(const QString &valve) const;
+    // The scene point over a valve's handle: outlet 0 is a part's own valve, n the one on a
+    // manifold section's outlet-<n>.
+    [[nodiscard]] QPointF handleOf(const QString &valve, int outlet = 0) const;
     // A left press at the scene point, a move past the drag distance and back, and the release
     // there.
     void dragAwayAndBack(QPointF scenePos);
@@ -408,6 +487,11 @@ private:
     void closeMenus(); // the part menu and its submenu
     [[nodiscard]] QAction *action(const QString &name) const;
     [[nodiscard]] QString message() const; // the status bar's
+    // The scenario's unit, built through the editor and the Pipe tool: a cold line of a ball
+    // valve, a motorized valve, a meter and a manifold-2 with a cap; a hot line of a ball valve, a
+    // motorized valve and a manifold-2 with a cap; the controller; and a washing machine at x 900
+    // piped from cold outlet 1. Every valve as it starts, no sensor.
+    void buildScenarioUnit(ScenarioUnit *unit);
 
     std::unique_ptr<MainWindow> window;
 };
@@ -463,10 +547,10 @@ void TestProtecting::click(QPointF scenePos, Qt::MouseButton button)
     QTest::mouseClick(canvas()->viewport(), button, {}, at(scenePos));
 }
 
-QPointF TestProtecting::handleOf(const QString &valve) const
+QPointF TestProtecting::handleOf(const QString &valve, int outlet) const
 {
     const PartItem *item = partItem(valve);
-    return item->mapToScene(item->handleTarget(0).center());
+    return item->mapToScene(item->handleTarget(outlet).center());
 }
 
 void TestProtecting::dragAwayAndBack(QPointF scenePos)
@@ -537,6 +621,51 @@ QAction *TestProtecting::action(const QString &name) const
 QString TestProtecting::message() const
 {
     return window->statusBar()->currentMessage();
+}
+
+void TestProtecting::buildScenarioUnit(ScenarioUnit *unit)
+{
+    Project &project = window->project();
+    auto *editor = window->findChild<Editor *>();
+    auto *mainBar = window->findChild<QToolBar *>(u"mainToolBar"_s);
+    QAction *pipeAction = action(u"pipeAction"_s);
+    QVERIFY(editor && mainBar && pipeAction);
+    QVERIFY(editor->place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"motorized-valve"_s, { .line = Line::Cold, .index = 1 }));
+    QVERIFY(editor->place(u"meter"_s, { .line = Line::Cold, .index = 2 }));
+    QVERIFY(editor->place(u"manifold-2"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Cold }));
+    QVERIFY(editor->place(u"ball-valve"_s, { .line = Line::Hot, .index = 0 }));
+    QVERIFY(editor->place(u"motorized-valve"_s, { .line = Line::Hot, .index = 1 }));
+    QVERIFY(editor->place(u"manifold-2"_s, { .line = Line::Hot, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Hot }));
+    QVERIFY(editor->place(u"leak-controller"_s, {}));
+    QVERIFY(editor->placeFixture(u"washing-machine"_s, 900));
+    const QList<PlacedPart> cold = project.lineParts(Line::Cold);
+    const QList<PlacedPart> hot = project.lineParts(Line::Hot);
+    QCOMPARE(cold.size(), 3);
+    QCOMPARE(hot.size(), 2);
+    QCOMPARE(project.fixtures().size(), 1);
+    QVERIFY(project.controller());
+    unit->coldValve = cold[0].id;
+    unit->coldMotor = cold[1].id;
+    unit->coldSection = project.manifold(Line::Cold).first().id;
+    unit->hotValve = hot[0].id;
+    unit->hotMotor = hot[1].id;
+    unit->controller = project.controller()->id;
+    unit->machine = project.fixtures().first().id;
+
+    const PortRef outlet{ unit->coldSection, u"outlet-1"_s };
+    const PortRef inlet{ unit->machine, u"cold"_s };
+    QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+    QVERIFY(editorScene()->pipeTool());
+    click(project.portPosition(outlet.id, outlet.port));
+    click(project.portPosition(inlet.id, inlet.port));
+    QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+    QVERIFY(!editorScene()->pipeTool());
+    QCOMPARE(project.pipes().size(), 1);
+    QCOMPARE(project.pipes().first().outlet, outlet);
+    QCOMPARE(project.pipes().first().inlet, inlet);
 }
 
 void TestProtecting::wetSensorDrawsWater()
@@ -1719,6 +1848,272 @@ void TestProtecting::conditionsFollowLanguage()
     QCOMPARE(message(), u"LS1 \u043d\u0430\u043c\u043e\u043a"_s);
     chooseLanguage(*window, u"kk"_s);
     QCOMPARE(message(), u"LS1 \u0441\u0443 \u0431\u043e\u043b\u0434\u044b"_s);
+}
+
+// The design's scenario 1: flax under the union's nut between BV1 and MV1 leaks once BV1 opens,
+// onto the floor under the cold line; a sensor dropped there raises the alarm and both motorized
+// valves shut 10 s later, but the joint is above MV1, so it keeps leaking.
+void TestProtecting::scenarioFlaxOnAUnion()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+
+    // The joint selected and set in the panel: the union way, flax with paste under its nut.
+    const QString key = unit.coldValve + u'|' + unit.coldMotor;
+    const std::optional<Joint> joint = project.joint(key);
+    if (!joint)
+        QFAIL("no joint between BV1 and MV1");
+    click((joint->from + joint->to) / 2);
+    QCOMPARE(editorScene()->selectedJointKey(), key);
+    auto *way = window->findChild<QComboBox *>(u"jointWayCombo"_s);
+    QVERIFY(way && way->isVisible());
+    chooseComboItem(way, u"With a union"_s);
+    QCOMPARE(project.joint(key).value_or(Joint{}).way, FittingWay::Union);
+    const QList<Seal> seals = project.joint(key).value_or(Joint{}).seals;
+    const auto nut = std::ranges::find(seals, SealKind::Nut, &Seal::kind);
+    QVERIFY(nut != seals.end());
+    const qsizetype nutIndex = nut - seals.begin();
+    auto *nutSeal = window->findChild<QComboBox *>(u"sealCombo_%1"_s.arg(nutIndex));
+    QVERIFY(nutSeal && nutSeal->isVisible());
+    chooseComboItem(nutSeal, u"Flax with paste"_s);
+    const Seal flax = project.joint(key).value_or(Joint{}).seals.value(nutIndex);
+    QCOMPARE(flax.sealing, u"flax-paste"_s);
+    QCOMPARE(sealingFault(flax), SealingFault::WindingOnNut);
+    // BV1 is closed, so the joint has no pressure.
+    QVERIFY(simulation.leaks().isEmpty());
+    QVERIFY(simulation.conditions().isEmpty());
+
+    // BV1 opened by its handle: the riser's 4 bar through the open ball valve (ζ 0.3) into the
+    // seep (300 bar per (L/min)²).
+    click(handleOf(unit.coldValve));
+    QVERIFY(simulation.isOpen(unit.coldValve));
+    const double seep = std::sqrt(4 / (300 + lossR(0.3, 15)));
+    const Leak leak = leakOf(simulation, u"joint:"_s + key);
+    QCOMPARE(leak.kind, LeakKind::Joint);
+    VERIFY_NEAR(leak.flow, seep);
+    auto *label = static_cast<TextItem *>(sceneItem(scene(), leak.key));
+    QVERIFY(label);
+    QVERIFY(label->isVisible());
+    QCOMPARE(label->text(), flowText(leak.flow));
+    QVERIFY(paintsRed(*label));
+    QCOMPARE(message(), u"Joint BV1 – MV1 leaks: winding on a union nut"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-1-joint"_s));
+
+    // A simulated minute at ×60: its puddle, under the cold line, holds what it leaked.
+    const double e0 = simulation.elapsed();
+    QVERIFY(runUntil(*window, [&] { return simulation.elapsed() >= e0 + 60; }));
+    const double e1 = simulation.elapsed();
+    QCOMPARE(simulation.puddles().size(), 1);
+    const Puddle puddle = simulation.puddles().first();
+    QCOMPARE(puddle.source, leak.key);
+    QCOMPARE(puddle.x, Board::ColdAxis);
+    VERIFY_LITRES(puddle.litres, leak.flow * (e1 - e0) / 60);
+    const auto *litres = static_cast<TextItem *>(sceneItem(scene(), u"litres:1"_s));
+    QVERIFY(litres);
+    QCOMPARE(litres->text(), litresText(puddle.litres));
+
+    // A sensor dropped under the cold line is wet at once, and the alarm starts.
+    QVERIFY(window->findChild<Editor *>()->place(u"floor-sensor"_s, { .x = Board::ColdAxis - 35 }));
+    QCOMPARE(project.sensors().size(), 1);
+    const QString sensor = project.sensors().first().id;
+    QVERIFY(simulation.isWet(sensor));
+    QVERIFY(partItem(sensor)->isWet());
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QCOMPARE(simulation.driveTimeLeft(), DriveTime);
+    QVERIFY(partItem(unit.controller)->alarm());
+    QVERIFY(simulation.isOpen(unit.coldMotor));
+    QVERIFY(simulation.isOpen(unit.hotMotor));
+
+    // 10 s later MV1 and MV2 are shut, but the joint above MV1 leaks as before, and its litres
+    // keep rising at its flow.
+    QVERIFY(runUntil(*window, [&] { return simulation.elapsed() >= e1 + DriveTime; }));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(unit.coldMotor));
+    QVERIFY(!simulation.isOpen(unit.hotMotor));
+    VERIFY_NEAR(leakOf(simulation, leak.key).flow, seep);
+    const double e2 = simulation.elapsed();
+    const double shutLitres = floorLitres(simulation);
+    QVERIFY(runUntil(*window, [&] { return simulation.elapsed() >= e2 + 30; }));
+    QVERIFY(floorLitres(simulation) > shutLitres);
+    VERIFY_LITRES(floorLitres(simulation) - shutLitres,
+                  leak.flow * (simulation.elapsed() - e2) / 60);
+    QVERIFY(partItem(sensor)->isWet());
+    QVERIFY(partItem(unit.controller)->alarm());
+    QCOMPARE(message(), u"LC1 has shut MV1, MV2"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-1-alarm"_s));
+
+    // The conditions and the litres in Russian and Kazakh.
+    chooseLanguage(*window, u"ru"_s);
+    QCOMPARE(message(), u"LC1 перекрыл MV1, MV2"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"conditions-ru"_s));
+    chooseLanguage(*window, u"kk"_s);
+    QCOMPARE(message(), u"LC1 MV1, MV2 жапты"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"conditions-kk"_s));
+    chooseLanguage(*window, u"en"_s);
+    QCOMPARE(message(), u"LC1 has shut MV1, MV2"_s);
+}
+
+// The design's scenarios 2 to 4, which go on with one unit. 2: the washing machine's hose bursts,
+// and a sensor beside it gets wet the moment its puddle reaches it; both motorized valves shut
+// 10 s later. 3: the litres on the floor stop rising. 4: the reset refuses while the sensor is
+// wet; with the fault cleared, the sensor mopped and the controller clicked, the water is back.
+void TestProtecting::scenarioBurstHoseToReset()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+
+    // 2. A sensor 40 mm right of the machine and none under the cabinet; BV1, BV2 and outlet 1
+    // opened by their handles; Fault ▸ Burst hose on the machine.
+    QVERIFY(window->findChild<Editor *>()->place(
+            u"floor-sensor"_s, { .x = project.fixtureRect(unit.machine).right() + 40 }));
+    QCOMPARE(project.sensors().size(), 1);
+    const QString sensor = project.sensors().first().id;
+    click(handleOf(unit.coldValve));
+    click(handleOf(unit.hotValve));
+    click(handleOf(unit.coldSection, 1));
+    QVERIFY(simulation.isOpen(unit.coldValve));
+    QVERIFY(simulation.isOpen(unit.hotValve));
+    QVERIFY(simulation.isOpen(unit.coldSection, 1));
+    QVERIFY(simulation.leaks().isEmpty());
+    QMenu *faults = openFaultMenu(unit.machine);
+    QVERIFY(faults);
+    QVERIFY(saveWithPopups(*window, { window->findChild<QMenu *>(u"partContextMenu"_s), faults },
+                           u"scenario-2-fault-menu"_s));
+    clickMenuItem(faults, action(u"burstHoseAction"_s));
+    QCOMPARE(simulation.fault(unit.machine), FixtureFault::BurstHose);
+    const Leak burst = leakOf(simulation, u"fault:"_s + unit.machine);
+    QCOMPARE(burst.kind, LeakKind::Fault);
+    QVERIFY(burst.flow >= MinShownFlow);
+    auto *label = static_cast<TextItem *>(sceneItem(scene(), burst.key));
+    QVERIFY(label);
+    QVERIFY(label->isVisible());
+    QCOMPARE(label->text(), flowText(burst.flow));
+    QVERIFY(paintsRed(*label));
+
+    // Time runs until the sensor is wet: the alarm started when the puddle under the cold inlet,
+    // growing by the burst's flow, held the litres to reach the sensor.
+    const double e0 = simulation.elapsed();
+    const QRectF picture = project.partRect(sensor);
+    const double reach = litresToReach(project.portPosition(unit.machine, u"cold"_s).x(),
+                                       picture.left(), picture.right());
+    const double wetting = reach / burst.flow * 60; // s after e0
+    QVERIFY(!simulation.isWet(sensor));
+    QVERIFY(runUntil(*window, [&] { return simulation.isWet(sensor); }));
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    VERIFY_SECONDS(simulation.elapsed() - (DriveTime - simulation.driveTimeLeft()), e0 + wetting);
+    QVERIFY(partItem(sensor)->isWet());
+    QVERIFY(partItem(unit.controller)->alarm());
+    QVERIFY(simulation.isOpen(unit.coldMotor));
+    QVERIFY(simulation.isOpen(unit.hotMotor));
+    QCOMPARE(message(), u"LC1: leak alarm"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-2-wet"_s));
+
+    // 10 s later MV1 and MV2 are shut: the hose poured until then, and no more.
+    QVERIFY(runUntil(*window, [&] { return simulation.alarmState() == AlarmState::Shut; }));
+    QVERIFY(!simulation.isOpen(unit.coldMotor));
+    QVERIFY(!simulation.isOpen(unit.hotMotor));
+    QVERIFY(simulation.leaks().isEmpty());
+    VERIFY_LITRES(floorLitres(simulation), burst.flow * (wetting + DriveTime) / 60);
+
+    // 3. 60 s more: the litres on the floor are unchanged.
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 1);
+    const double e1 = simulation.elapsed();
+    QVERIFY(runUntil(*window, [&] { return simulation.elapsed() >= e1 + 60; }));
+    QCOMPARE(simulation.floor(), floor);
+    const auto *litres = static_cast<TextItem *>(sceneItem(scene(), u"litres:1"_s));
+    QVERIFY(litres);
+    QCOMPARE(litres->text(), litresText(floor[0].litres));
+    QCOMPARE(message(), u"LC1 has shut MV1, MV2"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-3-stopped"_s));
+
+    // 4. A click on the controller is refused while the sensor is wet, and the hint names it.
+    click(project.partRect(unit.controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(!simulation.isOpen(unit.coldMotor));
+    QVERIFY(!simulation.isOpen(unit.hotMotor));
+    QCOMPARE(message(), u"LS1 is still wet: click it to mop up."_s);
+
+    // Fault ▸ None; a click on the sensor mops its puddle, and a click on the controller opens
+    // MV1 and MV2.
+    QVERIFY(chooseFault(unit.machine, u"noFaultAction"_s));
+    QCOMPARE(simulation.fault(unit.machine), FixtureFault::None);
+    click(picture.center());
+    QVERIFY(!simulation.isWet(sensor));
+    QVERIFY(!partItem(sensor)->isWet());
+    QVERIFY(simulation.floor().isEmpty());
+    QVERIFY(!sceneItem(scene(), u"puddle:1"_s));
+    click(project.partRect(unit.controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(simulation.isOpen(unit.coldMotor));
+    QVERIFY(simulation.isOpen(unit.hotMotor));
+    QVERIFY(!partItem(unit.controller)->alarm());
+    QCOMPARE(message(), u"LC1 opened MV1, MV2"_s);
+
+    // The machine's button: it runs at its flow, and nothing leaks.
+    const PartItem *machine = partItem(unit.machine);
+    click(machine->mapToScene(machine->buttonTarget().center()));
+    QVERIFY(simulation.isOn(unit.machine));
+    QVERIFY(simulation.fixtureFlow(unit.machine) > 0);
+    QVERIFY(simulation.leaks().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-4-reset"_s));
+}
+
+// The design's scenario 5: with only a sensor under the cold line, the burst hose's water piles up
+// beside the machine for five minutes; its puddle stops growing at 600 mm, short of the sensor,
+// and the motorized valves stay open.
+void TestProtecting::scenarioWithoutASensorWaterPilesUp()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    QVERIFY(window->findChild<Editor *>()->place(u"floor-sensor"_s, { .x = Board::ColdAxis - 35 }));
+    QCOMPARE(project.sensors().size(), 1);
+    const QString sensor = project.sensors().first().id;
+    click(handleOf(unit.coldValve));
+    click(handleOf(unit.coldSection, 1));
+    QVERIFY(simulation.isOpen(unit.coldValve));
+    QVERIFY(simulation.isOpen(unit.coldSection, 1));
+    QVERIFY(chooseFault(unit.machine, u"burstHoseAction"_s));
+    QCOMPARE(simulation.fault(unit.machine), FixtureFault::BurstHose);
+    const Leak burst = leakOf(simulation, u"fault:"_s + unit.machine);
+    QVERIFY(burst.flow >= MinShownFlow);
+
+    // Five simulated minutes at ×60: every litre the hose poured is on the floor, in one
+    // puddle as wide as a puddle gets.
+    const double e0 = simulation.elapsed();
+    QVERIFY(runUntil(*window, [&] { return simulation.elapsed() >= e0 + 300; }));
+    const double e1 = simulation.elapsed();
+    VERIFY_LITRES(floorLitres(simulation), burst.flow * (e1 - e0) / 60);
+    const QList<Stretch> floor = simulation.floor();
+    QCOMPARE(floor.size(), 1);
+    QCOMPARE(floor[0].right - floor[0].left, 600.0);
+    QCOMPARE((floor[0].left + floor[0].right) / 2, burst.point.x());
+    const auto *puddle = static_cast<PuddleItem *>(sceneItem(scene(), u"puddle:1"_s));
+    QVERIFY(puddle);
+    QCOMPARE(puddle->right() - puddle->left(), 600.0);
+    QVERIFY(!simulation.isWet(sensor));
+    QVERIFY(!partItem(sensor)->isWet());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(!partItem(unit.controller)->alarm());
+    QVERIFY(simulation.isOpen(unit.coldMotor));
+    QVERIFY(simulation.isOpen(unit.hotMotor));
+    QCOMPARE(message(), u"Washing machine: burst hose"_s);
+    QVERIFY(saveScreenshot(*window, u"f09"_s, u"scenario-5-piling-up"_s));
 }
 
 QTEST_MAIN(TestProtecting)
