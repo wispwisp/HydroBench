@@ -53,7 +53,8 @@ bool isInteger(const QJsonValue &v)
 // "<prefix><n>", n without leading zeros and at most MaxIdNumber.
 bool hasId(const QString &id, const QString &prefix)
 {
-    static const QRegularExpression digits(u"^[1-9][0-9]{0,17}$"_s);
+    static const QRegularExpression digits(
+            QRegularExpression::anchoredPattern(u"[1-9][0-9]{0,17}"_s));
     if (!id.startsWith(prefix))
         return false;
     const QString number = id.sliced(prefix.size());

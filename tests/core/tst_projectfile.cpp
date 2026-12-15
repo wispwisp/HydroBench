@@ -373,6 +373,17 @@ void TestProjectFile::refuses_data()
         "lines.cold.parts[0]");
     row("ten-digit id", changed([&](QJsonObject &o) { part(o, 0, "id", u"p1234567890"_s); }),
         S::Refused, "lines.cold.parts[0]");
+    row("part id past the limit",
+        changed([&](QJsonObject &o) { part(o, 0, "id", u"p1000000000"_s); }), S::Refused,
+        "lines.cold.parts[0]");
+    row("fixture id past the limit",
+        changed([](QJsonObject &o) { setIn(o, { u"fixtures"_s }, 0, u"id"_s, u"f1000000000"_s); }),
+        S::Refused, "fixtures[0]");
+    row("pipe id past the limit",
+        changed([](QJsonObject &o) { setIn(o, { u"pipes"_s }, 0, u"id"_s, u"pipe1000000000"_s); }),
+        S::Refused, "pipes[0]");
+    row("id with a trailing newline", changed([&](QJsonObject &o) { part(o, 0, "id", u"p5\n"_s); }),
+        S::Refused, "lines.cold.parts[0]");
     row("duplicate id", changed([&](QJsonObject &o) { part(o, 1, "id", u"p1"_s); }), S::Refused,
         "lines.cold.parts[1]");
     row("wrong mount", changed([&](QJsonObject &o) { part(o, 0, "type", u"manifold-2"_s); }),
