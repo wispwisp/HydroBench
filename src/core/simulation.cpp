@@ -50,7 +50,9 @@ Simulation::Simulation(const Project &project, QObject *parent)
 
 double Simulation::riserPressure(Line line) const
 {
-    return m_riserPressures[static_cast<std::size_t>(line)];
+    if (line == Line::Cold && m_drop)
+        return DroppedRiserPressure;
+    return m_night ? NightRiserPressure : m_riserPressures[static_cast<std::size_t>(line)];
 }
 
 void Simulation::setRiserPressure(Line line, double bar)
@@ -62,9 +64,55 @@ void Simulation::setRiserPressure(Line line, double bar)
     solve();
 }
 
+bool Simulation::setNightPressure(bool on)
+{
+    if (m_night == on)
+        return false;
+    m_night = on;
+    solve();
+    return true;
+}
+
+bool Simulation::isNightPressure() const
+{
+    return m_night;
+}
+
+bool Simulation::setPressureDrop(bool on)
+{
+    if (m_drop == on)
+        return false;
+    m_drop = on;
+    solve();
+    return true;
+}
+
+bool Simulation::isPressureDrop() const
+{
+    return m_drop;
+}
+
+double Simulation::riserFlow(Line line) const
+{
+    const int source = m_built.riserNodes[static_cast<std::size_t>(line)];
+    if (source < 0)
+        return 0;
+    double flow = 0;
+    for (qsizetype element = 0; element < m_built.network.elements.size(); ++element) {
+        const Element &edge = m_built.network.elements[element];
+        if (edge.from == source)
+            flow += m_solution.flows[element];
+        if (edge.to == source)
+            flow -= m_solution.flows[element];
+    }
+    return flow;
+}
+
 void Simulation::reset()
 {
     m_riserPressures = { RiserPressure, RiserPressure };
+    m_night = false;
+    m_drop = false;
     m_open.clear();
     m_on.clear();
     m_faults.clear();
@@ -462,8 +510,11 @@ Simulation::Built Simulation::build() const
 
     // A riser is a source only where a part is screwed onto it, so a bare riser never pours.
     for (const Joint &joint : joints) {
-        if (joint.fits && joint.a == riserId(joint.line))
-            built.network.sources.insert(node(joint.b, joint.bPort), riserPressure(joint.line));
+        if (joint.fits && joint.a == riserId(joint.line)) {
+            const int source = node(joint.b, joint.bPort);
+            built.network.sources.insert(source, riserPressure(joint.line));
+            built.riserNodes[static_cast<std::size_t>(joint.line)] = source;
+        }
     }
 
     const auto addElement = [&](const QString &object, const Element &element) {
@@ -649,6 +700,14 @@ void Simulation::watch()
             going.append({ Condition::Kind::Alarm, placed->id });
         if (alarmState() == AlarmState::Shut)
             going.append({ Condition::Kind::ValvesShut, placed->id });
+    }
+    if (m_night)
+        going.append({ Condition::Kind::NightPressure, QString() });
+    if (m_drop)
+        going.append({ Condition::Kind::PressureDrop, QString() });
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        if (riserFlow(line) <= -MinShownFlow)
+            going.append({ Condition::Kind::Backflow, riserId(line) });
     }
     m_conditions.removeIf([&](const Condition &condition) { return !going.contains(condition); });
     for (const Condition &condition : going) {

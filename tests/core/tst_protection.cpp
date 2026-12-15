@@ -219,6 +219,15 @@ QStringList named(const QList<Condition> &conditions)
         case Condition::Kind::ValvesShut:
             kind = u"ValvesShut"_s;
             break;
+        case Condition::Kind::NightPressure:
+            kind = u"NightPressure"_s;
+            break;
+        case Condition::Kind::PressureDrop:
+            kind = u"PressureDrop"_s;
+            break;
+        case Condition::Kind::Backflow:
+            kind = u"Backflow"_s;
+            break;
         }
         listed << kind + u' ' + condition.key;
     }

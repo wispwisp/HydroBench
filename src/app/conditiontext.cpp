@@ -153,6 +153,10 @@ QString conditionText(const Project &project, const Simulation &simulation,
         return QCoreApplication::translate("Conditions", "%1 has shut %2")
                 .arg(project.designation(condition.key), valves);
     }
+    case Condition::Kind::NightPressure:
+    case Condition::Kind::PressureDrop:
+    case Condition::Kind::Backflow:
+        return {};
     }
     return {};
 }

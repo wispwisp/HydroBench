@@ -16,8 +16,10 @@
 #include <array>
 #include <cstdint>
 
-inline constexpr double RiserPressure = 4;   // bar, by day, each riser (ADR 0014)
-inline constexpr double MinShownFlow = 0.05; // L/min: a smaller flow shows as none
+inline constexpr double RiserPressure = 4;          // bar, by day, each riser (ADR 0014)
+inline constexpr double NightRiserPressure = 7.5;   // bar, both risers at night
+inline constexpr double DroppedRiserPressure = 1.5; // bar, the cold riser in a pressure drop
+inline constexpr double MinShownFlow = 0.05;        // L/min: a smaller flow shows as none
 
 struct Pour
 {
@@ -29,9 +31,18 @@ struct Pour
 
 struct Condition // something still going that the status bar names
 {
-    enum class Kind : std::uint8_t { Leak, WetSensor, Alarm, ValvesShut };
+    enum class Kind : std::uint8_t {
+        Leak,
+        WetSensor,
+        Alarm,
+        ValvesShut,
+        NightPressure,
+        PressureDrop,
+        Backflow
+    };
     Kind kind = Kind::Leak;
-    QString key; // Leak: the leak's key; WetSensor: the sensor's id; else the controller's id
+    QString key; // Leak: the leak's key; WetSensor: the sensor's id; Backflow: the riser's id;
+                 // NightPressure, PressureDrop: empty; else the controller's id
     friend bool operator==(const Condition &, const Condition &) = default;
 };
 
@@ -45,8 +56,18 @@ class Simulation : public QObject
     Q_OBJECT
 public:
     explicit Simulation(const Project &project, QObject *parent = nullptr);
+    // What the network uses: the pressure drop and the night override the day value.
     [[nodiscard]] double riserPressure(Line line) const;
-    void setRiserPressure(Line line, double bar); // solves if it changes
+    void setRiserPressure(Line line, double bar); // the day value; solves if it changes
+    // Both risers at NightRiserPressure; false if unchanged. Solves.
+    bool setNightPressure(bool on);
+    [[nodiscard]] bool isNightPressure() const;
+    // The cold riser at DroppedRiserPressure, even over the night; false if unchanged. Solves.
+    bool setPressureDrop(bool on);
+    [[nodiscard]] bool isPressureDrop() const;
+    // L/min from the riser into the unit; below 0 when water goes back into it; 0 without a part
+    // on the riser.
+    [[nodiscard]] double riserFlow(Line line) const;
     // Outlet 0 is the valve of a part whose type has one, n the valve on a manifold section's
     // outlet-<n>.
     [[nodiscard]] bool hasValve(QStringView id, int outlet = 0) const;
@@ -90,12 +111,12 @@ public:
     bool resetController();
     // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
     // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves
-    // shut.
+    // shut, night pressure, pressure drop, backflow cold then hot.
     [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     // Back to the starting state, as on launch: every valve, fixture, fault, damage, tank, meter,
-    // puddle, controller alarm and condition forgotten, both risers at RiserPressure, time 0.
-    // Solves.
+    // puddle, controller alarm and condition forgotten, both risers at RiserPressure and no event
+    // on, time 0. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -116,9 +137,10 @@ private:
             int element = 0; // its element to the open air
         };
         Network network;
-        QHash<QString, int> nodes;    // by "<id>/<port>"
-        QHash<QString, int> elements; // by part, pipe or fixture id
-        QList<Opening> openings;      // in leaks()' order
+        QHash<QString, int> nodes;               // by "<id>/<port>"
+        QHash<QString, int> elements;            // by part, pipe or fixture id
+        QList<Opening> openings;                 // in leaks()' order
+        std::array<int, 2> riserNodes{ -1, -1 }; // each riser's source node, by Line; -1: none
     };
     [[nodiscard]] Built build() const;
     void solve(); // builds, solves and emits solved()
@@ -133,7 +155,9 @@ private:
     void watch();
 
     const Project &m_project;
-    std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // by Line
+    std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // day, by Line
+    bool m_night = false;
+    bool m_drop = false;
     // What was set, by object; a missing entry is the starting state.
     QHash<QString, bool> m_open;           // by "<id>#<outlet>"
     QHash<QString, bool> m_on;             // by fixture id
