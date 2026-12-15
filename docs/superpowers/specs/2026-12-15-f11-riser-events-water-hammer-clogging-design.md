@@ -170,16 +170,20 @@ well past 16 bar.
 - **It fills with the litres that come down the line through it** (from the
   riser's side). Water running back up toward the riser brings no dirt.
 - **The pace is sped up** (owner approved): the mesh is as full as it gets
-  after about **3,000 L** (exactly 2,850 L, below), as if the riser water
+  after about **3,000 L** (exactly 2,700 L, below), as if the riser water
   were very dirty. A washing machine at ×60 passes that in about 4 real
   minutes. A real strainer takes months.
 - **How it holds the water back:** the mesh's open share falls from 100% in
-  steps of 5% (one every 150 L) down to its floor of 5%, reached after
-  2,850 L; it stays there. The part's loss is its clean ζ divided by the
+  steps of 10% (one every 300 L) down to its floor of 10%, reached after
+  2,700 L; it stays there. The part's loss is its clean ζ divided by the
   open share squared, so it changes little at first and steeply near the
-  end. At 5% open the loss is 400 times the clean one, which still lets a
-  trickle through. Behind the reducer, the washing machine's flow starts to
-  fade at about 25% open, about 2,250 L.
+  end. At 10% open the loss is 100 times the clean one, which still lets
+  water through. Behind the reducer, the washing machine's flow starts to
+  fade at 20% open, after 2,400 L.
+- **Why 300 L steps** (settled while planning): F09's five-minute
+  burst-hose scenario passes about 275 L through its meter and pins the
+  floor's litres to the burst flow times the time. With a first step at
+  300 L it stays within the clean mesh, so no existing test changes.
 - **The steps are moments,** as a cistern getting full is: the time step
   ends exactly where the catching part reaches its next step, and the
   network is solved again. So flows stay constant between events, and the
@@ -299,7 +303,9 @@ follows a language switch at once.
     numbers above a mixer's knock damages nothing, but the builder checks
     every such test.
   - Tests that run time with water through a meter or strainer reach a
-    clogging step only past 150 L. The builder checks the long runs.
+    clogging step only past 300 L. The builder checks the long runs;
+    F09's five-minute burst-hose scenario, about 275 L through its meter, is
+    the closest.
 
   If an existing test turns out to pin something F11 changes, the builder
   stops and asks.
@@ -339,7 +345,7 @@ How fast the strainer clogs (builder's pick, owner approved):
 
 How the clogging changes the flow (builder's pick):
 
-- ***In 5% steps, each a moment:*** **chosen.** Flows stay constant between
+- ***In 10% steps, each a moment:*** **chosen.** Flows stay constant between
   events, as F08's time rules need, so results don't depend on the tick.
 - *A loss that grows with every litre:* the flows would change inside every
   step, and results would depend on the timer's tick.
@@ -389,8 +395,8 @@ Where the riser controls go (builder's pick):
 - **The spike comes from the drop in the pipe's flow,** not the flow before
   the shut, as the formula has it: the two differ only with a faulty hose,
   where the hose goes on leaking (settled after the builder check).
-- **The mesh law:** open share down by 5% per 150 L to a floor of 5%
-  (2,850 L), loss = clean ζ / open²; "clogged" from 50%.
+- **The mesh law:** open share down by 10% per 300 L to a floor of 10%
+  (2,700 L), loss = clean ζ / open²; "clogged" from 50% (1,500 L).
 - **The dishwasher's description** gains the washing machine's sentence
   about its valve shutting off sharply, so the palette tells the truth
   (translated).
@@ -427,7 +433,7 @@ Checked 2026-12-15; kinds as in ADR 0014.
 | Cold riser in a pressure drop | 1.5 | bar | practice | ADR 0014 (below every fixture minimum, as intended) |
 | Pressure wave speed in the unit's plastic pipes | 480 | m/s | measured | NAHB Research Center, *Surge Pressure in Plumbing Pipe Materials*, report 3285_20081013, March 2009, for the Plastics Pipe Institute, Table 1 (cold water, 60 psi static, a solenoid valve closing in about 25 ms, 20 ft of ½″ pipe), https://conduitcalc.plasticpipe.org/pdf/nahbrc-surge-pressure-03-09.pdf. For ½″ SDR 9 PEX (bore about 12.3 mm) the measured peaks less the 60 psi static give 398–561 m/s over 2–6 gpm, median about 480. The same table gives about 1,180 m/s for ½″ type L copper, close to the textbook value, which supports reading the plastics' rises as wave speeds. PPR and metal-plastic weren't tested; the one value stands for all three systems. |
 | What an arrestor leaves of a spike | 0.25 | share | practice | ASSE 1010's test as described by Sioux Chief's technical bulletin on arrester endurance (2017): on a 60 psig line hit by a 400 psig spike, the arrestor must keep the line below 150 psig, so a rise of 340 psi is held to under 90, about a quarter, https://siouxchief.com/docs/default-source/technical-documents/other/supply/tech-bulletin-arrester-endurance-test. |
-| Litres per 5% step of a mesh's open share | 150 | L | practice | Sped up on purpose (owner approved): the 5% floor comes after 2,850 L, where a real strainer takes months of a flat's water. |
+| Litres per 10% step of a mesh's open share | 300 | L | practice | Sped up on purpose (owner approved): the 10% floor comes after 2,700 L, where a real strainer takes months of a flat's water. |
 
 ## Scenario test
 
