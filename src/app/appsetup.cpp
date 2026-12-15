@@ -49,6 +49,6 @@ void askLanguageOnFirstLaunch()
 void openFileOnLaunch(MainWindow &window, const QStringList &arguments)
 {
     // Absolute, so that the file path, Save and Open Recent don't depend on the working directory.
-    if (arguments.size() > 1)
+    if (arguments.size() > 1 && !arguments.at(1).isEmpty())
         window.openFile(QFileInfo(arguments.at(1)).absoluteFilePath());
 }

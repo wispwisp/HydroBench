@@ -168,6 +168,14 @@ void buildUnit(Project &project, bool withSecond = false)
     }
 }
 
+// A mouse move with the left button held, as during a drag.
+void moveHeld(QWidget *viewport, QPoint pos)
+{
+    QMouseEvent move(QEvent::MouseMove, pos, viewport->mapToGlobal(pos), Qt::NoButton,
+                     Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(viewport, &move);
+}
+
 // Clicks Pause on the simulation toolbar, so that only the test's own steps move time.
 bool pause(MainWindow &window)
 {
@@ -238,6 +246,16 @@ private slots:
     void launchWithACyrillicPath();
     void launchWithARelativePathJoinsRecentOnce();
     void roadmapScenario();
+    void newDropsAJointAPipeAndAMove();
+    void saveWithAnUntouchedSetPointBoxIsNotAnEdit();
+    void quitCancelledKeepsTheWindow();
+    void quitThenCancelledSaveAsKeepsTheWindow();
+    void openStartsTheWaterFresh();
+    void damagedOlderRecentFileFailsAndKeepsTheOrder();
+    void cancelledPromptFromOpenRecentKeepsTheList();
+    void recentMenuTitleFollowsTheLanguage();
+    void launchWithAFolderSaysSo();
+    void launchWithAnEmptyArgumentStartsEmpty();
 
 private:
     // Opens the File menu and clicks the action.
@@ -1637,7 +1655,228 @@ void TestFiles::roadmapScenario()
     // 5. The frozen v1 file opens.
     QVERIFY(window->openFile(QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro")));
     QCOMPARE(window->windowTitle(), u"v1-unit.hydro — HydroBench"_s);
-    QVERIFY(!project.partIds().isEmpty());
+    QCOMPARE(project.partIds().size(), 14); // p1 to p14, the side parts and sensors among them
+    QCOMPARE(project.fixtures().size(), 2);
+}
+
+void TestFiles::newDropsAJointAPipeAndAMove()
+{
+    Project &project = window->project();
+    buildUnit(project);
+    const QString path = tempPath(u"drop.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    const QString valve = project.lineParts(Line::Cold).first().id;
+    QVERIFY(!project.joints().isEmpty());
+    const QString joint = project.joints().first().key;
+    const QString pipe = project.pipes().first().id;
+
+    // Open brings the same ids back, so the selection could survive it; New does not.
+    const std::array<std::function<void()>, 2> replacers
+            = { [&] { QVERIFY(chooseFile("openAction", path)); },
+                [&] { clickFileAction("newAction"); } };
+    for (const auto &replace : replacers) {
+        QVERIFY(chooseFile("openAction", path));
+        scene->selectJoint(joint);
+        QCOMPARE(scene->selectedJointKey(), joint);
+        QVERIFY(named<QComboBox>("jointWayCombo")->isVisible());
+        QSignalSpy jointSpy(scene, &EditorScene::jointSelectionChangedTo);
+        replace();
+        QCOMPARE(jointSpy.size(), 1);
+        QCOMPARE(jointSpy.constFirst().constFirst().toString(), QString());
+        QCOMPARE(scene->selectedJointKey(), QString());
+        QVERIFY(!named<QComboBox>("jointWayCombo")->isVisible());
+
+        QVERIFY(chooseFile("openAction", path));
+        scene->selectPipe(pipe);
+        QCOMPARE(scene->selectedPipeId(), pipe);
+        QVERIFY(named<QComboBox>("pipeSystemCombo")->isVisible());
+        QSignalSpy pipeSpy(scene, &EditorScene::pipeSelectionChangedTo);
+        replace();
+        QCOMPARE(pipeSpy.size(), 1);
+        QCOMPARE(pipeSpy.constFirst().constFirst().toString(), QString());
+        QCOMPARE(scene->selectedPipeId(), QString());
+        QVERIFY(!named<QComboBox>("pipeSystemCombo")->isVisible());
+    }
+
+    // A part held in the air when the file is replaced goes back, and its release moves nothing.
+    // Its id comes back with the file, so a move that survived would still find the part.
+    QRectF home;
+    const auto holdThenReplace = [&](const std::function<void()> &replace) {
+        QVERIFY(chooseFile("openAction", path));
+        const QString held = project.lineParts(Line::Cold).first().id;
+        QCOMPARE(held, valve);
+        window->activateWindow(); // the file dialog had it
+        QVERIFY(QTest::qWaitForWindowActive(window.get()));
+        QGraphicsItem *item = sceneItem(scene, held);
+        QVERIFY(item);
+        home = item->sceneBoundingRect();
+        const QPoint from = at(home.center());
+        // Below the line's last part, where a release would move the valve to the end.
+        const QRectF last = project.partRect(project.lineParts(Line::Cold).last().id);
+        const QPoint far = at({ home.center().x(), last.bottom() + 20 });
+        QTest::mousePress(canvas->viewport(), Qt::LeftButton, {}, from);
+        for (int i = 1; i <= 5; ++i)
+            moveHeld(canvas->viewport(), from + (far - from) * i / 5);
+        QVERIFY(sceneItem(scene, held)->sceneBoundingRect() != home);
+        replace();
+        QTest::mouseRelease(canvas->viewport(), Qt::LeftButton, {}, far);
+        QCOMPARE(window->undoStack().count(), 0);
+    };
+    // Open Recent brings the same ids back, so a move that survived would still find the part.
+    holdThenReplace([&] { QVERIFY(clickRecent(0)); });
+    QVERIFY(sceneItem(scene, valve));
+    QCOMPARE(sceneItem(scene, valve)->sceneBoundingRect(), home);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"open-cancels-move"_s));
+    holdThenReplace([&] { clickFileAction("newAction"); });
+    QVERIFY(project.partIds().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"new-cancels-move"_s));
+}
+
+void TestFiles::saveWithAnUntouchedSetPointBoxIsNotAnEdit()
+{
+    place(u"reducer"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"r"_s)));
+    scene->select(window->project().lineParts(Line::Cold).first().id);
+    auto *spin = named<QDoubleSpinBox>("setPointSpin");
+    QVERIFY(spin && spin->isVisible());
+    spin->setFocus();
+    const int count = window->undoStack().count();
+    clickFileAction("saveAction");
+    QCOMPARE(window->undoStack().count(), count);
+    QVERIFY(window->undoStack().isClean());
+    QCOMPARE(window->windowTitle(), u"r.hydro — HydroBench"_s);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"save-untouched-box"_s));
+}
+
+void TestFiles::quitCancelledKeepsTheWindow()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { clickFileAction("quitAction"); }));
+    QVERIFY(window->isVisible());
+    QVERIFY(!window->undoStack().isClean());
+    QCOMPARE(window->project().partIds().size(), 1);
+}
+
+void TestFiles::quitThenCancelledSaveAsKeepsTheWindow()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(answerQuestion("saveChangesSave", [&] {
+        QVERIFY(onModal<QFileDialog>(
+                [](QFileDialog &dialog) {
+                    QVERIFY(QTest::qWaitForWindowActive(&dialog));
+                    QTest::keyClick(&dialog, Qt::Key_Escape);
+                },
+                [&] { clickFileAction("quitAction"); }, "saveDialog"));
+    }));
+    QVERIFY(window->isVisible());
+    QVERIFY(!window->undoStack().isClean());
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+}
+
+void TestFiles::openStartsTheWaterFresh()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    buildUnit(project);
+    const QString path = tempPath(u"unit.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    QVERIFY(pause(*window));
+    const QString valve = project.lineParts(Line::Cold).first().id;
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString machine = project.fixtures().first().id;
+    QVERIFY(simulation.setOpen(valve, 0, true));
+    QVERIFY(simulation.setOpen(section, 1, true));
+    QVERIFY(simulation.setOn(machine, true));
+    QVERIFY(simulation.setFault(machine, FixtureFault::BurstHose));
+    simulation.step(30);
+    QVERIFY(simulation.elapsed() > 0);
+    QVERIFY(!simulation.puddles().isEmpty());
+
+    QVERIFY(chooseFile("openAction", path));
+    QVERIFY(!simulation.isOpen(valve, 0));
+    QVERIFY(!simulation.isOpen(section, 1));
+    QVERIFY(!simulation.isOn(machine));
+    QCOMPARE(simulation.fault(machine), FixtureFault::None);
+    QCOMPARE(simulation.elapsed(), 0.0);
+    QVERIFY(simulation.puddles().isEmpty());
+    QVERIFY(named<QAction>("pauseAction")->isChecked());
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"open-fresh-water"_s));
+}
+
+void TestFiles::damagedOlderRecentFileFailsAndKeepsTheOrder()
+{
+    place(u"ball-valve"_s);
+    const QString older = tempPath(u"older.hydro"_s);
+    const QString newer = tempPath(u"newer.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", older));
+    QVERIFY(chooseFile("saveAsAction", newer));
+    QCOMPARE(recentTexts(), (QStringList{ u"newer.hydro"_s, u"older.hydro"_s }));
+    QVERIFY(writeAll(older, "{"));
+    const QStringList before = window->project().partIds();
+
+    QString text;
+    const bool shown = onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(clickRecent(1)); }, "fileErrorBox");
+    QVERIFY(shown);
+    QCOMPARE(text, u"older.hydro is not a HydroBench project file, or it is damaged."_s);
+    QCOMPARE(recentTexts(), (QStringList{ u"newer.hydro"_s, u"older.hydro"_s }));
+    QCOMPARE(window->project().partIds(), before);
+    QCOMPARE(window->filePath(), newer);
+}
+
+void TestFiles::cancelledPromptFromOpenRecentKeepsTheList()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"one.hydro"_s)));
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"two.hydro"_s)));
+    place(u"meter"_s);
+    const QStringList before = recentTexts();
+    QCOMPARE(before, (QStringList{ u"two.hydro"_s, u"one.hydro"_s }));
+    const QStringList files = Settings::savedRecentFiles();
+
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { QVERIFY(clickRecent(1)); }));
+    QCOMPARE(recentTexts(), before);
+    QCOMPARE(Settings::savedRecentFiles(), files);
+    QCOMPARE(window->project().lineParts(Line::Cold).size(), 2);
+    QCOMPARE(window->filePath(), tempPath(u"two.hydro"_s));
+}
+
+void TestFiles::recentMenuTitleFollowsTheLanguage()
+{
+    auto *recent = named<QMenu>("recentMenu");
+    QVERIFY(recent);
+    QCOMPARE(recent->title(), u"Open Recent"_s);
+    clickLanguage("languageAction_ru");
+    QCOMPARE(recent->title(), u"Недавние файлы"_s);
+    clickLanguage("languageAction_kk");
+    QCOMPARE(recent->title(), u"Соңғы файлдар"_s);
+    clickLanguage("languageAction_en");
+    QCOMPARE(recent->title(), u"Open Recent"_s);
+}
+
+void TestFiles::launchWithAFolderSaysSo()
+{
+    const QString name = u"a folder"_s;
+    QVERIFY(QDir(folder->path()).mkdir(name));
+    QCOMPARE(launch({ tempPath(name) }),
+             u"a folder is not a HydroBench project file, or it is damaged."_s);
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+    QVERIFY(recentTexts().isEmpty());
+}
+
+void TestFiles::launchWithAnEmptyArgumentStartsEmpty()
+{
+    const bool shown = onModal<QMessageBox>(
+            [](QMessageBox &) {},
+            [&] { openFileOnLaunch(*window, { u"hydrobench"_s, QString() }); }, "fileErrorBox");
+    QVERIFY(!shown);
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
 }
 
 QTEST_MAIN(TestFiles)
