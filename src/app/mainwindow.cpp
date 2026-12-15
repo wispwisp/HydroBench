@@ -501,6 +501,7 @@ bool MainWindow::maybeSave()
     QMessageBox box(QMessageBox::Question, QStringLiteral("HydroBench"), text,
                     QMessageBox::NoButton, this);
     box.setObjectName(QStringLiteral("saveChangesBox"));
+    box.setTextFormat(Qt::PlainText); // the text holds a file name
     QAbstractButton *saveButton = box.addButton(tr("Save"), QMessageBox::AcceptRole);
     saveButton->setObjectName(QStringLiteral("saveChangesSave"));
     QAbstractButton *discardButton = box.addButton(tr("Don't Save"), QMessageBox::DestructiveRole);
@@ -593,6 +594,7 @@ void MainWindow::showFileError(const QString &text)
     QMessageBox box(QMessageBox::Warning, QStringLiteral("HydroBench"), text, QMessageBox::Ok,
                     this);
     box.setObjectName(QStringLiteral("fileErrorBox"));
+    box.setTextFormat(Qt::PlainText); // the text holds a file name
     box.exec();
 }
 
@@ -613,7 +615,8 @@ void MainWindow::rebuildRecentMenu()
     m_recentMenu->clear();
     const QStringList files = Settings::savedRecentFiles();
     for (const QString &path : files) {
-        QAction *action = m_recentMenu->addAction(QFileInfo(path).fileName());
+        QAction *action = m_recentMenu->addAction(
+                QFileInfo(path).fileName().replace(QLatin1Char('&'), QStringLiteral("&&")));
         action->setStatusTip(QDir::toNativeSeparators(path));
         connect(action, &QAction::triggered, this, [this, path] {
             if (!m_editor->allowed({ .kind = UserAction::Kind::Open }))

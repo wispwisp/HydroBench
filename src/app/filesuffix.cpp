@@ -20,6 +20,7 @@ QString withSuffix(QWidget *parent, const QString &path, const QString &suffix)
                                 .arg(QFileInfo(result).fileName()),
                         QMessageBox::Yes | QMessageBox::No, parent);
         box.setObjectName(QStringLiteral("replaceBox"));
+        box.setTextFormat(Qt::PlainText); // the text holds a file name
         box.setDefaultButton(QMessageBox::No);
         if (box.exec() != QMessageBox::Yes)
             return {};

@@ -224,6 +224,7 @@ private slots:
     void fileMenuItemsInOrder();
     void recentMenuDisabledWhenEmpty();
     void recentListsOpenedAndSavedFiles();
+    void recentShowsAnAmpersandInTheName();
     void openRecentOpensTheFile();
     void openRecentAsksAboutUnsavedChanges();
     void missingRecentFileIsRemoved();
@@ -232,6 +233,7 @@ private slots:
     void launchWithoutAFileStartsEmpty();
     void launchWithAMissingFileSaysSo();
     void launchWithADamagedFileSaysSo();
+    void boxesShowFileNamesAsPlainText();
     void launchOpensOnlyTheFirstFile();
     void launchWithACyrillicPath();
     void launchWithARelativePathJoinsRecentOnce();
@@ -1342,6 +1344,41 @@ void TestFiles::damagedRecentFileStays()
     QVERIFY(shown);
     QCOMPARE(text, u"d.hydro is not a HydroBench project file, or it is damaged."_s);
     QCOMPARE(recentTexts(), (QStringList{ u"d.hydro"_s }));
+}
+
+void TestFiles::recentShowsAnAmpersandInTheName()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"Kitchen & bath.hydro"_s)));
+    const QList<QAction *> entries = named<QMenu>("recentMenu")->actions();
+    QCOMPARE(entries.size(), 1);
+    // iconText() is the text as shown, with a mnemonic's & taken out and && read as one &.
+    QCOMPARE(entries.at(0)->iconText(), u"Kitchen & bath.hydro"_s);
+}
+
+void TestFiles::boxesShowFileNamesAsPlainText()
+{
+    const QString name = u"<i>x.hydro"_s;
+    QVERIFY(writeAll(tempPath(name), "{"));
+    Qt::TextFormat errorFormat = Qt::AutoText;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) { errorFormat = box.textFormat(); },
+            [&] { openFileOnLaunch(*window, { u"hydrobench"_s, tempPath(name) }); },
+            "fileErrorBox"));
+    QCOMPARE(errorFormat, Qt::PlainText);
+
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"<i>y.hydro"_s)));
+    place(u"ball-valve"_s);
+    Qt::TextFormat saveFormat = Qt::AutoText;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                saveFormat = box.textFormat();
+                QTest::mouseClick(box.findChild<QAbstractButton *>(u"saveChangesCancel"_s),
+                                  Qt::LeftButton);
+            },
+            [&] { window->close(); }, "saveChangesBox"));
+    QCOMPARE(saveFormat, Qt::PlainText);
 }
 
 void TestFiles::launchOpensTheFile()
