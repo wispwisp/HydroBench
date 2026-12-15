@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <ranges>
 
 using namespace Qt::StringLiterals;
 
@@ -721,10 +722,11 @@ void Simulation::settle()
             const PartType &type = *partType(id);
             if (!type.ratedPressure || m_damage.contains(id))
                 continue;
+            const double rated = *type.ratedPressure;
             double highest = 0;
             for (const PortSpec &port : type.ports)
                 highest = std::max(highest, pressure(id, port.name));
-            if (highest > *type.ratedPressure) {
+            if (highest > rated) {
                 m_damage.insert(id, highest);
                 damaged = true;
             }
@@ -748,11 +750,11 @@ QList<std::pair<QString, QString>> Simulation::knockReach(Line line) const
     if (const PlacedPart *end = m_project.manifoldEnd(line))
         reach.append({ end->id, u"in"_s });
     const QList<PlacedPart> &parts = m_project.lineParts(line);
-    for (auto part = parts.crbegin(); part != parts.crend(); ++part) {
-        reach.append({ part->id, part->flipped ? u"in"_s : u"out"_s }); // the port facing down
-        if (const PlacedPart *side = m_project.sidePart(part->id))
+    for (const PlacedPart &part : std::views::reverse(parts)) {
+        reach.append({ part.id, part.flipped ? u"in"_s : u"out"_s }); // the port facing down
+        if (const PlacedPart *side = m_project.sidePart(part.id))
             reach.append({ side->id, u"in"_s });
-        const PartType &type = *partType(part->id);
+        const PartType &type = *partType(part.id);
         if (type.oneWay || type.setPoint) // it shuts against the knock
             break;
     }
