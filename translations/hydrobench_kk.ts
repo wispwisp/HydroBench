@@ -712,17 +712,37 @@
         <translation>%1 %2 жапты</translation>
     </message>
     <message>
+        <location filename="../src/app/conditiontext.cpp" line="157"/>
+        <source>Night pressure: the risers are at %1</source>
+        <translation>Түнгі қысым: тік құбырларда %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="160"/>
+        <source>Pressure drop: the cold riser is at %1</source>
+        <translation>Қысымның төмендеуі: суық су тік құбырында %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="165"/>
+        <source>Water flows back into the cold riser</source>
+        <translation>Су суық су тік құбырына кері ағып жатыр</translation>
+    </message>
+    <message>
         <location filename="../src/app/conditiontext.cpp" line="166"/>
+        <source>Water flows back into the hot riser</source>
+        <translation>Су ыстық су тік құбырына кері ағып жатыр</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="179"/>
         <source>%1 opened %2</source>
         <translation>%1 %2 ашты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="172"/>
+        <location filename="../src/app/conditiontext.cpp" line="185"/>
         <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
         <translation>%1 %2 кранын жабық ұстап тұр: сулы датчиктерді құрғатып, содан кейін %1 басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="179"/>
+        <location filename="../src/app/conditiontext.cpp" line="192"/>
         <source>%1 is still wet: click it to mop up.</source>
         <translation>%1 әлі сулы: суды сүрту үшін оны басыңыз.</translation>
     </message>
@@ -857,214 +877,254 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="395"/>
+        <location filename="../src/app/mainwindow.cpp" line="446"/>
+        <source>Risers:</source>
+        <translation>Тік құбырлар:</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="448"/>
+        <source>cold %1</source>
+        <translation>суық %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="449"/>
+        <source>hot %1</source>
+        <translation>ыстық %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="456"/>
         <source>File</source>
         <translation>Файл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="396"/>
+        <location filename="../src/app/mainwindow.cpp" line="457"/>
         <source>New</source>
         <translation>Жаңа</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="397"/>
+        <location filename="../src/app/mainwindow.cpp" line="458"/>
         <source>Open…</source>
         <translation>Ашу…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="398"/>
+        <location filename="../src/app/mainwindow.cpp" line="459"/>
         <source>Open Recent</source>
         <translation>Соңғы файлдар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="399"/>
-        <location filename="../src/app/mainwindow.cpp" line="504"/>
+        <location filename="../src/app/mainwindow.cpp" line="460"/>
+        <location filename="../src/app/mainwindow.cpp" line="575"/>
         <source>Save</source>
         <translation>Сақтау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="400"/>
+        <location filename="../src/app/mainwindow.cpp" line="461"/>
         <source>Save As…</source>
         <translation>Басқаша сақтау…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="401"/>
+        <location filename="../src/app/mainwindow.cpp" line="462"/>
         <source>Quit</source>
         <translation>Шығу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="403"/>
+        <location filename="../src/app/mainwindow.cpp" line="464"/>
         <source>Edit</source>
         <translation>Өңдеу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="404"/>
+        <location filename="../src/app/mainwindow.cpp" line="465"/>
         <source>Undo</source>
         <translation>Болдырмау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="405"/>
+        <location filename="../src/app/mainwindow.cpp" line="466"/>
         <source>Redo</source>
         <translation>Қайталау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="406"/>
+        <location filename="../src/app/mainwindow.cpp" line="467"/>
         <source>Flip</source>
         <translation>Кері бұру</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="407"/>
+        <location filename="../src/app/mainwindow.cpp" line="468"/>
         <source>Delete</source>
         <translation>Жою</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="408"/>
+        <location filename="../src/app/mainwindow.cpp" line="469"/>
         <source>View</source>
         <translation>Көрініс</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="409"/>
+        <location filename="../src/app/mainwindow.cpp" line="470"/>
         <source>Fit to window</source>
         <translation>Терезе өлшеміне сыйғызу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="410"/>
+        <location filename="../src/app/mainwindow.cpp" line="471"/>
         <source>Show flow arrows</source>
         <translation>Ағын бағыттамаларын көрсету</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="411"/>
+        <location filename="../src/app/mainwindow.cpp" line="472"/>
         <source>Settings</source>
         <translation>Баптаулар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="412"/>
+        <location filename="../src/app/mainwindow.cpp" line="473"/>
         <source>Theme</source>
         <translation>Тақырып</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="413"/>
+        <location filename="../src/app/mainwindow.cpp" line="474"/>
         <source>Dark</source>
         <translation>Қараңғы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="414"/>
+        <location filename="../src/app/mainwindow.cpp" line="475"/>
         <source>Light</source>
         <translation>Ашық</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="415"/>
+        <location filename="../src/app/mainwindow.cpp" line="476"/>
         <source>Language</source>
         <translation>Тіл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="416"/>
+        <location filename="../src/app/mainwindow.cpp" line="477"/>
         <source>Tools</source>
         <translation>Саймандар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="417"/>
+        <location filename="../src/app/mainwindow.cpp" line="478"/>
         <source>Simulation</source>
         <translation>Модельдеу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="418"/>
+        <location filename="../src/app/mainwindow.cpp" line="479"/>
         <source>Time</source>
         <translation>Уақыт</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="419"/>
+        <location filename="../src/app/mainwindow.cpp" line="480"/>
         <source>Pause</source>
         <translation>Үзіліс</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="420"/>
+        <location filename="../src/app/mainwindow.cpp" line="481"/>
+        <source>Risers</source>
+        <translation>Тік құбырлар</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="482"/>
+        <source>Night pressure</source>
+        <translation>Түнгі қысым</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="484"/>
+        <source>Raises both risers to %1, as at night when the building uses little water.</source>
+        <translation>Екі тік құбырдағы қысымды %1 дейін көтереді: түнде үйде су аз жұмсалғандағыдай.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="486"/>
+        <source>Pressure drop</source>
+        <translation>Қысымның төмендеуі</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="488"/>
+        <source>Lowers the cold riser to %1, as when the building draws a lot of cold water.</source>
+        <translation>Суық су тік құбырындағы қысымды %1 дейін төмендетеді: үйде суық су көп алынғандағыдай.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindow.cpp" line="491"/>
         <source>Pipe</source>
         <translation>Құбыр</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="421"/>
+        <location filename="../src/app/mainwindow.cpp" line="492"/>
         <source>Run pipes: click a manifold outlet, then a fixture inlet.</source>
         <translation>Құбыр тарту: коллектор шығысын, содан кейін құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="422"/>
+        <location filename="../src/app/mainwindow.cpp" line="493"/>
         <source>The system of new pipes</source>
         <translation>Жаңа құбырлардың жүйесі</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="428"/>
+        <location filename="../src/app/mainwindow.cpp" line="499"/>
         <source>Components</source>
         <translation>Компоненттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="429"/>
+        <location filename="../src/app/mainwindow.cpp" line="500"/>
         <source>Properties</source>
         <translation>Қасиеттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="442"/>
+        <location filename="../src/app/mainwindow.cpp" line="513"/>
         <source>Ready</source>
         <translation>Дайын</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="481"/>
+        <location filename="../src/app/mainwindow.cpp" line="552"/>
         <source>Can&apos;t save %1: %2</source>
         <translation>%1 сақталмады: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="498"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>Save changes to the new project?</source>
         <translation>Жаңа жобадағы өзгерістерді сақтау керек пе?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="499"/>
+        <location filename="../src/app/mainwindow.cpp" line="570"/>
         <source>Save changes to %1?</source>
         <translation>%1 файлындағы өзгерістерді сақтау керек пе?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="506"/>
+        <location filename="../src/app/mainwindow.cpp" line="577"/>
         <source>Don&apos;t Save</source>
         <translation>Сақтамау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="508"/>
+        <location filename="../src/app/mainwindow.cpp" line="579"/>
         <source>Cancel</source>
         <translation>Бас тарту</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="527"/>
+        <location filename="../src/app/mainwindow.cpp" line="598"/>
         <source>Untitled</source>
         <translation>Атаусыз</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="607"/>
         <source>Save As</source>
         <translation>Басқаша сақтау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="607"/>
         <source>Open</source>
         <translation>Ашу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="537"/>
+        <location filename="../src/app/mainwindow.cpp" line="608"/>
         <source>HydroBench projects (*.hydro)</source>
         <translation>HydroBench жобалары (*.hydro)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="556"/>
-        <location filename="../src/app/mainwindow.cpp" line="625"/>
+        <location filename="../src/app/mainwindow.cpp" line="627"/>
+        <location filename="../src/app/mainwindow.cpp" line="696"/>
         <source>Can&apos;t find %1; it was moved or deleted.</source>
         <translation>%1 табылмады: файл жылжытылған немесе жойылған.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="565"/>
+        <location filename="../src/app/mainwindow.cpp" line="636"/>
         <source>%1 was saved by a newer version of HydroBench. Update the app to open it.</source>
         <translation>%1 HydroBench бағдарламасының жаңарақ нұсқасында сақталған. Оны ашу үшін бағдарламаны жаңартыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="570"/>
+        <location filename="../src/app/mainwindow.cpp" line="641"/>
         <source>%1 is not a HydroBench project file, or it is damaged.</source>
         <translation>%1 — HydroBench жобасының файлы емес немесе ол бүлінген.</translation>
     </message>

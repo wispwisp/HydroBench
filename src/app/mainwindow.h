@@ -55,6 +55,8 @@ private:
     void takeOver(const Project &source, const QString &path);
 
     void retranslateUi();
+    // The risers' readout and the two buttons' checked state, from the simulation.
+    void updateRisers();
     // The pipe tool's instruction while it is on, else the newest condition still going, else
     // "Ready".
     [[nodiscard]] QString idleText() const;
@@ -98,6 +100,12 @@ private:
     QToolBar *m_simulationToolBar = nullptr;
     QLabel *m_timeLabel = nullptr;
     QAction *m_pauseAction = nullptr;
+    QToolBar *m_riserToolBar = nullptr;
+    QLabel *m_risersLabel = nullptr;
+    QLabel *m_coldRiserLabel = nullptr;
+    QLabel *m_hotRiserLabel = nullptr;
+    QAction *m_nightPressureAction = nullptr;
+    QAction *m_pressureDropAction = nullptr;
     QTimer *m_simulationTimer = nullptr;
     QString m_idleText; // what showIdleMessage() last showed
     int m_speed = 1;    // simulated seconds per second

@@ -37,8 +37,10 @@ set(fixture_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washbasin-mixer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washing-machine.svg")
 set(ui_pictures
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/night-pressure.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/pause.svg"
-    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pipe.svg")
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pipe.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pressure-drop.svg")
 qt_add_resources(hydrobench_lib "pictures" PREFIX "/" BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES ${part_pictures} ${fixture_pictures} ${ui_pictures})
 

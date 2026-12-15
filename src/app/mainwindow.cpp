@@ -9,6 +9,7 @@
 #include "app/language.h"
 #include "app/palettewidget.h"
 #include "app/propertiespanel.h"
+#include "app/readings.h"
 #include "app/settings.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
@@ -313,6 +314,58 @@ MainWindow::MainWindow(QWidget *parent)
         action->setChecked(speed == 1);
     }
 
+    m_riserToolBar = addToolBar(QString());
+    m_riserToolBar->setObjectName(QStringLiteral("riserToolBar"));
+    m_riserToolBar->setMovable(false);
+    m_riserToolBar->setIconSize(QSize(kIconSize, kIconSize));
+    const auto addRiserLabel = [&](const QString &name, const QColor &color = QColor()) {
+        auto *label = new QLabel(this);
+        label->setObjectName(name);
+        label->setForegroundRole(QPalette::WindowText); // a toolbar's labels use ButtonText
+        label->setContentsMargins(4, 0, 4, 0); // the readout's three labels run together otherwise
+        if (color.isValid()) {
+            QPalette palette = label->palette();
+            palette.setColor(QPalette::WindowText, color);
+            label->setPalette(palette);
+        }
+        m_riserToolBar->addWidget(label);
+        return label;
+    };
+    m_risersLabel = addRiserLabel(QStringLiteral("risersLabel"));
+    m_coldRiserLabel = addRiserLabel(QStringLiteral("coldRiserLabel"), Theme::coldWaterColor());
+    m_hotRiserLabel = addRiserLabel(QStringLiteral("hotRiserLabel"), Theme::hotWaterColor());
+    const auto addEventAction = [&](const QString &name, const QString &icon) {
+        auto *action = m_riserToolBar->addAction(QString());
+        action->setObjectName(name);
+        action->setCheckable(true);
+        QIcon eventIcon;
+        for (const qreal ratio : { 1.0, 2.0 })
+            eventIcon.addPixmap(svgPixmap(icon, kIconSize, ratio));
+        action->setIcon(eventIcon);
+        qobject_cast<QToolButton *>(m_riserToolBar->widgetForAction(action))
+                ->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        return action;
+    };
+    m_nightPressureAction = addEventAction(QStringLiteral("nightPressureAction"),
+                                           QStringLiteral(":/svg/ui/night-pressure.svg"));
+    m_pressureDropAction = addEventAction(QStringLiteral("pressureDropAction"),
+                                          QStringLiteral(":/svg/ui/pressure-drop.svg"));
+
+    // updateRisers() sets each button to the simulation, so a refused event leaves it unchecked.
+    connect(m_nightPressureAction, &QAction::triggered, this, [this] {
+        const bool on = !m_simulation->isNightPressure();
+        if (m_editor->allowed({ .kind = UserAction::Kind::NightPressure, .on = on }))
+            m_simulation->setNightPressure(on);
+        updateRisers();
+    });
+    connect(m_pressureDropAction, &QAction::triggered, this, [this] {
+        const bool on = !m_simulation->isPressureDrop();
+        if (m_editor->allowed({ .kind = UserAction::Kind::PressureDrop, .on = on }))
+            m_simulation->setPressureDrop(on);
+        updateRisers();
+    });
+    connect(m_simulation, &Simulation::solved, this, &MainWindow::updateRisers);
+
     // Hovering a menu item or a hint's timeout clears the status bar; it falls back to the idle
     // text.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) {
@@ -390,6 +443,17 @@ void MainWindow::changeEvent(QEvent *event)
     QMainWindow::changeEvent(event);
 }
 
+void MainWindow::updateRisers()
+{
+    m_risersLabel->setText(tr("Risers:"));
+    m_coldRiserLabel->setText(
+            tr("cold %1").arg(pressureText(m_simulation->riserPressure(Line::Cold))));
+    m_hotRiserLabel->setText(
+            tr("hot %1").arg(pressureText(m_simulation->riserPressure(Line::Hot))));
+    m_nightPressureAction->setChecked(m_simulation->isNightPressure());
+    m_pressureDropAction->setChecked(m_simulation->isPressureDrop());
+}
+
 void MainWindow::retranslateUi()
 {
     m_fileMenu->setTitle(tr("File"));
@@ -417,6 +481,16 @@ void MainWindow::retranslateUi()
     m_simulationToolBar->setWindowTitle(tr("Simulation"));
     m_timeLabel->setText(tr("Time"));
     m_pauseAction->setText(tr("Pause"));
+    m_riserToolBar->setWindowTitle(tr("Risers"));
+    m_nightPressureAction->setText(tr("Night pressure"));
+    m_nightPressureAction->setToolTip(
+            tr("Raises both risers to %1, as at night when the building uses little water.")
+                    .arg(pressureText(NightRiserPressure)));
+    m_pressureDropAction->setText(tr("Pressure drop"));
+    m_pressureDropAction->setToolTip(
+            tr("Lowers the cold riser to %1, as when the building draws a lot of cold water.")
+                    .arg(pressureText(DroppedRiserPressure)));
+    updateRisers();
     m_pipeAction->setText(tr("Pipe"));
     m_pipeAction->setToolTip(tr("Run pipes: click a manifold outlet, then a fixture inlet."));
     m_newPipeSystemCombo->setToolTip(tr("The system of new pipes"));

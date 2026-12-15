@@ -32,6 +32,9 @@ struct UserAction
                          // sensor picture's centre for a sensor (it mops every stretch the
                          // picture touches)
         ResetController, // id: the controller
+        NightPressure,   // on: to turn it on
+        PressureDrop,    // on: to turn it on
+        CleanStrainer,   // id: the strainer
         Undo,
         Redo,
         New,  // File > New
@@ -42,11 +45,12 @@ struct UserAction
     QString type{};  // PlacePart, PlaceFixture: the catalog id
     QString id{};    // MovePart, DeletePart, FlipPart, EditPart, MoveFixture, DeleteFixture,
                      // DeletePipe, EditPipe, SetValve, SwitchFixture, SetFault, Mop,
-                     // ResetController
+                     // ResetController, CleanStrainer
     Spot spot{};     // PlacePart, MovePart; PlaceFixture, MoveFixture and Mop use spot.x
     QString joint{}; // EditJoint: the joint's key
     PortRef outlet{}, inlet{}; // AddPipe
     int valveOutlet = 0; // SetValve: 0 the part's own valve, n a manifold section's outlet-<n>
-    bool on = false;     // SetValve: to open it; SwitchFixture: to turn it on
+    bool on = false; // SetValve: to open it; SwitchFixture, NightPressure, PressureDrop: to turn it
+                     // on
     FixtureFault fault = FixtureFault::None; // SetFault
 };
