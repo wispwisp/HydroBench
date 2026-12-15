@@ -5,6 +5,8 @@
 #include <QtLogging>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 using namespace Qt::StringLiterals;
 
@@ -39,6 +41,13 @@ double largestDriveTime(const Catalog &catalog)
 }
 
 } // namespace
+
+double knockSpike(double flowDrop, double innerMm)
+{
+    const double area = std::numbers::pi * (innerMm / 2000) * (innerMm / 2000); // m²
+    const double speedDrop = flowDrop / 60000 / area;                           // m/s
+    return 1000 * WaveSpeed * speedDrop / 100000; // ρ·a·Δv in Pa, as bar
+}
 
 Simulation::Simulation(const Project &project, QObject *parent)
     : QObject(parent)
@@ -122,6 +131,7 @@ void Simulation::reset()
     m_puddles.clear();
     m_controllers.clear();
     m_conditions.clear();
+    m_knock = {};
     m_elapsed = 0;
     solve();
 }
@@ -166,9 +176,25 @@ bool Simulation::setOn(const QString &fixtureId, bool on)
             return false;
         m_level.insert(fixtureId, 0);
     }
+    const bool knocks = !on && m_project.catalog().fixture(fixture->type)->fastClosing;
+    QHash<QString, double> before; // L/min, by each pipe on the fixture
+    if (knocks) {
+        for (const Pipe &pipe : m_project.pipes()) {
+            if (pipe.inlet.id == fixtureId)
+                before.insert(pipe.id, pipeFlow(pipe.id));
+        }
+    }
     m_on.insert(fixtureId, on);
-    solve();
+    settle();
+    if (knocks)
+        knock(fixtureId, before);
+    announce();
     return true;
+}
+
+const Knock &Simulation::lastKnock() const
+{
+    return m_knock;
 }
 
 double Simulation::tankLevel(QStringView fixtureId) const
@@ -618,6 +644,12 @@ Simulation::Built Simulation::build() const
 
 void Simulation::solve()
 {
+    settle();
+    announce();
+}
+
+void Simulation::settle()
+{
     // A part that goes above its rating is damaged and leaks from the next round on; damage only
     // grows, so the rounds end within one per part.
     bool damaged = true;
@@ -638,10 +670,77 @@ void Simulation::solve()
             }
         }
     }
+}
+
+void Simulation::announce()
+{
     if (!m_solution.settled)
         qWarning("The hydraulic solve did not settle; the readings show its last round");
     watch();
     emit solved();
+}
+
+QList<std::pair<QString, QString>> Simulation::knockReach(Line line) const
+{
+    QList<std::pair<QString, QString>> reach;
+    for (const PlacedPart &section : m_project.manifold(line))
+        reach.append({ section.id, u"in"_s });
+    if (const PlacedPart *end = m_project.manifoldEnd(line))
+        reach.append({ end->id, u"in"_s });
+    const QList<PlacedPart> &parts = m_project.lineParts(line);
+    for (auto part = parts.crbegin(); part != parts.crend(); ++part) {
+        reach.append({ part->id, part->flipped ? u"in"_s : u"out"_s }); // the port facing down
+        if (const PlacedPart *side = m_project.sidePart(part->id))
+            reach.append({ side->id, u"in"_s });
+        const PartType &type = *partType(part->id);
+        if (type.oneWay || type.setPoint) // it shuts against the knock
+            break;
+    }
+    return reach;
+}
+
+void Simulation::knock(const QString &fixtureId, const QHash<QString, double> &before)
+{
+    // Each pipe knocks its outlet's line by how much its flow dropped; a line takes the largest.
+    std::array<double, 2> spikes{}; // bar, by Line; 0: no knock
+    for (const auto &[pipeId, flow] : before.asKeyValueRange()) {
+        const double drop = std::abs(flow - pipeFlow(pipeId));
+        if (drop < MinShownFlow)
+            continue;
+        const PipeType &system = *std::ranges::find(m_project.catalog().pipes,
+                                                    m_project.pipe(pipeId)->system, &PipeType::id);
+        double &spike = spikes[static_cast<std::size_t>(m_project.pipeLine(pipeId))];
+        spike = std::max(spike, knockSpike(drop, system.outerDiameter - 2 * system.wall));
+    }
+    m_knock = { fixtureId, {} };
+    bool damaged = false;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        LineKnock hit;
+        hit.line = line;
+        hit.spike = spikes[static_cast<std::size_t>(line)];
+        if (hit.spike == 0)
+            continue;
+        const QList<std::pair<QString, QString>> reach = knockReach(line);
+        const auto arrestor = std::ranges::find_if(
+                reach, [this](const auto &part) { return partType(part.first)->softensKnock; });
+        if (arrestor != reach.end()) {
+            hit.arrestor = arrestor->first;
+            hit.spike *= ArrestorShare;
+        }
+        for (const auto &[id, port] : reach) {
+            const double felt = pressure(id, port) + hit.spike;
+            hit.felt.insert(id, felt);
+            hit.peak = std::max(hit.peak, felt);
+            const std::optional<double> rated = partType(id)->ratedPressure;
+            if (rated && felt > *rated && !m_damage.contains(id)) {
+                m_damage.insert(id, felt);
+                damaged = true;
+            }
+        }
+        m_knock.lines.append(hit);
+    }
+    if (damaged)
+        settle();
 }
 
 const PartType *Simulation::partType(QStringView id) const

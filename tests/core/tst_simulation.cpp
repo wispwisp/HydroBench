@@ -596,22 +596,57 @@ private slots:
                     simulation.fixtureFlow(mixer) - simulation.pipeFlow(coldPipe));
 
         QVERIFY(simulation.setOn(mixer, false));
-        for (const MeteredLine &line : { cold, hot }) {
-            for (const QString &id : { line.valve, line.meter, line.section })
-                VERIFY_NEAR(simulation.partFlow(id), 0);
-        }
+        // The shut knocks and damages both sections; the check-valve part needs an undamaged one.
+        // Before the shut the mixer's node is at p: hot comes in √((4 − p)/R), cold goes back
+        // √((p − 1.5)/R), and their difference leaves the mixer √(p/M). Squared twice, that is
+        // (k⁴ + 4)p² − (5k² + 22)p + 30.25 = 0 with k² = R/M, and p is its smaller root.
+        const double lineR = zeta15(0.3) + zeta15(9) + zeta15(11) + pipeR(8, 14.4);
+        const double k2 = lineR / orificeR(MixerFlow);
+        const double qa = k2 * k2 + 4, qb = 5 * k2 + 22, qc = 30.25;
+        const double node = (qb - std::sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
+        const auto spike = [](double flow) { // bar, Joukowsky in PPR 20's 14.4 mm bore
+            return 1000 * 480 * (flow / 60000) / (std::numbers::pi * 0.0072 * 0.0072) / 1e5;
+        };
+        // Nothing runs after the shut, so each part in reach feels its riser plus its line's spike.
+        const double hotFelt = 4 + spike(std::sqrt((4 - node) / lineR));
+        const double coldFelt = 1.5 + spike(std::sqrt((node - 1.5) / lineR));
+        VERIFY_NEAR(simulation.damagePressure(cold.section), coldFelt); // over 10
+        VERIFY_NEAR(simulation.damagePressure(cold.meter), 0);          // under 16
+        VERIFY_NEAR(simulation.damagePressure(hot.section), hotFelt);   // over 10
+        VERIFY_NEAR(simulation.damagePressure(hot.meter), hotFelt);     // over 16
+        // Damaged parts seep from their "in" (S = 300); a section's own flow goes on to the cap.
+        constexpr double S = 300;
+        const double bv = zeta15(0.3), meterR = zeta15(9);
+        const double coldSeep = std::sqrt(1.5 / (bv + meterR + S));
+        VERIFY_NEAR(simulation.partFlow(cold.valve), coldSeep);
+        VERIFY_NEAR(simulation.partFlow(cold.meter), coldSeep);
+        VERIFY_NEAR(simulation.partFlow(cold.section), 0);
+        // On hot the meter seeps at its inlet, at pressure i, and the section behind it; both pass
+        // the valve, so 4 − i = bv·i·(1/√S + 1/√(S + meterR))².
+        const double hotInlet
+                = 4 / (1 + bv * std::pow(1 / std::sqrt(S) + 1 / std::sqrt(S + meterR), 2));
+        const double hotSectionSeep = std::sqrt(hotInlet / (S + meterR));
+        VERIFY_NEAR(simulation.partFlow(hot.valve), std::sqrt(hotInlet / S) + hotSectionSeep);
+        VERIFY_NEAR(simulation.partFlow(hot.meter), hotSectionSeep);
+        VERIFY_NEAR(simulation.partFlow(hot.section), 0);
         VERIFY_NEAR(simulation.pipeFlow(coldPipe), 0);
         VERIFY_NEAR(simulation.pipeFlow(hotPipe), 0);
         VERIFY_NEAR(simulation.fixtureFlow(mixer), 0);
 
+        Simulation undamaged(project);
+        undamaged.setRiserPressure(Line::Cold, 1.5);
+        for (const MeteredLine &line : { cold, hot }) {
+            QVERIFY(undamaged.setOpen(line.valve, 0, true));
+            QVERIFY(undamaged.setOpen(line.section, 1, true));
+        }
         QVERIFY(!add(project, u"check-valve"_s, Line::Cold, 2).isEmpty());
         QVERIFY(allJointsFit(project));
-        QVERIFY(simulation.setOn(mixer, true));
-        VERIFY_NEAR(simulation.pipeFlow(coldPipe), 0);
+        QVERIFY(undamaged.setOn(mixer, true));
+        VERIFY_NEAR(undamaged.pipeFlow(coldPipe), 0);
         const double onHot = std::sqrt(
                 4 / (zeta15(0.3) + zeta15(9) + zeta15(11) + pipeR(8, 14.4) + orificeR(MixerFlow)));
-        VERIFY_NEAR(simulation.fixtureFlow(mixer), onHot);
-        VERIFY_NEAR(simulation.pipeFlow(hotPipe), onHot);
+        VERIFY_NEAR(undamaged.fixtureFlow(mixer), onHot);
+        VERIFY_NEAR(undamaged.pipeFlow(hotPipe), onHot);
     }
 
     void stateSurvivesRemoveAndUndo()

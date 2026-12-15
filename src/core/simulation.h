@@ -15,11 +15,17 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 
 inline constexpr double RiserPressure = 4;          // bar, by day, each riser (ADR 0014)
 inline constexpr double NightRiserPressure = 7.5;   // bar, both risers at night
 inline constexpr double DroppedRiserPressure = 1.5; // bar, the cold riser in a pressure drop
 inline constexpr double MinShownFlow = 0.05;        // L/min: a smaller flow shows as none
+inline constexpr double WaveSpeed = 480;            // m/s, a knock's wave in the unit's pipes
+inline constexpr double ArrestorShare = 0.25;       // what an arrestor leaves of a line's spike
+
+// bar: Joukowsky's ρ·a·Δv, Δv the flow drop in L/min over the area of a bore of innerMm.
+[[nodiscard]] double knockSpike(double flowDrop, double innerMm);
 
 struct Pour
 {
@@ -44,6 +50,23 @@ struct Condition // something still going that the status bar names
     QString key; // Leak: the leak's key; WetSensor: the sensor's id; Backflow: the riser's id;
                  // NightPressure, PressureDrop: empty; else the controller's id
     friend bool operator==(const Condition &, const Condition &) = default;
+};
+
+struct LineKnock // what one line felt when a fast closer shut
+{
+    Line line = Line::Cold;
+    double spike = 0;            // bar, after the arrestor's share
+    QString arrestor;            // the first arrestor in reach from the manifold up; "" if none
+    QHash<QString, double> felt; // bar, by every part in reach: its pressure after the shut + spike
+    double peak = 0;             // bar, the highest felt
+    friend bool operator==(const LineKnock &, const LineKnock &) = default;
+};
+
+struct Knock
+{
+    QString fixture;        // the fast closer that shut last; "" before any, and after reset()
+    QList<LineKnock> lines; // the lines that knocked, cold before hot; empty if none did
+    friend bool operator==(const Knock &, const Knock &) = default;
 };
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, part
@@ -76,8 +99,9 @@ public:
     bool setOpen(const QString &id, int outlet, bool open);
     [[nodiscard]] bool isOn(QStringView fixtureId) const; // running; a cistern while it fills
     // On flushes a full cistern; a cistern refuses anything else. False if unchanged, or not a
-    // fixture of the project.
+    // fixture of the project. Off on a running fast closer knocks its lines (lastKnock()).
     bool setOn(const QString &fixtureId, bool on);
+    [[nodiscard]] const Knock &lastKnock() const;
     [[nodiscard]] double
     tankLevel(QStringView fixtureId) const; // L, full until flushed; 0: no tank
     [[nodiscard]] double pressure(QStringView id, QStringView port) const; // bar; 0 if dry
@@ -115,8 +139,8 @@ public:
     [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     // Back to the starting state, as on launch: every valve, fixture, fault, damage, tank, meter,
-    // puddle, controller alarm and condition forgotten, both risers at RiserPressure and no event
-    // on, time 0. Solves.
+    // puddle, controller alarm, condition and the last knock forgotten, both risers at
+    // RiserPressure and no event on, time 0. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -143,7 +167,15 @@ private:
         std::array<int, 2> riserNodes{ -1, -1 }; // each riser's source node, by Line; -1: none
     };
     [[nodiscard]] Built build() const;
-    void solve(); // builds, solves and emits solved()
+    void solve();    // settle(), then announce()
+    void settle();   // builds and solves until no part goes above its rating undamaged
+    void announce(); // warns if the latest solve didn't settle, watch() and emits solved()
+    // The parts a knock on the line reaches, from the manifold up, each with the port it comes in
+    // by.
+    [[nodiscard]] QList<std::pair<QString, QString>> knockReach(Line line) const;
+    // Works out lastKnock() of the fast closer just shut from its pipes' flows before the shut, by
+    // pipe id, and the latest solve's; damages what it breaks and settles again if any.
+    void knock(const QString &fixtureId, const QHash<QString, double> &before);
     [[nodiscard]] const PartType *partType(QStringView id) const; // nullptr if not a part
     [[nodiscard]] double elementFlow(QStringView object) const;   // 0 without an element
     // The placed controller's alarm, made when first needed; nullptr without a controller.
@@ -169,6 +201,7 @@ private:
     // The alarms, by controller id.
     QHash<QString, LeakController> m_controllers;
     QList<Condition> m_conditions; // going, oldest first
+    Knock m_knock;
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

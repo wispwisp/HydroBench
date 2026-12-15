@@ -3,8 +3,11 @@
 #include "core/project.h"
 #include "core/simulation.h"
 
+#include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -38,6 +41,12 @@ double pipeR(double lengthM, double innerMm)
 double orificeR(double designFlow) // a fixture gives its design flow at 1.96 bar
 {
     return 1.96 / (designFlow * designFlow);
+}
+
+double spike(double flow, double innerMm) // bar: ρ·a·v, v the flow over the bore's area
+{
+    const double area = std::numbers::pi * (innerMm / 2000) * (innerMm / 2000);
+    return 1000 * 480 * (flow / 60000) / area / 100000;
 }
 
 constexpr double MachineFlow = 12;   // L/min, the washing machine's design flow
@@ -119,6 +128,48 @@ MixerUnit mixerUnit(Project &project, Simulation &simulation)
         }
     }
     return unit;
+}
+
+struct MachineLine
+{
+    QStringList parts; // the line parts, top to bottom
+    QString section, cap, machine, pipe;
+};
+
+// The given line parts on the cold line top to bottom, then a manifold-2 with a cap, and a washing
+// machine piped from outlet 1 with 8 m of the system; every valve on the way and outlet 1 open, the
+// machine off.
+MachineLine machineLine(Project &project, Simulation &simulation, const QStringList &parts,
+                        const QString &system = u"ppr-20"_s)
+{
+    MachineLine built;
+    for (const QString &type : parts)
+        built.parts << add(project, type, Line::Cold, int(built.parts.size()));
+    built.section = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    built.cap = addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+    built.machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    built.pipe = addPipe(project, built.section, 1, built.machine, u"cold"_s, 8, system);
+    for (const QString &id : built.parts)
+        simulation.setOpen(id, 0, true);
+    simulation.setOpen(built.section, 1, true);
+    return built;
+}
+
+QStringList sorted(QStringList ids)
+{
+    ids.sort();
+    return ids;
+}
+
+QStringList reach(const LineKnock &knock) // the parts that felt it, sorted
+{
+    return sorted(knock.felt.keys());
+}
+
+bool hasLeak(const Simulation &simulation, const QString &key)
+{
+    return std::ranges::any_of(simulation.leaks(),
+                               [&](const Leak &leak) { return leak.key == key; });
 }
 
 bool hasBackflow(const Simulation &simulation, Line line)
@@ -289,6 +340,257 @@ private slots:
         VERIFY_NEAR(simulation.riserPressure(Line::Cold), 4.0);
         VERIFY_NEAR(simulation.riserPressure(Line::Hot), 4.0);
         QVERIFY(simulation.conditions().isEmpty());
+    }
+
+    void knockSpikeIsJoukowsky()
+    {
+        VERIFY_NEAR(knockSpike(13.5, 14.4),
+                    1000 * 480 * (13.5 / 60000) / (std::numbers::pi * 0.0072 * 0.0072) / 1e5);
+        QCOMPARE(knockSpike(0, 12), 0.0);
+    }
+
+    void machineKnocksTheLineUpToTheRiser()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s });
+        const QString valve = line.parts[0];
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow = std::sqrt(4 / (bv + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(solved.size(), 1);
+        const Knock &knock = simulation.lastKnock();
+        QCOMPARE(knock.fixture, line.machine);
+        QCOMPARE(knock.lines.size(), 1);
+        const LineKnock &cold = knock.lines[0];
+        QCOMPARE(cold.line, Line::Cold);
+        const double expected = spike(flow, 14.4);
+        VERIFY_NEAR(cold.spike, expected);
+        QCOMPARE(cold.arrestor, QString());
+        QCOMPARE(reach(cold), sorted({ valve, line.section, line.cap }));
+        for (const QString &id : { valve, line.section, line.cap })
+            VERIFY_NEAR(cold.felt.value(id), 4 + expected);
+        VERIFY_NEAR(cold.peak, 4 + expected);
+        VERIFY_NEAR(simulation.damagePressure(line.section), 4 + expected);
+        QCOMPARE(simulation.damagePressure(valve), 0.0);
+        QCOMPARE(simulation.damagePressure(line.cap), 0.0);
+        QVERIFY(hasLeak(simulation, u"damage:"_s + line.section));
+    }
+
+    void knockStopsAtTheCheckValve()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = machineLine(project, simulation, { u"ball-valve"_s, u"check-valve"_s });
+        const QString check = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow
+                = std::sqrt(4 / (bv + zeta15(4) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        const LineKnock &cold = simulation.lastKnock().lines[0];
+        QCOMPARE(reach(cold), sorted({ check, line.section, line.cap }));
+        const double felt = 4 + spike(flow, 14.4);
+        VERIFY_NEAR(cold.felt.value(check), felt);
+        VERIFY_NEAR(simulation.damagePressure(check), felt);
+    }
+
+    void knockStopsAtTheReducer()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = machineLine(project, simulation, { u"ball-valve"_s, u"reducer"_s });
+        const QString reducer = line.parts[1];
+        const QString plug = addAt(project, u"plug-1-4"_s, { .host = reducer });
+        QVERIFY(!plug.isEmpty());
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow = std::sqrt(3 / (zeta15(45) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        const LineKnock &cold = simulation.lastKnock().lines[0];
+        QCOMPARE(reach(cold), sorted({ reducer, plug, line.section, line.cap }));
+        for (const QString &id : { reducer, plug, line.section, line.cap })
+            VERIFY_NEAR(cold.felt.value(id), 3 + spike(flow, 14.4));
+        for (const QString &id : project.partIds())
+            QCOMPARE(simulation.damagePressure(id), 0.0);
+    }
+
+    void knockBehindTheReducerOnMetalPlasticBreaksTheManifold()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = machineLine(project, simulation, { u"ball-valve"_s, u"reducer"_s }, u"mp-16"_s);
+        QVERIFY(!addAt(project, u"plug-1-4"_s, { .host = line.parts[1] }).isEmpty());
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow
+                = std::sqrt(3 / (zeta15(45) + outletR + pipeR(8, 12.0) + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.setOn(line.machine, false));
+        VERIFY_NEAR(simulation.damagePressure(line.section), 3 + spike(flow, 12.0));
+    }
+
+    void arrestorCutsTheKnockToAQuarter()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s, u"tee"_s });
+        const QString arrestor = addAt(project, u"arrestor"_s, { .host = line.parts[1] });
+        QVERIFY(!arrestor.isEmpty());
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow
+                = std::sqrt(4 / (bv + zeta15(0.5) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        const LineKnock &cold = simulation.lastKnock().lines[0];
+        VERIFY_NEAR(cold.spike, 0.25 * spike(flow, 14.4));
+        QCOMPARE(cold.arrestor, arrestor);
+        for (const QString &id : project.partIds())
+            QCOMPARE(simulation.damagePressure(id), 0.0);
+    }
+
+    void aGaugeInReachFeelsTheKnock()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = machineLine(project, simulation, { u"ball-valve"_s, u"reducer"_s });
+        const QString gauge = addAt(project, u"gauge-6"_s, { .host = line.parts[1] });
+        QVERIFY(!gauge.isEmpty());
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow = std::sqrt(3 / (zeta15(45) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        VERIFY_NEAR(simulation.lastKnock().lines[0].felt.value(gauge), 3 + spike(flow, 14.4));
+        QCOMPARE(simulation.damagePressure(gauge), 0.0);
+    }
+
+    void aMixerKnocksBothLines()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+        std::array<QString, 2> pipes;
+        for (const Line line : { Line::Cold, Line::Hot }) {
+            const SectionLine built = sectionLine(project, line);
+            pipes[std::size_t(line)] = addPipe(project, built.section, 1, mixer,
+                                               line == Line::Cold ? u"cold"_s : u"hot"_s);
+            QVERIFY(simulation.setOpen(built.valve, 0, true));
+            QVERIFY(simulation.setOpen(built.section, 1, true));
+        }
+        QVERIFY(simulation.setOn(mixer, true));
+        const double coldFlow = std::abs(simulation.pipeFlow(pipes[0]));
+        const double hotFlow = std::abs(simulation.pipeFlow(pipes[1]));
+        QVERIFY(coldFlow > MinShownFlow);
+        QVERIFY(hotFlow > MinShownFlow);
+        QVERIFY(simulation.setOn(mixer, false));
+        const Knock &knock = simulation.lastKnock();
+        QCOMPARE(knock.fixture, mixer);
+        QCOMPARE(knock.lines.size(), 2);
+        QCOMPARE(knock.lines[0].line, Line::Cold);
+        VERIFY_NEAR(knock.lines[0].spike, spike(coldFlow, 14.4));
+        QCOMPARE(knock.lines[1].line, Line::Hot);
+        VERIFY_NEAR(knock.lines[1].spike, spike(hotFlow, 14.4));
+    }
+
+    void wrongPipingKnocksTheLineItComesFrom()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+        const SectionLine cold = sectionLine(project, Line::Cold);
+        sectionLine(project, Line::Hot);
+        const QString coldPipe = addPipe(project, cold.section, 1, mixer, u"cold"_s);
+        const QString hotPipe = addPipe(project, cold.section, 2, mixer, u"hot"_s, 3);
+        QVERIFY(simulation.setOpen(cold.valve, 0, true));
+        QVERIFY(simulation.setOpen(cold.section, 1, true));
+        QVERIFY(simulation.setOpen(cold.section, 2, true));
+        QVERIFY(simulation.setOn(mixer, true));
+        const double coldFlow = std::abs(simulation.pipeFlow(coldPipe));
+        const double hotFlow = std::abs(simulation.pipeFlow(hotPipe));
+        QVERIFY(hotFlow > coldFlow + MinShownFlow); // the shorter pipe carries more
+        QVERIFY(simulation.setOn(mixer, false));
+        const Knock &knock = simulation.lastKnock();
+        QCOMPARE(knock.lines.size(), 1);
+        QCOMPARE(knock.lines[0].line, Line::Cold);
+        VERIFY_NEAR(knock.lines[0].spike, spike(std::max(coldFlow, hotFlow), 14.4));
+    }
+
+    void aBurstHoseKnocksOnlyByTheDrop()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s });
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setFault(line.machine, FixtureFault::BurstHose));
+        const double before = simulation.pipeFlow(line.pipe);
+        QVERIFY(simulation.setOn(line.machine, false));
+        const double after = simulation.pipeFlow(line.pipe);
+        QVERIFY(after > MinShownFlow);
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        VERIFY_NEAR(simulation.lastKnock().lines[0].spike, spike(before - after, 14.4));
+    }
+
+    void aShutWithNoWaterDoesNotKnock()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s });
+        QVERIFY(simulation.setOpen(line.parts[0], 0, false));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock(), (Knock{ line.machine, {} }));
+    }
+
+    void slowClosersNeverKnock()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s });
+        const QString valve = line.parts[0];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setOpen(valve, 0, false));
+        QCOMPARE(simulation.lastKnock(), Knock{});
+        QVERIFY(simulation.setOpen(valve, 0, true));
+
+        const QString cistern = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+        QVERIFY(!addPipe(project, line.section, 2, cistern, u"cold"_s).isEmpty());
+        QVERIFY(simulation.setOpen(line.section, 2, true));
+        QVERIFY(simulation.setOn(cistern, true));
+        simulation.step(600);
+        QVERIFY(!simulation.isOn(cistern));
+        QCOMPARE(simulation.lastKnock(), Knock{});
+
+        QVERIFY(simulation.isOn(line.machine));
+        QVERIFY(project.removeFixture(line.machine));
+        QCOMPARE(simulation.lastKnock(), Knock{});
+
+        const QString dishwasher = project.addFixture({ {}, u"dishwasher"_s, 750 });
+        QVERIFY(!addPipe(project, line.section, 1, dishwasher, u"cold"_s).isEmpty());
+        QVERIFY(simulation.setOn(dishwasher, true));
+        QVERIFY(simulation.setOn(dishwasher, false));
+        QCOMPARE(simulation.lastKnock().fixture, dishwasher);
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+    }
+
+    void resetForgetsTheKnock()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s });
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.lastKnock().fixture, line.machine);
+        simulation.reset();
+        QCOMPARE(simulation.lastKnock(), Knock{});
     }
 };
 
