@@ -30,6 +30,7 @@
 #include <QUndoStack>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -289,8 +290,9 @@ void TestGate::newAndOpenAskTheGate()
     add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
     const QStringList before = snapshot(project);
     gate.answer = u"Not now."_s;
-    const std::pair<const char *, UserAction::Kind> actions[]
-            = { { "newAction", UserAction::Kind::New }, { "openAction", UserAction::Kind::Open } };
+    const std::array<std::pair<const char *, UserAction::Kind>, 2> actions
+            = { { { "newAction", UserAction::Kind::New },
+                  { "openAction", UserAction::Kind::Open } } };
     for (const auto &[name, kind] : actions) {
         auto *action = window->findChild<QAction *>(QString::fromLatin1(name));
         QVERIFY2(action, name);
