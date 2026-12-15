@@ -157,6 +157,12 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
                     { .kind = UserAction::Kind::SetFault, .id = m_selectedId, .fault = fault }))
             m_simulation.setFault(m_selectedId, fault);
     });
+    m_cleanStrainerAction = new QAction(this);
+    m_cleanStrainerAction->setObjectName(u"cleanStrainerAction"_s);
+    connect(m_cleanStrainerAction, &QAction::triggered, this, [this] {
+        if (m_editor.allowed({ .kind = UserAction::Kind::CleanStrainer, .id = m_selectedId }))
+            m_simulation.cleanStrainer(m_selectedId);
+    });
     m_gaugeJumpTimer = new QTimer(this);
     m_gaugeJumpTimer->setObjectName(u"gaugeJumpTimer"_s);
     m_gaugeJumpTimer->setSingleShot(true);
@@ -380,6 +386,7 @@ void EditorScene::retranslate()
     faults[2]->setText(tr("Drip"));
     if (m_faultMenu)
         m_faultMenu->setTitle(tr("Fault"));
+    m_cleanStrainerAction->setText(tr("Clean strainer"));
     showWater();
 }
 
@@ -880,6 +887,13 @@ void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
     }
     m_contextMenu->clear(); // deletes only its own separator
     m_contextMenu->addActions(m_contextActions);
+    const PlacedPart *part = m_project.part(m_selectedId);
+    const PartType *type = part ? m_project.catalog().part(part->type) : nullptr;
+    if (type && type->mesh == Mesh::Cleanable) {
+        m_contextMenu->addSeparator();
+        m_contextMenu->addAction(m_cleanStrainerAction);
+        m_cleanStrainerAction->setEnabled(m_simulation.caught(m_selectedId) > 0);
+    }
     if (m_project.fixture(m_selectedId)) {
         m_contextMenu->addSeparator();
         m_contextMenu->addMenu(m_faultMenu);

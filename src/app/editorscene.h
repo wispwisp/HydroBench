@@ -170,11 +170,12 @@ private:
     QTimer *m_gaugeJumpTimer;           // ends the jump
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;
-    QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
-    QPointer<QMenu> m_faultMenu;   // a fixture's Fault submenu, made with the context menu
-    QActionGroup *m_faultActions;  // None, Burst hose, Drip: in FixtureFault's order
-    QString m_movingId;            // pressed with the left button, until the release
-    bool m_lifted = false;         // dragged past the start distance
+    QPointer<QMenu> m_contextMenu;  // owned by the view it first showed on
+    QPointer<QMenu> m_faultMenu;    // a fixture's Fault submenu, made with the context menu
+    QActionGroup *m_faultActions;   // None, Burst hose, Drip: in FixtureFault's order
+    QAction *m_cleanStrainerAction; // in a strainer's menu, enabled while its mesh holds dirt
+    QString m_movingId;             // pressed with the left button, until the release
+    bool m_lifted = false;          // dragged past the start distance
     QString m_switchId;     // the part or fixture whose handle or button the press is on, until the
                             // release
     int m_switchHandle = 0; // that handle, 0 for the part's own; -1 for a fixture's button

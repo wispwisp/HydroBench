@@ -163,8 +163,24 @@ QString conditionText(const Project &project, const Simulation &simulation,
         return condition.key == riserId(Line::Cold)
                 ? QCoreApplication::translate("Conditions", "Water flows back into the cold riser")
                 : QCoreApplication::translate("Conditions", "Water flows back into the hot riser");
-    case Condition::Kind::Clogged:
+    case Condition::Kind::Clogged: {
+        const PlacedPart *part = project.part(condition.key);
+        const PartType *type = part ? project.catalog().part(part->type) : nullptr;
+        if (!type)
+            return {};
+        switch (type->mesh) {
+        case Mesh::Cleanable:
+            return QCoreApplication::translate("Conditions", "%1 is clogged")
+                    .arg(project.designation(condition.key));
+        case Mesh::Sealed:
+            return QCoreApplication::translate(
+                           "Conditions", "%1 is clogged: no strainer above it catches the dirt")
+                    .arg(project.designation(condition.key));
+        case Mesh::None:
+            return {};
+        }
         return {};
+    }
     }
     return {};
 }

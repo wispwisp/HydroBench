@@ -732,37 +732,47 @@
         <translation>Су ыстық су тік құбырына кері ағып жатыр</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="178"/>
+        <location filename="../src/app/conditiontext.cpp" line="173"/>
+        <source>%1 is clogged</source>
+        <translation>%1 бітелді</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="176"/>
+        <source>%1 is clogged: no strainer above it catches the dirt</source>
+        <translation>%1 бітелді: одан жоғары кірді ұстайтын сүзгі жоқ</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="194"/>
         <source>%1 opened %2</source>
         <translation>%1 %2 ашты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="184"/>
+        <location filename="../src/app/conditiontext.cpp" line="200"/>
         <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
         <translation>%1 %2 кранын жабық ұстап тұр: сулы датчиктерді құрғатып, содан кейін %1 басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="191"/>
+        <location filename="../src/app/conditiontext.cpp" line="207"/>
         <source>%1 is still wet: click it to mop up.</source>
         <translation>%1 әлі сулы: суды сүрту үшін оны басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="203"/>
+        <location filename="../src/app/conditiontext.cpp" line="219"/>
         <source>cold line up to %1</source>
         <translation>суық желі %1 дейін</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="204"/>
+        <location filename="../src/app/conditiontext.cpp" line="220"/>
         <source>hot line up to %1</source>
         <translation>ыстық желі %1 дейін</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="206"/>
+        <location filename="../src/app/conditiontext.cpp" line="222"/>
         <source>%1, %2 softened it</source>
         <translation>%1, %2 оны жұмсартты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="210"/>
+        <location filename="../src/app/conditiontext.cpp" line="226"/>
         <source>%1 shut off: water hammer, %2</source>
         <translation>%1: кенет жабылу, гидросоққы — %2</translation>
     </message>
@@ -843,53 +853,58 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="352"/>
+        <location filename="../src/app/editorscene.cpp" line="358"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Құбырды бастау үшін коллектор шығысын немесе құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="376"/>
+        <location filename="../src/app/editorscene.cpp" line="382"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="376"/>
+        <location filename="../src/app/editorscene.cpp" line="382"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="353"/>
+        <location filename="../src/app/editorscene.cpp" line="359"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Құралдың кірісін басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="354"/>
+        <location filename="../src/app/editorscene.cpp" line="360"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Коллектор шығысын басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="378"/>
+        <location filename="../src/app/editorscene.cpp" line="384"/>
         <source>None</source>
         <translation>Жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="379"/>
+        <location filename="../src/app/editorscene.cpp" line="385"/>
         <source>Burst hose</source>
         <translation>Шлангтың жарылуы</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="380"/>
+        <location filename="../src/app/editorscene.cpp" line="386"/>
         <source>Drip</source>
         <translation>Тамшылау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="382"/>
-        <location filename="../src/app/editorscene.cpp" line="877"/>
+        <location filename="../src/app/editorscene.cpp" line="388"/>
+        <location filename="../src/app/editorscene.cpp" line="884"/>
         <source>Fault</source>
         <translation>Ақау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1070"/>
+        <location filename="../src/app/editorscene.cpp" line="389"/>
+        <source>Clean strainer</source>
+        <translation>Сүзгіні тазалау</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="1084"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Құбыр коллектор шығысынан құралдың кірісіне тартылады.</translation>
     </message>

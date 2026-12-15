@@ -117,6 +117,11 @@ private slots:
     void noWaterNoHint();
     void theDamageStaysNamedAfterTheHint();
     void knockTextIsTranslated();
+    void strainerMenuCleansIt();
+    void meterMenuHasNoClean();
+    void cleanAsksTheGate();
+    void cloggedIsNamed();
+    void dirtSurvivesDeleteAndUndo();
 
 private:
     [[nodiscard]] QToolBar *bar() const { return window->findChild<QToolBar *>(u"riserToolBar"_s); }
@@ -152,6 +157,54 @@ private:
         const PartItem *item = partItem(fixture);
         QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
                           viewportPoint(canvas, item->mapToScene(item->buttonTarget().center())));
+    }
+    // Right-clicks the part, pointer first as a user's, and returns its menu; null if none shows.
+    QMenu *openPartMenu(const QString &id)
+    {
+        auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+        const QPoint point = viewportPoint(canvas, window->project().partRect(id).center());
+        QTest::mouseMove(canvas->viewport(), point);
+        QTest::mouseClick(canvas->viewport(), Qt::RightButton, {}, point);
+        auto *menu = window->findChild<QMenu *>(u"partContextMenu"_s);
+        return menu && QTest::qWaitFor([&] { return menu->isVisible(); }) ? menu : nullptr;
+    }
+    // Steps a minute at a time until the part has caught more than the litres; false if that
+    // takes more than eight simulated hours.
+    bool stepUntilCaught(const QString &id, double litres)
+    {
+        Simulation &simulation = window->simulation();
+        while (simulation.caught(id) <= litres) {
+            if (simulation.elapsed() > 8 * 3600)
+                return false;
+            simulation.step(60);
+        }
+        return true;
+    }
+    // A cold line of ball valve, the part, a meter, a manifold-2 and a cap, and a washing machine
+    // on outlet 1, running. Returns the part's id; the meter's and the machine's go to the outs.
+    QString dirtyLine(const QString &partType, QString *meter, QString *machine = nullptr)
+    {
+        Project &project = window->project();
+        Simulation &simulation = window->simulation();
+        QVector<QString> ids;
+        int index = 0;
+        ids << addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = index++ });
+        const bool withPart = !partType.isEmpty();
+        const QString part = withPart
+                ? addPart(project, partType, { .line = Line::Cold, .index = index++ })
+                : QString();
+        *meter = addPart(project, u"meter"_s, { .line = Line::Cold, .index = index++ });
+        const QString section
+                = addPart(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+        addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+        const QString washer = project.addFixture({ {}, u"washing-machine"_s, 610 });
+        project.addPipe({ {}, { section, u"outlet-1"_s }, { washer, u"cold"_s }, u"mp-16"_s, 3 });
+        simulation.setOpen(ids.first(), 0, true);
+        simulation.setOpen(section, 1, true);
+        clickButton(washer);
+        if (machine)
+            *machine = washer;
+        return part;
     }
     // The line is built and the machine is running; the pipe's flow is in *flow.
     MachineLine runningMachine(const QString &protectorType, double *flow, bool outletOpen = true);
@@ -506,6 +559,130 @@ void TestWaterEvents::knockTextIsTranslated()
     QVERIFY2(message().startsWith(
                      u"Стиральная машина: резкое закрытие, гидроудар — холодная линия до "_s),
              qPrintable(message()));
+}
+
+void TestWaterEvents::strainerMenuCleansIt()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    const QString strainer = dirtyLine(u"y-strainer"_s, &meter);
+    Simulation &simulation = window->simulation();
+    QMenu *menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    auto *clean = window->findChild<QAction *>(u"cleanStrainerAction"_s);
+    QVERIFY(clean);
+    const QList<QAction *> actions = menu->actions();
+    QCOMPARE(actions.size(), 4);
+    QCOMPARE(actions.at(0), action(u"flipAction"_s));
+    QCOMPARE(actions.at(1), action(u"deleteAction"_s));
+    QVERIFY(actions.at(2)->isSeparator());
+    QCOMPARE(actions.at(3), clean);
+    QCOMPARE(clean->text(), u"Clean strainer"_s);
+    QVERIFY(!clean->isEnabled());
+    QTest::keyClick(menu, Qt::Key_Escape);
+
+    simulation.step(10);
+    QVERIFY(simulation.caught(strainer) > 0);
+    menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    QVERIFY(clean->isEnabled());
+    QTest::keyClick(menu, Qt::Key_Escape);
+
+    QVERIFY(stepUntilCaught(strainer, 300));
+    menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    QVERIFY(simulation.openShare(strainer) < 1);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"strainer-dirty"_s));
+    QVERIFY(saveScreenshot(*menu, u"f11"_s, u"strainer-menu"_s));
+    clickMenuItem(menu, clean);
+    QCOMPARE(simulation.caught(strainer), 0.0);
+    QCOMPARE(simulation.openShare(strainer), 1.0);
+    QCOMPARE(window->findChild<QUndoStack *>()->count(), 0);
+}
+
+void TestWaterEvents::meterMenuHasNoClean()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    dirtyLine(QString(), &meter);
+    QVERIFY(stepUntilCaught(meter, 300));
+    QMenu *menu = openPartMenu(meter);
+    QVERIFY(menu);
+    QCOMPARE(menu->actions().size(), 2);
+    QVERIFY(!menu->actions().contains(window->findChild<QAction *>(u"cleanStrainerAction"_s)));
+    QTest::keyClick(menu, Qt::Key_Escape);
+}
+
+void TestWaterEvents::cleanAsksTheGate()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    const QString strainer = dirtyLine(u"y-strainer"_s, &meter);
+    Simulation &simulation = window->simulation();
+    QVERIFY(stepUntilCaught(strainer, 300));
+    const double dirt = simulation.caught(strainer);
+    KindGate gate;
+    gate.refused = { UserAction::Kind::CleanStrainer };
+    window->setActionGate(&gate);
+    QMenu *menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    clickMenuItem(menu, window->findChild<QAction *>(u"cleanStrainerAction"_s));
+    QCOMPARE(simulation.caught(strainer), dirt);
+    QCOMPARE(message(), u"Not now."_s);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::CleanStrainer);
+    QCOMPARE(gate.asked[0].id, strainer);
+}
+
+void TestWaterEvents::cloggedIsNamed()
+{
+    QVERIFY(pause(*window));
+    {
+        QString meter;
+        const QString strainer = dirtyLine(u"y-strainer"_s, &meter);
+        QVERIFY(stepUntilCaught(strainer, 1500));
+        QCOMPARE(message(), window->project().designation(strainer) + u" is clogged"_s);
+        QVERIFY(u"F1"_s == window->project().designation(strainer));
+        chooseLanguage(u"ru"_s);
+        QCOMPARE(message(), u"F1 засорился"_s);
+        chooseLanguage(u"en"_s);
+    }
+    auto *fileMenu = window->findChild<QMenu *>(u"fileMenu"_s);
+    clickMenuBarItem(*window, fileMenu);
+    clickMenuItem(fileMenu, action(u"newAction"_s));
+    QVERIFY(action(u"pauseAction"_s)->isChecked() || pause(*window));
+    QString meter;
+    dirtyLine(QString(), &meter);
+    QVERIFY(stepUntilCaught(meter, 1500));
+    QVERIFY(u"WM1"_s == window->project().designation(meter));
+    QCOMPARE(message(), u"WM1 is clogged: no strainer above it catches the dirt"_s);
+}
+
+void TestWaterEvents::dirtSurvivesDeleteAndUndo()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    const QString strainer = dirtyLine(u"y-strainer"_s, &meter);
+    Simulation &simulation = window->simulation();
+    QVERIFY(stepUntilCaught(strainer, 1500));
+    QCOMPARE(message(), u"F1 is clogged"_s);
+    QMenu *menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"deleteAction"_s));
+    QVERIFY(!window->project().part(strainer));
+    QVERIFY(!message().contains(u"clogged"_s));
+
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, action(u"undoAction"_s));
+    QVERIFY(window->project().part(strainer));
+    QCOMPARE(simulation.openShare(strainer), 0.5);
+    QCOMPARE(message(), u"F1 is clogged"_s);
+
+    const QString hotStrainer
+            = addPart(window->project(), u"y-strainer"_s, { .line = Line::Hot, .index = 0 });
+    QCOMPARE(simulation.caught(hotStrainer), 0.0);
+    QCOMPARE(simulation.openShare(hotStrainer), 1.0);
 }
 
 QTEST_MAIN(TestWaterEvents)
