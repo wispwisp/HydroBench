@@ -309,8 +309,8 @@ void TestEditCommands::editorRefusesWhenIdsRunOut()
     const QString section = addAt(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
     PlacedPart kept = partFromType(*project.catalog().part(u"ball-valve"_s));
     kept.id = u"p999999999"_s;
-    project.addPart(kept, { .line = Line::Cold });
-    project.addFixture({ u"f999999999"_s, u"kitchen-mixer"_s, 20 });
+    QVERIFY(!project.addPart(kept, { .line = Line::Cold }).isEmpty());
+    QVERIFY(!project.addFixture({ u"f999999999"_s, u"kitchen-mixer"_s, 20 }).isEmpty());
     QVERIFY(!section.isEmpty());
     QVERIFY(!project.addPipe({ u"pipe999999999"_s,
                                { section, u"outlet-1"_s },

@@ -1655,6 +1655,7 @@ void TestFiles::roadmapScenario()
     // 5. The frozen v1 file opens.
     QVERIFY(window->openFile(QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro")));
     QCOMPARE(window->windowTitle(), u"v1-unit.hydro — HydroBench"_s);
+    QVERIFY(!project.partIds().isEmpty());
     QCOMPARE(project.partIds().size(), 14); // p1 to p14, the side parts and sensors among them
     QCOMPARE(project.fixtures().size(), 2);
 }
