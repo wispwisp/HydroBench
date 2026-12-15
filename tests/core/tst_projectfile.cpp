@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/catalog.h"
+#include "core/project.h"
+#include "core/projectfile.h"
+#include "designcompare.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <functional>
+
+using namespace Qt::StringLiterals;
+
+Q_DECLARE_METATYPE(OpenResult::Status)
+
+namespace {
+
+QString addAt(Project &project, const QString &type, const Spot &spot, bool flipped = false,
+              std::optional<double> setPoint = {})
+{
+    PlacedPart part = partFromType(*project.catalog().part(type));
+    part.flipped = flipped;
+    if (setPoint)
+        part.setPoint = *setPoint;
+    const QString id = project.addPart(part, spot);
+    if (id.isEmpty())
+        qFatal("cannot place %s", qPrintable(type));
+    return id;
+}
+
+// At least one of every kind of thing a file holds. The two joint choices are made in the order
+// given, which must not show in the file.
+void buildEveryKind(Project &project, bool unionFirst = true)
+{
+    const auto cold = [&](const QString &type, int index, bool flipped = false,
+                          std::optional<double> setPoint = {}) {
+        return addAt(project, type, { .line = Line::Cold, .index = index }, flipped, setPoint);
+    };
+    const QString firstValve = cold(u"ball-valve"_s, 0);
+    cold(u"check-valve"_s, 1, true);
+    const QString reducer = cold(u"reducer"_s, 2, false, 3.5);
+    const QString tee = cold(u"tee"_s, 3);
+    addAt(project, u"gauge-6"_s, { .host = reducer });
+    addAt(project, u"arrestor"_s, { .host = tee });
+    addAt(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+    addAt(project, u"ball-valve"_s, { .line = Line::Hot, .index = 0 });
+    addAt(project, u"manifold-2"_s, { .line = Line::Hot, .index = 0 });
+    addAt(project, u"air-vent"_s, { .line = Line::Hot });
+    addAt(project, u"leak-controller"_s, {});
+    addAt(project, u"floor-sensor"_s, { .x = 900 });
+    addAt(project, u"floor-sensor"_s, { .x = 1000 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const QString washer = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    const QString coldSection = project.manifold(Line::Cold).first().id;
+    const QString hotSection = project.manifold(Line::Hot).first().id;
+    project.addPipe(
+            { {}, { coldSection, u"outlet-1"_s }, { mixer, u"cold"_s }, u"ppr-20"_s, 12.5 });
+    project.addPipe({ {}, { hotSection, u"outlet-1"_s }, { mixer, u"hot"_s }, u"ppr-20"_s, 9 });
+    project.addPipe({ {}, { coldSection, u"outlet-2"_s }, { washer, u"cold"_s }, u"mp-16"_s, 6 });
+
+    const auto makeUnion = [&] {
+        const QString key = reducer + u'|' + tee;
+        project.setJointChoice(
+                key,
+                { FittingWay::Union, { u"sealing-thread"_s, u"gasket"_s, u"anaerobic-gel"_s } });
+    };
+    const auto changeSealing = [&] {
+        const QString key = riserId(Line::Cold) + u'|' + firstValve;
+        project.setJointChoice(key, { FittingWay::Plain, { u"sealing-thread"_s } });
+    };
+    if (unionFirst) {
+        makeUnion();
+        changeSealing();
+    } else {
+        changeSealing();
+        makeUnion();
+    }
+}
+
+// A small unit written by hand, so the refusal rows don't depend on the writer.
+constexpr auto SmallUnit = R"({
+  "format": "hydrobench-project",
+  "version": 1,
+  "lines": {
+    "cold": {
+      "parts": [
+        { "id": "p1", "type": "ball-valve", "flipped": false, "setPoint": 0 },
+        { "id": "p2", "type": "reducer", "flipped": false, "setPoint": 3 }
+      ],
+      "manifold": [ { "id": "p4", "type": "manifold-3", "flipped": false, "setPoint": 0 } ],
+      "end": { "id": "p5", "type": "manifold-cap", "flipped": false, "setPoint": 0 }
+    },
+    "hot": { "parts": [], "manifold": [] }
+  },
+  "sides": [ { "id": "p3", "type": "gauge-6", "flipped": false, "setPoint": 0, "host": "p2" } ],
+  "sensors": [ { "id": "p6", "type": "floor-sensor", "flipped": false, "setPoint": 0, "x": 900 } ],
+  "fixtures": [ { "id": "f1", "type": "kitchen-mixer", "x": 20 },
+                { "id": "f2", "type": "washing-machine", "x": 610 } ],
+  "pipes": [
+    { "id": "pipe1", "outlet": { "id": "p4", "port": "outlet-1" },
+      "inlet": { "id": "f1", "port": "cold" }, "system": "ppr-20", "length": 8 },
+    { "id": "pipe2", "outlet": { "id": "p4", "port": "outlet-2" },
+      "inlet": { "id": "f2", "port": "cold" }, "system": "ppr-20", "length": 8 } ],
+  "joints": [ { "key": "p1|p2", "way": "plain", "sealings": [ "sealing-thread" ] } ]
+})";
+
+QJsonObject smallRoot()
+{
+    return QJsonDocument::fromJson(QByteArray(SmallUnit)).object();
+}
+
+QByteArray toBytes(const QJsonObject &root)
+{
+    return QJsonDocument(root).toJson();
+}
+
+// The small unit with one change made to its JSON object.
+QByteArray changed(const std::function<void(QJsonObject &)> &edit)
+{
+    QJsonObject root = smallRoot();
+    edit(root);
+    return toBytes(root);
+}
+
+// Sets item[key] of root[path...][index] to value.
+void setIn(QJsonObject &root, const QStringList &path, int index, const QString &key,
+           const QJsonValue &value)
+{
+    const std::function<QJsonValue(const QJsonValue &, qsizetype)> set
+            = [&](const QJsonValue &node, qsizetype depth) -> QJsonValue {
+        if (depth == path.size()) {
+            QJsonArray items = node.toArray();
+            QJsonObject item = items[index].toObject();
+            item[key] = value;
+            items[index] = item;
+            return items;
+        }
+        QJsonObject o = node.toObject();
+        o[path[depth]] = set(o[path[depth]], depth + 1);
+        return o;
+    };
+    root = set(root, 0).toObject();
+}
+
+QByteArray readAll(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+} // namespace
+
+class TestProjectFile : public QObject
+{
+    Q_OBJECT
+private slots:
+    void roundTripKeepsTheDesign();
+    void writesTheFormatAndVersion();
+    void writingIsStable();
+    void idCountersGoPastTheFile();
+    void ignoresUnknownKeys();
+    void refuses_data();
+    void refuses();
+    void savesAndOpensCyrillicPath();
+    void saveFailsWithoutFolder();
+    void saveFailureKeepsExistingFile();
+    void openMissingFileIsNotProjectFile();
+};
+
+void TestProjectFile::roundTripKeepsTheDesign()
+{
+    Project source(embeddedCatalog());
+    buildEveryKind(source);
+    QVERIFY(!source.jointChoices().isEmpty());
+
+    Project copy(embeddedCatalog());
+    const OpenResult r = readProject(writeProject(source), copy);
+    QCOMPARE(r.status, OpenResult::Status::Opened);
+    QVERIFY2(r.reason.isEmpty(), qPrintable(r.reason));
+    compareDesigns(copy, source);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(copy.lineParts(Line::Cold).at(1).flipped, true);
+    QCOMPARE(copy.lineParts(Line::Cold).at(2).setPoint, 3.5);
+}
+
+void TestProjectFile::writesTheFormatAndVersion()
+{
+    Project project(embeddedCatalog());
+    buildEveryKind(project);
+    const QJsonObject root = QJsonDocument::fromJson(writeProject(project)).object();
+    QCOMPARE(root[u"format"_s].toString(), u"hydrobench-project"_s);
+    QCOMPARE(root[u"version"_s].toInt(), 1);
+
+    QList<QJsonObject> parts;
+    const auto collect = [&](const QJsonValue &list) {
+        for (const QJsonValue item : list.toArray())
+            parts.append(item.toObject());
+    };
+    for (const QString &line : { u"cold"_s, u"hot"_s }) {
+        const QJsonObject o = root[u"lines"_s][line].toObject();
+        collect(o[u"parts"_s]);
+        collect(o[u"manifold"_s]);
+        if (o.contains(u"end"_s))
+            parts.append(o[u"end"_s].toObject());
+    }
+    collect(root[u"sides"_s]);
+    collect(root[u"sensors"_s]);
+    parts.append(root[u"controller"_s].toObject());
+    QCOMPARE(parts.size(), project.partIds().size());
+    for (const QJsonObject &part : parts) {
+        QVERIFY(part[u"id"_s].isString());
+        QVERIFY(part[u"type"_s].isString());
+        QVERIFY(part[u"flipped"_s].isBool());
+        QVERIFY(part[u"setPoint"_s].isDouble());
+    }
+    QCOMPARE(root[u"joints"_s].toArray().size(), 2);
+    QCOMPARE(root[u"pipes"_s].toArray().size(), 3);
+}
+
+void TestProjectFile::writingIsStable()
+{
+    Project first(embeddedCatalog()), second(embeddedCatalog());
+    buildEveryKind(first, true);
+    buildEveryKind(second, false);
+    const QByteArray bytes = writeProject(first);
+    QCOMPARE(QJsonDocument::fromJson(bytes).object()[u"format"_s].toString(),
+             u"hydrobench-project"_s);
+    QCOMPARE(writeProject(second), bytes);
+
+    Project reread(embeddedCatalog());
+    QCOMPARE(readProject(bytes, reread).status, OpenResult::Status::Opened);
+    QCOMPARE(writeProject(reread), bytes);
+}
+
+void TestProjectFile::idCountersGoPastTheFile()
+{
+    const QByteArray data = changed([](QJsonObject &o) {
+        o[u"lines"_s] = QJsonObject{
+            { "cold",
+              QJsonObject{ { "parts",
+                             QJsonArray{ QJsonObject{ { "id", "p2" },
+                                                      { "type", "ball-valve" },
+                                                      { "flipped", false },
+                                                      { "setPoint", 0 } },
+                                         QJsonObject{ { "id", "p7" },
+                                                      { "type", "ball-valve" },
+                                                      { "flipped", false },
+                                                      { "setPoint", 0 } } } },
+                           { "manifold", QJsonArray{} } } },
+            { "hot", QJsonObject{ { "parts", QJsonArray{} }, { "manifold", QJsonArray{} } } }
+        };
+        o[u"sides"_s] = QJsonArray{};
+        o[u"sensors"_s] = QJsonArray{};
+        o[u"fixtures"_s] = QJsonArray{ QJsonObject{
+                { "id", "f3" }, { "type", "kitchen-mixer" }, { "x", 20 } } };
+        o[u"pipes"_s] = QJsonArray{};
+        o[u"joints"_s] = QJsonArray{};
+    });
+    Project project(embeddedCatalog());
+    const OpenResult r = readProject(data, project);
+    QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
+    QCOMPARE(addAt(project, u"ball-valve"_s, { .line = Line::Hot, .index = 0 }), u"p8"_s);
+    QCOMPARE(project.addFixture({ {}, u"washing-machine"_s, 610 }), u"f4"_s);
+    const QString section = addAt(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    QCOMPARE(project.addPipe(
+                     { {}, { section, u"outlet-1"_s }, { u"f4"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
+             u"pipe1"_s);
+}
+
+void TestProjectFile::ignoresUnknownKeys()
+{
+    Project plain(embeddedCatalog());
+    QCOMPARE(readProject(toBytes(smallRoot()), plain).status, OpenResult::Status::Opened);
+
+    const QByteArray data = changed([](QJsonObject &o) {
+        o[u"extra"_s] = 1;
+        setIn(o, { u"lines"_s, u"cold"_s, u"parts"_s }, 0, u"extra"_s, u"x"_s);
+        setIn(o, { u"pipes"_s }, 0, u"extra"_s, true);
+        setIn(o, { u"joints"_s }, 0, u"extra"_s, QJsonArray{});
+    });
+    Project project(embeddedCatalog());
+    const OpenResult r = readProject(data, project);
+    QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
+    QCOMPARE(project.partIds().size(), 6);
+    compareDesigns(project, plain);
+    QVERIFY(!QTest::currentTestFailed());
+}
+
+void TestProjectFile::refuses_data()
+{
+    using S = OpenResult::Status;
+    QTest::addColumn<QByteArray>("json");
+    QTest::addColumn<OpenResult::Status>("status");
+    QTest::addColumn<QString>("where");
+    const auto row = [](const char *name, const QByteArray &json, S status, const char *where) {
+        QTest::newRow(name) << json << status << QString::fromLatin1(where);
+    };
+    const auto part = [](QJsonObject &o, int index, const char *key, const QJsonValue &value) {
+        setIn(o, { u"lines"_s, u"cold"_s, u"parts"_s }, index, QLatin1StringView(key), value);
+    };
+
+    row("not JSON", "{", S::NotProjectFile, "format");
+    row("wrong format", changed([](QJsonObject &o) { o[u"format"_s] = u"electricity-panel"_s; }),
+        S::NotProjectFile, "format");
+    row("version missing", changed([](QJsonObject &o) { o.remove(u"version"_s); }),
+        S::NotProjectFile, "version");
+    row("version 0", changed([](QJsonObject &o) { o[u"version"_s] = 0; }), S::NotProjectFile,
+        "version");
+    row("version 1.5", changed([](QJsonObject &o) { o[u"version"_s] = 1.5; }), S::NotProjectFile,
+        "version");
+    row("version as text", changed([](QJsonObject &o) { o[u"version"_s] = u"1"_s; }),
+        S::NotProjectFile, "version");
+    row("newer", changed([](QJsonObject &o) { o[u"version"_s] = 2; }), S::NewerVersion, "version");
+    row("lines missing", changed([](QJsonObject &o) { o.remove(u"lines"_s); }), S::Refused,
+        "lines");
+    row("unknown type", changed([&](QJsonObject &o) { part(o, 0, "type", u"no-such-part"_s); }),
+        S::Refused, "lines.cold.parts[0]");
+    row("bad id", changed([&](QJsonObject &o) { part(o, 0, "id", u"x1"_s); }), S::Refused,
+        "lines.cold.parts[0]");
+    row("ten-digit id", changed([&](QJsonObject &o) { part(o, 0, "id", u"p1234567890"_s); }),
+        S::Refused, "lines.cold.parts[0]");
+    row("duplicate id", changed([&](QJsonObject &o) { part(o, 1, "id", u"p1"_s); }), S::Refused,
+        "lines.cold.parts[1]");
+    row("wrong mount", changed([&](QJsonObject &o) { part(o, 0, "type", u"manifold-2"_s); }),
+        S::Refused, "lines.cold.parts[0]");
+    row("flip without arrow", changed([&](QJsonObject &o) { part(o, 0, "flipped", true); }),
+        S::Refused, "lines.cold.parts[0]");
+    row("set point out of range", changed([&](QJsonObject &o) { part(o, 1, "setPoint", 9); }),
+        S::Refused, "lines.cold.parts[1]");
+    row("set point as text", changed([&](QJsonObject &o) { part(o, 1, "setPoint", u"3"_s); }),
+        S::Refused, "lines.cold.parts[1]");
+    row("set point without one", changed([&](QJsonObject &o) { part(o, 0, "setPoint", 2); }),
+        S::Refused, "lines.cold.parts[0]");
+    row("unknown host",
+        changed([](QJsonObject &o) { setIn(o, { u"sides"_s }, 0, u"host"_s, u"p99"_s); }),
+        S::Refused, "sides[0]");
+    row("sensor x as text",
+        changed([](QJsonObject &o) { setIn(o, { u"sensors"_s }, 0, u"x"_s, u"120"_s); }),
+        S::Refused, "sensors[0]");
+    row("fixtures overlap",
+        changed([](QJsonObject &o) { setIn(o, { u"fixtures"_s }, 1, u"x"_s, 20); }), S::Refused,
+        "fixtures[1]");
+    row("taken outlet", changed([](QJsonObject &o) {
+            setIn(o, { u"pipes"_s }, 1, u"outlet"_s,
+                  QJsonObject{ { "id", "p4" }, { "port", "outlet-1" } });
+        }),
+        S::Refused, "pipes[1]");
+    row("short pipe",
+        changed([](QJsonObject &o) { setIn(o, { u"pipes"_s }, 0, u"length"_s, 0.1); }), S::Refused,
+        "pipes[0]");
+    row("unknown joint",
+        changed([](QJsonObject &o) { setIn(o, { u"joints"_s }, 0, u"key"_s, u"p1|p99"_s); }),
+        S::Refused, "joints[0]");
+    row("unknown way",
+        changed([](QJsonObject &o) { setIn(o, { u"joints"_s }, 0, u"way"_s, u"bogus"_s); }),
+        S::Refused, "joints[0]");
+    row("wrong seal count",
+        changed([](QJsonObject &o) { setIn(o, { u"joints"_s }, 0, u"sealings"_s, QJsonArray{}); }),
+        S::Refused, "joints[0]");
+}
+
+void TestProjectFile::refuses()
+{
+    QFETCH(QByteArray, json);
+    QFETCH(OpenResult::Status, status);
+    QFETCH(QString, where);
+
+    Project project(embeddedCatalog());
+    const OpenResult r = readProject(json, project);
+    QCOMPARE(r.status, status);
+    QCOMPARE(r.reason.section(u": "_s, 0, 0), where);
+}
+
+void TestProjectFile::savesAndOpensCyrillicPath()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Project source(embeddedCatalog());
+    buildEveryKind(source);
+    const QString path = dir.filePath(u"ул. Абая 10.hydro"_s);
+
+    QString error;
+    QVERIFY2(saveProject(path, source, error), qPrintable(error));
+    QVERIFY(!readAll(path).isEmpty());
+
+    Project copy(embeddedCatalog());
+    const OpenResult r = openProject(path, copy);
+    QCOMPARE(r.status, OpenResult::Status::Opened);
+    compareDesigns(copy, source);
+    QVERIFY(!QTest::currentTestFailed());
+}
+
+void TestProjectFile::saveFailsWithoutFolder()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Project project(embeddedCatalog());
+    QString error;
+    QVERIFY(!saveProject(dir.filePath(u"missing/a.hydro"_s), project, error));
+    QVERIFY(!error.isEmpty());
+}
+
+void TestProjectFile::saveFailureKeepsExistingFile()
+{
+#ifdef Q_OS_WIN
+    QSKIP("Folder permissions work differently on Windows");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(u"a.hydro"_s);
+    Project first(embeddedCatalog());
+    QString error;
+    QVERIFY2(saveProject(path, first, error), qPrintable(error));
+    const QByteArray before = readAll(path);
+    QVERIFY(!before.isEmpty());
+
+    const QFileDevice::Permissions original = QFile::permissions(dir.path());
+    QVERIFY(QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    // Running as root, the folder stays writable.
+    QFile probe(dir.filePath(u"probe"_s));
+    const bool writable = probe.open(QIODevice::WriteOnly);
+    probe.close();
+    probe.remove();
+    if (writable) {
+        QFile::setPermissions(dir.path(), original);
+        QSKIP("The folder is writable despite being read-only");
+    }
+
+    Project second(embeddedCatalog());
+    buildEveryKind(second);
+    const bool saved = saveProject(path, second, error);
+    QFile::setPermissions(dir.path(), original);
+    QVERIFY(!saved);
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(readAll(path), before);
+}
+
+void TestProjectFile::openMissingFileIsNotProjectFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Project project(embeddedCatalog());
+    const OpenResult r = openProject(dir.filePath(u"none.hydro"_s), project);
+    QCOMPARE(r.status, OpenResult::Status::NotProjectFile);
+    QVERIFY(!r.reason.isEmpty());
+}
+
+QTEST_APPLESS_MAIN(TestProjectFile)
+#include "tst_projectfile.moc"
