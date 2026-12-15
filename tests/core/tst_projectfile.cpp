@@ -164,6 +164,7 @@ private slots:
     void writesTheFormatAndVersion();
     void writingIsStable();
     void idCountersGoPastTheFile();
+    void pipeCounterGoesPastTheFile();
     void ignoresUnknownKeys();
     void refuses_data();
     void refuses();
@@ -272,6 +273,19 @@ void TestProjectFile::idCountersGoPastTheFile()
     QCOMPARE(project.addPipe(
                      { {}, { section, u"outlet-1"_s }, { u"f4"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
              u"pipe1"_s);
+}
+
+void TestProjectFile::pipeCounterGoesPastTheFile()
+{
+    const QByteArray data
+            = changed([](QJsonObject &o) { setIn(o, { u"pipes"_s }, 1, u"id"_s, u"pipe5"_s); });
+    Project project(embeddedCatalog());
+    const OpenResult r = readProject(data, project);
+    QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
+    QVERIFY(project.removePipe(u"pipe5"));
+    QCOMPARE(project.addPipe(
+                     { {}, { u"p4"_s, u"outlet-2"_s }, { u"f2"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
+             u"pipe6"_s);
 }
 
 void TestProjectFile::ignoresUnknownKeys()
