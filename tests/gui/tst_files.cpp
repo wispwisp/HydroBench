@@ -1358,7 +1358,8 @@ void TestFiles::recentShowsAnAmpersandInTheName()
 
 void TestFiles::boxesShowFileNamesAsPlainText()
 {
-    const QString name = u"<i>x.hydro"_s;
+    // Plain names: Windows forbids "<" in a file name, and the text format decides, not the name.
+    const QString name = u"x.hydro"_s;
     QVERIFY(writeAll(tempPath(name), "{"));
     Qt::TextFormat errorFormat = Qt::AutoText;
     QVERIFY(onModal<QMessageBox>(
@@ -1368,7 +1369,7 @@ void TestFiles::boxesShowFileNamesAsPlainText()
     QCOMPARE(errorFormat, Qt::PlainText);
 
     place(u"ball-valve"_s);
-    QVERIFY(chooseFile("saveAsAction", tempPath(u"<i>y.hydro"_s)));
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"y.hydro"_s)));
     place(u"ball-valve"_s);
     Qt::TextFormat saveFormat = Qt::AutoText;
     QVERIFY(onModal<QMessageBox>(
