@@ -28,6 +28,9 @@
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -144,6 +147,34 @@ QString addPart(Project &project, const QString &type, const Spot &spot)
 {
     return project.addPart(partFromType(*project.catalog().part(type)), spot);
 }
+
+// A cold line of a ball valve and a meter, and a manifold-2 with a cap and a washing machine on
+// its outlet 1; with withSecond, a toilet cistern on outlet 2 too.
+void buildUnit(Project &project, bool withSecond = false)
+{
+    addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    addPart(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+    const QString section = addPart(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+    const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    project.addPipe({ {}, { section, u"outlet-1"_s }, { machine, u"cold"_s }, u"ppr-20"_s, 8 });
+    if (withSecond) {
+        const QString cistern = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+        project.addPipe(
+                { {}, { section, u"outlet-2"_s }, { cistern, u"cold"_s }, u"ppr-20"_s, 1.5 });
+    }
+}
+
+// Clicks Pause on the simulation toolbar, so that only the test's own steps move time.
+bool pause(MainWindow &window)
+{
+    auto *bar = window.findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *action = window.findChild<QAction *>(u"pauseAction"_s);
+    if (!bar || !action)
+        return false;
+    QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+    return action->isChecked();
+}
 } // namespace
 
 class TestFiles : public QObject
@@ -177,6 +208,16 @@ private slots:
     void failedSaveCancelsClose();
     void closeAsksAboutTypedValue();
     void quitClosesTheWindow();
+    void newStartsEmptyAndFresh();
+    void openRestoresTheDesign();
+    void openedPartsGetFreshIds();
+    void openRefusesDamagedAndNewerFiles();
+    void openNeverLoadsHalfAUnit();
+    void newAndOpenDropSelectionAndPipe();
+    void newAsksAboutUnsavedChanges();
+    void failedOpenAfterDontSaveKeepsEdits();
+    void dialogsStartInTheLastFolder();
+    void undoAfterOpenDoesNothing();
 
 private:
     // Opens the File menu and clicks the action.
@@ -796,6 +837,309 @@ void TestFiles::quitClosesTheWindow()
     place(u"ball-valve"_s);
     QVERIFY(answerQuestion("saveChangesDiscard", [&] { clickFileAction("quitAction"); }));
     QVERIFY(!window->isVisible());
+}
+
+void TestFiles::newStartsEmptyAndFresh()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    buildUnit(project);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"unit"_s)));
+    QVERIFY(pause(*window));
+    const QString valve = project.lineParts(Line::Cold).first().id;
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString machine = project.fixtures().first().id;
+    QVERIFY(simulation.setOpen(valve, 0, true)); // a valve click is no change
+    QVERIFY(simulation.setOpen(section, 1, true));
+    QVERIFY(simulation.setOn(machine, true));
+    QVERIFY(simulation.setFault(machine, FixtureFault::BurstHose));
+    simulation.step(30);
+    QVERIFY(simulation.elapsed() > 0);
+    QVERIFY(!simulation.puddles().isEmpty());
+    QVERIFY(window->undoStack().isClean());
+
+    bool asked = false;
+    QVERIFY(!onModal<QMessageBox>([&](QMessageBox &) { asked = true; },
+                                  [this] { clickFileAction("newAction"); }));
+    QVERIFY(!asked);
+    QVERIFY(project.partIds().isEmpty());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(project.pipes().isEmpty());
+    QVERIFY(project.lineParts(Line::Cold).isEmpty());
+    QVERIFY(project.lineParts(Line::Hot).isEmpty());
+    QVERIFY(project.manifold(Line::Cold).isEmpty());
+    QVERIFY(project.sensors().isEmpty());
+    QVERIFY(!project.controller());
+    QVERIFY(project.jointChoices().isEmpty());
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+    QCOMPARE(window->filePath(), QString());
+    QCOMPARE(simulation.elapsed(), 0.0);
+    QVERIFY(simulation.puddles().isEmpty());
+    QVERIFY(named<QAction>("pauseAction")->isChecked());
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"new"_s));
+}
+
+void TestFiles::openRestoresTheDesign()
+{
+    buildUnit(window->project(), true);
+    const QString path = tempPath(u"unit.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    Project snapshot(window->project().catalog());
+    snapshot.replace(window->project());
+    clickFileAction("newAction");
+    QVERIFY(window->project().partIds().isEmpty());
+
+    QVERIFY(chooseFile("openAction", path));
+    compareDesigns(window->project(), snapshot);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), u"unit.hydro — HydroBench"_s);
+    QCOMPARE(window->filePath(), path);
+    QCOMPARE(window->undoStack().count(), 0);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"opened"_s));
+}
+
+void TestFiles::openedPartsGetFreshIds()
+{
+    buildUnit(window->project());
+    const QString path = tempPath(u"unit.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    clickFileAction("newAction");
+    QVERIFY(chooseFile("openAction", path));
+    int highest = 0;
+    for (const QString &id : window->project().partIds())
+        highest = std::max(highest, id.mid(1).toInt());
+    QVERIFY(highest > 0);
+    place(u"ball-valve"_s);
+    const QString added = window->project().lineParts(Line::Cold).last().id;
+    QVERIFY(added.mid(1).toInt() > highest);
+}
+
+void TestFiles::openRefusesDamagedAndNewerFiles()
+{
+    buildUnit(window->project());
+    place(u"ball-valve"_s); // modified
+    const QString damaged = tempPath(u"damaged.hydro"_s);
+    QVERIFY(writeAll(damaged, "{"));
+    QJsonObject json = QJsonDocument::fromJson(writeProject(window->project())).object();
+    json[u"version"_s] = ProjectFileVersion + 1;
+    const QString newer = tempPath(u"newer.hydro"_s);
+    QVERIFY(writeAll(newer, QJsonDocument(json).toJson()));
+    Project before(window->project().catalog());
+    before.replace(window->project());
+    const int count = window->undoStack().count();
+    const QString title = window->windowTitle();
+    QVERIFY(title.contains(u'*'));
+
+    struct Case
+    {
+        QString path, message, step;
+    };
+    for (const Case &c : { Case{ newer,
+                                 u"newer.hydro was saved by a newer version of HydroBench. "
+                                 "Update the app to open it."_s,
+                                 u"newer"_s },
+                           Case{ damaged,
+                                 u"damaged.hydro is not a HydroBench project file, or it is "
+                                 "damaged."_s,
+                                 u"damaged"_s } }) {
+        QString text;
+        QString boxTitle;
+        bool screenshot = false;
+        const bool shown = onModal<QMessageBox>(
+                [&](QMessageBox &box) {
+                    text = box.text();
+                    boxTitle = box.windowTitle();
+                    screenshot = saveScreenshot(box, u"f10"_s, c.step);
+                    QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+                },
+                [&] {
+                    QVERIFY(answerQuestion("saveChangesDiscard",
+                                           [&] { QVERIFY(chooseFile("openAction", c.path)); }));
+                },
+                "fileErrorBox");
+        QVERIFY2(shown, qPrintable(c.step));
+        QCOMPARE(text, c.message);
+        QCOMPARE(boxTitle, u"HydroBench"_s);
+        QVERIFY(screenshot);
+        compareDesigns(window->project(), before);
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(window->undoStack().count(), count);
+        QCOMPARE(window->windowTitle(), title);
+        QCOMPARE(window->filePath(), QString());
+    }
+}
+
+// The model refuses the second pipe, whose outlet the first has taken, after taking everything
+// before it.
+void TestFiles::openNeverLoadsHalfAUnit()
+{
+    Project source(window->project().catalog());
+    buildUnit(source, true);
+    QJsonObject json = QJsonDocument::fromJson(writeProject(source)).object();
+    QJsonArray pipes = json[u"pipes"_s].toArray();
+    QJsonObject second = pipes[1].toObject();
+    QJsonObject outlet = second[u"outlet"_s].toObject();
+    outlet[u"port"_s] = pipes[0].toObject()[u"outlet"_s].toObject()[u"port"_s];
+    second[u"outlet"_s] = outlet;
+    pipes[1] = second;
+    json[u"pipes"_s] = pipes;
+    const QString path = tempPath(u"taken.hydro"_s);
+    QVERIFY(writeAll(path, QJsonDocument(json).toJson()));
+    Project check(window->project().catalog());
+    const OpenResult result = openProject(path, check);
+    QCOMPARE(result.status, OpenResult::Status::Refused);
+    QVERIFY2(result.reason.startsWith(u"pipes[1]"_s), qPrintable(result.reason));
+
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"mine"_s)));
+    Project before(window->project().catalog());
+    before.replace(window->project());
+    const QString title = window->windowTitle();
+    QString text;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(chooseFile("openAction", path)); }, "fileErrorBox"));
+    QCOMPARE(text, u"taken.hydro is not a HydroBench project file, or it is damaged."_s);
+    compareDesigns(window->project(), before);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), title);
+}
+
+// Also where the new contents have a part of the same id.
+void TestFiles::newAndOpenDropSelectionAndPipe()
+{
+    Project &project = window->project();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+    QVERIFY(editor->place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-3"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Cold }));
+    const QString valve = project.lineParts(Line::Cold).first().id;
+    const QString path = tempPath(u"same.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    const PortRef outlet = project.outlets().first();
+
+    QWidget *button = named<QToolBar>("mainToolBar")->widgetForAction(named<QAction>("pipeAction"));
+    QVERIFY(button);
+    QTest::mouseClick(button, Qt::LeftButton);
+    QVERIFY(scene->pipeTool());
+    const QString instruction = scene->pipeInstruction();
+    const auto selectAndStart = [&] {
+        scene->select(valve);
+        QCOMPARE(scene->selectedPartId(), valve);
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                          at(project.portPosition(outlet.id, outlet.port)));
+        QVERIFY(scene->pipeStart());
+    };
+    const auto verifyDropped = [&] {
+        QVERIFY(scene->selectedPartId().isEmpty());
+        QVERIFY(!named<QLabel>("propertiesName")->isVisible());
+        QVERIFY(scene->pipeTool());
+        QVERIFY(!scene->pipeStart());
+        QCOMPARE(scene->pipeInstruction(), instruction);
+    };
+
+    selectAndStart();
+    QVERIFY(chooseFile("openAction", path));
+    verifyDropped();
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"opened-unselected"_s));
+
+    selectAndStart();
+    clickFileAction("newAction");
+    verifyDropped();
+}
+
+void TestFiles::newAsksAboutUnsavedChanges()
+{
+    place(u"ball-valve"_s);
+    const Project &project = window->project();
+    QString text;
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { clickFileAction("newAction"); }, &text));
+    QCOMPARE(text, u"Save changes to the new project?"_s);
+    QCOMPARE(project.partIds().size(), 1);
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+
+    QVERIFY(answerQuestion("saveChangesDiscard", [&] { clickFileAction("newAction"); }));
+    QVERIFY(project.partIds().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+}
+
+void TestFiles::failedOpenAfterDontSaveKeepsEdits()
+{
+    const QString damaged = tempPath(u"bad.hydro"_s);
+    QVERIFY(writeAll(damaged, "{"));
+    place(u"ball-valve"_s);
+    Project edited(window->project().catalog());
+    edited.replace(window->project());
+
+    QString error;
+    const bool shown = onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                error = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] {
+                QVERIFY(answerQuestion("saveChangesDiscard",
+                                       [&] { QVERIFY(chooseFile("openAction", damaged)); }));
+            },
+            "fileErrorBox");
+    QVERIFY(shown);
+    QVERIFY(error.contains(u"bad.hydro"_s));
+    compareDesigns(window->project(), edited);
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY(!window->undoStack().isClean());
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+    auto *undo = named<QAction>("undoAction");
+    QVERIFY(undo->isEnabled());
+    undo->trigger();
+    QVERIFY(window->project().partIds().isEmpty());
+    QVERIFY(window->undoStack().isClean());
+}
+
+void TestFiles::dialogsStartInTheLastFolder()
+{
+    place(u"ball-valve"_s);
+    const QString sub = tempPath(u"sub"_s);
+    QVERIFY(QDir().mkpath(sub));
+    QVERIFY(onModal<QFileDialog>(
+            [&](QFileDialog &dialog) { typeInFileDialog(dialog, sub + u"/x"_s); },
+            [this] { clickFileAction("saveAsAction"); }, "saveDialog"));
+    QCOMPARE(Settings::savedFileFolder(), sub);
+
+    QString directory;
+    QVERIFY(onModal<QFileDialog>(
+            [&](QFileDialog &dialog) {
+                directory = dialog.directory().absolutePath();
+                dialog.reject();
+            },
+            [this] { clickFileAction("openAction"); }, "openDialog"));
+    QCOMPARE(directory, sub);
+
+    QVERIFY(chooseFile("openAction", sub + u"/x.hydro"_s));
+    QCOMPARE(Settings::savedFileFolder(), sub);
+}
+
+void TestFiles::undoAfterOpenDoesNothing()
+{
+    place(u"ball-valve"_s);
+    place(u"meter"_s);
+    const QString path = tempPath(u"u.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    Project snapshot(window->project().catalog());
+    snapshot.replace(window->project());
+    clickFileAction("newAction");
+    QVERIFY(chooseFile("openAction", path));
+    QVERIFY(!named<QAction>("undoAction")->isEnabled());
+    window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(window.get()));
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    compareDesigns(window->project(), snapshot);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->undoStack().count(), 0);
 }
 
 QTEST_MAIN(TestFiles)

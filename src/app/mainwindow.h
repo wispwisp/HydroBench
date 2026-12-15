@@ -31,6 +31,9 @@ public:
     [[nodiscard]] QUndoStack &undoStack();
     void setActionGate(ActionGate *gate);   // nullptr lets every edit through
     [[nodiscard]] QString filePath() const; // "" until the unit is saved or opened
+    // Opens the file as File > Open… does, without asking about unsaved changes; false, after a
+    // message, if it is missing, newer or damaged, with everything left as it was.
+    bool openFile(const QString &path);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -46,6 +49,8 @@ private:
     void updateTitle();
     [[nodiscard]] QString chooseFile(bool save); // "" when cancelled
     void showFileError(const QString &text);
+    // The window's project, the water and the undo stack all start again from source and path.
+    void takeOver(const Project &source, const QString &path);
 
     void retranslateUi();
     // The pipe tool's instruction while it is on, else the newest condition still going, else
@@ -66,6 +71,8 @@ private:
     PropertiesPanel *m_panel = nullptr;
     QString m_filePath;
     QMenu *m_fileMenu = nullptr;
+    QAction *m_newAction = nullptr;
+    QAction *m_openAction = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
     QAction *m_quitAction = nullptr;

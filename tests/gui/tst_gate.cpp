@@ -101,6 +101,7 @@ private slots:
     void fixtureAndPipeEditsAskTheGate();
     void refusedPipeEditPutsThePanelBack();
     void saveAsksTheGate();
+    void newAndOpenAskTheGate();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -279,6 +280,26 @@ void TestGate::saveAsksTheGate()
         UserAction asked;
         askedOnce(UserAction::Kind::Save, &asked);
     }
+}
+
+void TestGate::newAndOpenAskTheGate()
+{
+    Project &project = window->project();
+    add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QStringList before = snapshot(project);
+    gate.answer = u"Not now."_s;
+    const std::pair<const char *, UserAction::Kind> actions[]
+            = { { "newAction", UserAction::Kind::New }, { "openAction", UserAction::Kind::Open } };
+    for (const auto &[name, kind] : actions) {
+        auto *action = window->findChild<QAction *>(QString::fromLatin1(name));
+        QVERIFY2(action, name);
+        action->trigger(); // a prompt or dialog opening here would block: a refusal shows none
+        QVERIFY(!QApplication::activeModalWidget());
+        UserAction asked;
+        askedOnce(kind, &asked);
+    }
+    QCOMPARE(snapshot(project), before);
+    QCOMPARE(window->undoStack().count(), 0);
 }
 
 void TestGate::viewingNeverAsks()

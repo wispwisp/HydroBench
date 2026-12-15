@@ -137,7 +137,6 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_fileMenu = menuBar()->addMenu(QString());
     m_fileMenu->setObjectName(QStringLiteral("fileMenu"));
-    m_fileMenu->addSeparator();
     // A shortcut set explicitly, as Windows has no standard Save As key.
     const auto addFileAction = [this](const QString &name, const QKeySequence &shortcut) {
         auto *action = m_fileMenu->addAction(QString());
@@ -145,6 +144,20 @@ MainWindow::MainWindow(QWidget *parent)
         action->setShortcut(shortcut);
         return action;
     };
+    m_newAction = addFileAction(QStringLiteral("newAction"), QKeySequence(Qt::CTRL | Qt::Key_N));
+    m_openAction = addFileAction(QStringLiteral("openAction"), QKeySequence(Qt::CTRL | Qt::Key_O));
+    m_fileMenu->addSeparator();
+    connect(m_newAction, &QAction::triggered, this, [this] {
+        if (m_editor->allowed({ .kind = UserAction::Kind::New }) && maybeSave())
+            takeOver(Project(m_project->catalog()), QString());
+    });
+    connect(m_openAction, &QAction::triggered, this, [this] {
+        if (!m_editor->allowed({ .kind = UserAction::Kind::Open }) || !maybeSave())
+            return;
+        const QString path = chooseFile(false);
+        if (!path.isEmpty())
+            openFile(path);
+    });
     m_saveAction = addFileAction(QStringLiteral("saveAction"), QKeySequence(Qt::CTRL | Qt::Key_S));
     connect(m_saveAction, &QAction::triggered, this, [this] {
         if (m_editor->allowed({ .kind = UserAction::Kind::Save }))
@@ -376,6 +389,8 @@ void MainWindow::changeEvent(QEvent *event)
 void MainWindow::retranslateUi()
 {
     m_fileMenu->setTitle(tr("File"));
+    m_newAction->setText(tr("New"));
+    m_openAction->setText(tr("Open…"));
     m_saveAction->setText(tr("Save"));
     m_saveAsAction->setText(tr("Save As…"));
     m_quitAction->setText(tr("Quit"));
@@ -524,6 +539,45 @@ QString MainWindow::chooseFile(bool save)
     if (dialog.exec() != QDialog::Accepted)
         return {};
     return dialog.selectedFiles().value(0);
+}
+
+// A file that can't be opened leaves the window as it was.
+bool MainWindow::openFile(const QString &path)
+{
+    const QString name = QFileInfo(path).fileName();
+    if (!QFileInfo::exists(path)) {
+        showFileError(tr("Can't find %1; it was moved or deleted.").arg(name));
+        return false;
+    }
+    Project opened(m_project->catalog());
+    switch (openProject(path, opened).status) {
+    case OpenResult::Status::Opened:
+        break;
+    case OpenResult::Status::NewerVersion:
+        showFileError(
+                tr("%1 was saved by a newer version of HydroBench. Update the app to open it.")
+                        .arg(name));
+        return false;
+    case OpenResult::Status::NotProjectFile:
+    case OpenResult::Status::Refused:
+        showFileError(tr("%1 is not a HydroBench project file, or it is damaged.").arg(name));
+        return false;
+    }
+    Settings::saveFileFolder(QFileInfo(path).absolutePath());
+    takeOver(opened, path);
+    return true;
+}
+
+// The old water and the selection go first: the scene keeps items whose ids come back, and a pipe
+// started at a port whose id comes back.
+void MainWindow::takeOver(const Project &source, const QString &path)
+{
+    m_scene->dropTransientState();
+    m_simulation->reset();
+    m_project->replace(source);
+    m_undoStack->clear();
+    setFilePath(path);
+    statusBar()->clearMessage();
 }
 
 void MainWindow::showFileError(const QString &text)
