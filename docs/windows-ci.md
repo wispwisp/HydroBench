@@ -41,6 +41,12 @@ Its Windows job was red for a long time, and each cause was found after a push.
   Non-empty raw literals compiled in F05, but pass `QStringLiteral("…")` or
   `u"…"_s` for every literal, which build a `QString` without that loop. To
   find them before a push: `grep -rnP '(?<!\w)u""(?!_s)' src tests`.
+- **C3688, invalid literal suffix `_s`**, on a `u"…"` literal split over two
+  lines whose second piece has no `u`, such as `u"a " "b"_s`, when it sits in a
+  braced list (F10, `tst_files`, a range-for over `Case{…}`). MSVC looked up
+  `_s` for the narrow piece. The same split compiles as an operand of `<<`
+  (`tst_placing`), and GCC and Clang accept both. Write such a literal unsplit,
+  in a named `QString` before the list if the line gets long.
 
 The Build step runs `cmake --build build-release -- -k 0`, so one log lists
 every compile error instead of the first few.

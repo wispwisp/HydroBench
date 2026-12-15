@@ -995,18 +995,17 @@ void TestFiles::openRefusesDamagedAndNewerFiles()
     const QString title = window->windowTitle();
     QVERIFY(title.contains(u'*'));
 
+    // Unsplit literals: MSVC rejects u"…" "…"_s inside the braced list below (C3688).
+    const QString newerText
+            = u"newer.hydro was saved by a newer version of HydroBench. Update the app to open it."_s;
+    const QString damagedText
+            = u"damaged.hydro is not a HydroBench project file, or it is damaged."_s;
     struct Case
     {
         QString path, message, step;
     };
-    for (const Case &c : { Case{ newer,
-                                 u"newer.hydro was saved by a newer version of HydroBench. "
-                                 "Update the app to open it."_s,
-                                 u"newer"_s },
-                           Case{ damaged,
-                                 u"damaged.hydro is not a HydroBench project file, or it is "
-                                 "damaged."_s,
-                                 u"damaged"_s } }) {
+    for (const Case &c :
+         { Case{ newer, newerText, u"newer"_s }, Case{ damaged, damagedText, u"damaged"_s } }) {
         QString text;
         QString boxTitle;
         bool screenshot = false;
