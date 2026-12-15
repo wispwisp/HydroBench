@@ -3,12 +3,14 @@
 
 #include "app/language.h"
 #include "app/languagedialog.h"
+#include "app/mainwindow.h"
 #include "app/settings.h"
 #include "app/theme.h"
 #include "core/version.h"
 
 #include <QApplication>
 #include <QDebug>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QLocale>
@@ -42,4 +44,11 @@ void askLanguageOnFirstLaunch()
     dialog.exec();
     installLanguage(dialog.chosenLanguage());
     Settings::saveLanguage(dialog.chosenLanguage());
+}
+
+void openFileOnLaunch(MainWindow &window, const QStringList &arguments)
+{
+    // Absolute, so that the file path, Save and Open Recent don't depend on the working directory.
+    if (arguments.size() > 1)
+        window.openFile(QFileInfo(arguments.at(1)).absoluteFilePath());
 }

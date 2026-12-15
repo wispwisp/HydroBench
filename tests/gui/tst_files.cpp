@@ -28,6 +28,7 @@
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -225,6 +226,13 @@ private slots:
     void openRecentAsksAboutUnsavedChanges();
     void missingRecentFileIsRemoved();
     void damagedRecentFileStays();
+    void launchOpensTheFile();
+    void launchWithoutAFileStartsEmpty();
+    void launchWithAMissingFileSaysSo();
+    void launchWithADamagedFileSaysSo();
+    void launchOpensOnlyTheFirstFile();
+    void launchWithACyrillicPath();
+    void launchWithARelativePathJoinsRecentOnce();
 
 private:
     // Opens the File menu and clicks the action.
@@ -232,6 +240,12 @@ private:
     // Clicks the action and types path into the file dialog it opens; whether the dialog showed.
     bool chooseFile(const char *action, const QString &path);
     [[nodiscard]] QString tempPath(const QString &name) const;
+    // Saves a built unit to the temporary folder, bypassing the window; its design goes to
+    // snapshot.
+    [[nodiscard]] bool saveUnit(const QString &name, Project &snapshot) const;
+    // Launches the window with the arguments after the program name; the error box's text, if one
+    // showed.
+    QString launch(const QStringList &files);
     // Reads the file at path into project; whether it opened.
     [[nodiscard]] bool reopen(const QString &path, Project &project) const;
     // Places the type through the editor, at the end of the cold line.
@@ -278,6 +292,26 @@ bool TestFiles::chooseFile(const char *action, const QString &path)
 QString TestFiles::tempPath(const QString &name) const
 {
     return folder->filePath(name);
+}
+
+bool TestFiles::saveUnit(const QString &name, Project &snapshot) const
+{
+    buildUnit(snapshot, true);
+    QString error;
+    return saveProject(tempPath(name), snapshot, error);
+}
+
+QString TestFiles::launch(const QStringList &files)
+{
+    QString text;
+    onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { openFileOnLaunch(*window, QStringList{ u"hydrobench"_s } + files); },
+            "fileErrorBox");
+    return text;
 }
 
 bool TestFiles::clickRecent(int index, bool keepOpen)
@@ -1305,6 +1339,77 @@ void TestFiles::damagedRecentFileStays()
     QVERIFY(shown);
     QCOMPARE(text, u"d.hydro is not a HydroBench project file, or it is damaged."_s);
     QCOMPARE(recentTexts(), (QStringList{ u"d.hydro"_s }));
+}
+
+void TestFiles::launchOpensTheFile()
+{
+    Project saved(window->project().catalog());
+    QVERIFY(saveUnit(u"kitchen.hydro"_s, saved));
+    QVERIFY(launch({ tempPath(u"kitchen.hydro"_s) }).isEmpty());
+    compareDesigns(window->project(), saved);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), u"kitchen.hydro — HydroBench"_s);
+    QCOMPARE(recentTexts(), (QStringList{ u"kitchen.hydro"_s }));
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"launched"_s));
+}
+
+void TestFiles::launchWithoutAFileStartsEmpty()
+{
+    QVERIFY(launch({}).isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+    QVERIFY(window->project().partIds().isEmpty());
+}
+
+void TestFiles::launchWithAMissingFileSaysSo()
+{
+    QCOMPARE(launch({ tempPath(u"gone.hydro"_s) }),
+             u"Can't find gone.hydro; it was moved or deleted."_s);
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+}
+
+void TestFiles::launchWithADamagedFileSaysSo()
+{
+    QVERIFY(writeAll(tempPath(u"d.hydro"_s), "{"));
+    QCOMPARE(launch({ tempPath(u"d.hydro"_s) }),
+             u"d.hydro is not a HydroBench project file, or it is damaged."_s);
+    QVERIFY(window->project().partIds().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+}
+
+void TestFiles::launchOpensOnlyTheFirstFile()
+{
+    Project saved(window->project().catalog());
+    QVERIFY(saveUnit(u"first.hydro"_s, saved));
+    QVERIFY(saveUnit(u"second.hydro"_s, saved));
+    QVERIFY(launch({ tempPath(u"first.hydro"_s), tempPath(u"second.hydro"_s) }).isEmpty());
+    QCOMPARE(window->windowTitle(), u"first.hydro — HydroBench"_s);
+    QCOMPARE(recentTexts(), (QStringList{ u"first.hydro"_s }));
+}
+
+void TestFiles::launchWithACyrillicPath()
+{
+    Project saved(window->project().catalog());
+    QVERIFY(saveUnit(u"ул. Абая 10.hydro"_s, saved));
+    QVERIFY(launch({ tempPath(u"ул. Абая 10.hydro"_s) }).isEmpty());
+    QCOMPARE(window->windowTitle(), u"ул. Абая 10.hydro — HydroBench"_s);
+    QVERIFY(!window->project().partIds().isEmpty());
+}
+
+void TestFiles::launchWithARelativePathJoinsRecentOnce()
+{
+    Project saved(window->project().catalog());
+    QVERIFY(saveUnit(u"kitchen.hydro"_s, saved));
+    const QString before = QDir::currentPath();
+    const auto restore = qScopeGuard([&] { QVERIFY(QDir::setCurrent(before)); });
+    QVERIFY(QDir::setCurrent(folder->path()));
+    QVERIFY(launch({ u"kitchen.hydro"_s }).isEmpty());
+    QVERIFY(QDir::isAbsolutePath(window->filePath()));
+    clickFileAction("saveAction");
+    QVERIFY(QDir::isAbsolutePath(window->filePath()));
+    QCOMPARE(window->filePath(), QFileInfo(tempPath(u"kitchen.hydro"_s)).absoluteFilePath());
+    QCOMPARE(Settings::savedRecentFiles(),
+             (QStringList{ QFileInfo(tempPath(u"kitchen.hydro"_s)).absoluteFilePath() }));
 }
 
 QTEST_MAIN(TestFiles)
