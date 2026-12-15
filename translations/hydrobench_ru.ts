@@ -255,10 +255,6 @@
         <translation>Посудомоечная машина</translation>
     </message>
     <message>
-        <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
-        <translation type="vanished">Набирает холодную воду через шланг и сама её нагревает. К ней подводят холодную трубу.</translation>
-    </message>
-    <message>
         <location filename="../src/core/catalogstrings.cpp" line="105"/>
         <source>Nipple</source>
         <translation>Ниппель</translation>

@@ -173,6 +173,10 @@ QString conditionText(const Project &project, const Simulation &simulation,
             return QCoreApplication::translate("Conditions", "%1 is clogged")
                     .arg(project.designation(condition.key));
         case Mesh::Sealed:
+            if (simulation.catcher(Line::Cold) != condition.key
+                && simulation.catcher(Line::Hot) != condition.key)
+                return QCoreApplication::translate("Conditions", "%1 is clogged")
+                        .arg(project.designation(condition.key));
             return QCoreApplication::translate(
                            "Conditions", "%1 is clogged: no strainer above it catches the dirt")
                     .arg(project.designation(condition.key));

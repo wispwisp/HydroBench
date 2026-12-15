@@ -133,6 +133,7 @@ private slots:
     void meterMenuHasNoClean();
     void cleanAsksTheGate();
     void cloggedIsNamed();
+    void aStrainerAboveTheClogTakesTheLongTextAway();
     void dirtSurvivesDeleteAndUndo();
     void scenarioNightPressureWithTheReducer();
     void scenarioPressureDropAndTheCheckValve();
@@ -702,6 +703,19 @@ void TestWaterEvents::cloggedIsNamed()
     QVERIFY(stepUntilCaught(meter, 1500));
     QVERIFY(u"WM1"_s == window->project().designation(meter));
     QCOMPARE(message(), u"WM1 is clogged: no strainer above it catches the dirt"_s);
+}
+
+void TestWaterEvents::aStrainerAboveTheClogTakesTheLongTextAway()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    dirtyLine(QString(), &meter);
+    QVERIFY(stepUntilCaught(meter, 1500));
+    QCOMPARE(message(), u"WM1 is clogged: no strainer above it catches the dirt"_s);
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor->place(u"y-strainer"_s, { .line = Line::Cold, .index = 1 }));
+    QCOMPARE(message(), u"WM1 is clogged"_s);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"meter-clogged-strainer-above"_s));
 }
 
 void TestWaterEvents::dirtSurvivesDeleteAndUndo()

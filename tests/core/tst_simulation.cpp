@@ -596,7 +596,8 @@ private slots:
                     simulation.fixtureFlow(mixer) - simulation.pipeFlow(coldPipe));
 
         QVERIFY(simulation.setOn(mixer, false));
-        // The shut knocks and damages both sections; the check-valve part needs an undamaged one.
+        // The shut knocks and damages both sections and the hot meter; the check-valve part
+        // needs an undamaged one.
         // Before the shut the mixer's node is at p: hot comes in √((4 − p)/R), cold goes back
         // √((p − 1.5)/R), and their difference leaves the mixer √(p/M). Squared twice, that is
         // (k⁴ + 4)p² − (5k² + 22)p + 30.25 = 0 with k² = R/M, and p is its smaller root.

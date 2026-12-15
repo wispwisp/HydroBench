@@ -413,7 +413,7 @@ strainer are there.
 From F09: parts above their rating are damaged in the core and keep leaking;
 F11's spike is what shows it in the app.
 
-- **Simulation toolbar:**
+- **Risers toolbar:**
   - a readout of each riser's pressure;
   - a "Night pressure" button, raising both risers to 7.5 bar until clicked
     off (owner, 2026-12-15);

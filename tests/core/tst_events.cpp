@@ -599,6 +599,18 @@ private slots:
         QCOMPARE(simulation.lastKnock().lines.size(), 1);
     }
 
+    void motorizedValveNeverKnocks()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"motorized-valve"_s });
+        const QString valve = line.parts[0];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setOpen(valve, 0, false));
+        simulation.step(30);
+        QCOMPARE(simulation.lastKnock(), Knock{});
+    }
+
     void resetForgetsTheKnock()
     {
         Project project(embeddedCatalog());

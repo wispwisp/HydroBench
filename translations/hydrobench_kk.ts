@@ -255,10 +255,6 @@
         <translation>Ыдыс жуғыш машина</translation>
     </message>
     <message>
-        <source>Fills with cold water through its hose and heats it itself. It takes a cold pipe.</source>
-        <translation type="vanished">Суық суды шланг арқылы алып, оны өзі қыздырады. Оған суық құбыр жалғанады.</translation>
-    </message>
-    <message>
         <location filename="../src/core/catalogstrings.cpp" line="105"/>
         <source>Nipple</source>
         <translation>Ниппель</translation>
