@@ -44,6 +44,8 @@ private:
     bool save();   // Save As when the unit has no file yet; whether it was saved
     bool saveAs(); // asks for a file; whether it was saved
     bool saveTo(const QString &path);
+    void addRecentFile(const QString &path); // puts the file at the top of Open Recent
+    void rebuildRecentMenu();
     bool maybeSave(); // false if the user cancelled, or chose Save and it didn't happen
     void setFilePath(const QString &path);
     void updateTitle();
@@ -73,6 +75,7 @@ private:
     QMenu *m_fileMenu = nullptr;
     QAction *m_newAction = nullptr;
     QAction *m_openAction = nullptr;
+    QMenu *m_recentMenu = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
     QAction *m_quitAction = nullptr;

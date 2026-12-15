@@ -218,6 +218,13 @@ private slots:
     void failedOpenAfterDontSaveKeepsEdits();
     void dialogsStartInTheLastFolder();
     void undoAfterOpenDoesNothing();
+    void fileMenuItemsInOrder();
+    void recentMenuDisabledWhenEmpty();
+    void recentListsOpenedAndSavedFiles();
+    void openRecentOpensTheFile();
+    void openRecentAsksAboutUnsavedChanges();
+    void missingRecentFileIsRemoved();
+    void damagedRecentFileStays();
 
 private:
     // Opens the File menu and clicks the action.
@@ -230,7 +237,7 @@ private:
     // Places the type through the editor, at the end of the cold line.
     void place(const QString &type);
     // Opens File > Open Recent and clicks the entry at index; the submenu stays open if keepOpen.
-    [[maybe_unused]] bool clickRecent(int index, bool keepOpen = false);
+    bool clickRecent(int index, bool keepOpen = false);
     // Switches the language through the Language menu.
     void clickLanguage(const char *action);
     // The text of each Open Recent entry.
@@ -1140,6 +1147,164 @@ void TestFiles::undoAfterOpenDoesNothing()
     compareDesigns(window->project(), snapshot);
     QVERIFY(!QTest::currentTestFailed());
     QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestFiles::fileMenuItemsInOrder()
+{
+    QStringList titles;
+    for (QAction *action : window->menuBar()->actions())
+        titles << action->text();
+    QCOMPARE(titles, (QStringList{ "File", "Edit", "View", "Settings", "Language" }));
+    auto *menu = named<QMenu>("fileMenu");
+    QVERIFY(menu);
+    QStringList items;
+    for (QAction *action : menu->actions()) {
+        if (action->menu())
+            items << action->menu()->objectName();
+        else
+            items << (action->isSeparator() ? u"-"_s : action->objectName());
+    }
+    QCOMPARE(items,
+             (QStringList{ "newAction", "openAction", "recentMenu", "-", "saveAction",
+                           "saveAsAction", "-", "quitAction" }));
+    QCOMPARE(named<QMenu>("recentMenu")->title(), u"Open Recent"_s);
+    struct Item
+    {
+        const char *name;
+        QString text;
+        QKeySequence shortcut;
+    };
+    for (const Item &item :
+         { Item{ "newAction", u"New"_s, QKeySequence(Qt::CTRL | Qt::Key_N) },
+           Item{ "openAction", u"Open…"_s, QKeySequence(Qt::CTRL | Qt::Key_O) },
+           Item{ "saveAction", u"Save"_s, QKeySequence(Qt::CTRL | Qt::Key_S) },
+           Item{ "saveAsAction", u"Save As…"_s, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S) },
+           Item{ "quitAction", u"Quit"_s, QKeySequence(Qt::CTRL | Qt::Key_Q) } }) {
+        auto *action = named<QAction>(item.name);
+        QVERIFY2(action, item.name);
+        QCOMPARE(action->text(), item.text);
+        QCOMPARE(action->shortcut(), item.shortcut);
+    }
+    QMenuBar *bar = window->menuBar();
+    QTest::mouseMove(bar, bar->actionGeometry(menu->menuAction()).center());
+    clickMenuBarItem(*window, menu);
+    QVERIFY(saveScreenshot(*menu, u"f10"_s, u"file-menu"_s));
+    menu->close();
+}
+
+void TestFiles::recentMenuDisabledWhenEmpty()
+{
+    auto *recent = named<QMenu>("recentMenu");
+    QVERIFY(recent);
+    QVERIFY(recent->actions().isEmpty());
+    QVERIFY(!recent->menuAction()->isEnabled());
+}
+
+void TestFiles::recentListsOpenedAndSavedFiles()
+{
+    auto *recent = named<QMenu>("recentMenu");
+    QVERIFY(recent);
+    place(u"ball-valve"_s);
+    const QString a = tempPath(u"a.hydro"_s);
+    const QString b = tempPath(u"b.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", a));
+    QVERIFY(chooseFile("saveAsAction", b));
+    QVERIFY(chooseFile("openAction", a));
+    QVERIFY(recent->isEnabled());
+    QCOMPARE(recentTexts(), (QStringList{ u"a.hydro"_s, u"b.hydro"_s }));
+    QCOMPARE(recent->actions().at(0)->statusTip(), QDir::toNativeSeparators(a));
+    QCOMPARE(recent->actions().at(1)->statusTip(), QDir::toNativeSeparators(b));
+
+    QStringList expected;
+    for (int i = 0; i < 10; ++i) {
+        const QString name = u"p%1.hydro"_s.arg(i);
+        QVERIFY(chooseFile("saveAsAction", tempPath(name)));
+        expected.prepend(name);
+    }
+    expected.resize(8);
+    QCOMPARE(recentTexts(), expected);
+
+    MainWindow another;
+    auto *anotherRecent = another.findChild<QMenu *>(u"recentMenu"_s);
+    QVERIFY(anotherRecent);
+    QStringList anotherTexts;
+    for (QAction *action : anotherRecent->actions())
+        anotherTexts << action->text();
+    QCOMPARE(anotherTexts, expected);
+}
+
+void TestFiles::openRecentOpensTheFile()
+{
+    buildUnit(window->project(), true);
+    const QString path = tempPath(u"unit.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    Project snapshot(window->project().catalog());
+    snapshot.replace(window->project());
+    clickFileAction("newAction");
+    QVERIFY(window->project().partIds().isEmpty());
+
+    QVERIFY(clickRecent(0, true));
+    auto *recent = named<QMenu>("recentMenu");
+    QVERIFY(saveScreenshot(*recent, u"f10"_s, u"recent"_s));
+    clickMenuItem(recent, recent->actions().at(0));
+    compareDesigns(window->project(), snapshot);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->filePath(), path);
+    QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestFiles::openRecentAsksAboutUnsavedChanges()
+{
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"recent.hydro"_s)));
+    clickFileAction("newAction");
+    place(u"ball-valve"_s);
+    const QStringList before = window->project().partIds();
+    QVERIFY(!window->undoStack().isClean());
+
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { QVERIFY(clickRecent(0)); }));
+    QCOMPARE(window->project().partIds(), before);
+    QVERIFY(!window->undoStack().isClean());
+    QCOMPARE(window->filePath(), QString());
+}
+
+void TestFiles::missingRecentFileIsRemoved()
+{
+    const QString path = tempPath(u"a.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    place(u"ball-valve"_s);
+    QVERIFY(QFile::remove(path));
+    const QStringList before = window->project().partIds();
+    QString text;
+    const bool shown = onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(clickRecent(0)); }, "fileErrorBox");
+    QVERIFY(shown); // a prompt would have been the box that showed instead
+    QCOMPARE(text, u"Can't find a.hydro; it was moved or deleted."_s);
+    QVERIFY(recentTexts().isEmpty());
+    QVERIFY(!named<QMenu>("recentMenu")->isEnabled());
+    QCOMPARE(window->project().partIds(), before);
+    QCOMPARE(window->filePath(), path);
+}
+
+void TestFiles::damagedRecentFileStays()
+{
+    const QString path = tempPath(u"d.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    clickFileAction("newAction");
+    QVERIFY(writeAll(path, "{"));
+    QString text;
+    const bool shown = onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(clickRecent(0)); }, "fileErrorBox");
+    QVERIFY(shown);
+    QCOMPARE(text, u"d.hydro is not a HydroBench project file, or it is damaged."_s);
+    QCOMPARE(recentTexts(), (QStringList{ u"d.hydro"_s }));
 }
 
 QTEST_MAIN(TestFiles)

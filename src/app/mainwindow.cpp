@@ -21,6 +21,7 @@
 #include <QActionGroup>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QDir>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -43,7 +44,8 @@ constexpr int kPaletteWidth = 300;
 constexpr int kPropertiesWidth = 220;
 constexpr int kHintTimeout = 6000; // ms
 constexpr int kTickInterval = 50;  // ms of real time between steps
-constexpr int kIconSize = 20;      // the toolbar's, small enough to keep the default view's scale
+constexpr int kMaxRecentFiles = 8;
+constexpr int kIconSize = 20; // the toolbar's, small enough to keep the default view's scale
 } // namespace
 
 bool startsMaximized(const QSize &availableScreenSize)
@@ -146,6 +148,9 @@ MainWindow::MainWindow(QWidget *parent)
     };
     m_newAction = addFileAction(QStringLiteral("newAction"), QKeySequence(Qt::CTRL | Qt::Key_N));
     m_openAction = addFileAction(QStringLiteral("openAction"), QKeySequence(Qt::CTRL | Qt::Key_O));
+    m_recentMenu = m_fileMenu->addMenu(QString());
+    m_recentMenu->setObjectName(QStringLiteral("recentMenu"));
+    rebuildRecentMenu();
     m_fileMenu->addSeparator();
     connect(m_newAction, &QAction::triggered, this, [this] {
         if (m_editor->allowed({ .kind = UserAction::Kind::New }) && maybeSave())
@@ -391,6 +396,7 @@ void MainWindow::retranslateUi()
     m_fileMenu->setTitle(tr("File"));
     m_newAction->setText(tr("New"));
     m_openAction->setText(tr("Open…"));
+    m_recentMenu->setTitle(tr("Open Recent"));
     m_saveAction->setText(tr("Save"));
     m_saveAsAction->setText(tr("Save As…"));
     m_quitAction->setText(tr("Quit"));
@@ -479,6 +485,7 @@ bool MainWindow::saveTo(const QString &path)
     m_undoStack->setClean();
     Settings::saveFileFolder(QFileInfo(path).absolutePath());
     setFilePath(path);
+    addRecentFile(path);
     return true;
 }
 
@@ -565,6 +572,7 @@ bool MainWindow::openFile(const QString &path)
     }
     Settings::saveFileFolder(QFileInfo(path).absolutePath());
     takeOver(opened, path);
+    addRecentFile(path);
     return true;
 }
 
@@ -586,4 +594,43 @@ void MainWindow::showFileError(const QString &text)
                     this);
     box.setObjectName(QStringLiteral("fileErrorBox"));
     box.exec();
+}
+
+void MainWindow::addRecentFile(const QString &path)
+{
+    const QString absolute = QFileInfo(path).absoluteFilePath();
+    QStringList files = Settings::savedRecentFiles();
+    files.removeAll(absolute);
+    files.prepend(absolute);
+    while (files.size() > kMaxRecentFiles)
+        files.removeLast();
+    Settings::saveRecentFiles(files);
+    rebuildRecentMenu();
+}
+
+void MainWindow::rebuildRecentMenu()
+{
+    m_recentMenu->clear();
+    const QStringList files = Settings::savedRecentFiles();
+    for (const QString &path : files) {
+        QAction *action = m_recentMenu->addAction(QFileInfo(path).fileName());
+        action->setStatusTip(QDir::toNativeSeparators(path));
+        connect(action, &QAction::triggered, this, [this, path] {
+            if (!m_editor->allowed({ .kind = UserAction::Kind::Open }))
+                return;
+            // A missing file is reported and dropped from the list before any unsaved prompt.
+            if (!QFileInfo::exists(path)) {
+                showFileError(tr("Can't find %1; it was moved or deleted.")
+                                      .arg(QFileInfo(path).fileName()));
+                QStringList left = Settings::savedRecentFiles();
+                left.removeAll(path);
+                Settings::saveRecentFiles(left);
+                rebuildRecentMenu();
+                return;
+            }
+            if (maybeSave())
+                openFile(path);
+        });
+    }
+    m_recentMenu->setEnabled(!files.isEmpty());
 }

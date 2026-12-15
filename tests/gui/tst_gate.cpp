@@ -102,6 +102,7 @@ private slots:
     void refusedPipeEditPutsThePanelBack();
     void saveAsksTheGate();
     void newAndOpenAskTheGate();
+    void openRecentAsksTheGate();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -300,6 +301,28 @@ void TestGate::newAndOpenAskTheGate()
     }
     QCOMPARE(snapshot(project), before);
     QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestGate::openRecentAsksTheGate()
+{
+    Settings::saveRecentFiles({ u"/nonexistent/a.hydro"_s });
+    window = std::make_unique<MainWindow>();
+    window->setActionGate(&gate);
+    window->show();
+    Settings::saveRecentFiles({});
+    Project &project = window->project();
+    add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QStringList before = snapshot(project);
+    gate.answer = u"Not now."_s;
+    auto *recent = window->findChild<QMenu *>(u"recentMenu"_s);
+    QVERIFY(recent && recent->actions().size() == 1);
+    recent->actions().first()->trigger(); // a prompt or error opening here would block
+    QVERIFY(!QApplication::activeModalWidget());
+    UserAction asked;
+    askedOnce(UserAction::Kind::Open, &asked);
+    QCOMPARE(snapshot(project), before);
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(recent->actions().size(), 1);
 }
 
 void TestGate::viewingNeverAsks()
