@@ -410,7 +410,7 @@ void TestProjectFile::saveFailureKeepsExistingFile()
 {
 #ifdef Q_OS_WIN
     QSKIP("Folder permissions work differently on Windows");
-#endif
+#else
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(u"a.hydro"_s);
@@ -439,6 +439,7 @@ void TestProjectFile::saveFailureKeepsExistingFile()
     QVERIFY(!saved);
     QVERIFY(!error.isEmpty());
     QCOMPARE(readAll(path), before);
+#endif
 }
 
 void TestProjectFile::openMissingFileIsNotProjectFile()
