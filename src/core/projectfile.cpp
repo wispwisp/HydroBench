@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 
+#include <array>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -61,7 +62,7 @@ bool hasId(const QString &id, const QString &prefix)
 using Upgrade = QJsonObject (*)(const QJsonObject &);
 const std::vector<Upgrade> UpgradeSteps{};
 
-const char *const Lines[] = { "cold", "hot" };
+const std::array<const char *, 2> Lines = { "cold", "hot" };
 
 // Reads the items of arrays in the reading order; each returns the problem found, if any.
 class Reader
