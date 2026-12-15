@@ -378,6 +378,8 @@ QString Project::addPart(PlacedPart part, const Spot &spot)
     if (placement(part.type, spot) != Placement::Fits)
         return {};
     if (part.id.isEmpty()) {
+        if (m_nextId > MaxIdNumber)
+            return {};
         part.id = u"p%1"_s.arg(m_nextId++);
     } else {
         if (this->part(part.id))
@@ -900,6 +902,8 @@ QString Project::addFixture(PlacedFixture fixture)
     if (fixturePlacement(fixture.type, fixture.x) != Placement::Fits)
         return {};
     if (fixture.id.isEmpty()) {
+        if (m_nextFixtureId > MaxIdNumber)
+            return {};
         fixture.id = u"f%1"_s.arg(m_nextFixtureId++);
     } else {
         if (this->fixture(fixture.id))
@@ -1005,6 +1009,8 @@ QString Project::addPipe(Pipe pipe)
     if (pipeCheck(pipe) != PipeCheck::Fits)
         return {};
     if (pipe.id.isEmpty()) {
+        if (m_nextPipeId > MaxIdNumber)
+            return {};
         pipe.id = u"pipe%1"_s.arg(m_nextPipeId++);
     } else {
         if (this->pipe(pipe.id))

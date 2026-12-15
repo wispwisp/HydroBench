@@ -182,6 +182,7 @@ private slots:
     void refusedMoveChangesNothing();
     void movesInsideAFullLine();
     void refusesDuplicateIds();
+    void makesNoIdPastTheLimit();
     void flipsOnlyArrowedParts();
     void setPointHasItsRange();
     void designatesInBoardOrder();
@@ -654,6 +655,36 @@ void TstProject::refusesDuplicateIds()
     again.id = id;
     QVERIFY(project.addPart(again, { .line = Line::Hot }).isEmpty());
     QCOMPARE(project.lineParts(Line::Hot).size(), 0);
+}
+
+void TstProject::makesNoIdPastTheLimit()
+{
+    Project parts(embeddedCatalog());
+    PlacedPart kept = partFromType(*parts.catalog().part(u"ball-valve"_s));
+    kept.id = u"p999999999"_s;
+    QCOMPARE(parts.addPart(kept, { .line = Line::Cold }), kept.id);
+    QVERIFY(add(parts, u"meter"_s, Line::Cold, 1).isEmpty());
+    QCOMPARE(parts.lineParts(Line::Cold).size(), 1);
+
+    Project fixtures(embeddedCatalog());
+    QCOMPARE(fixtures.addFixture({ u"f999999999"_s, u"kitchen-mixer"_s, 20 }), u"f999999999"_s);
+    QVERIFY(fixtures.addFixture({ {}, u"washing-machine"_s, 610 }).isEmpty());
+    QCOMPARE(fixtures.fixtures().size(), 1);
+
+    Project pipes(embeddedCatalog());
+    const QString section = addAt(pipes, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const QString mixer = pipes.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const QString machine = pipes.addFixture({ {}, u"washing-machine"_s, 610 });
+    QCOMPARE(pipes.addPipe({ u"pipe999999999"_s,
+                             { section, u"outlet-1"_s },
+                             { mixer, u"cold"_s },
+                             u"ppr-20"_s,
+                             8 }),
+             u"pipe999999999"_s);
+    QVERIFY(pipes.addPipe(
+                         { {}, { section, u"outlet-2"_s }, { machine, u"cold"_s }, u"ppr-20"_s, 8 })
+                    .isEmpty());
+    QCOMPARE(pipes.pipes().size(), 1);
 }
 
 namespace {

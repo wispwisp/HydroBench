@@ -50,11 +50,14 @@ bool isInteger(const QJsonValue &v)
             && std::abs(v.toDouble()) <= std::numeric_limits<int>::max();
 }
 
-// "<prefix><n>", n without leading zeros and short enough to stay an int.
+// "<prefix><n>", n without leading zeros and at most MaxIdNumber.
 bool hasId(const QString &id, const QString &prefix)
 {
-    static const QRegularExpression digits(u"^[1-9][0-9]{0,8}$"_s);
-    return id.startsWith(prefix) && digits.match(id.sliced(prefix.size())).hasMatch();
+    static const QRegularExpression digits(u"^[1-9][0-9]{0,17}$"_s);
+    if (!id.startsWith(prefix))
+        return false;
+    const QString number = id.sliced(prefix.size());
+    return digits.match(number).hasMatch() && number.toLongLong() <= MaxIdNumber;
 }
 
 // Each turns the JSON object of version v into version v + 1. Version 1 is the first, so there

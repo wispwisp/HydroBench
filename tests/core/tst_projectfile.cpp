@@ -165,6 +165,7 @@ private slots:
     void writingIsStable();
     void idCountersGoPastTheFile();
     void pipeCounterGoesPastTheFile();
+    void fileWithTheLargestIdStillOpensAndSaves();
     void ignoresUnknownKeys();
     void refuses_data();
     void refuses();
@@ -286,6 +287,38 @@ void TestProjectFile::pipeCounterGoesPastTheFile()
     QCOMPARE(project.addPipe(
                      { {}, { u"p4"_s, u"outlet-2"_s }, { u"f2"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
              u"pipe6"_s);
+}
+
+void TestProjectFile::fileWithTheLargestIdStillOpensAndSaves()
+{
+    const QByteArray data = changed([](QJsonObject &o) {
+        o[u"lines"_s] = QJsonObject{
+            { "cold",
+              QJsonObject{ { "parts",
+                             QJsonArray{ QJsonObject{ { "id", "p999999999" },
+                                                      { "type", "ball-valve" },
+                                                      { "flipped", false },
+                                                      { "setPoint", 0 } } } },
+                           { "manifold", QJsonArray{} } } },
+            { "hot", QJsonObject{ { "parts", QJsonArray{} }, { "manifold", QJsonArray{} } } }
+        };
+        o[u"sides"_s] = QJsonArray{};
+        o[u"sensors"_s] = QJsonArray{};
+        o[u"fixtures"_s] = QJsonArray{};
+        o[u"pipes"_s] = QJsonArray{};
+        o[u"joints"_s] = QJsonArray{};
+    });
+    Project project(embeddedCatalog());
+    const OpenResult r = readProject(data, project);
+    QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
+    QVERIFY(project.addPart(partFromType(*project.catalog().part(u"ball-valve"_s)),
+                            { .line = Line::Hot, .index = 0 })
+                    .isEmpty());
+    const QByteArray bytes = writeProject(project);
+    Project reread(embeddedCatalog());
+    const OpenResult again = readProject(bytes, reread);
+    QVERIFY2(again.status == OpenResult::Status::Opened, qPrintable(again.reason));
+    QCOMPARE(writeProject(reread), bytes);
 }
 
 void TestProjectFile::ignoresUnknownKeys()

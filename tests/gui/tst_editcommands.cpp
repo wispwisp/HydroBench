@@ -124,6 +124,7 @@ private slots:
     void moveUndoRestoresTheCap();
     void updateUndoRedo();
     void editorAsksTheGateFirst();
+    void editorRefusesWhenIdsRunOut();
     void editorExplainsModelRefusals();
     void editorSkipsNoOps();
     void editorNoOpsDontAskTheGate();
@@ -298,6 +299,38 @@ void TestEditCommands::editorAsksTheGateFirst()
     QVERIFY(!editor.move(reducer, { Line::Hot, 0 }));
     QCOMPARE(gate.asked.at(0).id, reducer);
     QCOMPARE(gate.asked.at(0).spot, (Spot{ Line::Hot, 0 }));
+}
+
+void TestEditCommands::editorRefusesWhenIdsRunOut()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString section = addAt(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    PlacedPart kept = partFromType(*project.catalog().part(u"ball-valve"_s));
+    kept.id = u"p999999999"_s;
+    project.addPart(kept, { .line = Line::Cold });
+    project.addFixture({ u"f999999999"_s, u"kitchen-mixer"_s, 20 });
+    QVERIFY(!section.isEmpty());
+    QVERIFY(!project.addPipe({ u"pipe999999999"_s,
+                               { section, u"outlet-1"_s },
+                               { u"f999999999"_s, u"cold"_s },
+                               u"ppr-20"_s,
+                               8 })
+                     .isEmpty());
+    const QStringList before = snapshot(project);
+    QSignalSpy hints(&editor, &Editor::hint);
+
+    QVERIFY(!editor.place(u"meter"_s, { Line::Cold, 1 }));
+    QCOMPARE(hints.count(), 1);
+    QVERIFY(!editor.placeFixture(u"washing-machine"_s, 610));
+    QCOMPARE(hints.count(), 2);
+    QVERIFY(!editor.addPipe({ section, u"outlet-2"_s }, { u"f999999999"_s, u"cold"_s },
+                            u"ppr-20"_s));
+    QCOMPARE(snapshot(project), before);
+    QCOMPARE(stack.count(), 0);
+    QCOMPARE(project.fixtures().size(), 1);
+    QCOMPARE(project.pipes().size(), 1);
 }
 
 void TestEditCommands::editorExplainsModelRefusals()

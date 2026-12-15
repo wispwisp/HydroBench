@@ -35,7 +35,8 @@ bool Editor::place(const QString &type, const Spot &spot)
 {
     if (!allowed({ .kind = UserAction::Kind::PlacePart, .type = type, .spot = spot }))
         return false;
-    const Placement result = m_project.placement(type, spot);
+    const Placement result
+            = m_project.canMakePartId() ? m_project.placement(type, spot) : Placement::Invalid;
     if (result != Placement::Fits) {
         refuse(result);
         return false;
@@ -134,7 +135,8 @@ bool Editor::placeFixture(const QString &type, double x)
 {
     if (!allowed({ .kind = UserAction::Kind::PlaceFixture, .type = type, .spot = { .x = x } }))
         return false;
-    const Placement result = m_project.fixturePlacement(type, x);
+    const Placement result = m_project.canMakeFixtureId() ? m_project.fixturePlacement(type, x)
+                                                          : Placement::Invalid;
     if (result != Placement::Fits) {
         refuse(result);
         return false;
@@ -175,7 +177,8 @@ bool Editor::addPipe(const PortRef &outlet, const PortRef &inlet, const QString 
     const PlacedFixture *fixture = m_project.fixture(inlet.id);
     const FixtureType *type = fixture ? m_project.catalog().fixture(fixture->type) : nullptr;
     const Pipe pipe{ {}, outlet, inlet, system, type ? type->pipeLength : 0 };
-    const PipeCheck result = m_project.pipeCheck(pipe);
+    const PipeCheck result
+            = m_project.canMakePipeId() ? m_project.pipeCheck(pipe) : PipeCheck::Invalid;
     if (result != PipeCheck::Fits) {
         const QString text = pipeHint(result);
         if (!text.isEmpty())

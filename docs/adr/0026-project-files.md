@@ -55,7 +55,8 @@ ADR 0018, which stays as written.
   Catalog ids become part of the format: later features add ids but never
   rename or remove one without an upgrade step.
 - **Ids are kept,** so joint keys come back with their parts. After reading,
-  each counter is past every id of its kind in the file.
+  each counter is past every id of its kind in the file. The model makes no id
+  past `MaxIdNumber`, the largest a file holds, so a saved file always reopens.
 - **Unknown keys are ignored.** A missing or malformed required key, an id
   that isn't `p<n>`, `f<n>` or `pipe<n>` with n of one to nine digits, or a
   part of the wrong mount for its list refuses the file.

@@ -70,6 +70,7 @@ struct PortRef
     friend bool operator==(const PortRef &, const PortRef &) = default;
 };
 
+inline constexpr int MaxIdNumber = 999'999'999; // the largest n in an id "p<n>", "f<n>", "pipe<n>"
 inline constexpr double MinPipeLength = 0.5, MaxPipeLength = 50; // m
 
 struct Pipe
@@ -132,6 +133,7 @@ public:
     // Whether the type fits at the spot, with movingId (and what it carries) taken off first.
     [[nodiscard]] Placement placement(const QString &type, const Spot &spot,
                                       QStringView movingId = {}) const;
+    [[nodiscard]] bool canMakePartId() const { return m_nextId <= MaxIdNumber; }
     QString addPart(PlacedPart part, const Spot &spot); // keeps a non-empty id; "" if refused
     // A manifold section takes the pipes on its outlets with it, in the same changed().
     bool removePart(QStringView id);
@@ -166,6 +168,7 @@ public:
     // first.
     [[nodiscard]] Placement fixturePlacement(const QString &type, double x,
                                              QStringView movingId = {}) const;
+    [[nodiscard]] bool canMakeFixtureId() const { return m_nextFixtureId <= MaxIdNumber; }
     QString addFixture(PlacedFixture fixture); // keeps a non-empty id; "" if refused
     bool removeFixture(QStringView id); // takes the fixture's pipes with it, in one changed()
     bool moveFixture(QStringView id, double x);
@@ -179,6 +182,7 @@ public:
     [[nodiscard]] const Pipe *pipeOn(const PortRef &port) const; // nullptr if free
     // Invalid: not an outlet and an inlet, an unknown system, or a length out of range (NaN too).
     [[nodiscard]] PipeCheck pipeCheck(const Pipe &pipe) const;
+    [[nodiscard]] bool canMakePipeId() const { return m_nextPipeId <= MaxIdNumber; }
     QString addPipe(Pipe pipe); // keeps a non-empty id; "" unless pipeCheck is Fits
     bool removePipe(QStringView id);
     // Replaces system and length; false if the pipe is unknown, its ends differ, or pipeCheck of
