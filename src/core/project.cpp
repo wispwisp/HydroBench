@@ -552,6 +552,12 @@ void Project::copyStateFrom(const Project &other)
     m_jointChoices = other.m_jointChoices;
 }
 
+void Project::replace(const Project &other)
+{
+    copyStateFrom(other);
+    notifyChanged();
+}
+
 QHash<QString, QRectF> Project::layout() const
 {
     QHash<QString, QRectF> rects;

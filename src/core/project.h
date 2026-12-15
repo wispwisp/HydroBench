@@ -208,6 +208,9 @@ public:
     bool setJointChoice(const QString &key, const JointChoice &choice);
     // Puts back the stored choices as they were, for undo; one changed() if anything differs.
     void restoreJointChoices(const QHash<QString, JointChoice> &choices);
+    // Takes the other project's design and id counters, as they are; it must use the same
+    // catalog. One changed().
+    void replace(const Project &other);
 signals:
     void changed(); // after every successful mutation
 

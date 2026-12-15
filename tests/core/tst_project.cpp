@@ -133,6 +133,21 @@ Joint jointBetween(const Project &project, const QString &nameA, const QString &
     return {};
 }
 
+// coldUnit plus a hot ball valve, the controller, a sensor at x 300, a fixture piped to the
+// first section and a joint choice.
+void fullDesign(Project &project)
+{
+    coldUnit(project);
+    add(project, u"ball-valve"_s, Line::Hot, 0);
+    addAt(project, u"leak-controller"_s, {});
+    addAt(project, u"floor-sensor"_s, { .x = 300 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    const QString section = project.manifold(Line::Cold).first().id;
+    project.addPipe({ {}, { section, u"outlet-1"_s }, { mixer, u"cold"_s }, u"ppr-20"_s, 8 });
+    project.setJointChoice(jointBetween(project, u"PRV1"_s, u"T1"_s).key,
+                           { FittingWay::Union, {} });
+}
+
 } // namespace
 
 class TstProject : public QObject
@@ -189,6 +204,10 @@ private slots:
     void editsThatEndAJointDropItsChoice();
     void flipKeepsJointChoices();
     void servicingCheck();
+    void replaceTakesTheDesign();
+    void replaceEmitsChangedOnce();
+    void replaceTakesTheIdCounters();
+    void replaceWithAnEmptyProjectEmpties();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -1252,6 +1271,101 @@ void TstProject::servicingCheck()
     QVERIFY(bare.canComeOutForService(valve));
     QVERIFY(bare.canComeOutForService(motor));
     QVERIFY(bare.canComeOutForService(tee));
+}
+
+void TstProject::replaceTakesTheDesign()
+{
+    Project other(embeddedCatalog());
+    fullDesign(other);
+    QVERIFY(!other.jointChoices().isEmpty());
+    QVERIFY(!other.pipes().isEmpty());
+    Project project(embeddedCatalog());
+    add(project, u"meter"_s, Line::Cold, 0);
+
+    project.replace(other);
+
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        QCOMPARE(project.lineParts(line), other.lineParts(line));
+        QCOMPARE(project.manifold(line), other.manifold(line));
+        QCOMPARE(project.manifoldEnd(line) != nullptr, other.manifoldEnd(line) != nullptr);
+        if (other.manifoldEnd(line))
+            QCOMPARE(*project.manifoldEnd(line), *other.manifoldEnd(line));
+    }
+    QVERIFY(project.manifoldEnd(Line::Cold));
+    for (const QString &id : other.partIds()) {
+        const PlacedPart *side = other.sidePart(id);
+        QCOMPARE(project.sidePart(id) != nullptr, side != nullptr);
+        if (side)
+            QCOMPARE(*project.sidePart(id), *side);
+    }
+    QVERIFY(other.controller());
+    QVERIFY(project.controller());
+    QCOMPARE(*project.controller(), *other.controller());
+    QCOMPARE(project.sensors(), other.sensors());
+    QCOMPARE(project.sensors().size(), 1);
+    QCOMPARE(project.spot(project.sensors().first().id), (Spot{ .x = 300 }));
+    QCOMPARE(project.fixtures(), other.fixtures());
+    QCOMPARE(project.pipes(), other.pipes());
+    QCOMPARE(project.jointChoices(), other.jointChoices());
+}
+
+void TstProject::replaceEmitsChangedOnce()
+{
+    Project other(embeddedCatalog());
+    fullDesign(other);
+    Project project(embeddedCatalog());
+    QSignalSpy spy(&project, &Project::changed);
+    project.replace(other);
+    QCOMPARE(spy.count(), 1);
+}
+
+void TstProject::replaceTakesTheIdCounters()
+{
+    Project other(embeddedCatalog());
+    add(other, u"ball-valve"_s, Line::Cold, 0);
+    add(other, u"meter"_s, Line::Cold, 1);
+    const QString third = add(other, u"check-valve"_s, Line::Cold, 2);
+    QVERIFY(other.removePart(third));
+    const QString mixer = other.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    QCOMPARE(mixer, u"f1"_s);
+    add(other, u"manifold-3"_s, Line::Cold, 0); // takes p4, so the next part is p5
+    addAt(other, u"manifold-cap"_s, { .line = Line::Cold });
+    const QString pipe = other.addPipe({ {},
+                                         { other.manifold(Line::Cold).first().id, u"outlet-1"_s },
+                                         { mixer, u"cold"_s },
+                                         u"ppr-20"_s,
+                                         8 });
+    QCOMPARE(pipe, u"pipe1"_s);
+    QVERIFY(other.removePipe(pipe));
+
+    Project project(embeddedCatalog());
+    project.replace(other);
+    QCOMPARE(add(project, u"meter"_s, Line::Hot, 0), u"p6"_s);
+    QCOMPARE(project.addFixture({ {}, u"kitchen-mixer"_s, 400 }), u"f2"_s);
+    const QString section = project.manifold(Line::Cold).first().id;
+    QCOMPARE(project.addPipe(
+                     { {}, { section, u"outlet-1"_s }, { u"f2"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
+             u"pipe2"_s);
+}
+
+void TstProject::replaceWithAnEmptyProjectEmpties()
+{
+    Project project(embeddedCatalog());
+    fullDesign(project);
+    const Project empty(embeddedCatalog());
+    project.replace(empty);
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        QVERIFY(project.lineParts(line).isEmpty());
+        QVERIFY(project.manifold(line).isEmpty());
+        QVERIFY(!project.manifoldEnd(line));
+    }
+    QVERIFY(project.partIds().isEmpty());
+    QVERIFY(!project.controller());
+    QVERIFY(project.sensors().isEmpty());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(project.pipes().isEmpty());
+    QVERIFY(project.jointChoices().isEmpty());
+    QCOMPARE(add(project, u"meter"_s, Line::Cold, 0), u"p1"_s);
 }
 
 QTEST_APPLESS_MAIN(TstProject)
