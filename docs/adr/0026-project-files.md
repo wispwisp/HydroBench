@@ -74,10 +74,12 @@ ADR 0018, which stays as written.
   part must pass `Project::canUpdate` with its flip and set point. Anything
   refused refuses the whole file; the model stays the one place that knows
   what can be built.
-- Only a fully read project goes on: `Project::replace` makes the window's
-  project take over its design and id counters, then `Simulation::reset`
-  starts the water fresh. A refused file changes nothing: design, undo
-  history, live state and file name stay.
+- Only a fully read project goes on. The window drops the editor's transient
+  state, then resets the simulation, then `Project::replace` makes its project
+  take over the design and id counters; the old water goes first so the new
+  design is never solved with the old live state. The undo stack is then
+  cleared, and the file name, title and status message follow. A refused file
+  changes nothing: design, undo history, live state and file name stay.
 - Saves are atomic (`QSaveFile`): a failed save leaves an existing file as it
   was and an untitled unit untitled.
 
@@ -129,8 +131,8 @@ ADR 0018, which stays as written.
 
 - The file format is a contract: catalog ids stay, and a format change is a
   new version with an upgrade step and a new frozen fixture.
-- A hand-edited file is refused, never half-opened.
-- `Project::replace`, `Simulation::reset` and `EditorScene::dropTransientState`
+- A damaged or malformed file is refused, never half-opened.
+- `EditorScene::dropTransientState`, `Simulation::reset` and `Project::replace`
   are the one way a window takes a design over; a later feature that adds
   design or live state must be taken over or reset there, and written in the
   file if it is design.
