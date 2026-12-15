@@ -33,6 +33,7 @@ public:
     [[nodiscard]] QString filePath() const; // "" until the unit is saved or opened
 
 protected:
+    void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
 
 private:
@@ -40,6 +41,7 @@ private:
     bool save();   // Save As when the unit has no file yet; whether it was saved
     bool saveAs(); // asks for a file; whether it was saved
     bool saveTo(const QString &path);
+    bool maybeSave(); // false if the user cancelled, or chose Save and it didn't happen
     void setFilePath(const QString &path);
     void updateTitle();
     [[nodiscard]] QString chooseFile(bool save); // "" when cancelled
@@ -66,6 +68,7 @@ private:
     QMenu *m_fileMenu = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
+    QAction *m_quitAction = nullptr;
     QMenu *m_editMenu = nullptr;
     QAction *m_undoAction = nullptr;
     QAction *m_redoAction = nullptr;

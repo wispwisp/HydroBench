@@ -13,6 +13,7 @@
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/projectfile.h"
+#include "core/simulation.h"
 #include "designcompare.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
@@ -84,8 +85,8 @@ bool onModal(const std::function<void(T &)> &callback, const std::function<void(
 
 // Runs trigger, and clicks the button of that object name on the "Save changes?" question that
 // shows meanwhile; text, if given, gets the question's text. Returns whether it showed.
-[[maybe_unused]] bool answerQuestion(const char *button, const std::function<void()> &trigger,
-                                     QString *text = nullptr)
+bool answerQuestion(const char *button, const std::function<void()> &trigger,
+                    QString *text = nullptr)
 {
     return onModal<QMessageBox>(
             [&](QMessageBox &box) {
@@ -166,6 +167,16 @@ private slots:
     void saveAsUsesTheLastFolder();
     void replacedIdGetsItsOwnPicture();
     void dropTransientStateClearsSelectionAndPipe();
+    void closeWithoutEditsDoesNotAsk();
+    void closeAsksAboutUnsavedChanges();
+    void closeAsksWithTheFileName();
+    void valveClickIsNotAChange();
+    void saveFromQuestionOnUntitledOpensSaveAs();
+    void saveFromQuestionSavesThenContinues();
+    void cancelledSaveAsCancelsClose();
+    void failedSaveCancelsClose();
+    void closeAsksAboutTypedValue();
+    void quitClosesTheWindow();
 
 private:
     // Opens the File menu and clicks the action.
@@ -609,6 +620,182 @@ void TestFiles::dropTransientStateClearsSelectionAndPipe()
     QVERIFY(scene->pipeTool());
     QVERIFY(!scene->pipeStart());
     QCOMPARE(scene->pipeInstruction(), first);
+}
+
+void TestFiles::closeWithoutEditsDoesNotAsk()
+{
+    bool closed = false;
+    QVERIFY(!onModal<QWidget>([](QWidget &) {}, [&] { closed = window->close(); }));
+    QVERIFY(closed);
+    QVERIFY(!window->isVisible());
+}
+
+void TestFiles::closeAsksAboutUnsavedChanges()
+{
+    place(u"ball-valve"_s);
+    QString text;
+    QString name;
+    bool closed = true;
+    bool screenshot = false;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                name = box.objectName();
+                text = box.text();
+                screenshot = saveScreenshot(box, u"f10"_s, u"prompt"_s);
+                QTest::mouseClick(box.findChild<QAbstractButton *>(u"saveChangesCancel"_s),
+                                  Qt::LeftButton);
+            },
+            [&] { closed = window->close(); }));
+    QCOMPARE(name, u"saveChangesBox"_s);
+    QCOMPARE(text, u"Save changes to the new project?"_s);
+    QVERIFY(screenshot);
+    QVERIFY(!closed);
+    QVERIFY(window->isVisible());
+
+    closed = true;
+    QVERIFY(onModal<QMessageBox>([](QMessageBox &box) { QTest::keyClick(&box, Qt::Key_Escape); },
+                                 [&] { closed = window->close(); }, "saveChangesBox"));
+    QVERIFY(!closed);
+    QVERIFY(window->isVisible());
+
+    QVERIFY(answerQuestion("saveChangesDiscard", [&] { closed = window->close(); }));
+    QVERIFY(closed);
+    QVERIFY(!window->isVisible());
+    QVERIFY(QDir(folder->path()).isEmpty());
+}
+
+void TestFiles::closeAsksWithTheFileName()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"kitchen"_s)));
+    place(u"meter"_s);
+    QString text;
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { window->close(); }, &text));
+    QCOMPARE(text, u"Save changes to kitchen.hydro?"_s);
+}
+
+// A click on a valve's handle is live state (ADR 0024), not an edit.
+void TestFiles::valveClickIsNotAChange()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"v"_s)));
+    const QString valve = window->project().lineParts(Line::Cold).first().id;
+    auto *item = dynamic_cast<PartItem *>(sceneItem(scene, valve));
+    QVERIFY(item);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(item->mapToScene(item->handleTarget(0).center())));
+    QVERIFY(window->simulation().isOpen(valve, 0));
+    QVERIFY(window->undoStack().isClean());
+    QCOMPARE(window->windowTitle(), u"v.hydro — HydroBench"_s);
+    bool closed = false;
+    QVERIFY(!onModal<QWidget>([](QWidget &) {}, [&] { closed = window->close(); }));
+    QVERIFY(closed);
+}
+
+void TestFiles::saveFromQuestionOnUntitledOpensSaveAs()
+{
+    place(u"ball-valve"_s);
+    const QString path = tempPath(u"q"_s);
+    bool closed = false;
+    QVERIFY(answerQuestion("saveChangesSave", [&] {
+        QVERIFY(onModal<QFileDialog>([&](QFileDialog &dialog) { typeInFileDialog(dialog, path); },
+                                     [&] { closed = window->close(); }, "saveDialog"));
+    }));
+    QVERIFY(QFile::exists(tempPath(u"q.hydro"_s)));
+    QVERIFY(closed);
+    QVERIFY(!window->isVisible());
+}
+
+void TestFiles::saveFromQuestionSavesThenContinues()
+{
+    place(u"ball-valve"_s);
+    const QString path = tempPath(u"then.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    place(u"meter"_s);
+    bool closed = false;
+    QVERIFY(answerQuestion("saveChangesSave", [&] { closed = window->close(); }));
+    QVERIFY(closed);
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(path, saved));
+    QCOMPARE(saved.lineParts(Line::Cold).size(), 2);
+}
+
+void TestFiles::cancelledSaveAsCancelsClose()
+{
+    place(u"ball-valve"_s);
+    bool closed = true;
+    QVERIFY(answerQuestion("saveChangesSave", [&] {
+        QVERIFY(onModal<QFileDialog>(
+                [](QFileDialog &dialog) {
+                    QVERIFY(QTest::qWaitForWindowActive(&dialog));
+                    QTest::keyClick(&dialog, Qt::Key_Escape);
+                },
+                [&] { closed = window->close(); }, "saveDialog"));
+    }));
+    QVERIFY(!closed);
+    QVERIFY(window->isVisible());
+    QVERIFY(!window->undoStack().isClean());
+}
+
+void TestFiles::failedSaveCancelsClose()
+{
+#ifdef Q_OS_WIN
+    QSKIP("Folder permissions are not POSIX on Windows");
+#else
+    const QString readOnly = tempPath(u"ro"_s);
+    QVERIFY(QDir().mkpath(readOnly));
+    place(u"ball-valve"_s);
+    const QString path = readOnly + u"/p.hydro"_s;
+    QVERIFY(chooseFile("saveAsAction", path));
+    place(u"meter"_s);
+    QVERIFY(QFile::setPermissions(readOnly, QFile::ReadOwner | QFile::ExeOwner));
+    const auto restore = qScopeGuard([&readOnly] {
+        QFile::setPermissions(readOnly, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    });
+    if (QFile probe(readOnly + u"/probe"_s); probe.open(QIODevice::WriteOnly)) {
+        probe.remove();
+        QSKIP("The folder stays writable (running as root)");
+    }
+
+    QString text;
+    bool closed = true;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(answerQuestion("saveChangesSave", [&] { closed = window->close(); })); },
+            "fileErrorBox"));
+    QVERIFY2(text.startsWith(u"Can't save p.hydro: "_s), qPrintable(text));
+    QVERIFY(!closed);
+    QVERIFY(window->isVisible());
+    QVERIFY(!window->undoStack().isClean());
+#endif
+}
+
+// A value typed in the properties panel reaches the model only on Enter or when the field loses
+// the focus, which a shortcut doesn't take.
+void TestFiles::closeAsksAboutTypedValue()
+{
+    place(u"reducer"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"r"_s)));
+    scene->select(window->project().lineParts(Line::Cold).first().id);
+    auto *spin = named<QDoubleSpinBox>("setPointSpin");
+    QVERIFY(spin);
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"3.5"_s);
+    QVERIFY(window->undoStack().isClean());
+    bool closed = true;
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { closed = window->close(); }));
+    QVERIFY(!closed);
+}
+
+void TestFiles::quitClosesTheWindow()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(answerQuestion("saveChangesDiscard", [&] { clickFileAction("quitAction"); }));
+    QVERIFY(!window->isVisible());
 }
 
 QTEST_MAIN(TestFiles)

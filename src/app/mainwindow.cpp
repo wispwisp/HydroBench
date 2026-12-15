@@ -19,6 +19,7 @@
 #include "core/useraction.h"
 
 #include <QActionGroup>
+#include <QCloseEvent>
 #include <QComboBox>
 #include <QDockWidget>
 #include <QFileDialog>
@@ -27,6 +28,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QScreen>
 #include <QStatusBar>
 #include <QTimer>
@@ -154,6 +156,9 @@ MainWindow::MainWindow(QWidget *parent)
         if (m_editor->allowed({ .kind = UserAction::Kind::Save }))
             saveAs();
     });
+    m_fileMenu->addSeparator();
+    m_quitAction = addFileAction(QStringLiteral("quitAction"), QKeySequence(Qt::CTRL | Qt::Key_Q));
+    connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
     connect(m_undoStack, &QUndoStack::cleanChanged, this, &MainWindow::updateTitle);
 
     m_editMenu = menuBar()->addMenu(QString());
@@ -353,6 +358,14 @@ QString MainWindow::filePath() const
     return m_filePath;
 }
 
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (maybeSave())
+        event->accept();
+    else
+        event->ignore();
+}
+
 void MainWindow::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange)
@@ -365,6 +378,7 @@ void MainWindow::retranslateUi()
     m_fileMenu->setTitle(tr("File"));
     m_saveAction->setText(tr("Save"));
     m_saveAsAction->setText(tr("Save As…"));
+    m_quitAction->setText(tr("Quit"));
     updateTitle();
     m_editMenu->setTitle(tr("Edit"));
     m_undoAction->setText(tr("Undo"));
@@ -451,6 +465,32 @@ bool MainWindow::saveTo(const QString &path)
     Settings::saveFileFolder(QFileInfo(path).absolutePath());
     setFilePath(path);
     return true;
+}
+
+bool MainWindow::maybeSave()
+{
+    // A shortcut leaves the focus in the field where a value may still be typed; it counts.
+    m_panel->sendTypedValues();
+    if (m_undoStack->isClean())
+        return true;
+    const QString text = m_filePath.isEmpty()
+            ? tr("Save changes to the new project?")
+            : tr("Save changes to %1?").arg(QFileInfo(m_filePath).fileName());
+    QMessageBox box(QMessageBox::Question, QStringLiteral("HydroBench"), text,
+                    QMessageBox::NoButton, this);
+    box.setObjectName(QStringLiteral("saveChangesBox"));
+    QAbstractButton *saveButton = box.addButton(tr("Save"), QMessageBox::AcceptRole);
+    saveButton->setObjectName(QStringLiteral("saveChangesSave"));
+    QAbstractButton *discardButton = box.addButton(tr("Don't Save"), QMessageBox::DestructiveRole);
+    discardButton->setObjectName(QStringLiteral("saveChangesDiscard"));
+    QAbstractButton *cancelButton = box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    cancelButton->setObjectName(QStringLiteral("saveChangesCancel"));
+    box.setDefaultButton(qobject_cast<QPushButton *>(saveButton));
+    box.setEscapeButton(cancelButton);
+    box.exec();
+    if (box.clickedButton() == saveButton)
+        return save();
+    return box.clickedButton() == discardButton;
 }
 
 void MainWindow::setFilePath(const QString &path)
