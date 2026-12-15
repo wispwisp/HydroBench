@@ -228,6 +228,9 @@ QStringList named(const QList<Condition> &conditions)
         case Condition::Kind::Backflow:
             kind = u"Backflow"_s;
             break;
+        case Condition::Kind::Clogged:
+            kind = u"Clogged"_s;
+            break;
         }
         listed << kind + u' ' + condition.key;
     }

@@ -23,6 +23,10 @@ inline constexpr double DroppedRiserPressure = 1.5; // bar, the cold riser in a 
 inline constexpr double MinShownFlow = 0.05;        // L/min: a smaller flow shows as none
 inline constexpr double WaveSpeed = 480;            // m/s, a knock's wave in the unit's pipes
 inline constexpr double ArrestorShare = 0.25;       // what an arrestor leaves of a line's spike
+inline constexpr double MeshStepLitres = 300;       // L whose dirt closes a mesh by one step
+inline constexpr double MeshStepShare = 0.1;        // the open share one step takes away
+inline constexpr double MinOpenShare = 0.1;         // a mesh never closes further (after 2,700 L)
+inline constexpr double CloggedShare = 0.5;         // from this open share down, a mesh is clogged
 
 // bar: Joukowsky's ρ·a·Δv, Δv the flow drop in L/min over the area of a bore of innerMm.
 [[nodiscard]] double knockSpike(double flowDrop, double innerMm);
@@ -44,11 +48,13 @@ struct Condition // something still going that the status bar names
         ValvesShut,
         NightPressure,
         PressureDrop,
-        Backflow
+        Backflow,
+        Clogged
     };
     Kind kind = Kind::Leak;
     QString key; // Leak: the leak's key; WetSensor: the sensor's id; Backflow: the riser's id;
-                 // NightPressure, PressureDrop: empty; else the controller's id
+                 // Clogged: the part's id; NightPressure, PressureDrop: empty; else the
+                 // controller's id
     friend bool operator==(const Condition &, const Condition &) = default;
 };
 
@@ -70,10 +76,10 @@ struct Knock
 };
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, part
-// damage, the controllers' alarms, cistern tanks and meter counts by object id, kept after the
-// object is removed so that an undo brings them back, the latest solve, and the puddles on the
-// floor. Solves after every Project::changed() and every setting that changes; meters, tanks and
-// puddles grow only with step(), and only mop() takes puddles away.
+// damage, the controllers' alarms, cistern tanks, meter counts and each mesh's dirt by object id,
+// kept after the object is removed so that an undo brings them back, the latest solve, and the
+// puddles on the floor. Solves after every Project::changed() and every setting that changes;
+// meters, tanks, dirt and puddles grow only with step(), and only mop() takes puddles away.
 class Simulation : public QObject
 {
     Q_OBJECT
@@ -135,12 +141,21 @@ public:
     bool resetController();
     // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
     // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves
-    // shut, night pressure, pressure drop, backflow cold then hot.
+    // shut, night pressure, pressure drop, backflow cold then hot, clogged parts in partIds()'
+    // order.
     [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
+    // The first part from the riser down whose type has a mesh: it catches the riser's dirt; ""
+    // if none.
+    [[nodiscard]] QString catcher(Line line) const;
+    [[nodiscard]] double caught(QStringView partId) const; // L of water whose dirt its mesh holds
+    // 1 for a clean mesh or a part without one, down to MinOpenShare.
+    [[nodiscard]] double openShare(QStringView partId) const;
+    // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
+    bool cleanStrainer(const QString &id);
     // Back to the starting state, as on launch: every valve, fixture, fault, damage, tank, meter,
-    // puddle, controller alarm, condition and the last knock forgotten, both risers at
-    // RiserPressure and no event on, time 0. Solves.
+    // mesh's dirt, puddle, controller alarm, condition and the last knock forgotten, both risers
+    // at RiserPressure and no event on, time 0. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -197,6 +212,7 @@ private:
     QHash<QString, double> m_damage;       // bar it was damaged at, by part id
     QHash<QString, double> m_level;        // L, by cistern id
     QHash<QString, double> m_litres;       // by meter id
+    QHash<QString, double> m_caught;       // L whose dirt each mesh holds, by part id
     QList<Puddle> m_puddles;               // kept for the session; only a mop takes them
     // The alarms, by controller id.
     QHash<QString, LeakController> m_controllers;

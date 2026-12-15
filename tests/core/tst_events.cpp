@@ -19,6 +19,12 @@ using namespace Qt::StringLiterals;
              qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
                                 .arg(double(expected), 0, 'g', 12)))
 
+// Within 1e-6 L of the hand value.
+#define VERIFY_LITRES(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-6, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
 namespace {
 
 // The laws of the plan's global constraints, written out: bar per (L/min)².
@@ -180,6 +186,18 @@ bool hasBackflow(const Simulation &simulation, Line line)
 bool hasEventCondition(const Simulation &simulation, Condition::Kind kind)
 {
     return simulation.conditions().contains({ kind, QString() });
+}
+
+// Steps a minute at a time until the part has caught more than the litres; false if that takes
+// more than eight simulated hours.
+bool clogPast(Simulation &simulation, const QString &id, double litres)
+{
+    while (simulation.caught(id) <= litres) {
+        if (simulation.elapsed() >= 8 * 3600)
+            return false;
+        simulation.step(60);
+    }
+    return true;
 }
 
 } // namespace
@@ -591,6 +609,194 @@ private slots:
         QCOMPARE(simulation.lastKnock().fixture, line.machine);
         simulation.reset();
         QCOMPARE(simulation.lastKnock(), Knock{});
+    }
+
+    void theFirstMeshFromTheRiserCatches()
+    {
+        // The type of the cold line's catcher; "" if none.
+        const auto catcherType = [](const QStringList &parts) {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            machineLine(project, simulation, parts);
+            const PlacedPart *catcher = project.part(simulation.catcher(Line::Cold));
+            return catcher ? catcher->type : QString();
+        };
+        QCOMPARE(catcherType({ u"ball-valve"_s, u"y-strainer"_s, u"meter"_s }), u"y-strainer"_s);
+        QCOMPARE(catcherType({ u"ball-valve"_s, u"meter"_s, u"y-strainer"_s }), u"meter"_s);
+        QCOMPARE(catcherType({ u"ball-valve"_s }), QString());
+    }
+
+    void aStrainerClogsInStepsAtTheirMoments()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        const QString meter = line.parts[2];
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double rest = bv + zeta15(9) + outletR + pipe8 + orificeR(MachineFlow);
+        const double q0 = std::sqrt(4 / (zeta15(8.2) + rest));
+        VERIFY_NEAR(simulation.fixtureFlow(line.machine), q0);
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        simulation.step(300 / q0 * 60 - 1);
+        QCOMPARE(simulation.openShare(strainer), 1.0);
+        QCOMPARE(solved.size(), 0);
+        simulation.step(2);
+        QCOMPARE(solved.size(), 1);
+        QCOMPARE(simulation.openShare(strainer), 0.9);
+        const double q1 = std::sqrt(4 / (zeta15(8.2 / 0.81) + rest));
+        VERIFY_NEAR(simulation.fixtureFlow(line.machine), q1);
+        VERIFY_NEAR(simulation.caught(strainer), 300 + q1 / 60); // a second at the new flow
+        QCOMPARE(simulation.caught(meter), 0.0);
+    }
+
+    void cloggingIsTheSameAtEverySpeed()
+    {
+        const QStringList parts = { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s };
+        Project fastProject(embeddedCatalog());
+        Simulation fast(fastProject);
+        const MachineLine fastLine = machineLine(fastProject, fast, parts);
+        Project slowProject(embeddedCatalog());
+        Simulation slow(slowProject);
+        const MachineLine slowLine = machineLine(slowProject, slow, parts);
+        QVERIFY(fast.setOn(fastLine.machine, true));
+        QVERIFY(slow.setOn(slowLine.machine, true));
+        fast.step(3000);
+        for (int tick = 0; tick < 600; ++tick)
+            slow.step(5);
+        QVERIFY(fast.caught(fastLine.parts[1]) > 600); // about 790 L: two steps on the way
+        VERIFY_LITRES(slow.elapsed(), fast.elapsed());
+        VERIFY_LITRES(slow.caught(slowLine.parts[1]), fast.caught(fastLine.parts[1]));
+        VERIFY_LITRES(slow.openShare(slowLine.parts[1]), fast.openShare(fastLine.parts[1]));
+        VERIFY_LITRES(slow.meterLitres(slowLine.parts[2]), fast.meterLitres(fastLine.parts[2]));
+    }
+
+    void theMeshStopsAtItsFloor()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(clogPast(simulation, strainer, 3000));
+        QCOMPARE(simulation.openShare(strainer), 0.1);
+        const double rest = bv + zeta15(9) + outletR + pipe8 + orificeR(MachineFlow);
+        const double flow = std::sqrt(4 / (zeta15(8.2 / 0.01) + rest));
+        VERIFY_NEAR(simulation.fixtureFlow(line.machine), flow);
+        QVERIFY(simulation.fixtureFlow(line.machine) > MinShownFlow);
+    }
+
+    void aFlippedStrainerStillCatches()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s });
+        PlacedPart strainer = *project.part(line.parts[1]);
+        strainer.flipped = true;
+        QVERIFY(project.updatePart(strainer));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.partFlow(strainer.id) < -MinShownFlow); // from "out" to "in"
+        simulation.step(60);
+        const double flow = std::sqrt(
+                4 / (bv + zeta15(8.2) + zeta15(9) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.caught(strainer.id), flow); // a minute's water
+    }
+
+    void aMeterClogsWithoutAStrainer()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s, u"meter"_s });
+        const QString meter = line.parts[1];
+        const Condition clogged{ Condition::Kind::Clogged, meter };
+        QVERIFY(simulation.setOn(line.machine, true));
+        while (simulation.caught(meter) < 1500 - 1e-6) {
+            QVERIFY(simulation.openShare(meter) > 0.5);
+            QVERIFY(!simulation.conditions().contains(clogged));
+            QVERIFY2(simulation.elapsed() < 8 * 3600, "the meter never caught 1,500 L");
+            simulation.step(10);
+        }
+        QVERIFY(simulation.conditions().contains(clogged));
+        QCOMPARE(simulation.openShare(meter), 0.5);
+        QVERIFY(!simulation.cleanStrainer(meter)); // its mesh is sealed in its body
+    }
+
+    void waterGoingBackBringsNoDirt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MixerUnit unit = mixerUnit(project, simulation);
+        const QString hotMeter = project.lineParts(Line::Hot)[1].id;
+        QVERIFY(simulation.setOn(unit.mixer, true));
+        QVERIFY(simulation.setPressureDrop(true));
+        QVERIFY(simulation.partFlow(unit.coldMeter) < -MinShownFlow);
+        simulation.step(600);
+        QCOMPARE(simulation.caught(unit.coldMeter), 0.0);
+        QVERIFY(simulation.caught(hotMeter) > 0); // hot water goes down its own line
+    }
+
+    void cleaningRestoresTheStrainer()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        const Condition clogged{ Condition::Kind::Clogged, strainer };
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(clogPast(simulation, strainer, 1500));
+        QVERIFY(simulation.conditions().contains(clogged));
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        QVERIFY(simulation.cleanStrainer(strainer));
+        QCOMPARE(solved.size(), 1);
+        QCOMPARE(simulation.caught(strainer), 0.0);
+        QCOMPARE(simulation.openShare(strainer), 1.0);
+        const double q0 = std::sqrt(
+                4 / (bv + zeta15(8.2) + zeta15(9) + outletR + pipe8 + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.fixtureFlow(line.machine), q0);
+        QVERIFY(!simulation.conditions().contains(clogged));
+        QVERIFY(!simulation.cleanStrainer(strainer));
+        QVERIFY(!simulation.cleanStrainer(line.parts[2]));
+    }
+
+    void aNewStrainerAboveTakesOverTheDirt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation, { u"ball-valve"_s, u"meter"_s });
+        const QString meter = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(clogPast(simulation, meter, 300));
+        const double held = simulation.caught(meter);
+        const QString strainer = add(project, u"y-strainer"_s, Line::Cold, 1);
+        QVERIFY(!strainer.isEmpty());
+        QCOMPARE(simulation.catcher(Line::Cold), strainer);
+        simulation.step(60);
+        QCOMPARE(simulation.caught(meter), held);
+        QCOMPARE(simulation.openShare(meter), 0.9);
+        const double rest = bv + zeta15(8.2) + outletR + pipe8 + orificeR(MachineFlow);
+        const double flow = std::sqrt(4 / (zeta15(9 / 0.81) + rest));
+        VERIFY_NEAR(simulation.fixtureFlow(line.machine), flow); // the meter keeps its loss
+        VERIFY_NEAR(simulation.caught(strainer), flow);          // a minute's water
+    }
+
+    void resetCleansEveryMesh()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MixerUnit unit = mixerUnit(project, simulation);
+        const QString hotMeter = project.lineParts(Line::Hot)[1].id;
+        QVERIFY(simulation.setOn(unit.mixer, true));
+        QVERIFY(clogPast(simulation, unit.coldMeter, 300));
+        QVERIFY(simulation.caught(hotMeter) > 0);
+        simulation.reset();
+        for (const QString &id : project.partIds()) {
+            QCOMPARE(simulation.caught(id), 0.0);
+            QCOMPARE(simulation.openShare(id), 1.0);
+        }
     }
 };
 

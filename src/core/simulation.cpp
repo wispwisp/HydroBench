@@ -32,6 +32,13 @@ double pourResistance(QStringView thread) // an open port of that thread
     return lossResistance(1 / (PourDischarge * PourDischarge), threadBore(thread));
 }
 
+// The steps a mesh has closed by with the dirt of that many litres, past its floor too. The 1e-9
+// lets a step cut at its exact moment count, as a cistern's does.
+double meshSteps(double litres)
+{
+    return std::floor((litres + 1e-9) / MeshStepLitres);
+}
+
 double largestDriveTime(const Catalog &catalog)
 {
     double largest = 0;
@@ -128,6 +135,7 @@ void Simulation::reset()
     m_damage.clear();
     m_level.clear();
     m_litres.clear();
+    m_caught.clear();
     m_puddles.clear();
     m_controllers.clear();
     m_conditions.clear();
@@ -378,6 +386,35 @@ double Simulation::meterLitres(QStringView meterId) const
     return m_litres.value(meterId);
 }
 
+QString Simulation::catcher(Line line) const
+{
+    for (const PlacedPart &part : m_project.lineParts(line)) {
+        if (m_project.catalog().part(part.type)->mesh != Mesh::None)
+            return part.id;
+    }
+    return {};
+}
+
+double Simulation::caught(QStringView partId) const
+{
+    return m_caught.value(partId);
+}
+
+double Simulation::openShare(QStringView partId) const
+{
+    return std::max(MinOpenShare, 1 - MeshStepShare * meshSteps(caught(partId)));
+}
+
+bool Simulation::cleanStrainer(const QString &id)
+{
+    const PartType *type = partType(id);
+    if (!type || type->mesh != Mesh::Cleanable || caught(id) <= 0)
+        return false;
+    m_caught.remove(id);
+    solve();
+    return true;
+}
+
 double Simulation::elapsed() const
 {
     return m_elapsed;
@@ -433,6 +470,22 @@ void Simulation::step(double seconds)
                 moment = std::min(moment, (needed - held) / leak.flow * 60);
             }
         }
+        // And where a line's catcher reaches its mesh's next step, as its loss changes there. Only
+        // water going down the line through it brings dirt.
+        QList<std::pair<QString, double>> catching; // by catcher, L/min down through it
+        for (const Line line : { Line::Cold, Line::Hot }) {
+            const QString id = catcher(line);
+            if (id.isEmpty())
+                continue;
+            const double flow = m_project.part(id)->flipped ? -partFlow(id) : partFlow(id);
+            if (flow <= 0)
+                continue;
+            catching.append({ id, flow });
+            if (openShare(id) > MinOpenShare) {
+                const double next = (meshSteps(caught(id)) + 1) * MeshStepLitres;
+                moment = std::min(moment, (next - caught(id)) / flow * 60);
+            }
+        }
         // And where the controller's drive ends, as the motorized valves shut there.
         moment = std::min(moment, driveTimeLeft());
         for (const Leak &leak : leaking) {
@@ -446,6 +499,12 @@ void Simulation::step(double seconds)
         for (const QString &id : m_project.partIds()) {
             if (partType(id)->counts)
                 m_litres[id] += partFlow(id) * moment / 60;
+        }
+        bool stepped = false;
+        for (const auto &[id, flow] : catching) {
+            const double share = openShare(id);
+            m_caught[id] += flow * moment / 60;
+            stepped = stepped || openShare(id) != share;
         }
         bool full = false;
         for (const QString &id : filling) {
@@ -466,7 +525,7 @@ void Simulation::step(double seconds)
         const bool shut = controller && controller->advance(moment) == AlarmChange::Shut;
         if (shut)
             setMotorizedOpen(false);
-        if (full || shut) {
+        if (full || shut || stepped) {
             solve();
             solvedAny = true;
         } else {
@@ -556,9 +615,10 @@ Simulation::Built Simulation::build() const
             const ElementKind kind = type.oneWay ? ElementKind::OneWay
                     : type.setPoint              ? ElementKind::Reducer
                                                  : ElementKind::Loss;
+            const double share = openShare(part.id);
             addElement(part.id,
                        { kind, node(part.id, u"in"_s), node(part.id, u"out"_s),
-                         lossResistance(type.loss, PartBore), part.setPoint });
+                         lossResistance(type.loss / (share * share), PartBore), part.setPoint });
         }
         for (const PlacedPart &section : m_project.manifold(line)) {
             const PartType &type = *partType(section.id);
@@ -807,6 +867,10 @@ void Simulation::watch()
     for (const Line line : { Line::Cold, Line::Hot }) {
         if (riserFlow(line) <= -MinShownFlow)
             going.append({ Condition::Kind::Backflow, riserId(line) });
+    }
+    for (const QString &id : m_project.partIds()) {
+        if (openShare(id) <= CloggedShare)
+            going.append({ Condition::Kind::Clogged, id });
     }
     m_conditions.removeIf([&](const Condition &condition) { return !going.contains(condition); });
     for (const Condition &condition : going) {

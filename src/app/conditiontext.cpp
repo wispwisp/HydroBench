@@ -156,6 +156,7 @@ QString conditionText(const Project &project, const Simulation &simulation,
     case Condition::Kind::NightPressure:
     case Condition::Kind::PressureDrop:
     case Condition::Kind::Backflow:
+    case Condition::Kind::Clogged:
         return {};
     }
     return {};
