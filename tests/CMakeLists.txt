@@ -31,6 +31,8 @@ add_core_test(tst_leakcontroller core/tst_leakcontroller.cpp)
 add_core_test(tst_floor core/tst_floor.cpp)
 add_core_test(tst_protection core/tst_protection.cpp)
 add_core_test(tst_projectfile core/tst_projectfile.cpp)
+target_compile_definitions(tst_projectfile PRIVATE
+    TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 add_gui_test(tst_mainwindow gui/tst_mainwindow.cpp gui/testsettings.cpp)
 add_gui_test(tst_preferences gui/tst_preferences.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_catalogart gui/tst_catalogart.cpp gui/testsettings.cpp)

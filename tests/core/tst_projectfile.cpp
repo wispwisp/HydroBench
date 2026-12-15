@@ -171,6 +171,7 @@ private slots:
     void saveFailsWithoutFolder();
     void saveFailureKeepsExistingFile();
     void openMissingFileIsNotProjectFile();
+    void opensVersion1Fixture();
 };
 
 void TestProjectFile::roundTripKeepsTheDesign()
@@ -450,6 +451,77 @@ void TestProjectFile::openMissingFileIsNotProjectFile()
     const OpenResult r = openProject(dir.filePath(u"none.hydro"_s), project);
     QCOMPARE(r.status, OpenResult::Status::NotProjectFile);
     QVERIFY(!r.reason.isEmpty());
+}
+
+// The file is never edited or regenerated. When version 2 arrives, this test proves the upgrade
+// from 1, and a version-2 fixture joins it.
+void TestProjectFile::opensVersion1Fixture()
+{
+    Project project(embeddedCatalog());
+    const OpenResult r = openProject(QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro"), project);
+    QCOMPARE(r.status, OpenResult::Status::Opened);
+    QVERIFY2(r.reason.isEmpty(), qPrintable(r.reason));
+
+    const auto part = [](const QString &id, const QString &type, bool flipped, double setPoint) {
+        return PlacedPart{ id, type, flipped, setPoint };
+    };
+
+    QCOMPARE(project.lineParts(Line::Cold),
+             (QList<PlacedPart>{ part(u"p1"_s, u"ball-valve"_s, false, 0),
+                                 part(u"p2"_s, u"check-valve"_s, true, 0),
+                                 part(u"p3"_s, u"reducer"_s, false, 3.5),
+                                 part(u"p4"_s, u"tee"_s, false, 0) }));
+    QCOMPARE(project.manifold(Line::Cold),
+             (QList<PlacedPart>{ part(u"p7"_s, u"manifold-3"_s, false, 0) }));
+    QVERIFY(project.manifoldEnd(Line::Cold));
+    QCOMPARE(*project.manifoldEnd(Line::Cold), part(u"p8"_s, u"manifold-cap"_s, false, 0));
+    QCOMPARE(project.lineParts(Line::Hot),
+             (QList<PlacedPart>{ part(u"p9"_s, u"ball-valve"_s, false, 0) }));
+    QCOMPARE(project.manifold(Line::Hot),
+             (QList<PlacedPart>{ part(u"p10"_s, u"manifold-2"_s, false, 0) }));
+    QVERIFY(project.manifoldEnd(Line::Hot));
+    QCOMPARE(*project.manifoldEnd(Line::Hot), part(u"p11"_s, u"air-vent"_s, false, 0));
+
+    QVERIFY(project.sidePart(u"p3"));
+    QCOMPARE(*project.sidePart(u"p3"), part(u"p5"_s, u"gauge-6"_s, false, 0));
+    QVERIFY(project.sidePart(u"p4"));
+    QCOMPARE(*project.sidePart(u"p4"), part(u"p6"_s, u"arrestor"_s, false, 0));
+    QVERIFY(project.controller());
+    QCOMPARE(*project.controller(), part(u"p12"_s, u"leak-controller"_s, false, 0));
+
+    QCOMPARE(project.sensors().size(), 2);
+    QCOMPARE(project.sensors().at(0), part(u"p13"_s, u"floor-sensor"_s, false, 0));
+    QCOMPARE(project.spot(u"p13"_s)->x, 900.0);
+    QCOMPARE(project.sensors().at(1), part(u"p14"_s, u"floor-sensor"_s, false, 0));
+    QCOMPARE(project.spot(u"p14"_s)->x, 1000.0);
+
+    QCOMPARE(project.fixtures(),
+             (QList<PlacedFixture>{ { u"f1"_s, u"kitchen-mixer"_s, 20 },
+                                    { u"f2"_s, u"washing-machine"_s, 610 } }));
+
+    QCOMPARE(project.pipes(),
+             (QList<Pipe>{ { u"pipe1"_s,
+                             { u"p7"_s, u"outlet-1"_s },
+                             { u"f1"_s, u"cold"_s },
+                             u"ppr-20"_s,
+                             12.5 },
+                           { u"pipe2"_s,
+                             { u"p10"_s, u"outlet-1"_s },
+                             { u"f1"_s, u"hot"_s },
+                             u"ppr-20"_s,
+                             9 },
+                           { u"pipe3"_s,
+                             { u"p7"_s, u"outlet-2"_s },
+                             { u"f2"_s, u"cold"_s },
+                             u"mp-16"_s,
+                             6 } }));
+
+    QCOMPARE(project.jointChoices().size(), 2);
+    QCOMPARE(project.jointChoices().value(u"cold-riser|p1"_s),
+             (JointChoice{ FittingWay::Plain, { u"sealing-thread"_s } }));
+    QCOMPARE(project.jointChoices().value(u"p3|p4"_s),
+             (JointChoice{ FittingWay::Union,
+                           { u"sealing-thread"_s, u"gasket"_s, u"anaerobic-gel"_s } }));
 }
 
 QTEST_APPLESS_MAIN(TestProjectFile)
