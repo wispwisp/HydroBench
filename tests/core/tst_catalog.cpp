@@ -108,6 +108,7 @@ private slots:
     void embeddedCatalogLoadsWithoutErrors();
     void simulationDataMatchesSpec();
     void leakDataMatchesSpec();
+    void knockAndMeshDataMatchesSpec();
     void partsMatchSpec();
     void partsFollowOrientation();
     void fixturesMatchSpec();
@@ -402,6 +403,18 @@ void TestCatalog::rejectsInvalidCatalog_data()
             },
             u"valve"_s);
     row(
+            "unknown mesh",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "mesh": "ajar",)");
+            },
+            u"mesh"_s);
+    row(
+            "softensKnock off a side mount",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "softensKnock": true,)");
+            },
+            u"softensKnock"_s);
+    row(
             "oneWay without directional",
             [](CatalogSources &s) {
                 replace(s.parts, R"("directional": true,)", R"("oneWay": true,)");
@@ -669,6 +682,23 @@ void TestCatalog::leakDataMatchesSpec()
 {
     for (const PartType &part : embeddedCatalog().parts)
         QCOMPARE(part.driveTime, part.id == u"motorized-valve" ? 10.0 : 0.0);
+}
+
+void TestCatalog::knockAndMeshDataMatchesSpec()
+{
+    const Catalog &c = embeddedCatalog();
+    for (const PartType &part : c.parts) {
+        const Mesh expected = part.id == u"y-strainer" ? Mesh::Cleanable
+                : part.id == u"meter"                  ? Mesh::Sealed
+                                                       : Mesh::None;
+        QVERIFY2(part.mesh == expected, qPrintable(part.id));
+        QCOMPARE(part.softensKnock, part.id == u"arrestor");
+    }
+    const QStringList fast{ u"kitchen-mixer"_s, u"washbasin-mixer"_s, u"bath-mixer"_s,
+                            u"washing-machine"_s, u"dishwasher"_s };
+    for (const FixtureType &fixture : c.fixtures)
+        QCOMPARE(fixture.fastClosing, fast.contains(fixture.id));
+    QCOMPARE(c.fixture(u"dishwasher"_s)->description, c.fixture(u"washing-machine"_s)->description);
 }
 
 void TestCatalog::embeddedCatalogLoadsWithoutErrors()

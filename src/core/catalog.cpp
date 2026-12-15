@@ -236,6 +236,15 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             if (part.valve == Valve::None)
                 errors << u"%1: driveTime needs valve"_s.arg(where);
         }
+        if (o.contains("mesh")) {
+            const QString mesh = o.value("mesh").toString();
+            if (mesh == u"cleanable"_s)
+                part.mesh = Mesh::Cleanable;
+            else if (mesh == u"sealed"_s)
+                part.mesh = Mesh::Sealed;
+            else
+                errors << u"%1: mesh must be cleanable or sealed"_s.arg(where);
+        }
         part.designation = o.value("designation").toString();
         static const QRegularExpression designationPattern(
                 QRegularExpression::anchoredPattern(u"[A-Z]{1,3}"_s));
@@ -247,6 +256,9 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
         } else {
             errors << u"%1: mount is missing or unknown"_s.arg(where);
         }
+        part.softensKnock = o.value("softensKnock").toBool();
+        if (part.softensKnock && part.mount != Mount::Side)
+            errors << u"%1: softensKnock needs mount side"_s.arg(where);
         if (o.contains("setPoint")) {
             part.setPoint = o.value("setPoint").toDouble();
             if (*part.setPoint < MinSetPoint || *part.setPoint > MaxSetPoint)
@@ -279,6 +291,7 @@ void loadFixtures(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids,
             if (!isPositive(fixture.tank))
                 errors << u"%1: tank must be positive"_s.arg(where);
         }
+        fixture.fastClosing = o.value("fastClosing").toBool();
         const bool hasCold = std::any_of(fixture.ports.cbegin(), fixture.ports.cend(),
                                          [](const PortSpec &p) { return p.name == u"cold"; });
         if (!hasCold)

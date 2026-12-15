@@ -36,6 +36,9 @@ inline constexpr double MinSetPoint = 1.5, MaxSetPoint = 6.0; // bar
 
 enum class Valve : std::uint8_t { None, StartsClosed, StartsOpen };
 
+// What catches the riser's dirt: a strainer's mesh can be cleaned, a meter's is sealed in its body.
+enum class Mesh : std::uint8_t { None, Cleanable, Sealed };
+
 struct PartType
 {
     QString id, name, description, picture;
@@ -54,6 +57,8 @@ struct PartType
     bool counts = false;   // counts the litres along its arrow: a meter
     double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
     double driveTime = 0;  // s, a motorized valve's: shut this long after the alarm
+    Mesh mesh = Mesh::None;
+    bool softensKnock = false;                                  // an arrestor
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 
@@ -66,6 +71,7 @@ struct FixtureType
     double minPressure = 0; // bar, at the inlet (ADR 0014)
     double pipeLength = 0;  // m, a new pipe's length (F07)
     double tank = 0;        // L, a cistern's: a click refills this much, then its float valve shuts
+    bool fastClosing = false; // shuts at once, so the line knocks
 };
 
 struct FittingType

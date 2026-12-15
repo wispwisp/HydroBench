@@ -55,6 +55,7 @@
         },
         {
             "id": "y-strainer",
+            "mesh": "cleanable",
             "name": "Y-strainer",
             "description": "Catches sand and rust before they reach the meter. Its mesh sits in the slanted leg and is cleaned through the plug.",
             "picture": "y-strainer.svg",
@@ -72,6 +73,7 @@
         },
         {
             "id": "meter",
+            "mesh": "sealed",
             "name": "Water meter",
             "description": "Counts the water the flat uses. It goes in with its arrow along the flow.",
             "picture": "meter.svg",
@@ -167,6 +169,7 @@
         },
         {
             "id": "arrestor",
+            "softensKnock": true,
             "name": "Water-hammer arrestor",
             "description": "A small chamber with an air cushion. It softens the knock in the pipes when a lever tap or a washing machine shuts off quickly. It sits on a side port, out of the flow.",
             "picture": "arrestor.svg",

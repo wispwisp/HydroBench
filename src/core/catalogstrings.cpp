@@ -100,8 +100,8 @@ QStringList catalogTranslationSources()
                           "shuts off sharply, which can knock in the pipes. It takes a cold pipe."),
         QT_TRANSLATE_NOOP("Catalog", "Dishwasher"),
         QT_TRANSLATE_NOOP("Catalog",
-                          "Fills with cold water through its hose and heats it itself. It takes a "
-                          "cold pipe."),
+                          "Fills with cold water through its hose and heats it itself. Its valve "
+                          "shuts off sharply, which can knock in the pipes. It takes a cold pipe."),
         QT_TRANSLATE_NOOP("Catalog", "Nipple"),
         QT_TRANSLATE_NOOP("Catalog", "Joins two female ½″ threads."),
         QT_TRANSLATE_NOOP("Catalog", "Union"),

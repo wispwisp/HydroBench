@@ -3,6 +3,7 @@
     "fixtures": [
         {
             "id": "kitchen-mixer",
+            "fastClosing": true,
             "name": "Kitchen mixer",
             "description": "The kitchen sink tap. One lever mixes hot and cold water, and the tall spout swings aside. It takes a hot and a cold pipe.",
             "picture": "kitchen-mixer.svg",
@@ -18,6 +19,7 @@
         },
         {
             "id": "washbasin-mixer",
+            "fastClosing": true,
             "name": "Washbasin mixer",
             "description": "The bathroom basin tap. One lever mixes hot and cold water in a short spout. It takes a hot and a cold pipe.",
             "picture": "washbasin-mixer.svg",
@@ -33,6 +35,7 @@
         },
         {
             "id": "bath-mixer",
+            "fastClosing": true,
             "name": "Bath and shower mixer",
             "description": "Hangs on the wall over the bath. One lever mixes hot and cold water, and a switch sends it to the spout or the shower. It takes a hot and a cold pipe.",
             "picture": "bath-mixer.svg",
@@ -63,6 +66,7 @@
         },
         {
             "id": "washing-machine",
+            "fastClosing": true,
             "name": "Washing machine",
             "description": "Fills with cold water through its hose and heats it itself. Its valve shuts off sharply, which can knock in the pipes. It takes a cold pipe.",
             "picture": "washing-machine.svg",
@@ -77,8 +81,9 @@
         },
         {
             "id": "dishwasher",
+            "fastClosing": true,
             "name": "Dishwasher",
-            "description": "Fills with cold water through its hose and heats it itself. It takes a cold pipe.",
+            "description": "Fills with cold water through its hose and heats it itself. Its valve shuts off sharply, which can knock in the pipes. It takes a cold pipe.",
             "picture": "dishwasher.svg",
             "width": 110,
             "height": 130,
