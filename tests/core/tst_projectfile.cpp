@@ -13,6 +13,7 @@
 #include <QtTest>
 
 #include <functional>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 
@@ -491,9 +492,13 @@ void TestProjectFile::opensVersion1Fixture()
 
     QCOMPARE(project.sensors().size(), 2);
     QCOMPARE(project.sensors().at(0), part(u"p13"_s, u"floor-sensor"_s, false, 0));
-    QCOMPARE(project.spot(u"p13"_s)->x, 900.0);
+    const std::optional<Spot> firstSensor = project.spot(u"p13"_s);
+    QVERIFY(firstSensor);
+    QCOMPARE(firstSensor->x, 900.0);
     QCOMPARE(project.sensors().at(1), part(u"p14"_s, u"floor-sensor"_s, false, 0));
-    QCOMPARE(project.spot(u"p14"_s)->x, 1000.0);
+    const std::optional<Spot> secondSensor = project.spot(u"p14"_s);
+    QVERIFY(secondSensor);
+    QCOMPARE(secondSensor->x, 1000.0);
 
     QCOMPARE(project.fixtures(),
              (QList<PlacedFixture>{ { u"f1"_s, u"kitchen-mixer"_s, 20 },
