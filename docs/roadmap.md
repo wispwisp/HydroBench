@@ -44,7 +44,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F08 | Live simulation: pressure and flow | ☑ |
 | F09 | Leaks and leak protection | ☑ |
 | F10 | Project files | ☑ |
-| F11 | Riser pressure events, water hammer, strainer clogging | ☐ |
+| F11 | Riser pressure events, water hammer, strainer clogging | ☑ |
 | F12 | Pressure test | ☐ |
 | F13 | Tutorial: the apartment water unit | ☐ |
 | F14 | Engineering values | ☐ |
@@ -405,6 +405,8 @@ scaffold for version 1.
 
 ## F11. Riser pressure events, water hammer, strainer clogging
 
+Design: [docs/superpowers/specs/2026-12-15-f11-riser-events-water-hammer-clogging-design.md](superpowers/specs/2026-12-15-f11-riser-events-water-hammer-clogging-design.md). Plan: [docs/superpowers/plans/2026-12-15-f11-riser-events-water-hammer-clogging.md](superpowers/plans/2026-12-15-f11-riser-events-water-hammer-clogging.md).
+
 **Goal:** show why the reducer, the check valve, the arrestor and the
 strainer are there.
 
@@ -413,9 +415,10 @@ F11's spike is what shows it in the app.
 
 - **Simulation toolbar:**
   - a readout of each riser's pressure;
-  - a "Night pressure" button, raising both risers to 7.5 bar for a while;
-  - a "Pressure drop" button, lowering the cold riser to about 1.5 bar for a
-    while.
+  - a "Night pressure" button, raising both risers to 7.5 bar until clicked
+    off (owner, 2026-12-15);
+  - a "Pressure drop" button, lowering the cold riser to about 1.5 bar until
+    clicked off (owner, 2026-12-15).
 - **Pressure drop:** with no cold check valve and an open mixer, hot water
   flows back through the cold meter, which counts down, into the cold riser.
 - **Night pressure:**
@@ -442,7 +445,8 @@ F11's spike is what shows it in the app.
 - With the check valve back, there is no backflow.
 - Night pressure without the reducer: the 0–6 gauge sticks.
 - Closing the washing machine with an arrestor makes a small spike.
-- Closing it without one makes a large spike, and a 10-bar part leaks.
+- Closing it without one makes a large spike, and a 10-bar part leaks (on
+  metal-plastic pipe behind the reducer, where the numbers put it).
 - After a run of time the strainer's loss rises, and cleaning it restores
   the flow.
 

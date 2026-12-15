@@ -6,6 +6,7 @@
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/palettewidget.h"
 #include "app/readings.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
@@ -20,6 +21,7 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QLabel>
 #include <QMenu>
 #include <QStatusBar>
@@ -29,9 +31,11 @@
 #include <QToolButton>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -92,6 +96,14 @@ struct MachineLine
 {
     QString tee, gauge, protector, section, machine, pipe;
 };
+
+// The design's scenario unit, by id.
+struct ScenarioUnit
+{
+    QString coldValve, strainer, meter, checkValve, coldReducer, coldGauge, coldTee, arrestor,
+            coldSection, hotValve, hotReducer, hotTee, hotGauge, hotSection, mixer, machine,
+            mixerCold, mixerHot, machinePipe;
+};
 } // namespace
 
 class TestWaterEvents : public QObject
@@ -122,6 +134,12 @@ private slots:
     void cleanAsksTheGate();
     void cloggedIsNamed();
     void dirtSurvivesDeleteAndUndo();
+    void scenarioNightPressureWithTheReducer();
+    void scenarioPressureDropAndTheCheckValve();
+    void scenarioNightPressureWithoutTheReducer();
+    void scenarioWaterHammerAndTheArrestor();
+    void scenarioStrainerClogsAndIsCleaned();
+    void scenarioInRussianAndKazakh();
 
 private:
     [[nodiscard]] QToolBar *bar() const { return window->findChild<QToolBar *>(u"riserToolBar"_s); }
@@ -208,6 +226,34 @@ private:
     }
     // The line is built and the machine is running; the pipe's flow is in *flow.
     MachineLine runningMachine(const QString &protectorType, double *flow, bool outletOpen = true);
+    void click(QPointF scenePos)
+    {
+        auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, viewportPoint(canvas, scenePos));
+    }
+    // The scene point over a valve's handle: outlet 0 is a part's own valve, n the one on a
+    // manifold section's outlet-<n>.
+    [[nodiscard]] QPointF handleOf(const QString &valve, int outlet = 0) const
+    {
+        const PartItem *item = partItem(valve);
+        return item->mapToScene(item->handleTarget(outlet).center());
+    }
+    // Deletes the part from its right-click menu; false if it is still there.
+    bool deleteFromMenu(const QString &id)
+    {
+        QMenu *menu = openPartMenu(id);
+        if (!menu)
+            return false;
+        clickMenuItem(menu, action(u"deleteAction"_s));
+        return !window->project().part(id);
+    }
+    // The design's scenario unit, built through the editor and the Pipe tool, with every valve on
+    // the way opened by its handle: a cold line of ball valve, strainer, meter, check valve,
+    // reducer with a gauge-6, tee with an arrestor, and a manifold-2 with a cap; a hot line of
+    // ball valve, reducer with a plug-1-4, tee with a gauge-6, and a manifold-2 with a cap; a
+    // kitchen mixer piped from outlet 1 of both on PPR 20; a washing machine piped from cold
+    // outlet 2 on metal-plastic 16.
+    void buildScenarioUnit(ScenarioUnit *unit);
 
     std::unique_ptr<MainWindow> window;
 };
@@ -683,6 +729,323 @@ void TestWaterEvents::dirtSurvivesDeleteAndUndo()
             = addPart(window->project(), u"y-strainer"_s, { .line = Line::Hot, .index = 0 });
     QCOMPARE(simulation.caught(hotStrainer), 0.0);
     QCOMPARE(simulation.openShare(hotStrainer), 1.0);
+}
+
+void TestWaterEvents::buildScenarioUnit(ScenarioUnit *unit)
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    auto *mainBar = window->findChild<QToolBar *>(u"mainToolBar"_s);
+    auto *systems = window->findChild<QComboBox *>(u"newPipeSystemCombo"_s);
+    auto *scene = window->findChild<EditorScene *>();
+    QAction *pipeAction = action(u"pipeAction"_s);
+    QVERIFY(editor && mainBar && systems && scene && pipeAction);
+    int index = 0;
+    for (const QString &type :
+         { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s, u"reducer"_s, u"tee"_s })
+        QVERIFY(editor->place(type, { .line = Line::Cold, .index = index++ }));
+    index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"reducer"_s, u"tee"_s })
+        QVERIFY(editor->place(type, { .line = Line::Hot, .index = index++ }));
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        QVERIFY(editor->place(u"manifold-2"_s, { .line = line, .index = 0 }));
+        QVERIFY(editor->place(u"manifold-cap"_s, { .line = line }));
+    }
+    const QList<PlacedPart> cold = project.lineParts(Line::Cold);
+    const QList<PlacedPart> hot = project.lineParts(Line::Hot);
+    QCOMPARE(cold.size(), 6);
+    QCOMPARE(hot.size(), 3);
+    unit->coldValve = cold[0].id;
+    unit->strainer = cold[1].id;
+    unit->meter = cold[2].id;
+    unit->checkValve = cold[3].id;
+    unit->coldReducer = cold[4].id;
+    unit->coldTee = cold[5].id;
+    unit->coldSection = project.manifold(Line::Cold).first().id;
+    unit->hotValve = hot[0].id;
+    unit->hotReducer = hot[1].id;
+    unit->hotTee = hot[2].id;
+    unit->hotSection = project.manifold(Line::Hot).first().id;
+    QVERIFY(editor->place(u"gauge-6"_s, { .host = unit->coldReducer }));
+    QVERIFY(editor->place(u"arrestor"_s, { .host = unit->coldTee }));
+    QVERIFY(editor->place(u"plug-1-4"_s, { .host = unit->hotReducer }));
+    QVERIFY(editor->place(u"gauge-6"_s, { .host = unit->hotTee }));
+    unit->coldGauge = project.sidePart(unit->coldReducer)->id;
+    unit->arrestor = project.sidePart(unit->coldTee)->id;
+    unit->hotGauge = project.sidePart(unit->hotTee)->id;
+    QVERIFY(editor->placeFixture(u"kitchen-mixer"_s, 300));
+    QVERIFY(editor->placeFixture(u"washing-machine"_s, 900));
+    QCOMPARE(project.fixtures().size(), 2);
+    unit->mixer = project.fixtures()[0].id;
+    unit->machine = project.fixtures()[1].id;
+
+    // The Pipe tool draws each pipe from a click on the outlet and one on the inlet, in the
+    // system chosen beside it.
+    const auto drawPipes = [&](const QList<std::pair<PortRef, PortRef>> &pipes) {
+        QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+        QVERIFY(scene->pipeTool());
+        for (const auto &[outlet, inlet] : pipes) {
+            click(project.portPosition(outlet.id, outlet.port));
+            click(project.portPosition(inlet.id, inlet.port));
+        }
+        QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+        QVERIFY(!scene->pipeTool());
+    };
+    QCOMPARE(systems->currentData().toString(), u"ppr-20"_s);
+    drawPipes({ { { unit->coldSection, u"outlet-1"_s }, { unit->mixer, u"cold"_s } },
+                { { unit->hotSection, u"outlet-1"_s }, { unit->mixer, u"hot"_s } } });
+    chooseComboItem(systems, u"Metal-plastic pipe 16 (compression)"_s);
+    drawPipes({ { { unit->coldSection, u"outlet-2"_s }, { unit->machine, u"cold"_s } } });
+    const QList<Pipe> pipes = project.pipes();
+    QCOMPARE(pipes.size(), 3);
+    QCOMPARE(pipes[0].inlet, (PortRef{ unit->mixer, u"cold"_s }));
+    QCOMPARE(pipes[1].inlet, (PortRef{ unit->mixer, u"hot"_s }));
+    QCOMPARE(pipes[2].inlet, (PortRef{ unit->machine, u"cold"_s }));
+    QCOMPARE(pipes[0].system, u"ppr-20"_s);
+    QCOMPARE(pipes[1].system, u"ppr-20"_s);
+    QCOMPARE(pipes[2].system, u"mp-16"_s);
+    unit->mixerCold = pipes[0].id;
+    unit->mixerHot = pipes[1].id;
+    unit->machinePipe = pipes[2].id;
+
+    click(handleOf(unit->coldValve));
+    click(handleOf(unit->hotValve));
+    for (const int outlet : { 1, 2 })
+        click(handleOf(unit->coldSection, outlet));
+    click(handleOf(unit->hotSection, 1));
+    QVERIFY(simulation.isOpen(unit->coldValve));
+    QVERIFY(simulation.isOpen(unit->hotValve));
+    QVERIFY(simulation.isOpen(unit->coldSection, 1));
+    QVERIFY(simulation.isOpen(unit->coldSection, 2));
+    QVERIFY(simulation.isOpen(unit->hotSection, 1));
+    QVERIFY(simulation.leaks().isEmpty());
+}
+
+// The design's scenario 1: at night the risers are at 7.5 bar, and the gauges after the reducers
+// still read their 3 bar.
+void TestWaterEvents::scenarioNightPressureWithTheReducer()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    clickAction(u"nightPressureAction"_s);
+    QCOMPARE(labelText(u"coldRiserLabel"_s), u"cold 7.5 bar"_s);
+    QCOMPARE(labelText(u"hotRiserLabel"_s), u"hot 7.5 bar"_s);
+    QCOMPARE(message(), u"Night pressure: the risers are at 7.5 bar"_s);
+    QCOMPARE(readingOf(partItem(unit.coldGauge)), u"3.0 bar"_s);
+    QCOMPARE(readingOf(partItem(unit.hotGauge)), u"3.0 bar"_s);
+    QVERIFY(window->simulation().leaks().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-1-night"_s));
+}
+
+// The design's scenarios 2 and 3: with the cold check valve deleted, the mixer on and the cold
+// riser dropped, hot water runs back through the mixer and the cold meter into the cold riser;
+// with the check valve back, it doesn't.
+void TestWaterEvents::scenarioPressureDropAndTheCheckValve()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+
+    // 2. A simulated minute of the backflow: the meter counts down by its flow.
+    QVERIFY(deleteFromMenu(unit.checkValve));
+    clickButton(unit.mixer);
+    QVERIFY(simulation.isOn(unit.mixer));
+    clickAction(u"pressureDropAction"_s);
+    QVERIFY(simulation.isPressureDrop());
+    const double flow = simulation.partFlow(unit.meter);
+    QVERIFY2(flow < -MinShownFlow, qPrintable(QString::number(flow)));
+    const double before = simulation.meterLitres(unit.meter);
+    simulation.step(60);
+    VERIFY_NEAR(simulation.meterLitres(unit.meter) - before, flow * 1);
+    QVERIFY(simulation.meterLitres(unit.meter) < before);
+    QVERIFY(simulation.pipeFlow(unit.mixerCold) < 0);
+    QCOMPARE(message(), u"Water flows back into the cold riser"_s);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-2-backflow"_s));
+
+    // 3. Edit ▸ Undo brings the check valve back: the meter stops counting down. Its flow is at
+    // least -1e-6 L/min, so a minute takes at most 1e-6 L off it.
+    auto *editMenu = window->findChild<QMenu *>(u"editMenu"_s);
+    clickMenuBarItem(*window, editMenu);
+    clickMenuItem(editMenu, action(u"undoAction"_s));
+    QVERIFY(window->project().part(unit.checkValve));
+    QVERIFY2(simulation.partFlow(unit.meter) >= -1e-6,
+             qPrintable(QString::number(simulation.partFlow(unit.meter))));
+    const double held = simulation.meterLitres(unit.meter);
+    simulation.step(60);
+    QVERIFY(simulation.meterLitres(unit.meter) >= held - 1e-6);
+    QVERIFY(message() != u"Water flows back into the cold riser"_s);
+    QCOMPARE(message(), u"Pressure drop: the cold riser is at 1.5 bar"_s);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-3-check-valve"_s));
+}
+
+// The design's scenario 4: without the hot reducer, night pressure takes the hot tee's 0–6 gauge
+// to the end of its scale.
+void TestWaterEvents::scenarioNightPressureWithoutTheReducer()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(deleteFromMenu(unit.hotReducer));
+    clickAction(u"nightPressureAction"_s);
+    const PartItem *gauge = partItem(unit.hotGauge);
+    QCOMPARE(readingOf(gauge), u"6.0 bar"_s);
+    QCOMPARE(gauge->needle(), 1.0);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-4-stuck-gauge"_s));
+}
+
+// The design's scenarios 5 and 6: the washing machine shut with the arrestor on the cold tee knocks
+// a quarter of its spike and breaks nothing; with a plug in its place the whole spike breaks the
+// 10-bar manifold section, and the check valve above the reducer stays whole.
+void TestWaterEvents::scenarioWaterHammerAndTheArrestor()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+
+    // 5. The machine on, then off by click.
+    clickButton(unit.machine);
+    QVERIFY(simulation.isOn(unit.machine));
+    const double softened = std::abs(simulation.pipeFlow(unit.machinePipe));
+    QVERIFY(softened > MinShownFlow);
+    clickButton(unit.machine);
+    QVERIFY(!simulation.isOn(unit.machine));
+    QVERIFY(u"WA1"_s == project.designation(unit.arrestor));
+    const QString softText
+            = u"Washing machine shut off: water hammer, cold line up to %1, WA1 softened it"_s;
+    const double softPeak = 3 + 0.25 * spike(softened, 12.0);
+    QCOMPARE(message(), softText.arg(pressureText(softPeak)));
+    QCOMPARE(readingOf(partItem(unit.coldGauge)), pressureText(softPeak));
+    QVERIFY(simulation.leaks().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-5-arrestor"_s));
+
+    // 6. The arrestor deleted and a ½″ plug dropped on the tee's side port; the machine on and off
+    // again.
+    QVERIFY(deleteFromMenu(unit.arrestor));
+    QVERIFY(!project.sidePart(unit.coldTee));
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    auto *palette = window->findChild<PaletteWidget *>(u"paletteTree"_s);
+    QVERIFY(palette);
+    dropPart(canvas, palette, u"plug-1-2"_s,
+             viewportPoint(canvas, project.portPosition(unit.coldTee, u"side"_s) + QPointF(40, 0)));
+    const PlacedPart *plug = project.sidePart(unit.coldTee);
+    QVERIFY(plug);
+    QCOMPARE(plug->type, u"plug-1-2"_s);
+    clickButton(unit.machine);
+    QVERIFY(simulation.isOn(unit.machine));
+    const double whole = std::abs(simulation.pipeFlow(unit.machinePipe));
+    QVERIFY(whole > MinShownFlow);
+    clickButton(unit.machine);
+    const double peak = 3 + spike(whole, 12.0);
+    QCOMPARE(message(),
+             u"Washing machine shut off: water hammer, cold line up to %1"_s.arg(
+                     pressureText(peak)));
+    VERIFY_NEAR(simulation.damagePressure(unit.coldSection), peak);
+    const QList<Leak> leaks = simulation.leaks();
+    QVERIFY(std::ranges::any_of(
+            leaks, [&](const Leak &leak) { return leak.key == u"damage:"_s + unit.coldSection; }));
+    QCOMPARE(simulation.damagePressure(unit.checkValve), 0.0);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-6-knock"_s));
+    window->statusBar()->clearMessage();
+    QCOMPARE(message(),
+             u"%1 leaks: damaged at %2, rated 10.0 bar"_s.arg(project.designation(unit.coldSection),
+                                                              pressureText(peak)));
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-6-leak"_s));
+}
+
+// The design's scenario 7: the strainer catches the riser's dirt and clogs; behind the reducer the
+// machine's flow fades only near the end, and cleaning the strainer brings it back.
+void TestWaterEvents::scenarioStrainerClogsAndIsCleaned()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+    clickButton(unit.machine);
+    QVERIFY(simulation.isOn(unit.machine));
+    const double clean = simulation.fixtureFlow(unit.machine);
+    QVERIFY(clean > MinShownFlow);
+
+    QVERIFY(stepUntilCaught(unit.strainer, 1500));
+    QVERIFY(u"F1"_s == window->project().designation(unit.strainer));
+    QCOMPARE(message(), u"F1 is clogged"_s);
+    QCOMPARE(simulation.openShare(unit.strainer), 0.5);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-7-clogged"_s));
+
+    QVERIFY(stepUntilCaught(unit.strainer, 2400));
+    QVERIFY2(simulation.fixtureFlow(unit.machine) < clean,
+             qPrintable(u"%1, clean %2"_s.arg(simulation.fixtureFlow(unit.machine)).arg(clean)));
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-7-fading"_s));
+
+    QMenu *menu = openPartMenu(unit.strainer);
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"cleanStrainerAction"_s));
+    QVERIFY(!message().contains(u"clogged"_s));
+    VERIFY_NEAR(simulation.fixtureFlow(unit.machine), clean);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-7-cleaned"_s));
+}
+
+// The design's scenarios 1 and 5 in Russian and Kazakh: the readout, the night's condition, the
+// gauges and the knock's hint.
+void TestWaterEvents::scenarioInRussianAndKazakh()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+    struct Texts
+    {
+        QString code, cold, hot, night, gauge, knock;
+    };
+    const QString russianKnock
+            = u"Стиральная машина: резкое закрытие, гидроудар — холодная линия до %1, WA1 смягчил его"_s;
+    const QString kazakhKnock
+            = u"Кір жуғыш машина: кенет жабылу, гидросоққы — суық желі %1 дейін, WA1 оны жұмсартты"_s;
+    const QList<Texts> languages{
+        { u"ru"_s, u"холодный 7,5 бар"_s, u"горячий 7,5 бар"_s,
+          u"Ночное давление: в стояках 7,5 бар"_s, u"3,0 бар"_s, russianKnock },
+        { u"kk"_s, u"суық 7,5 бар"_s, u"ыстық 7,5 бар"_s, u"Түнгі қысым: тік құбырларда 7,5 бар"_s,
+          u"3,0 бар"_s, kazakhKnock },
+    };
+    for (const Texts &texts : languages) {
+        chooseLanguage(texts.code);
+        clickAction(u"nightPressureAction"_s);
+        QCOMPARE(labelText(u"coldRiserLabel"_s), texts.cold);
+        QCOMPARE(labelText(u"hotRiserLabel"_s), texts.hot);
+        QCOMPARE(message(), texts.night);
+        QCOMPARE(readingOf(partItem(unit.coldGauge)), texts.gauge);
+        QCOMPARE(readingOf(partItem(unit.hotGauge)), texts.gauge);
+
+        clickButton(unit.machine);
+        QVERIFY(simulation.isOn(unit.machine));
+        const double flow = std::abs(simulation.pipeFlow(unit.machinePipe));
+        clickButton(unit.machine);
+        QCOMPARE(message(), texts.knock.arg(pressureText(3 + 0.25 * spike(flow, 12.0))));
+        // The toolbars lay out the new texts on the event loop.
+        const auto *risers = window->findChild<QLabel *>(u"risersLabel"_s);
+        QTRY_VERIFY(risers->width() >= risers->sizeHint().width());
+        QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-"_s + texts.code));
+        window->statusBar()->clearMessage(); // the hint's time runs out
+        QTRY_COMPARE_WITH_TIMEOUT(readingOf(partItem(unit.coldGauge)), texts.gauge, 3000);
+        clickAction(u"nightPressureAction"_s);
+        QVERIFY(!simulation.isNightPressure());
+    }
 }
 
 QTEST_MAIN(TestWaterEvents)
