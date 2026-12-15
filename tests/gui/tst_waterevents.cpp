@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/actiongate.h"
 #include "app/appsetup.h"
+#include "app/canvasview.h"
 #include "app/editor.h"
+#include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/readings.h"
+#include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
 #include "core/useraction.h"
+#include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
@@ -18,11 +24,14 @@
 #include <QMenu>
 #include <QStatusBar>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUndoStack>
 
+#include <cmath>
 #include <memory>
+#include <numbers>
 
 using namespace Qt::StringLiterals;
 
@@ -52,6 +61,37 @@ bool pause(MainWindow &window)
     QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
     return action->isChecked();
 }
+
+// Within 1e-3 of the hand value.
+#define VERIFY_NEAR(actual, expected) \
+    QVERIFY2(std::abs((actual) - (expected)) <= 1e-3, \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
+double spike(double flow, double innerMm) // bar: rho * a * v, v the flow over the bore's area
+{
+    const double area = std::numbers::pi * (innerMm / 2000) * (innerMm / 2000);
+    return 1000 * 480 * (flow / 60000) / area / 100000;
+}
+
+// What the item shows beside or under it; "" when nothing is shown.
+QString readingOf(const PartItem *item)
+{
+    const TextItem *reading = item->readingItem();
+    return reading && reading->isVisible() ? reading->text() : QString();
+}
+
+QString addPart(Project &project, const QString &type, const Spot &spot)
+{
+    return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+// A cold line: ball valve, reducer with a gauge-6, a tee with the given part on it, a manifold-2
+// and a cap; a washing machine piped from outlet 1 with 3 m of mp-16. Everything is open.
+struct MachineLine
+{
+    QString tee, gauge, protector, section, machine, pipe;
+};
 } // namespace
 
 class TestWaterEvents : public QObject
@@ -69,6 +109,14 @@ private slots:
     void riserEventsAskTheGate();
     void toolbarRowFitsEveryLanguage();
     void backflowIsNamed();
+    void switchingOffKnocksWithAHint();
+    void theArrestorIsNamed();
+    void theGaugeJumpsToThePeakForASecond();
+    void knockWhilePaused();
+    void aMixerNamesBothLines();
+    void noWaterNoHint();
+    void theDamageStaysNamedAfterTheHint();
+    void knockTextIsTranslated();
 
 private:
     [[nodiscard]] QToolBar *bar() const { return window->findChild<QToolBar *>(u"riserToolBar"_s); }
@@ -92,6 +140,21 @@ private:
         clickMenuBarItem(*window, menu);
         clickMenuItem(menu, window->findChild<QAction *>("languageAction_" + code));
     }
+
+    [[nodiscard]] PartItem *partItem(const QString &id) const
+    {
+        auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+        return static_cast<PartItem *>(sceneItem(canvas->scene(), id));
+    }
+    void clickButton(const QString &fixture)
+    {
+        auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+        const PartItem *item = partItem(fixture);
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                          viewportPoint(canvas, item->mapToScene(item->buttonTarget().center())));
+    }
+    // The line is built and the machine is running; the pipe's flow is in *flow.
+    MachineLine runningMachine(const QString &protectorType, double *flow, bool outletOpen = true);
 
     std::unique_ptr<MainWindow> window;
 };
@@ -284,6 +347,165 @@ void TestWaterEvents::backflowIsNamed()
     QVERIFY(simulation.setOn(mixer, true));
     clickAction(u"pressureDropAction"_s);
     QCOMPARE(message(), u"Water flows back into the cold riser"_s);
+}
+
+MachineLine TestWaterEvents::runningMachine(const QString &protectorType, double *flow,
+                                            bool outletOpen)
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    MachineLine line;
+    const QString valve = addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString reducer = addPart(project, u"reducer"_s, { .line = Line::Cold, .index = 1 });
+    line.tee = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 2 });
+    line.gauge = addPart(project, u"gauge-6"_s, { .host = reducer });
+    line.protector = addPart(project, protectorType, { .host = line.tee });
+    line.section = addPart(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+    line.machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    line.pipe = project.addPipe(
+            { {}, { line.section, u"outlet-1"_s }, { line.machine, u"cold"_s }, u"mp-16"_s, 3 });
+    for (const QString &id : { valve, reducer, line.tee })
+        simulation.setOpen(id, 0, true);
+    simulation.setOpen(line.section, 1, outletOpen);
+    clickButton(line.machine);
+    *flow = std::abs(simulation.pipeFlow(line.pipe));
+    return line;
+}
+
+void TestWaterEvents::switchingOffKnocksWithAHint()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    QVERIFY(window->simulation().isOn(line.machine));
+    QVERIFY(flow > MinShownFlow);
+    clickButton(line.machine);
+    QVERIFY(!window->simulation().isOn(line.machine));
+    QCOMPARE(message(),
+             u"Washing machine shut off: water hammer, cold line up to %1"_s.arg(
+                     pressureText(3 + spike(flow, 12.0))));
+    VERIFY_NEAR(window->simulation().damagePressure(line.section), 3 + spike(flow, 12.0));
+}
+
+void TestWaterEvents::theArrestorIsNamed()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"arrestor"_s, &flow);
+    clickButton(line.machine);
+    QCOMPARE(message(),
+             u"Washing machine shut off: water hammer, cold line up to %1, %2 softened it"_s.arg(
+                     pressureText(3 + 0.25 * spike(flow, 12.0)),
+                     window->project().designation(line.protector)));
+    QVERIFY(u"WA1"_s == window->project().designation(line.protector));
+    QVERIFY(window->simulation().leaks().isEmpty());
+}
+
+void TestWaterEvents::theGaugeJumpsToThePeakForASecond()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    const PartItem *gauge = partItem(line.gauge);
+    clickButton(line.machine);
+    QCOMPARE(readingOf(gauge), u"6.0 bar"_s);
+    QCOMPARE(gauge->needle(), 1.0);
+    const auto *timer
+            = window->findChild<EditorScene *>()->findChild<QTimer *>(u"gaugeJumpTimer"_s);
+    QVERIFY(timer);
+    QVERIFY(timer->isActive());
+    QVERIFY(timer->isSingleShot());
+    QCOMPARE(timer->interval(), 1000);
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"knock"_s));
+    QTRY_COMPARE_WITH_TIMEOUT(readingOf(gauge), u"3.0 bar"_s, 3000);
+    QVERIFY(!timer->isActive());
+    QVERIFY(saveScreenshot(*window, u"f11"_s, u"knock-after"_s));
+}
+
+void TestWaterEvents::knockWhilePaused()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    const double elapsed = window->simulation().elapsed();
+    clickButton(line.machine);
+    QCOMPARE(window->simulation().elapsed(), elapsed);
+    QVERIFY(!window->simulation().leaks().isEmpty());
+    QVERIFY(message().contains(u"water hammer"_s));
+    QCOMPARE(readingOf(partItem(line.gauge)), u"6.0 bar"_s);
+}
+
+void TestWaterEvents::aMixerNamesBothLines()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    QStringList pipes;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        const QString valve = addPart(project, u"ball-valve"_s, { .line = line, .index = 0 });
+        const QString section = addPart(project, u"manifold-2"_s, { .line = line, .index = 0 });
+        addPart(project, u"manifold-cap"_s, { .line = line });
+        pipes << project.addPipe({ {},
+                                   { section, u"outlet-1"_s },
+                                   { mixer, line == Line::Cold ? u"cold"_s : u"hot"_s },
+                                   u"ppr-20"_s,
+                                   8 });
+        simulation.setOpen(valve, 0, true);
+        simulation.setOpen(section, 1, true);
+    }
+    clickButton(mixer);
+    const double coldFlow = std::abs(simulation.pipeFlow(pipes[0]));
+    const double hotFlow = std::abs(simulation.pipeFlow(pipes[1]));
+    QVERIFY(coldFlow > MinShownFlow);
+    QVERIFY(hotFlow > MinShownFlow);
+    clickButton(mixer);
+    const QString expected
+            = u"Kitchen mixer shut off: water hammer, cold line up to %1; hot line up to %2"_s.arg(
+                    pressureText(4 + spike(coldFlow, 14.4)),
+                    pressureText(4 + spike(hotFlow, 14.4)));
+    QCOMPARE(message(), expected);
+}
+
+void TestWaterEvents::noWaterNoHint()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow, false);
+    QVERIFY(window->simulation().isOn(line.machine));
+    clickButton(line.machine);
+    QVERIFY(!window->simulation().isOn(line.machine));
+    QCOMPARE(message(), u"Ready"_s);
+    const auto *timer
+            = window->findChild<EditorScene *>()->findChild<QTimer *>(u"gaugeJumpTimer"_s);
+    QVERIFY(timer);
+    QVERIFY(!timer->isActive());
+}
+
+void TestWaterEvents::theDamageStaysNamedAfterTheHint()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    clickButton(line.machine);
+    window->statusBar()->clearMessage();
+    QCOMPARE(message(),
+             u"%1 leaks: damaged at %2, rated 10.0 bar"_s.arg(
+                     window->project().designation(line.section),
+                     pressureText(3 + spike(flow, 12.0))));
+}
+
+void TestWaterEvents::knockTextIsTranslated()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    chooseLanguage(u"ru"_s);
+    clickButton(line.machine);
+    QVERIFY2(message().startsWith(
+                     u"Стиральная машина: резкое закрытие, гидроудар — холодная линия до "_s),
+             qPrintable(message()));
 }
 
 QTEST_MAIN(TestWaterEvents)

@@ -191,3 +191,22 @@ QString stillWetText(const Project &project, const QString &sensorId)
     return QCoreApplication::translate("Conditions", "%1 is still wet: click it to mop up.")
             .arg(project.designation(sensorId));
 }
+
+QString knockText(const Project &project, const Knock &knock)
+{
+    if (knock.lines.isEmpty())
+        return {};
+    QStringList lines;
+    for (const LineKnock &hit : knock.lines) {
+        const QString peak = pressureText(hit.peak);
+        QString text = hit.line == Line::Cold
+                ? QCoreApplication::translate("Conditions", "cold line up to %1").arg(peak)
+                : QCoreApplication::translate("Conditions", "hot line up to %1").arg(peak);
+        if (!hit.arrestor.isEmpty())
+            text = QCoreApplication::translate("Conditions", "%1, %2 softened it")
+                           .arg(text, project.designation(hit.arrestor));
+        lines << text;
+    }
+    return QCoreApplication::translate("Conditions", "%1 shut off: water hammer, %2")
+            .arg(fixtureName(project, knock.fixture), lines.join(u"; "_s));
+}

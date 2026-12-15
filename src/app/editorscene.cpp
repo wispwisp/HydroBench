@@ -22,6 +22,7 @@
 #include <QLineF>
 #include <QMenu>
 #include <QMimeData>
+#include <QTimer>
 
 #include <algorithm>
 #include <limits>
@@ -36,6 +37,7 @@ constexpr double kPortReach = 14; // mm: a press this close to a port is on it
 constexpr qreal kPortRingRadius = 11;
 constexpr qreal kPortRingWidth = 3;
 constexpr qreal kPipePreviewWidth = 3;
+constexpr int kGaugeJump = 1000; // ms of real time a gauge shows a knock's peak
 constexpr qreal kPourOffset = 4; // mm, a leak label's top-left from where it leaks, right and below
 const QColor kPourColor(0xE0, 0x40, 0x40); // the no-fit red
 constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lifted part
@@ -154,6 +156,14 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
         if (m_editor.allowed(
                     { .kind = UserAction::Kind::SetFault, .id = m_selectedId, .fault = fault }))
             m_simulation.setFault(m_selectedId, fault);
+    });
+    m_gaugeJumpTimer = new QTimer(this);
+    m_gaugeJumpTimer->setObjectName(u"gaugeJumpTimer"_s);
+    m_gaugeJumpTimer->setSingleShot(true);
+    m_gaugeJumpTimer->setInterval(kGaugeJump);
+    connect(m_gaugeJumpTimer, &QTimer::timeout, this, [this] {
+        m_gaugeJump.clear();
+        showWater();
     });
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
     connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
@@ -403,7 +413,8 @@ void EditorScene::showWater()
              ++handle)
             item->setValveClosed(handle, !m_simulation.isOpen(id, handle));
         if (type->scale) {
-            const double shown = std::clamp(m_simulation.gaugeReading(id), 0.0, *type->scale);
+            const double reading = m_gaugeJump.value(id, m_simulation.gaugeReading(id));
+            const double shown = std::clamp(reading, 0.0, *type->scale);
             item->setNeedle(shown / *type->scale);
             item->setReading(pressureText(shown), false);
         } else if (type->counts) {
@@ -960,8 +971,20 @@ void EditorScene::switchPressed(const QString &id, int handle)
     if (tank > 0 && m_simulation.tankLevel(id) < tank)
         return;
     const bool on = !m_simulation.isOn(id);
-    if (m_editor.allowed({ .kind = UserAction::Kind::SwitchFixture, .id = id, .on = on }))
-        m_simulation.setOn(id, on);
+    if (!m_editor.allowed({ .kind = UserAction::Kind::SwitchFixture, .id = id, .on = on })
+        || !m_simulation.setOn(id, on) || on)
+        return;
+    const Knock &knock = m_simulation.lastKnock();
+    if (knock.lines.isEmpty())
+        return;
+    emit hint(knockText(m_project, knock));
+    m_gaugeJump.clear();
+    for (const LineKnock &hit : knock.lines) {
+        for (auto it = hit.felt.cbegin(); it != hit.felt.cend(); ++it)
+            m_gaugeJump.insert(it.key(), it.value());
+    }
+    m_gaugeJumpTimer->start();
+    showWater();
 }
 
 void EditorScene::mopPressed(const QString &sensorId, double left, double right)

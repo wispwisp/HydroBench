@@ -23,6 +23,7 @@ class QActionGroup;
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
 class QMenu;
+class QTimer;
 class Simulation;
 class TextItem;
 
@@ -165,6 +166,8 @@ private:
     QList<PuddleItem *> m_puddles;           // one per stretch of the floor, left to right
     QList<TextItem *> m_litres;              // each puddle's litres
     bool m_arrowsShown = true;
+    QHash<QString, double> m_gaugeJump; // bar, what each part felt in the last knock
+    QTimer *m_gaugeJumpTimer;           // ends the jump
     PartItem *m_preview = nullptr; // while a part or fixture is dragged from the palette over it
     QList<QAction *> m_contextActions;
     QPointer<QMenu> m_contextMenu; // owned by the view it first showed on
