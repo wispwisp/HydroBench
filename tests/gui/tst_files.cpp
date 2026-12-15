@@ -23,6 +23,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -47,6 +48,7 @@
 #include <QToolBar>
 #include <QUndoStack>
 
+#include <array>
 #include <functional>
 #include <memory>
 
@@ -233,6 +235,7 @@ private slots:
     void launchOpensOnlyTheFirstFile();
     void launchWithACyrillicPath();
     void launchWithARelativePathJoinsRecentOnce();
+    void roadmapScenario();
 
 private:
     // Opens the File menu and clicks the action.
@@ -1410,6 +1413,193 @@ void TestFiles::launchWithARelativePathJoinsRecentOnce()
     QCOMPARE(window->filePath(), QFileInfo(tempPath(u"kitchen.hydro"_s)).absoluteFilePath());
     QCOMPARE(Settings::savedRecentFiles(),
              (QStringList{ QFileInfo(tempPath(u"kitchen.hydro"_s)).absoluteFilePath() }));
+}
+
+// F10's scenario from the roadmap: a unit with a set point, a flip, a union joint and a pipe is
+// saved, the water is spent, New and Open bring the design back, an edit is saved from the close
+// prompt, and the frozen v1 file opens.
+void TestFiles::roadmapScenario()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+
+    // The unit.
+    place(u"ball-valve"_s);
+    place(u"reducer"_s);
+    place(u"check-valve"_s);
+    QVERIFY(editor->place(u"manifold-2"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-cap"_s, { .line = Line::Cold }));
+    QVERIFY(editor->placeFixture(u"kitchen-mixer"_s, 20));
+    const QString valve = project.lineParts(Line::Cold).at(0).id;
+    const QString reducer = project.lineParts(Line::Cold).at(1).id;
+    const QString check = project.lineParts(Line::Cold).at(2).id;
+    const QString section = project.manifold(Line::Cold).first().id;
+    const QString kitchen = project.fixtures().first().id;
+
+    scene->select(reducer);
+    auto *spin = named<QDoubleSpinBox>("setPointSpin");
+    QVERIFY(spin);
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"3.5"_s);
+    QTest::keyClick(spin, Qt::Key_Return);
+    QCOMPARE(project.part(reducer)->setPoint, 3.5);
+
+    scene->select(check);
+    named<QAction>("flipAction")->trigger();
+    QVERIFY(project.part(check)->flipped);
+
+    QString jointKey;
+    for (const Joint &joint : project.joints()) {
+        if (joint.kind == JointKind::Line && joint.ways.contains(FittingWay::Union)) {
+            jointKey = joint.key;
+            break;
+        }
+    }
+    QVERIFY(!jointKey.isEmpty());
+    scene->selectJoint(jointKey);
+    auto *way = named<QComboBox>("jointWayCombo");
+    QVERIFY(way && way->isVisible());
+    chooseComboItem(way, u"With a union"_s);
+    QVERIFY(project.joint(jointKey));
+    QCOMPARE(project.joint(jointKey).value_or(Joint{}).way, FittingWay::Union);
+    auto *seal = named<QComboBox>("sealCombo_1");
+    QVERIFY(seal && seal->isVisible());
+    const QString defaultSealing = seal->currentText();
+    QString other;
+    for (int i = 0; i < seal->count() && other.isEmpty(); ++i)
+        if (seal->itemText(i) != defaultSealing)
+            other = seal->itemText(i);
+    QVERIFY(!other.isEmpty());
+    chooseComboItem(seal, other);
+    QVERIFY(project.jointChoices().contains(jointKey));
+    QCOMPARE(project.jointChoices().value(jointKey).way, FittingWay::Union);
+
+    const PortRef outlet{ section, u"outlet-1"_s };
+    QWidget *pipeButton = window->findChild<QToolBar *>(u"mainToolBar"_s)
+                                  ->widgetForAction(named<QAction>("pipeAction"));
+    QVERIFY(pipeButton);
+    QTest::mouseClick(pipeButton, Qt::LeftButton);
+    QVERIFY(scene->pipeTool());
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.portPosition(outlet.id, outlet.port)));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.portPosition(kitchen, u"cold"_s)));
+    QCOMPARE(project.pipes().size(), 1);
+    const QString pipe = project.pipes().first().id;
+    QCOMPARE(project.pipes().first().outlet, outlet);
+    QTest::mouseClick(pipeButton, Qt::LeftButton);
+    QVERIFY(!scene->pipeTool());
+    scene->selectPipe(pipe);
+    chooseComboItem(named<QComboBox>("pipeSystemCombo"), u"PEX pipe 16 (axial sleeve)"_s);
+    auto *length = named<QDoubleSpinBox>("pipeLengthSpin");
+    length->setFocus();
+    length->selectAll();
+    QTest::keyClicks(length, u"5"_s);
+    QTest::keyClick(length, Qt::Key_Return);
+    QCOMPARE(project.pipe(pipe)->system, u"pex-16"_s);
+    QCOMPARE(project.pipe(pipe)->length, 5.0);
+
+    // 1. Save As scenario.hydro: the title names the file.
+    const QString path = tempPath(u"scenario.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"scenario"_s)));
+    QVERIFY(QFile::exists(path));
+    QCOMPARE(window->windowTitle(), u"scenario.hydro — HydroBench"_s);
+    QVERIFY(window->undoStack().isClean());
+    Project snapshot(project.catalog());
+    snapshot.replace(project);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"scenario-1-saved"_s));
+
+    // 2. Water runs, then New starts everything fresh.
+    QVERIFY(pause(*window));
+    auto *item = dynamic_cast<PartItem *>(sceneItem(scene, valve));
+    QVERIFY(item);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(item->mapToScene(item->handleTarget(0).center())));
+    QVERIFY(simulation.isOpen(valve, 0));
+    simulation.step(5);
+    QVERIFY(simulation.elapsed() >= 5);
+    QVERIFY(window->undoStack().isClean());
+    clickFileAction("newAction");
+    QVERIFY(project.partIds().isEmpty());
+    QVERIFY(project.fixtures().isEmpty());
+    QVERIFY(project.pipes().isEmpty());
+    QCOMPARE(simulation.elapsed(), 0.0);
+    QVERIFY(simulation.puddles().isEmpty());
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"scenario-2-new"_s));
+
+    // 3. Open: the saved design is back, and the next id is past every id in the file.
+    QVERIFY(chooseFile("openAction", path));
+    compareDesigns(project, snapshot);
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), u"scenario.hydro — HydroBench"_s);
+    QVERIFY(!simulation.isOpen(valve, 0));
+    QCOMPARE(simulation.elapsed(), 0.0);
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"scenario-3-opened"_s));
+    int highest = 0;
+    for (const QString &id : project.partIds())
+        highest = std::max(highest, id.mid(1).toInt());
+    place(u"ball-valve"_s);
+    QVERIFY(project.lineParts(Line::Cold).last().id.mid(1).toInt() > highest);
+    named<QAction>("undoAction")->trigger();
+    compareDesigns(project, snapshot);
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY(window->undoStack().isClean());
+
+    // 4. A moved part makes the title starred; close asks, Cancel keeps the window, Save saves.
+    QVERIFY(editor->moveFixture(kitchen, 300));
+    QCOMPARE(window->windowTitle(), u"scenario.hydro* — HydroBench"_s);
+    QString text;
+    bool closed = true;
+    QVERIFY(answerQuestion("saveChangesCancel", [&] { closed = window->close(); }, &text));
+    QVERIFY(!closed);
+    QVERIFY(window->isVisible());
+    QVERIFY2(text.contains(u"scenario.hydro"_s), qPrintable(text));
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                QVERIFY(saveScreenshot(box, u"f10"_s, u"scenario-4-prompt"_s));
+                QTest::mouseClick(box.findChild<QAbstractButton *>(u"saveChangesCancel"_s),
+                                  Qt::LeftButton);
+            },
+            [&] { window->close(); }, "saveChangesBox"));
+
+    // The File menu and the prompt in the other languages.
+    const std::array<std::pair<const char *, QString>, 2> languages
+            = { { { "languageAction_ru", u"ru"_s }, { "languageAction_kk", u"kk"_s } } };
+    for (const auto &language : languages) {
+        clickLanguage(language.first);
+        auto *menu = named<QMenu>("fileMenu");
+        QMenuBar *bar = window->menuBar();
+        QTest::mouseMove(bar, bar->actionGeometry(menu->menuAction()).center());
+        clickMenuBarItem(*window, menu);
+        QVERIFY(saveScreenshot(*menu, u"f10"_s, u"scenario-menu-"_s + language.second));
+        menu->close();
+        QVERIFY(onModal<QMessageBox>(
+                [&](QMessageBox &box) {
+                    QVERIFY(box.text().contains(u"scenario.hydro"_s));
+                    QVERIFY(saveScreenshot(box, u"f10"_s, u"scenario-prompt-"_s + language.second));
+                    QTest::mouseClick(box.findChild<QAbstractButton *>(u"saveChangesCancel"_s),
+                                      Qt::LeftButton);
+                },
+                [&] { window->close(); }, "saveChangesBox"));
+        QVERIFY(window->isVisible());
+    }
+    clickLanguage("languageAction_en");
+
+    QVERIFY(answerQuestion("saveChangesSave", [&] { closed = window->close(); }));
+    QVERIFY(closed);
+    QVERIFY(!window->isVisible());
+    Project saved(project.catalog());
+    QVERIFY(reopen(path, saved));
+    QCOMPARE(saved.fixture(kitchen)->x, 300.0);
+
+    // 5. The frozen v1 file opens.
+    QVERIFY(window->openFile(QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro")));
+    QCOMPARE(window->windowTitle(), u"v1-unit.hydro — HydroBench"_s);
+    QVERIFY(!project.partIds().isEmpty());
 }
 
 QTEST_MAIN(TestFiles)

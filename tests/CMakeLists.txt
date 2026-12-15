@@ -50,6 +50,8 @@ add_gui_test(tst_simulating gui/tst_simulating.cpp gui/editorhelpers.cpp gui/tes
 add_gui_test(tst_protecting gui/tst_protecting.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_files gui/tst_files.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 target_include_directories(tst_files PRIVATE core) # designcompare.h
+target_compile_definitions(tst_files PRIVATE
+    TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 
 add_test(NAME qt_version_pin_accepts_pinned
          COMMAND ${CMAKE_COMMAND} -DQt6_VERSION=6.12.0 -P ${PROJECT_SOURCE_DIR}/cmake/QtVersion.cmake)

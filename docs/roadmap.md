@@ -43,7 +43,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F07 | Pipes and fixtures | ☑ |
 | F08 | Live simulation: pressure and flow | ☑ |
 | F09 | Leaks and leak protection | ☑ |
-| F10 | Project files | ☐ |
+| F10 | Project files | ☑ |
 | F11 | Riser pressure events, water hammer, strainer clogging | ☐ |
 | F12 | Pressure test | ☐ |
 | F13 | Tutorial: the apartment water unit | ☐ |
@@ -386,6 +386,8 @@ Screenshots per case.
 
 ## F10. Project files
 
+Design: [docs/superpowers/specs/2026-12-15-f10-project-files-design.md](superpowers/specs/2026-12-15-f10-project-files-design.md). Plan: [docs/superpowers/plans/2026-12-15-f10-project-files.md](superpowers/plans/2026-12-15-f10-project-files.md).
+
 **Goal:** New, Open, Save, Save As, recent files and the unsaved-changes
 prompt.
 
@@ -492,6 +494,9 @@ building their own.
 
 From F08: on the tutorial unit both gauges sit after the reducers and read
 3 bar; "4 and 3 bar" needs a gauge before the reducer.
+
+From F10: a file given at launch opens over the empty board; decide whether
+the tutorial starts then.
 
 **Proposed steps,** refined with the owner at the start of F13:
 
