@@ -51,7 +51,7 @@ void saveFlowArrows(bool shown)
 
 QString savedFileFolder()
 {
-    const QString folder = open().value(QStringLiteral("fileFolder")).toString();
+    QString folder = open().value(QStringLiteral("fileFolder")).toString();
     if (QFileInfo(folder).isDir())
         return folder;
     const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
