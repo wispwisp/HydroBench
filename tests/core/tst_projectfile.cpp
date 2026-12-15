@@ -411,6 +411,37 @@ void TestProjectFile::refuses_data()
     row("wrong seal count",
         changed([](QJsonObject &o) { setIn(o, { u"joints"_s }, 0, u"sealings"_s, QJsonArray{}); }),
         S::Refused, "joints[0]");
+    row("union with one seal short", changed([](QJsonObject &o) {
+            setIn(o, { u"joints"_s }, 0, u"way"_s, u"union"_s);
+            setIn(o, { u"joints"_s }, 0, u"sealings"_s, QJsonArray{ u"sealing-thread"_s });
+        }),
+        S::Refused, "joints[0]");
+    row("end without a type", changed([](QJsonObject &o) {
+            QJsonObject lines = o[u"lines"_s].toObject();
+            QJsonObject cold = lines[u"cold"_s].toObject();
+            QJsonObject end = cold[u"end"_s].toObject();
+            end.remove(u"type"_s);
+            cold[u"end"_s] = end;
+            lines[u"cold"_s] = cold;
+            o[u"lines"_s] = lines;
+        }),
+        S::Refused, "lines.cold.end");
+    row("controller without a type", changed([](QJsonObject &o) {
+            o[u"controller"_s]
+                    = QJsonObject{ { "id", "p7" }, { "flipped", false }, { "setPoint", 0 } };
+        }),
+        S::Refused, "controller");
+    row("unknown type on the hot line", changed([](QJsonObject &o) {
+            QJsonObject lines = o[u"lines"_s].toObject();
+            QJsonObject hot = lines[u"hot"_s].toObject();
+            hot[u"parts"_s] = QJsonArray{ QJsonObject{ { "id", "p8" },
+                                                       { "type", "no-such-part" },
+                                                       { "flipped", false },
+                                                       { "setPoint", 0 } } };
+            lines[u"hot"_s] = hot;
+            o[u"lines"_s] = lines;
+        }),
+        S::Refused, "lines.hot.parts[0]");
 }
 
 void TestProjectFile::refuses()

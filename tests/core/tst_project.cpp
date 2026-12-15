@@ -1323,12 +1323,16 @@ void TstProject::replaceTakesTheDesign()
             QCOMPARE(*project.manifoldEnd(line), *other.manifoldEnd(line));
     }
     QVERIFY(project.manifoldEnd(Line::Cold));
+    bool sawSide = false;
     for (const QString &id : other.partIds()) {
         const PlacedPart *side = other.sidePart(id);
         QCOMPARE(project.sidePart(id) != nullptr, side != nullptr);
-        if (side)
+        if (side) {
+            sawSide = true;
             QCOMPARE(*project.sidePart(id), *side);
+        }
     }
+    QVERIFY(sawSide); // the design holds a side part, so the check above ran
     QVERIFY(other.controller());
     QVERIFY(project.controller());
     QCOMPARE(*project.controller(), *other.controller());
