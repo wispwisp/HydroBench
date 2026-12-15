@@ -54,6 +54,7 @@ public:
     static constexpr qreal DesignationGap = 4; // between a line part and its designation
 
     PartItem(const QString &path, const QString &id);
+    [[nodiscard]] const QString &path() const; // the picture it was made with
     void setFlipped(bool flipped);
     [[nodiscard]] bool isFlipped() const;
     void setSelectedLook(bool selected); // an outline in the palette's Highlight colour

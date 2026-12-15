@@ -344,6 +344,15 @@ QString EditorScene::pipeInstruction() const
                                             : tr("Click a manifold outlet. Esc cancels.");
 }
 
+void EditorScene::dropTransientState()
+{
+    select({});
+    selectJoint({});
+    selectPipe({});
+    cancelMove();
+    cancelPipe();
+}
+
 void EditorScene::escapePipeTool()
 {
     if (m_pipeStart)
@@ -522,8 +531,14 @@ void EditorScene::sync()
         const PlacedPart *part = m_project.part(id);
         const PartType *type = m_project.catalog().part(part->type);
         PartItem *item = previous.take(id);
+        const QString path = partPicturePath(type->picture);
+        // A reused id may name a different part now.
+        if (item && item->path() != path) {
+            delete item;
+            item = nullptr;
+        }
         if (!item) {
-            item = new PartItem(partPicturePath(type->picture), id);
+            item = new PartItem(path, id);
             addItem(item);
         }
         item->setPos(m_project.partRect(id).topLeft());
@@ -533,10 +548,13 @@ void EditorScene::sync()
     }
     for (const PlacedFixture &fixture : m_project.fixtures()) {
         PartItem *item = previous.take(fixture.id);
+        const QString path = fixturePicturePath(m_project.catalog().fixture(fixture.type)->picture);
+        if (item && item->path() != path) {
+            delete item;
+            item = nullptr;
+        }
         if (!item) {
-            item = new PartItem(
-                    fixturePicturePath(m_project.catalog().fixture(fixture.type)->picture),
-                    fixture.id);
+            item = new PartItem(path, fixture.id);
             addItem(item);
         }
         item->setPos(m_project.fixtureRect(fixture.id).topLeft());

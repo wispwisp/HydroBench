@@ -138,6 +138,11 @@ PartItem::PartItem(const QString &path, const QString &id)
     setData(IdKey, id);
 }
 
+const QString &PartItem::path() const
+{
+    return m_path;
+}
+
 void PartItem::setFlipped(bool flipped)
 {
     if (flipped == m_flipped)

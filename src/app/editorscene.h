@@ -72,6 +72,9 @@ public:
     [[nodiscard]] std::optional<PortRef> pipeStart() const; // the pipe in progress's first port
     // What the tool asks for next, for the status bar; "" with the tool off.
     [[nodiscard]] QString pipeInstruction() const;
+    // Before the design is replaced: clears the selection and cancels a move and a pipe in progress;
+    // the pipe tool stays as it is.
+    void dropTransientState();
     void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
     // A click at the point would switch a valve or a fixture, mop a wet sensor or a puddle, or
     // reset the controller in alarm: false with the pipe tool on and while a part is moved.
