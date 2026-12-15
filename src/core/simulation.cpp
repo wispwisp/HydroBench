@@ -62,6 +62,22 @@ void Simulation::setRiserPressure(Line line, double bar)
     solve();
 }
 
+void Simulation::reset()
+{
+    m_riserPressures = { RiserPressure, RiserPressure };
+    m_open.clear();
+    m_on.clear();
+    m_faults.clear();
+    m_damage.clear();
+    m_level.clear();
+    m_litres.clear();
+    m_puddles.clear();
+    m_controllers.clear();
+    m_conditions.clear();
+    m_elapsed = 0;
+    solve();
+}
+
 bool Simulation::hasValve(QStringView id, int outlet) const
 {
     const PartType *type = partType(id);

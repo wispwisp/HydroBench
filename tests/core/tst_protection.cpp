@@ -460,6 +460,74 @@ private slots:
         VERIFY_NEAR(simulation.damagePressure(check), 12);
     }
 
+    // A cold line of a ball valve, a meter, a check valve (rated 10), and a manifold-2 with a cistern
+    // on outlet 1 and a washing machine on outlet 2. A controller and a sensor at the check valve.
+    void resetStartsTheWaterFresh()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+        const QString meter = add(project, u"meter"_s, Line::Cold, 1);
+        const QString check = add(project, u"check-valve"_s, Line::Cold, 2);
+        const QString section = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+        addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+        const QString cistern = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+        const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+        addPipe(project, section, 1, cistern, u"cold"_s, 1.5);
+        addPipe(project, section, 2, machine, u"cold"_s);
+        QVERIFY(!addController(project).isEmpty());
+        const QString sensor = addSensorAround(project, project.partRect(check).center().x());
+
+        const bool valveStart = simulation.isOpen(valve);
+        const bool outletStart = simulation.isOpen(section, 1);
+        const bool machineStart = simulation.isOn(machine);
+        const bool cisternStart = simulation.isOn(cistern);
+        const double tank = simulation.tankLevel(cistern);
+
+        simulation.setRiserPressure(Line::Cold, 12);
+        simulation.setRiserPressure(Line::Hot, 6);
+        QVERIFY(simulation.setOpen(valve, 0, true));
+        QVERIFY(simulation.setOpen(section, 1, true));
+        QVERIFY(simulation.setOpen(section, 2, true));
+        QVERIFY(simulation.setOn(machine, true));
+        QVERIFY(simulation.setOn(cistern, true));
+        QVERIFY(simulation.setFault(machine, FixtureFault::BurstHose));
+        simulation.step(30);
+        VERIFY_NEAR(simulation.damagePressure(check), 12);
+        QVERIFY(simulation.meterLitres(meter) > 0);
+        QVERIFY(simulation.tankLevel(cistern) < tank);
+        QVERIFY(!simulation.puddles().isEmpty());
+        QVERIFY(simulation.isWet(sensor));
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(!simulation.conditions().isEmpty());
+
+        QSignalSpy solved(&simulation, &Simulation::solved);
+        simulation.reset();
+        QCOMPARE(solved.size(), 1);
+        QCOMPARE(simulation.isOpen(valve), valveStart);
+        QCOMPARE(simulation.isOpen(section, 1), outletStart);
+        QCOMPARE(simulation.isOn(machine), machineStart);
+        QCOMPARE(simulation.isOn(cistern), cisternStart);
+        QCOMPARE(simulation.fault(machine), FixtureFault::None);
+        VERIFY_NEAR(simulation.damagePressure(check), 0);
+        VERIFY_LITRES(simulation.tankLevel(cistern), tank);
+        VERIFY_LITRES(simulation.meterLitres(meter), 0);
+        QVERIFY(simulation.puddles().isEmpty());
+        QVERIFY(!simulation.isWet(sensor));
+        QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+        QVERIFY(simulation.conditions().isEmpty());
+        VERIFY_SECONDS(simulation.elapsed(), 0);
+        VERIFY_NEAR(simulation.riserPressure(Line::Cold), RiserPressure);
+        VERIFY_NEAR(simulation.riserPressure(Line::Hot), RiserPressure);
+
+        QVERIFY(simulation.setOpen(valve, 0, true));
+        QVERIFY(simulation.setOpen(section, 1, true));
+        QVERIFY(simulation.setOn(cistern, true));
+        simulation.step(10);
+        VERIFY_SECONDS(simulation.elapsed(), 10);
+        QVERIFY(simulation.meterLitres(meter) > 0);
+    }
+
     void leaksListPoursFirst()
     {
         // The tee's side port pours, the riser joint has a gasket on its thread, and the washing

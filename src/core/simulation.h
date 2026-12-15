@@ -93,6 +93,10 @@ public:
     // shut.
     [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
+    // Back to the starting state, as on launch: every valve, fixture, fault, damage, tank, meter,
+    // puddle, controller alarm and condition forgotten, both risers at RiserPressure, time 0.
+    // Solves.
+    void reset();
     [[nodiscard]] double elapsed() const;                        // simulated s
     [[nodiscard]] bool isSettled() const;                        // the latest solve's
     [[nodiscard]] const Network &network() const;                // the latest solve's
