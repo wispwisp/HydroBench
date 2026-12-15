@@ -97,11 +97,11 @@ public:
     // puddle, controller alarm and condition forgotten, both risers at RiserPressure, time 0.
     // Solves.
     void reset();
-    [[nodiscard]] double elapsed() const;                        // simulated s
-    [[nodiscard]] bool isSettled() const;                        // the latest solve's
-    [[nodiscard]] const Network &network() const;                // the latest solve's
-    [[nodiscard]] const Solution &solution() const;              // the latest solve's
-    void step(double seconds);                                   // simulated s
+    [[nodiscard]] double elapsed() const;           // simulated s
+    [[nodiscard]] bool isSettled() const;           // the latest solve's
+    [[nodiscard]] const Network &network() const;   // the latest solve's
+    [[nodiscard]] const Solution &solution() const; // the latest solve's
+    void step(double seconds);                      // simulated s
 signals:
     void solved();   // after every solve
     void advanced(); // after a step that didn't solve, and after a mop

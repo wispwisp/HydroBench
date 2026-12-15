@@ -460,8 +460,9 @@ private slots:
         VERIFY_NEAR(simulation.damagePressure(check), 12);
     }
 
-    // A cold line of a ball valve, a meter, a check valve (rated 10), and a manifold-2 with a cistern
-    // on outlet 1 and a washing machine on outlet 2. A controller and a sensor at the check valve.
+    // A cold line of a ball valve, a meter, a check valve (rated 10), and a manifold-2 with a
+    // cistern on outlet 1 and a washing machine on outlet 2. A controller and a sensor at the check
+    // valve.
     void resetStartsTheWaterFresh()
     {
         Project project(embeddedCatalog());
