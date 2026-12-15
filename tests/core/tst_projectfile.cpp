@@ -283,7 +283,7 @@ void TestProjectFile::pipeCounterGoesPastTheFile()
     Project project(embeddedCatalog());
     const OpenResult r = readProject(data, project);
     QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
-    QVERIFY(project.removePipe(u"pipe5"));
+    QVERIFY(project.removePipe(u"pipe5"_s));
     QCOMPARE(project.addPipe(
                      { {}, { u"p4"_s, u"outlet-2"_s }, { u"f2"_s, u"cold"_s }, u"ppr-20"_s, 8 }),
              u"pipe6"_s);
@@ -560,10 +560,10 @@ void TestProjectFile::opensVersion1Fixture()
     QVERIFY(project.manifoldEnd(Line::Hot));
     QCOMPARE(*project.manifoldEnd(Line::Hot), part(u"p11"_s, u"air-vent"_s, false, 0));
 
-    QVERIFY(project.sidePart(u"p3"));
-    QCOMPARE(*project.sidePart(u"p3"), part(u"p5"_s, u"gauge-6"_s, false, 0));
-    QVERIFY(project.sidePart(u"p4"));
-    QCOMPARE(*project.sidePart(u"p4"), part(u"p6"_s, u"arrestor"_s, false, 0));
+    QVERIFY(project.sidePart(u"p3"_s));
+    QCOMPARE(*project.sidePart(u"p3"_s), part(u"p5"_s, u"gauge-6"_s, false, 0));
+    QVERIFY(project.sidePart(u"p4"_s));
+    QCOMPARE(*project.sidePart(u"p4"_s), part(u"p6"_s, u"arrestor"_s, false, 0));
     QVERIFY(project.controller());
     QCOMPARE(*project.controller(), part(u"p12"_s, u"leak-controller"_s, false, 0));
 

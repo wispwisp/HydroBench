@@ -78,16 +78,15 @@ MainWindow::MainWindow(QWidget *parent)
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
 
     m_panel = new PropertiesPanel(*m_project, *m_editor);
-    auto *panel = m_panel;
     m_properties = new QDockWidget(this);
     m_properties->setObjectName(QStringLiteral("propertiesDock"));
     m_properties->setFeatures(QDockWidget::DockWidgetMovable);
-    m_properties->setWidget(panel);
+    m_properties->setWidget(m_panel);
     addDockWidget(Qt::RightDockWidgetArea, m_properties);
     resizeDocks({ m_properties }, { kPropertiesWidth }, Qt::Horizontal);
-    connect(m_scene, &EditorScene::selectionChangedTo, panel, &PropertiesPanel::showPart);
-    connect(m_scene, &EditorScene::jointSelectionChangedTo, panel, &PropertiesPanel::showJoint);
-    connect(m_scene, &EditorScene::pipeSelectionChangedTo, panel, &PropertiesPanel::showPipe);
+    connect(m_scene, &EditorScene::selectionChangedTo, m_panel, &PropertiesPanel::showPart);
+    connect(m_scene, &EditorScene::jointSelectionChangedTo, m_panel, &PropertiesPanel::showJoint);
+    connect(m_scene, &EditorScene::pipeSelectionChangedTo, m_panel, &PropertiesPanel::showPipe);
 
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));

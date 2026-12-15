@@ -243,11 +243,11 @@ private:
                 return refused(where, u"missing or malformed field"_s);
             JointChoice choice;
             const QString way = o[u"way"_s].toString();
-            if (way == u"plain")
+            if (way == u"plain"_s)
                 choice.way = FittingWay::Plain;
-            else if (way == u"union")
+            else if (way == u"union"_s)
                 choice.way = FittingWay::Union;
-            else if (way == u"extension")
+            else if (way == u"extension"_s)
                 choice.way = FittingWay::Extension;
             else
                 return refused(where, u"unknown way"_s);
