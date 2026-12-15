@@ -265,7 +265,7 @@ void TestPreferences::switchesLanguageAndThemeAtRuntimeAndPersists()
         QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("Дайын"));
         QCOMPARE(ru->text(), QStringLiteral("Русский")); // native names never change
         QCOMPARE(en->text(), QStringLiteral("English"));
-        QCOMPARE(window.windowTitle(), QStringLiteral("HydroBench"));
+        QCOMPARE(window.windowTitle(), QStringLiteral("Атаусыз — HydroBench"));
         QCOMPARE(Settings::savedLanguage(), Language::Kazakh);
         QVERIFY(saveScreenshot(window, "f03", "kk"));
 

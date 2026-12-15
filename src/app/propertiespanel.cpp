@@ -160,11 +160,7 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     layout->addStretch();
 
     // An unchanged or refused value puts the spin box back to the model's.
-    connect(m_setPoint, &QDoubleSpinBox::editingFinished, this, [this] {
-        if (!m_id.isEmpty())
-            m_editor.setSetPoint(m_id, m_setPoint->value());
-        refresh();
-    });
+    connect(m_setPoint, &QDoubleSpinBox::editingFinished, this, &PropertiesPanel::commitSetPoint);
     // Only a choice the user makes is an edit; a refused one puts the combo back to the model's.
     connect(m_jointWay, &QComboBox::activated, this, [this](int index) {
         m_editor.setJointWay(m_jointKey,
@@ -172,11 +168,8 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
         refresh();
     });
     // The same for a pipe's length and system.
-    connect(m_pipeLength, &QDoubleSpinBox::editingFinished, this, [this] {
-        if (!m_pipeId.isEmpty())
-            m_editor.setPipeLength(m_pipeId, m_pipeLength->value());
-        refresh();
-    });
+    connect(m_pipeLength, &QDoubleSpinBox::editingFinished, this,
+            &PropertiesPanel::commitPipeLength);
     connect(m_pipeSystem, &QComboBox::activated, this, [this](int index) {
         m_editor.setPipeSystem(m_pipeId, m_pipeSystem->itemData(index).toString());
         refresh();
@@ -191,6 +184,32 @@ void PropertiesPanel::showPart(const QString &id)
     m_jointKey.clear();
     m_pipeId.clear();
     refresh();
+}
+
+void PropertiesPanel::commitSetPoint()
+{
+    if (!m_id.isEmpty())
+        m_editor.setSetPoint(m_id, m_setPoint->value());
+    refresh();
+}
+
+void PropertiesPanel::commitPipeLength()
+{
+    if (!m_pipeId.isEmpty())
+        m_editor.setPipeLength(m_pipeId, m_pipeLength->value());
+    refresh();
+}
+
+void PropertiesPanel::sendTypedValues()
+{
+    if (m_setPoint->isVisibleTo(this)) {
+        m_setPoint->interpretText();
+        commitSetPoint();
+    }
+    if (m_pipeLength->isVisibleTo(this)) {
+        m_pipeLength->interpretText();
+        commitPipeLength();
+    }
 }
 
 void PropertiesPanel::showPipe(const QString &id)

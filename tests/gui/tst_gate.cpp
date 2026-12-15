@@ -20,6 +20,7 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QMenu>
@@ -99,6 +100,7 @@ private slots:
     void refusedJointEditPutsTheComboBack();
     void fixtureAndPipeEditsAskTheGate();
     void refusedPipeEditPutsThePanelBack();
+    void saveAsksTheGate();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -264,6 +266,19 @@ void TestGate::everyEditAsks()
     askedOnce(UserAction::Kind::Redo, &action);
     QCOMPARE(snapshot(project), before);
     QCOMPARE(window->undoStack().index(), 0);
+}
+
+void TestGate::saveAsksTheGate()
+{
+    gate.answer = u"Not now."_s;
+    for (const char *name : { "saveAction", "saveAsAction" }) {
+        auto *action = window->findChild<QAction *>(QString::fromLatin1(name));
+        QVERIFY2(action, name);
+        action->trigger(); // a dialog opening here would block: a refusal shows none
+        QVERIFY(!QApplication::activeModalWidget());
+        UserAction asked;
+        askedOnce(UserAction::Kind::Save, &asked);
+    }
 }
 
 void TestGate::viewingNeverAsks()

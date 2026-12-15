@@ -12,6 +12,8 @@
 #include "app/theme.h"
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/projectfile.h"
+#include "designcompare.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
@@ -21,6 +23,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QDeadlineTimer>
+#include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QLabel>
@@ -28,12 +32,15 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QToolBar>
+#include <QUndoStack>
 
 #include <functional>
 #include <memory>
@@ -120,13 +127,13 @@ void typeInFileDialog(QFileDialog &dialog, const QString &path)
     QTest::keyClick(edit, Qt::Key_Return);
 }
 
-[[maybe_unused]] QByteArray readAll(const QString &path)
+QByteArray readAll(const QString &path)
 {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
-[[maybe_unused]] bool writeAll(const QString &path, const QByteArray &data)
+bool writeAll(const QString &path, const QByteArray &data)
 {
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
@@ -145,19 +152,35 @@ private slots:
     void initTestCase();
     void init();
     void cleanup();
+    void fileMenuComesFirst();
+    void saveAsWritesTheFileAndNamesTheWindow();
+    void saveWritesToTheSameFile();
+    void saveOnUntitledIsSaveAs();
+    void saveAsAddsSuffixBeforeAskingToReplace();
+    void saveAsAddsSuffixToNameWithDot();
+    void saveAsAsksBeforeReplacingDottedName();
+    void failedSaveKeepsUntitled();
+    void saveWritesTypedValue();
+    void undoBackToTheSavedPointClearsTheStar();
+    void titleFollowsLanguage();
+    void saveAsUsesTheLastFolder();
     void replacedIdGetsItsOwnPicture();
     void dropTransientStateClearsSelectionAndPipe();
 
 private:
     // Opens the File menu and clicks the action.
-    [[maybe_unused]] void clickFileAction(const char *name);
+    void clickFileAction(const char *name);
     // Clicks the action and types path into the file dialog it opens; whether the dialog showed.
-    [[maybe_unused]] bool chooseFile(const char *action, const QString &path);
+    bool chooseFile(const char *action, const QString &path);
     [[nodiscard]] QString tempPath(const QString &name) const;
+    // Reads the file at path into project; whether it opened.
+    [[nodiscard]] bool reopen(const QString &path, Project &project) const;
+    // Places the type through the editor, at the end of the cold line.
+    void place(const QString &type);
     // Opens File > Open Recent and clicks the entry at index; the submenu stays open if keepOpen.
     [[maybe_unused]] bool clickRecent(int index, bool keepOpen = false);
     // Switches the language through the Language menu.
-    [[maybe_unused]] void clickLanguage(const char *action);
+    void clickLanguage(const char *action);
     // The text of each Open Recent entry.
     [[nodiscard]] QStringList recentTexts() const;
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -244,9 +267,10 @@ void TestFiles::initTestCase()
 
 void TestFiles::init()
 {
-    // Later tasks: Settings::saveRecentFiles({}) and Settings::saveFileFolder(folder->path()).
     folder = std::make_unique<QTemporaryDir>();
     QVERIFY(folder->isValid());
+    Settings::saveFileFolder(folder->path());
+    Settings::saveRecentFiles({});
     window = std::make_unique<MainWindow>();
     window->show();
     window->activateWindow();
@@ -264,6 +288,253 @@ void TestFiles::cleanup()
     folder.reset();
     installLanguage(Language::English);
     Theme::apply(Theme::Mode::Dark);
+}
+
+bool TestFiles::reopen(const QString &path, Project &project) const
+{
+    return openProject(path, project).status == OpenResult::Status::Opened;
+}
+
+void TestFiles::place(const QString &type)
+{
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor);
+    QVERIFY(editor->place(
+            type,
+            { .line = Line::Cold, .index = int(window->project().lineParts(Line::Cold).size()) }));
+}
+
+void TestFiles::fileMenuComesFirst()
+{
+    auto *menu = named<QMenu>("fileMenu");
+    QVERIFY(menu);
+    QVERIFY(!window->menuBar()->actions().isEmpty());
+    QCOMPARE(window->menuBar()->actions().first(), menu->menuAction());
+}
+
+void TestFiles::saveAsWritesTheFileAndNamesTheWindow()
+{
+    place(u"ball-valve"_s);
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"kitchen"_s)));
+    const QString path = tempPath(u"kitchen.hydro"_s);
+    QVERIFY(QFile::exists(path));
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(path, saved));
+    compareDesigns(saved, window->project());
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), u"kitchen.hydro — HydroBench"_s);
+    QCOMPARE(window->filePath(), path);
+    QVERIFY(window->undoStack().isClean());
+    QVERIFY(saveScreenshot(*window, u"f10"_s, u"saved"_s));
+}
+
+void TestFiles::saveWritesToTheSameFile()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"kitchen"_s)));
+    place(u"meter"_s);
+    QCOMPARE(window->windowTitle(), u"kitchen.hydro* — HydroBench"_s);
+    // Any dialog that showed would be closed by onModal and reported.
+    QVERIFY(!onModal<QWidget>([](QWidget &) {}, [this] { clickFileAction("saveAction"); }));
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(tempPath(u"kitchen.hydro"_s), saved));
+    QCOMPARE(saved.lineParts(Line::Cold).size(), 2);
+    QCOMPARE(window->windowTitle(), u"kitchen.hydro — HydroBench"_s);
+}
+
+void TestFiles::saveOnUntitledIsSaveAs()
+{
+    QVERIFY(onModal<QFileDialog>(
+            [](QFileDialog &dialog) { QCOMPARE(dialog.objectName(), u"saveDialog"_s); },
+            [this] { clickFileAction("saveAction"); }, "saveDialog"));
+    QCOMPARE(window->filePath(), QString());
+}
+
+void TestFiles::saveAsAddsSuffixBeforeAskingToReplace()
+{
+    const QString path = tempPath(u"a.hydro"_s);
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", path));
+    const QByteArray before = readAll(path);
+    QVERIFY(!before.isEmpty());
+    place(u"meter"_s);
+
+    bool asked = false;
+    QString question;
+    const bool shown = onModal<QFileDialog>(
+            [&](QFileDialog &dialog) {
+                QLineEdit *edit = fileNameField(dialog);
+                QVERIFY(edit);
+                typeText(edit, tempPath(u"a"_s));
+                asked = onModal<QMessageBox>(
+                        [&](QMessageBox &box) {
+                            question = box.text();
+                            QTest::mouseClick(box.button(QMessageBox::No), Qt::LeftButton);
+                        },
+                        [&] { QTest::keyClick(edit, Qt::Key_Return); });
+                QTest::keyClick(&dialog, Qt::Key_Escape);
+            },
+            [&] { clickFileAction("saveAsAction"); });
+    QVERIFY(shown);
+    QVERIFY(asked);
+    QCOMPARE(question, u"a.hydro already exists.\nDo you want to replace it?"_s);
+    QCOMPARE(readAll(path), before);
+    QVERIFY(!QFile::exists(tempPath(u"a"_s)));
+    QCOMPARE(window->filePath(), path);
+}
+
+// Qt's dialog adds the default suffix only to names without a dot; addresses often have one.
+void TestFiles::saveAsAddsSuffixToNameWithDot()
+{
+    place(u"ball-valve"_s);
+    const QString path = tempPath(u"ул. Абая 10.hydro"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"ул. Абая 10"_s)));
+    QVERIFY(QFile::exists(path));
+    QVERIFY(!QFile::exists(tempPath(u"ул. Абая 10"_s)));
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(path, saved));
+    compareDesigns(saved, window->project());
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(window->windowTitle(), u"ул. Абая 10.hydro — HydroBench"_s);
+    QCOMPARE(window->filePath(), path);
+}
+
+void TestFiles::saveAsAsksBeforeReplacingDottedName()
+{
+    place(u"ball-valve"_s);
+    const QString path = tempPath(u"flat.v2.hydro"_s);
+    const QByteArray before = "someone else's project";
+    QVERIFY(writeAll(path, before));
+    // Save As typing the name without .hydro, answering the question with the button.
+    const auto saveAs = [this](QMessageBox::StandardButton answer, QString &name, QString &title,
+                               QString &text) {
+        return onModal<QMessageBox>(
+                [&](QMessageBox &box) {
+                    name = box.objectName();
+                    title = box.windowTitle();
+                    text = box.text();
+                    QTest::mouseClick(box.button(answer), Qt::LeftButton);
+                },
+                [&] { QVERIFY(chooseFile("saveAsAction", tempPath(u"flat.v2"_s))); });
+    };
+
+    QString name;
+    QString title;
+    QString text;
+    QVERIFY(saveAs(QMessageBox::No, name, title, text));
+    QCOMPARE(name, u"replaceBox"_s);
+    QCOMPARE(title, u"HydroBench"_s);
+    QVERIFY2(text.contains(u"flat.v2.hydro"_s), qPrintable(text));
+    QCOMPARE(readAll(path), before);
+    QVERIFY(!QFile::exists(tempPath(u"flat.v2"_s)));
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+    QCOMPARE(window->filePath(), QString());
+
+    QVERIFY(saveAs(QMessageBox::Yes, name, title, text));
+    QCOMPARE(name, u"replaceBox"_s);
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(path, saved));
+    compareDesigns(saved, window->project());
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY(!QFile::exists(tempPath(u"flat.v2"_s)));
+    QCOMPARE(window->windowTitle(), u"flat.v2.hydro — HydroBench"_s);
+}
+
+void TestFiles::failedSaveKeepsUntitled()
+{
+#ifdef Q_OS_WIN
+    QSKIP("Folder permissions are not POSIX on Windows");
+#else
+    place(u"ball-valve"_s);
+    const QString readOnly = tempPath(u"ro"_s);
+    QVERIFY(QDir().mkpath(readOnly));
+    QVERIFY(QFile::setPermissions(readOnly, QFile::ReadOwner | QFile::ExeOwner));
+    const auto restore = qScopeGuard([&readOnly] {
+        QFile::setPermissions(readOnly, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    });
+    if (QFile probe(readOnly + u"/probe"_s); probe.open(QIODevice::WriteOnly)) {
+        probe.remove();
+        QSKIP("The folder stays writable (running as root)");
+    }
+
+    const QString path = readOnly + u"/p.hydro"_s;
+    QString name;
+    QString text;
+    const bool shown = onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                name = box.objectName();
+                text = box.text();
+                QTest::mouseClick(box.button(QMessageBox::Ok), Qt::LeftButton);
+            },
+            [&] { QVERIFY(chooseFile("saveAsAction", path)); });
+    QVERIFY(shown);
+    QCOMPARE(name, u"fileErrorBox"_s);
+    QVERIFY2(text.startsWith(u"Can't save "_s), qPrintable(text));
+    QVERIFY(!QFile::exists(path));
+    QCOMPARE(window->windowTitle(), u"Untitled* — HydroBench"_s);
+    QCOMPARE(window->filePath(), QString());
+#endif
+}
+
+void TestFiles::saveWritesTypedValue()
+{
+    place(u"reducer"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"r"_s)));
+    const QString reducer = window->project().lineParts(Line::Cold).first().id;
+    scene->select(reducer);
+    auto *spin = named<QDoubleSpinBox>("setPointSpin");
+    QVERIFY(spin);
+    spin->setFocus();
+    spin->selectAll();
+    QTest::keyClicks(spin, u"3.5"_s);
+    window->activateWindow(); // the file dialog had it
+    QVERIFY(QTest::qWaitForWindowActive(window.get()));
+    QTest::keyClick(spin, Qt::Key_S, Qt::ControlModifier);
+    Project saved(window->project().catalog());
+    QVERIFY(reopen(tempPath(u"r.hydro"_s), saved));
+    QVERIFY(saved.part(reducer));
+    QCOMPARE(saved.part(reducer)->setPoint, 3.5);
+    QVERIFY(window->undoStack().isClean());
+}
+
+void TestFiles::undoBackToTheSavedPointClearsTheStar()
+{
+    place(u"ball-valve"_s);
+    QVERIFY(chooseFile("saveAsAction", tempPath(u"k"_s)));
+    place(u"meter"_s);
+    QCOMPARE(window->windowTitle(), u"k.hydro* — HydroBench"_s);
+    named<QAction>("undoAction")->trigger();
+    QCOMPARE(window->windowTitle(), u"k.hydro — HydroBench"_s);
+}
+
+void TestFiles::titleFollowsLanguage()
+{
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+    clickLanguage("languageAction_ru");
+    QCOMPARE(window->windowTitle(), u"Без имени — HydroBench"_s);
+    clickLanguage("languageAction_kk");
+    QCOMPARE(window->windowTitle(), u"Атаусыз — HydroBench"_s);
+    clickLanguage("languageAction_en");
+    QCOMPARE(window->windowTitle(), u"Untitled — HydroBench"_s);
+}
+
+void TestFiles::saveAsUsesTheLastFolder()
+{
+    place(u"ball-valve"_s);
+    const QString sub = tempPath(u"sub"_s);
+    QVERIFY(QDir().mkpath(sub));
+    const QString start = Settings::savedFileFolder();
+    QString directory;
+    QVERIFY(onModal<QFileDialog>(
+            [&](QFileDialog &dialog) {
+                directory = dialog.directory().absolutePath();
+                typeInFileDialog(dialog, sub + u"/x"_s);
+            },
+            [this] { clickFileAction("saveAsAction"); }, "saveDialog"));
+    QCOMPARE(directory, start);
+    QVERIFY(QFile::exists(sub + u"/x.hydro"_s));
+    QCOMPARE(Settings::savedFileFolder(), sub);
 }
 
 void TestFiles::replacedIdGetsItsOwnPicture()

@@ -7,6 +7,7 @@ class ActionGate;
 class Editor;
 class EditorScene;
 class Project;
+class PropertiesPanel;
 class QComboBox;
 class QLabel;
 class QDockWidget;
@@ -28,12 +29,22 @@ public:
     [[nodiscard]] Project &project();
     [[nodiscard]] Simulation &simulation();
     [[nodiscard]] QUndoStack &undoStack();
-    void setActionGate(ActionGate *gate); // nullptr lets every edit through
+    void setActionGate(ActionGate *gate);   // nullptr lets every edit through
+    [[nodiscard]] QString filePath() const; // "" until the unit is saved or opened
 
 protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    // The file handling: saving, the title and the file's dialogs.
+    bool save();   // Save As when the unit has no file yet; whether it was saved
+    bool saveAs(); // asks for a file; whether it was saved
+    bool saveTo(const QString &path);
+    void setFilePath(const QString &path);
+    void updateTitle();
+    [[nodiscard]] QString chooseFile(bool save); // "" when cancelled
+    void showFileError(const QString &text);
+
     void retranslateUi();
     // The pipe tool's instruction while it is on, else the newest condition still going, else
     // "Ready".
@@ -50,6 +61,11 @@ private:
     EditorScene *m_scene = nullptr;
     QDockWidget *m_palette = nullptr;
     QDockWidget *m_properties = nullptr;
+    PropertiesPanel *m_panel = nullptr;
+    QString m_filePath;
+    QMenu *m_fileMenu = nullptr;
+    QAction *m_saveAction = nullptr;
+    QAction *m_saveAsAction = nullptr;
     QMenu *m_editMenu = nullptr;
     QAction *m_undoAction = nullptr;
     QAction *m_redoAction = nullptr;

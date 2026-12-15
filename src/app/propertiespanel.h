@@ -26,6 +26,8 @@ public:
     void showPart(const QString &id);
     void showJoint(const QString &key);
     void showPipe(const QString &id); // clears the part and the joint, and they clear the pipe
+    // Sends a value typed into the set point or length box but not yet confirmed, as Enter would.
+    void sendTypedValues();
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -37,7 +39,9 @@ private:
         QComboBox *combo = nullptr;
     };
 
-    void refresh(); // shows m_id or m_jointKey again, in the current language
+    void commitSetPoint();   // what the set point box's Enter does
+    void commitPipeLength(); // what the length box's Enter does
+    void refresh();          // shows m_id or m_jointKey again, in the current language
     void refreshPart();
     void refreshJoint();
     void refreshFixture();

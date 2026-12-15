@@ -9,7 +9,7 @@
 #include <cstdint>
 
 // What the user tries, as the action gate sees it. Selecting, viewing, language and theme never
-// ask.
+// ask, nor does Quit.
 struct UserAction
 {
     enum class Kind : std::uint8_t {
@@ -33,7 +33,10 @@ struct UserAction
                          // picture touches)
         ResetController, // id: the controller
         Undo,
-        Redo
+        Redo,
+        New,  // File > New
+        Open, // File > Open… and Open Recent
+        Save  // File > Save and Save As…
     };
     Kind kind = Kind::PlacePart;
     QString type{};  // PlacePart, PlaceFixture: the catalog id

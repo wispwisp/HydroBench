@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/settings.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QSettings>
+#include <QStandardPaths>
 
 namespace Settings {
 
@@ -44,6 +47,30 @@ bool savedFlowArrows()
 void saveFlowArrows(bool shown)
 {
     open().setValue(QStringLiteral("flowArrows"), shown);
+}
+
+QString savedFileFolder()
+{
+    const QString folder = open().value(QStringLiteral("fileFolder")).toString();
+    if (QFileInfo(folder).isDir())
+        return folder;
+    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return QFileInfo(documents).isDir() ? documents : QDir::homePath();
+}
+
+void saveFileFolder(const QString &folder)
+{
+    open().setValue(QStringLiteral("fileFolder"), folder);
+}
+
+QStringList savedRecentFiles()
+{
+    return open().value(QStringLiteral("recentFiles")).toStringList();
+}
+
+void saveRecentFiles(const QStringList &files)
+{
+    open().setValue(QStringLiteral("recentFiles"), files);
 }
 
 } // namespace Settings

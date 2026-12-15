@@ -5,6 +5,7 @@
 #include "app/conditiontext.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
+#include "app/filesuffix.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
 #include "app/propertiespanel.h"
@@ -13,14 +14,19 @@
 #include "app/theme.h"
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/projectfile.h"
 #include "core/simulation.h"
+#include "core/useraction.h"
 
 #include <QActionGroup>
 #include <QComboBox>
 #include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QScreen>
 #include <QStatusBar>
 #include <QTimer>
@@ -67,7 +73,8 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::LeftDockWidgetArea, m_palette);
     resizeDocks({ m_palette }, { kPaletteWidth }, Qt::Horizontal);
 
-    auto *panel = new PropertiesPanel(*m_project, *m_editor);
+    m_panel = new PropertiesPanel(*m_project, *m_editor);
+    auto *panel = m_panel;
     m_properties = new QDockWidget(this);
     m_properties->setObjectName(QStringLiteral("propertiesDock"));
     m_properties->setFeatures(QDockWidget::DockWidgetMovable);
@@ -125,6 +132,29 @@ MainWindow::MainWindow(QWidget *parent)
         m_flipAction->setEnabled(false);
     });
     m_scene->setPartContextActions({ m_flipAction, m_deleteAction });
+
+    m_fileMenu = menuBar()->addMenu(QString());
+    m_fileMenu->setObjectName(QStringLiteral("fileMenu"));
+    m_fileMenu->addSeparator();
+    // A shortcut set explicitly, as Windows has no standard Save As key.
+    const auto addFileAction = [this](const QString &name, const QKeySequence &shortcut) {
+        auto *action = m_fileMenu->addAction(QString());
+        action->setObjectName(name);
+        action->setShortcut(shortcut);
+        return action;
+    };
+    m_saveAction = addFileAction(QStringLiteral("saveAction"), QKeySequence(Qt::CTRL | Qt::Key_S));
+    connect(m_saveAction, &QAction::triggered, this, [this] {
+        if (m_editor->allowed({ .kind = UserAction::Kind::Save }))
+            save();
+    });
+    m_saveAsAction = addFileAction(QStringLiteral("saveAsAction"),
+                                   QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
+    connect(m_saveAsAction, &QAction::triggered, this, [this] {
+        if (m_editor->allowed({ .kind = UserAction::Kind::Save }))
+            saveAs();
+    });
+    connect(m_undoStack, &QUndoStack::cleanChanged, this, &MainWindow::updateTitle);
 
     m_editMenu = menuBar()->addMenu(QString());
     m_editMenu->setObjectName(QStringLiteral("editMenu"));
@@ -318,6 +348,11 @@ void MainWindow::setActionGate(ActionGate *gate)
     m_editor->setActionGate(gate);
 }
 
+QString MainWindow::filePath() const
+{
+    return m_filePath;
+}
+
 void MainWindow::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange)
@@ -327,6 +362,10 @@ void MainWindow::changeEvent(QEvent *event)
 
 void MainWindow::retranslateUi()
 {
+    m_fileMenu->setTitle(tr("File"));
+    m_saveAction->setText(tr("Save"));
+    m_saveAsAction->setText(tr("Save As…"));
+    updateTitle();
     m_editMenu->setTitle(tr("Edit"));
     m_undoAction->setText(tr("Undo"));
     m_redoAction->setText(tr("Redo"));
@@ -382,4 +421,75 @@ void MainWindow::refreshIdleMessage()
     m_idleText = idleText();
     if (idleShowing)
         statusBar()->showMessage(m_idleText);
+}
+
+bool MainWindow::save()
+{
+    return m_filePath.isEmpty() ? saveAs() : saveTo(m_filePath);
+}
+
+bool MainWindow::saveAs()
+{
+    QString path = chooseFile(true);
+    if (path.isEmpty())
+        return false;
+    path = withSuffix(this, path, QStringLiteral("hydro"));
+    if (path.isEmpty())
+        return false;
+    return saveTo(path);
+}
+
+bool MainWindow::saveTo(const QString &path)
+{
+    m_panel->sendTypedValues(); // a value typed but not confirmed belongs in the file
+    QString error;
+    if (!saveProject(path, *m_project, error)) {
+        showFileError(tr("Can't save %1: %2").arg(QFileInfo(path).fileName(), error));
+        return false;
+    }
+    m_undoStack->setClean();
+    Settings::saveFileFolder(QFileInfo(path).absolutePath());
+    setFilePath(path);
+    return true;
+}
+
+void MainWindow::setFilePath(const QString &path)
+{
+    m_filePath = path;
+    updateTitle();
+}
+
+// Built by hand: Qt's [*] placeholder warns when a title lacks it.
+void MainWindow::updateTitle()
+{
+    const QString name = m_filePath.isEmpty() ? tr("Untitled") : QFileInfo(m_filePath).fileName();
+    const QString star = m_undoStack->isClean() ? QString() : QStringLiteral("*");
+    setWindowTitle(name + star + QStringLiteral(" — HydroBench"));
+}
+
+// The system's dialog where there is one; with the default suffix the dialog itself adds .hydro
+// before it asks whether to replace a file.
+QString MainWindow::chooseFile(bool save)
+{
+    QFileDialog dialog(this, save ? tr("Save As") : tr("Open"), Settings::savedFileFolder(),
+                       tr("HydroBench projects (*.hydro)"));
+    if (save) {
+        dialog.setObjectName(QStringLiteral("saveDialog"));
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setDefaultSuffix(QStringLiteral("hydro"));
+    } else {
+        dialog.setObjectName(QStringLiteral("openDialog"));
+        dialog.setFileMode(QFileDialog::ExistingFile);
+    }
+    if (dialog.exec() != QDialog::Accepted)
+        return {};
+    return dialog.selectedFiles().value(0);
+}
+
+void MainWindow::showFileError(const QString &text)
+{
+    QMessageBox box(QMessageBox::Warning, QStringLiteral("HydroBench"), text, QMessageBox::Ok,
+                    this);
+    box.setObjectName(QStringLiteral("fileErrorBox"));
+    box.exec();
 }
