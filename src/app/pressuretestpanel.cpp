@@ -206,7 +206,11 @@ void PressureTestPanel::refreshChecks()
 void PressureTestPanel::refreshPump()
 {
     const std::optional<PortRef> pump = m_simulation.pump();
-    const QStringList rated = m_simulation.ratedBelow(TestPressure); // empty without a pump
+    // A warning before pumping, and a build and a solve each time: not asked in the stages.
+    const TestStage stage = m_simulation.testStage();
+    const QStringList rated = stage == TestStage::None || stage == TestStage::Pumping
+            ? m_simulation.ratedBelow(TestPressure) // empty without a pump
+            : QStringList();
     m_ratedBelow->setText(tr("At %1 these parts would be above their rating: %2")
                                   .arg(pressureText(TestPressure), designations(rated)));
     m_ratedBelow->setVisible(!rated.isEmpty());

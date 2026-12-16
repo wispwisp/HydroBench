@@ -7,6 +7,7 @@
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/pressuretestpanel.h"
 #include "app/pressuretesttext.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
@@ -362,6 +363,7 @@ private slots:
     void undoNeverUndoesAStroke();
     void resultTextsNameTheSectionsAndPipes();
     void resultLeakIsNamedFromTheLeak();
+    void ratedBelowShowsOnlyBeforeTheStages();
     void toolbarHoldsTheModeButton();
     void modeButtonShowsAndHidesThePanel();
     void checksTickAsTheUnitChanges();
@@ -871,6 +873,41 @@ void TestPressureTesting::resultLeakIsNamedFromTheLeak()
     drip.key = u"fault:"_s + unit.wm;
     drip.id = unit.wm;
     QCOMPARE(leakText(project, simulation, drip), u"Washing machine drips"_s);
+}
+
+// The parts the test would press above their rating are a warning before pumping: listed until
+// the needle reaches the test pressure, not in the stages. No catalog part is rated below it, so
+// the strainer here is rated at 8 bar.
+void TestPressureTesting::ratedBelowShowsOnlyBeforeTheStages()
+{
+    Catalog catalog = embeddedCatalog();
+    const auto strainerType = std::ranges::find(catalog.parts, u"y-strainer"_s, &PartType::id);
+    QVERIFY(strainerType != catalog.parts.end());
+    strainerType->ratedPressure = 8;
+    Project project(catalog);
+    Simulation simulation(project);
+    QUndoStack stack;
+    Editor editor(project, stack);
+    editor.setSimulation(&simulation);
+    PressureTestPanel panel(project, simulation, editor);
+    panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&panel));
+    readyUnit(project, simulation);
+    const QString strainer = project.lineParts(Line::Cold)[2].id;
+    QCOMPARE(project.part(strainer)->type, u"y-strainer"_s);
+    const auto *label = panel.findChild<QLabel *>(u"ratedBelowLabel"_s);
+    QVERIFY(label);
+
+    QVERIFY(label->isVisible());
+    QVERIFY2(label->text().endsWith(u": "_s + project.designation(strainer)),
+             qPrintable(label->text()));
+    QVERIFY(saveScreenshot(panel, u"f12"_s, u"rated-below"_s));
+    QVERIFY(strokes(simulation, 8));
+    QCOMPARE(simulation.testStage(), TestStage::Pumping);
+    QVERIFY(label->isVisible());
+    QVERIFY(simulation.stroke());
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QVERIFY(!label->isVisible());
 }
 
 void TestPressureTesting::toolbarHoldsTheModeButton()
