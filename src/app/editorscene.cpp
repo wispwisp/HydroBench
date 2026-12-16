@@ -47,6 +47,7 @@ constexpr qreal kLeakZ = (PartItem::PlacedZ + PartItem::LiftedZ) / 2;
 constexpr qreal kPluggedOpacity = 0.4; // a fixture disconnected for the pressure test
 // mm, between the pump with its reading and the part it is on with its labels
 constexpr qreal kPumpGap = 12;
+constexpr qreal kPumpStep = 10; // mm, out along its side while it would cover a part or a joint
 constexpr qreal kPumpOutletY = 52.5;       // mm, the hose's height in the pump's picture
 constexpr double kPumpScale = 60;          // bar, the full scale of the pump's own gauge
 constexpr qreal kHoseWidth = 4;            // mm
@@ -1246,12 +1247,22 @@ void EditorScene::showPump()
     // The reading under the picture may be the wider: it keeps the gap too.
     const QRectF footprint = m_pump->boundingRect() | m_pump->childrenBoundingRect();
     const bool left = m_simulation.pumpLine() == Line::Cold;
-    const QPointF topLeft(left ? std::min(at.x(), taken.left()) - kPumpGap - footprint.right()
-                               : std::max(at.x(), taken.right()) + kPumpGap - footprint.left(),
-                          at.y() - kPumpOutletY);
-    m_pump->setPos(topLeft);
-    const double width = m_pump->boundingRect().width();
-    m_pumpHose->setLine(QLineF(at, QPointF(left ? topLeft.x() + width : topLeft.x(), at.y())));
+    QRectF picture(QPointF(left ? std::min(at.x(), taken.left()) - kPumpGap - footprint.right()
+                                : std::max(at.x(), taken.right()) + kPumpGap - footprint.left(),
+                           at.y() - kPumpOutletY),
+                   m_pump->boundingRect().size());
+    // Further out along its side, where the model has the parts, until it covers none of them and
+    // no joint; the hose gets longer.
+    QList<QRectF> others;
+    for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it)
+        others << modelRect(it.key());
+    for (const JointItem *joint : std::as_const(m_joints))
+        others << joint->sceneBoundingRect();
+    while (std::ranges::any_of(others,
+                               [&](const QRectF &other) { return other.intersects(picture); }))
+        picture.translate(left ? -kPumpStep : kPumpStep, 0);
+    m_pump->setPos(picture.topLeft());
+    m_pumpHose->setLine(QLineF(at, QPointF(left ? picture.right() : picture.left(), at.y())));
     // As the joints, it would hang loose while the parts stand elsewhere.
     const bool shown = !m_preview && !m_lifted;
     m_pump->setVisible(shown);

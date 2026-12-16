@@ -162,8 +162,9 @@ private:
     void lightPumpPorts(); // a ring on each port of pumpPorts() while picking; none otherwise
     // Any press ends the pick; a left one on a lit port attaches the pump there, through the gate.
     void pressPumpPick(QGraphicsSceneMouseEvent *event);
-    // While a pump is on: its picture beside its port, away from the other line and clear of the
-    // part it is on and its labels, its needle and reading, and its hose to the port.
+    // While a pump is on: its picture beside its port, away from the other line, clear of the part
+    // it is on and its labels and further out until it covers no part or joint, its needle and
+    // reading, and its hose to the port.
     void showPump();
 
     Project &m_project;

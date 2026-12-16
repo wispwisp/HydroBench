@@ -37,6 +37,7 @@
 #include <QToolButton>
 #include <QUndoStack>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <utility>
@@ -156,6 +157,27 @@ public:
         return u"Not now."_s;
     }
 };
+
+// The parts, fixtures and joints whose rects the pump's picture overlaps, by id or key; "no pump"
+// without one.
+QStringList underThePump(const QGraphicsScene *scene)
+{
+    const QList<QGraphicsItem *> items = scene->items();
+    const auto pump = std::ranges::find_if(items, [](const QGraphicsItem *item) {
+        return item->data(PartItem::IdKey).toString() == u"pump";
+    });
+    if (pump == items.end())
+        return { u"no pump"_s };
+    QStringList under;
+    for (const QGraphicsItem *item : items) {
+        if (item == *pump
+            || (!dynamic_cast<const PartItem *>(item) && !dynamic_cast<const JointItem *>(item)))
+            continue;
+        if (item->sceneBoundingRect().intersects((*pump)->sceneBoundingRect()))
+            under << item->data(PartItem::IdKey).toString();
+    }
+    return under;
+}
 
 // The data of each lit port's ring, "pump-port:<id>/<port>", sorted.
 QStringList litPorts(const QGraphicsScene *scene)
@@ -311,6 +333,7 @@ private slots:
     void pluggedFixturesAreDimmedAndPipesCapped();
     void disconnectedFixtureClickShowsTheHintOnTheBoard();
     void failedLeaksAreOutlined();
+    void pumpOverlapsNothingOnTheBoard();
 
 private:
     template<typename T>
@@ -1055,6 +1078,37 @@ void TestPressureTesting::failedLeaksAreOutlined()
     for (const int seal : std::as_const(changed))
         QVERIFY(editor->setSealing(key, seal, joint->seals[seal].sealing));
     QVERIFY(!item->isFlagged());
+}
+
+// Ruling R10: the pump steps further out along its side until it overlaps nothing.
+void TestPressureTesting::pumpOverlapsNothingOnTheBoard()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    const Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    const QGraphicsScene *scene = canvasOf(*window)->scene();
+    QVERIFY(press(u"detachPumpButton"_s));
+    QVERIFY(editor->remove(unit.hotPlug));
+    // The hot tee stands just above the hot manifold.
+    const PortRef hotSide{ unit.hotTee, u"side"_s };
+    QVERIFY(press(u"attachPumpButton"_s));
+    clickAt(*window, project.portPosition(hotSide.id, hotSide.port));
+    QCOMPARE(simulation.pump(), std::optional<PortRef>(hotSide));
+    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", ")));
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"pump-hot"_s));
+
+    // The free cold outlet is beside the line's drop into the manifold.
+    const PortRef outlet{ unit.coldSection, u"outlet-3"_s };
+    QVERIFY(press(u"detachPumpButton"_s));
+    QVERIFY(press(u"attachPumpButton"_s));
+    clickAt(*window, project.portPosition(outlet.id, outlet.port));
+    QCOMPARE(simulation.pump(), std::optional<PortRef>(outlet));
+    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", ")));
 }
 
 QTEST_MAIN(TestPressureTesting)

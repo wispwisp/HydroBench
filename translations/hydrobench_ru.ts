@@ -850,63 +850,63 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="368"/>
+        <location filename="../src/app/editorscene.cpp" line="369"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Щёлкните выход коллектора или вход прибора, чтобы начать трубу.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="411"/>
+        <location filename="../src/app/editorscene.cpp" line="412"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="411"/>
+        <location filename="../src/app/editorscene.cpp" line="412"/>
         <source>Hot</source>
         <translation>Горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="369"/>
+        <location filename="../src/app/editorscene.cpp" line="370"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Щёлкните вход прибора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="370"/>
+        <location filename="../src/app/editorscene.cpp" line="371"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="397"/>
+        <location filename="../src/app/editorscene.cpp" line="398"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Щёлкните подсвеченный отвод, чтобы подключить насос</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="413"/>
+        <location filename="../src/app/editorscene.cpp" line="414"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="414"/>
+        <location filename="../src/app/editorscene.cpp" line="415"/>
         <source>Burst hose</source>
         <translation>Разрыв шланга</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="415"/>
+        <location filename="../src/app/editorscene.cpp" line="416"/>
         <source>Drip</source>
         <translation>Подтекание</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="417"/>
-        <location filename="../src/app/editorscene.cpp" line="938"/>
+        <location filename="../src/app/editorscene.cpp" line="418"/>
+        <location filename="../src/app/editorscene.cpp" line="939"/>
         <source>Fault</source>
         <translation>Неисправность</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="418"/>
+        <location filename="../src/app/editorscene.cpp" line="419"/>
         <source>Clean strainer</source>
         <translation>Очистить фильтр</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1138"/>
+        <location filename="../src/app/editorscene.cpp" line="1139"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>
