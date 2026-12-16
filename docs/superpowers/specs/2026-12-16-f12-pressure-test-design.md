@@ -126,10 +126,12 @@ the port the pump leaves is open again, below).
    between it and the line (a manifold outlet with its valve shut isn't
    open). Unticked, it names what is left: "PG1 and WA1 still fitted",
    "T1 has an open port".
-3. **"Inlet valves closed":** each line with parts on it has a shut valve
-   on it (normally the ball valve at the top; a shut motorized valve
-   counts). Unticked, it names the lines still open: "the cold line is
-   open to its riser".
+3. **"Inlet valves closed":** on each line with parts on it, the first
+   valve from the riser (normally the ball valve at the top; a motorized
+   valve if it comes first) is shut, and the pump, if it is on that line,
+   is below it. Unticked, it names the lines still open: "the cold line is
+   open to its riser". Parts above that valve stay at the riser's
+   pressure; the test never counts them (below).
 4. **"Fixture outlets plugged":** the "Plug the outlets" button below it
    disconnects every fixture and caps each pipe at its fixture end, until
    the mode is left. With no fixtures on the board it is ticked.
@@ -194,11 +196,16 @@ a hint".
     from its pipe until it is opened.
 - **Overpumping is possible:** a part pressed strictly above its rating is
   damaged at that pressure and seeps for the rest of the session, as F09
-  decided. At the 11th stroke from 0 the 10-bar parts in reach (the
-  manifolds, the check valve, the union) are damaged. This is the product
-  design's "a part rated at 10 bar gets no margin".
-- **Release:** each click lets out 45 mL, so the needle drops 1.0 bar, never
-  below 0.
+  decided. At the 11th stroke from 0 the 10-bar parts the pump's water
+  presses to 11 bar are damaged: pumped from the top, the check valve;
+  pumped below the reducer, the manifold sections and an air vent. This is
+  the product design's "a part rated at 10 bar gets no margin". Fittings
+  and pipes keep no damage, as ADR 0025 decided, so a 10-bar union or
+  metal-plastic pipe stays whole.
+- **Release:** each click lets out 45 mL, so the needle drops 1.0 bar. A
+  click that would take it to 0 or below lets everything out, the pipes'
+  stretch too: the needle reads exactly 0 and stays there, so the edits
+  that wait for 0 bar can go ahead at once.
 - **Strokes and releases are instant:** they work with time paused, and
   the time controls run the stretch, the leaks and the stages.
 
@@ -212,9 +219,11 @@ a hint".
   takes the needle from 9.0 to 0 in about 4.7 minutes (worked out below).
 - **The pipes stretching:** plastic pipes in reach (a pipe whose outlet
   valve is open on the pumped line) take up water in the first minutes.
-  The water they hold moves toward 10% of their pressure, counted in the
-  needle's bar (45 mL each), with a time constant of 2 minutes; it moves
-  back out when their pressure falls. So:
+  They stretch as one, however many are in reach: one pipe is enough, and
+  a second adds nothing. The water they hold moves toward 10% of their
+  pressure (the pressure at their outlets, which they share with the
+  manifold), counted in the needle's bar (45 mL each), with a time
+  constant of 2 minutes; it moves back out when their pressure falls. So:
   - pumped from the manifold to 9.0 bar, the needle sags to about 8.2 within
     five minutes and settles there; one more stroke brings it to about 9.1,
     where it stays;
@@ -245,6 +254,11 @@ no result comes; the falling needle and the leak on the board say why.
 
 ### The result
 
+- **The pump's water:** what the test records (the pressures, the leaks)
+  counts only ports the pump's water reaches, that is, joined to the pump's
+  port through parts that pass water at that moment. A port held up by a
+  riser (above the shut inlet valve) never counts, so the riser's 4 bar is
+  never reported as tested.
 - **Passed** when nothing the pump's water reached leaked, from the first
   stroke to the end of stage 2. **Failed** otherwise. Untested parts don't
   fail a test; they are listed.
@@ -266,29 +280,32 @@ no result comes; the falling needle and the leak on the board say why.
 - **Before pumping,** once the pump is on, the panel lists the parts in
   reach that the test pressure would put above their rating, worked out
   as if the needle read 9.0 bar: "At 9.0 bar these parts would be above
-  their rating: …". No part in today's catalog is rated below 10 bar, so
-  the list stays empty and hidden until F14 makes the test pressure
-  editable.
+  their rating: …". Parts only, as only parts keep damage. No part in
+  today's catalog is rated below 10 bar, so the list stays empty and hidden
+  until F14 makes the test pressure editable.
 
 ### Editing during the test
 
 - **While the needle is above 0,** every edit is refused with "Release the
   pressure first": placing, moving, deleting, flipping, editing parts,
-  joints and pipes, and Undo and Redo. So is opening anything that would
-  join the pumped line to its riser (a valve, or a controller reset that
-  would open a motorized valve), and taking the pump off.
-- **Valve clicks that don't join the riser are allowed,** as physics:
-  opening a manifold outlet's valve brings its pipe into the test, shutting
-  one takes it out. Fixture clicks show the disconnected hint. Night
-  pressure and the pressure drop work as always; the shut lines don't feel
-  them.
-- **At 0 bar every edit works,** as outside the mode. A change to the
-  design drops the running test: its clock, the leaks it saw and the
-  pressures it recorded start again at the next stroke. If the pump's port
-  is gone or something is screwed onto it, the pump comes off.
-- **While the pumped line is open to its riser** (check 3 unticked, so the
-  pump can't be used), the pump's reading is just the pressure at its
-  port, and the pump adds no water.
+  joints and pipes, and Undo and Redo. So is taking the pump off, and so
+  is anything that would untick a check: opening a line's inlet valve
+  (either line), opening the valve of a manifold outlet with no pipe, or a
+  controller reset that would open a shut inlet. So the checks stay ticked
+  for as long as the unit holds pressure, and the pump's water never pours
+  out or meets a riser.
+- **Other valve clicks are allowed,** as physics: opening a piped manifold
+  outlet's valve brings its pipe into the test, shutting one takes it out.
+  Fixture clicks show the disconnected hint. Night pressure and the
+  pressure drop work as always; the shut lines don't feel them.
+- **At 0 bar every edit and every valve works,** as outside the mode. A
+  change to the design, or a click that unticks a check, drops the running
+  test: its clock, the leaks it saw and the pressures it recorded start
+  again at the next stroke. If the pump's port is gone or something is
+  screwed onto it, the pump comes off.
+- **While the pump's own line is open to its riser** (check 3 unticked for
+  that line, so the pump can't be used), the pump's reading is just the
+  pressure at its port, and the pump adds no water.
 
 ### The check valve
 
@@ -488,6 +505,24 @@ the builder):
   data).
 - **The check valve passes no pressure backwards** (above), a fix in the
   solve, not a rule of the test.
+- **Only parts keep damage,** as ADR 0025 decided: fittings and pipes rated
+  10 bar (the union, the nut connectors, metal-plastic pipe and its
+  fittings) stay whole when overpumped, and the rated-below list names
+  parts only.
+- **Check 3 asks for the first valve from the riser,** shut, with the pump
+  below it, so the pump can never push into a riser.
+- **The test counts only the pump's water:** ports joined to the pump's
+  port through parts passing water at that moment. A riser-fed port is
+  never recorded as tested, and its leaks never fail the test.
+- **Release to 0 lets everything out,** the pipes' stretch included, so 0
+  bar is exact and the edits waiting for it can go ahead.
+- **The pipes stretch as one,** whether one pipe is in reach or six, so the
+  sag stays "about a bar" on any unit, in step with the fixed 1 bar a
+  stroke.
+- **Above 0 bar, nothing may untick a check:** a valve or a reset that
+  would is refused with "Release the pressure first". At 0 bar it goes
+  through and drops the running test. So the pump's water never pours out
+  or meets a riser, and the pass rule needs to look only at leaks.
 - **The panel is a dock tabbed with Properties,** shown on top while the
   mode is on.
 - **The result's hint** in the status bar for 6 s, like F09's and F11's
@@ -546,7 +581,9 @@ For the core tests (the plan computes them exactly):
   9.7.
 - **Overpumping:** from 0, the 10th stroke reads 10.0 bar and damages
   nothing (damage is strictly above the rating); the 11th reads 11.0 and
-  damages the 10-bar parts in reach, which then seep.
+  damages the 10-bar parts it presses there, which then seep: the check
+  valve pumped from the top, the manifold sections and an air vent pumped
+  below the reducer.
 
 ## Scenario test
 
@@ -574,8 +611,9 @@ valves open, one cold outlet free.
    spacer. Click Pump nine times: the needle reads 9.0 and stage 1 starts.
    Step 5 minutes: the needle has sagged (to about 8.7, worked out from the
    stretch). One stroke: about 9.7. Step through stage 1, release to 6.0 or
-   below, step through stage 2: "Passed", "above PRV1: 9.7 bar" (its
-   highest), "below PRV1: 3.0 bar", "Hot line: untested".
+   below, step through stage 2: "Passed", "above CV1: 9.7 bar" and "CV1 to
+   PRV1: 9.7 bar" (their highest), "below PRV1: 3.0 bar", "Hot line:
+   untested".
 3. **A unit with flax on a union joint fails, and that joint is shown,
    both above and below the reducer.** Above: a union joint above the
    reducer with flax on its nut; pump to 9.0: the needle falls (at the
@@ -583,10 +621,11 @@ valves open, one cold outlet free.
    the same on a union joint below the reducer: the needle falls as the
    reducer opens again, the test fails, the joint is listed and outlined.
 4. **Pumped from a manifold outlet, the parts above the check valve are
-   reported as untested.** Move the pump to the free cold outlet (open its
-   valve) and test: "below PRV1: 9.0 bar" or above with the top-up, "CV1 to
-   PRV1: 3.0 bar", "above CV1: untested", and BV1, the tee, F1 and the
-   spacer listed as untested.
+   reported as untested.** Release, take the pump off, plug the top tee,
+   attach the pump to the free cold outlet, then open that outlet's valve,
+   and test with one top-up: "below PRV1" at its worked highest (about
+   9.2 bar), "CV1 to PRV1: 3.0 bar", "above CV1: untested", and BV1, the
+   top tee, F1 and the spacer listed as untested.
 5. **Fixing the joint and testing again passes.** Release, set the joint's
    nut back to a gasket, pump and hold again: "Passed".
 
