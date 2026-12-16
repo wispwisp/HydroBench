@@ -241,8 +241,8 @@ private:
     // Whether the pump sits below the first valve of its line: on its out, after it in the line,
     // on a side part of such a part, or on the manifold.
     [[nodiscard]] bool isBelowFirstValve() const;
-    // Whether the pump feeds its line: on it, the outlets plugged, the line's first valve shut and
-    // the pump below it.
+    // Whether the pump feeds its line: on it, the outlets plugged (or no fixture to plug), the
+    // line's first valve shut and the pump below it.
     [[nodiscard]] bool feeds() const;
     // The nodes the latest network's elements link to the pump's node (either way, any state) at
     // above 1e-9 bar; empty while it doesn't feed.

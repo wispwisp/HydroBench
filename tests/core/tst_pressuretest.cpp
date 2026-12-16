@@ -195,6 +195,7 @@ private slots:
     void attachPumpTakesOnlyAFreePort();
     void thePumpStopsItsPortPouring();
     void pumpComesOffWhenItsPortGoes();
+    void aUnitWithoutFixturesFeedsWithoutPlugging();
     void meterCheck();
     void gaugesAndArrestorsCheck();
     void openPortsCheck();
@@ -348,6 +349,19 @@ void tst_pressuretest::pumpComesOffWhenItsPortGoes()
         QVERIFY(project.removePart(unit.t1));
         QVERIFY(!simulation.pump());
     }
+}
+
+void tst_pressuretest::aUnitWithoutFixturesFeedsWithoutPlugging()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    project.removeFixture(unit.wm);
+    simulation.setTestMode(true);
+    QVERIFY(simulation.attachPump({ unit.t1, u"side"_s }));
+    QVERIFY(simulation.testChecks().ready());
+    QVERIFY(simulation.stroke());
+    VERIFY_BAR(simulation.needle(), 1.0, 1e-9);
 }
 
 void tst_pressuretest::meterCheck()

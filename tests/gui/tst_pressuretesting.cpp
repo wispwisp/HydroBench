@@ -203,7 +203,6 @@ void TestPressureTesting::resetOpeningTheInletIsRefusedUnderPressure()
     QVERIFY(simulation.mop(-1e6, 1e6));
 
     QVERIFY(simulation.setTestMode(true));
-    QVERIFY(simulation.plugOutlets());
     addAt(project, u"plug-1-2"_s, { .host = tee });
     QVERIFY(simulation.attachPump({ tee, u"out"_s }));
     QVERIFY(strokes(simulation, 9));

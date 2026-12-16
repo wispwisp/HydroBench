@@ -473,7 +473,8 @@ bool Simulation::isBelowFirstValve() const
 
 bool Simulation::feeds() const
 {
-    return m_plugged && isBelowFirstValve() && !isOpen(firstValve(pumpLine()));
+    return (m_plugged || m_project.fixtures().isEmpty()) && isBelowFirstValve()
+            && !isOpen(firstValve(pumpLine()));
 }
 
 QSet<int> Simulation::pumpReach() const
