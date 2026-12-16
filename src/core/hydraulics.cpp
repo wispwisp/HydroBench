@@ -102,7 +102,10 @@ bool converge(const Network &network, const QList<State> &states, QList<double> 
         for (qsizetype i = 0; i < count; ++i) {
             const End up = upstream(i);
             const End down = endAt(network.elements[i].to);
-            if (states[i] != State::Shut && isAnchored(up) != isAnchored(down)) {
+            // A check valve passes no pressure backwards, even with no water running.
+            const bool oneWay = network.elements[i].kind == ElementKind::OneWay;
+            if (states[i] != State::Shut && isAnchored(up) != isAnchored(down)
+                && (isAnchored(up) || !oneWay)) {
                 anchored[isAnchored(up) ? down.unknown : up.unknown] = true;
                 grew = true;
             }

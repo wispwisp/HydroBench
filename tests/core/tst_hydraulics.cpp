@@ -228,6 +228,33 @@ private slots:
         QVERIFY(solution.settled);
     }
 
+    void checkValvePassesNoPressureBackwards()
+    {
+        // Pressure at the valve's outlet only, with nothing feeding its inlet.
+        const Network network{ .nodes = 3,
+                               .sources = { { 2, 9 } },
+                               .elements = { { ElementKind::Loss, 0, 1, 0.01 },
+                                             { ElementKind::OneWay, 1, 2, 0.01 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[0], 0);
+        VERIFY_NEAR(solution.pressures[1], 0);
+        for (const double flow : solution.flows)
+            VERIFY_NEAR(flow, 0);
+        QVERIFY(solution.settled);
+    }
+
+    void checkValveAtRestPassesItsInletsPressure()
+    {
+        const Network network{ .nodes = 3,
+                               .sources = { { 0, 4 } },
+                               .elements = { { ElementKind::OneWay, 0, 1, 0.01 },
+                                             { ElementKind::Loss, 1, 2, 0.01 } } };
+        const Solution solution = solveNetwork(network);
+        VERIFY_NEAR(solution.pressures[1], 4);
+        VERIFY_NEAR(solution.pressures[2], 4);
+        QVERIFY(solution.settled);
+    }
+
     void reducerAtRestBehindACheckValveSettles()
     {
         // A riser, a ball valve, a check valve and the reducer before a dead end.
