@@ -177,9 +177,10 @@ public:
     // The line of the pump's part (a side part's host's); Cold without a pump.
     [[nodiscard]] Line pumpLine() const;
     // One stroke: the needle 1 bar up. False without a pump, while it doesn't feed its line (on,
-    // the line's first valve shut and the pump below it) or with a check unticked. Solves.
+    // the outlets plugged, the line's first valve shut and the pump below it) or with a check
+    // unticked. Solves.
     bool stroke();
-    // Lets 1 bar out; at 0 or below lets everything out, the pipes' stretch too. False unless
+    // Lets 1 bar out; at 1e-9 or less lets everything out, the pipes' stretch too. False unless
     // holdsPressure(). Solves.
     bool release();
     // bar: what the pump holds while it feeds, else the latest pressure at its port; 0 without one.
@@ -227,7 +228,8 @@ private:
     // Whether the pump sits below the first valve of its line: on its out, after it in the line,
     // on a side part of such a part, or on the manifold.
     [[nodiscard]] bool isBelowFirstValve() const;
-    // Whether the pump feeds its line: on it, the line's first valve shut and the pump below it.
+    // Whether the pump feeds its line: on it, the outlets plugged, the line's first valve shut and
+    // the pump below it.
     [[nodiscard]] bool feeds() const;
     // The nodes the latest network's elements link to the pump's node (either way, any state) at
     // above 1e-9 bar; empty while it doesn't feed.

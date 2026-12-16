@@ -5,6 +5,7 @@
 #include "core/project.h"
 #include "core/simulation.h"
 
+#include <QSignalSpy>
 #include <QTest>
 
 #include <cmath>
@@ -160,6 +161,8 @@ private slots:
     void overpumpedBelowTheReducerDamagesTheManifold();
     void pumpOnAnOpenLineReadsTheRiser();
     void needleMovesTheSameAtEveryTick();
+    void pumpFeedsOnlyOncePlugged();
+    void aNeedleNeverStaysBelowZero();
 };
 
 void tst_pressuretest::modeTurnsOnAndOff()
@@ -593,6 +596,7 @@ void tst_pressuretest::tenthStrokeDamagesNothingEleventhDamagesTheCheckValve()
     prepare(simulation, unit);
     QVERIFY(strokes(simulation, 10));
     QCOMPARE(simulation.damagePressure(unit.cv), 0.0); // rated 10 bar: damage is strictly above
+    QVERIFY(simulation.leaks().isEmpty());
     QVERIFY(simulation.stroke());
     VERIFY_BAR(simulation.damagePressure(unit.cv), 11.0, 1e-9);
     QVERIFY(leakKeys(simulation).contains(u"damage:"_s + unit.cv));
@@ -644,6 +648,73 @@ void tst_pressuretest::needleMovesTheSameAtEveryTick()
     QVERIFY(whole >= 0);
     VERIFY_BAR(needleAfter(12000, 0.05), whole, 1e-6);
     VERIFY_BAR(needleAfter(200, 3), whole, 1e-6);
+    const double falling = needleAfter(1, 300); // still moving
+    QVERIFY(falling > 0);
+    VERIFY_BAR(needleAfter(6000, 0.05), falling, 1e-6);
+    VERIFY_BAR(needleAfter(100, 3), falling, 1e-6);
+}
+
+void tst_pressuretest::pumpFeedsOnlyOncePlugged()
+{
+    // A kitchen mixer on both lines, running before the outlets are plugged: the hot riser's water
+    // reaches the cold line below its check valve.
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const QString hotValve = add(project, u"ball-valve"_s, Line::Hot, 0);
+    const QString hotManifold = addAt(project, u"manifold-2"_s, { .line = Line::Hot, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Hot });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 400 });
+    addPipe(project, unit.m1, 2, mixer, u"cold"_s);
+    addPipe(project, hotManifold, 1, mixer, u"hot"_s);
+    QVERIFY(simulation.setOpen(hotValve, 0, true));
+    QVERIFY(simulation.setOpen(hotManifold, 1, true));
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    simulation.setTestMode(true);
+    QVERIFY(simulation.setOn(mixer, true));
+    QVERIFY(simulation.attachPump({ unit.t1, u"side"_s }));
+    QVERIFY(simulation.fixtureFlow(mixer) > 0);
+    QSignalSpy solves(&simulation, &Simulation::solved);
+    simulation.step(60);
+    QVERIFY2(solves.count() < 100, qPrintable(QString::number(solves.count())));
+    QCOMPARE(simulation.needle(), simulation.pressure(unit.t1, u"side"_s));
+    QVERIFY(!simulation.holdsPressure());
+
+    QVERIFY(simulation.plugOutlets());
+    QCOMPARE(simulation.needle(), 0.0);
+    QVERIFY(simulation.setOpen(hotValve, 0, false)); // check 3 for the hot line too
+    QVERIFY(simulation.stroke());
+    QCOMPARE(simulation.needle(), 1.0);
+    solves.clear();
+    simulation.step(60);
+    QVERIFY2(solves.count() < 100, qPrintable(QString::number(solves.count())));
+}
+
+void tst_pressuretest::aNeedleNeverStaysBelowZero()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    QVERIFY(sealWithGaskets(project, unit.bv + u'|' + unit.t1));
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    // The seep takes the needle to just above 1 bar, inside a moment; a release leaves it less
+    // than a NeedleStep, which its next moment would take below 0 in about 3.6 s.
+    simulation.step(170);
+    for (int tick = 0; tick < 10000 && simulation.needle() > 1.006; ++tick)
+        simulation.step(0.01);
+    QVERIFY(simulation.needle() > 1.001 && simulation.needle() <= 1.006);
+    QVERIFY(simulation.release());
+    QVERIFY(simulation.needle() > 1e-9 && simulation.needle() < 0.01);
+    for (int tick = 0; tick < 8; ++tick) {
+        simulation.step(0.5);
+        QVERIFY2(simulation.needle() >= 0, qPrintable(QString::number(simulation.needle())));
+    }
+    QVERIFY(simulation.setOpen(unit.m1, 1, true)); // a solve inside the moment
+    QVERIFY(simulation.needle() == 0);
+    QVERIFY(!simulation.holdsPressure());
+    QVERIFY(strokes(simulation, 9));
+    VERIFY_BAR(simulation.needle(), 9.0, 1e-9);
 }
 
 QTEST_APPLESS_MAIN(tst_pressuretest)

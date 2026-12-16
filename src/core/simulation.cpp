@@ -255,11 +255,7 @@ bool Simulation::release()
     if (!holdsPressure())
         return false;
     m_needle -= 1;
-    if (m_needle <= 1e-9) { // everything goes out, the pipes' stretch too
-        m_needle = 0;
-        m_stretch = 0;
-    }
-    solve();
+    solve(); // at 1e-9 or less it lets everything out
     return true;
 }
 
@@ -354,7 +350,7 @@ bool Simulation::isBelowFirstValve() const
 
 bool Simulation::feeds() const
 {
-    return isBelowFirstValve() && !isOpen(firstValve(pumpLine()));
+    return m_plugged && isBelowFirstValve() && !isOpen(firstValve(pumpLine()));
 }
 
 QSet<int> Simulation::pumpReach() const
@@ -779,10 +775,11 @@ void Simulation::step(double seconds)
                 m_level.insert(id, level);
             }
         }
-        // The water leaving the pump's node and the pipes' stretch lower the needle.
+        // The water leaving the pump's node and the pipes' stretch lower the needle, never below 0.
         const double stretch = m_stretchTarget
                 + (m_stretch - m_stretchTarget) * std::exp(-moment / StretchSeconds);
-        m_needle -= m_pumpFlow * moment / (60 * StrokeLitres) + (stretch - m_stretch);
+        const double fall = m_pumpFlow * moment / (60 * StrokeLitres) + (stretch - m_stretch);
+        m_needle = std::max(0.0, m_needle - fall);
         m_stretch = stretch;
         const bool moved = moment >= needleLeft;
         // The 1e-9 keeps a needle that lands on NeedleStep, as exact moments would.
@@ -987,7 +984,8 @@ void Simulation::solve()
 
 void Simulation::settle()
 {
-    if (!feeds()) { // the pump holds no water of its own
+    // The pump holds no water of its own, or none is left: everything goes, the stretch too.
+    if (!feeds() || m_needle <= 1e-9) {
         m_needle = 0;
         m_stretch = 0;
     }
