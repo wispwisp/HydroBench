@@ -197,8 +197,9 @@ public:
     // partIds() order, from a separate solve that damages nothing. Empty unless the pump feeds.
     [[nodiscard]] QStringList ratedBelow(double bar) const;
     [[nodiscard]] TestChecks testChecks() const;
-    // Whether opening this valve would untick a check: a line's first valve from the riser, or a
-    // manifold outlet's valve with no pipe on it that the pump isn't on.
+    // Whether opening this valve would untick a check: a line's first valve from the riser, a valve
+    // whose out is free, or a manifold outlet's valve with no pipe on it, the last two unless the
+    // pump is on that port.
     [[nodiscard]] bool guardsTest(QStringView id, int outlet = 0) const;
     // Back to the starting state, as on launch (the test mode too): every valve, fixture, fault,
     // damage, tank, meter, mesh's dirt, puddle, controller alarm, condition and the last knock

@@ -203,6 +203,7 @@ private slots:
     void outletsCheck();
     void readyNeedsAllFour();
     void guardsTestTheInletsAndTheBareOutlets();
+    void guardsTestALowerValveWithAFreeOut();
     void resetLeavesTheMode();
     void strokesRaiseTheNeedleABarEach();
     void strokeRefusedUntilReady();
@@ -509,6 +510,27 @@ void tst_pressuretest::guardsTestTheInletsAndTheBareOutlets()
     const QString lower = add(project, u"ball-valve"_s, Line::Cold, 3);
     QVERIFY(!simulation.guardsTest(lower));
     QVERIFY(simulation.guardsTest(unit.bv));
+}
+
+// Ruling R13: a valve lower in the line whose out is free keeps the pump's water in, as check 2
+// counts it, unless the pump is on that out.
+void tst_pressuretest::guardsTestALowerValveWithAFreeOut()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const QString inlet = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString tee = add(project, u"tee"_s, Line::Cold, 1);
+    const QString lower = add(project, u"ball-valve"_s, Line::Cold, 2);
+    simulation.setTestMode(true);
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+    QVERIFY(strokes(simulation, 9));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QVERIFY(simulation.guardsTest(inlet));
+    QVERIFY(simulation.guardsTest(lower));
+    QVERIFY(releaseAll(simulation));
+    QVERIFY(simulation.detachPump());
+    QVERIFY(simulation.attachPump({ lower, u"out"_s }));
+    QVERIFY(!simulation.guardsTest(lower));
 }
 
 void tst_pressuretest::resetLeavesTheMode()

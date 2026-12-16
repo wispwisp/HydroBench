@@ -338,6 +338,7 @@ private slots:
     void editsAreRefusedUnderPressure();
     void strokeRefusedUntilReady();
     void inletsAndBareOutletsLockUnderPressure();
+    void aLowerValveWithAFreeOutLocksUnderPressure();
     void resetOpeningTheInletIsRefusedUnderPressure();
     void disconnectedFixtureClickShowsTheHint();
     void undoNeverUndoesAStroke();
@@ -720,6 +721,30 @@ void TestPressureTesting::inletsAndBareOutletsLockUnderPressure()
     QVERIFY(editor.allowed(openBare));
     QVERIFY(editor.allowed(openPiped));
     QVERIFY(editor.allowed(shutInlet));
+}
+
+// Ruling R13: a valve lower in the line whose out is free locks too.
+void TestPressureTesting::aLowerValveWithAFreeOutLocksUnderPressure()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    QUndoStack stack;
+    Editor editor(project, stack);
+    editor.setSimulation(&simulation);
+    QSignalSpy hint(&editor, &Editor::hint);
+    add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString tee = add(project, u"tee"_s, Line::Cold, 1);
+    const QString lower = add(project, u"ball-valve"_s, Line::Cold, 2);
+    QVERIFY(simulation.setTestMode(true));
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+    QVERIFY(strokes(simulation, 9));
+    QVERIFY(simulation.needle() > 0);
+
+    const UserAction openLower{ .kind = UserAction::Kind::SetValve, .id = lower, .on = true };
+    QVERIFY(!editor.allowed(openLower));
+    QCOMPARE(hint.last().first().toString(), Under);
+    QVERIFY(releaseAll(simulation));
+    QVERIFY(editor.allowed(openLower));
 }
 
 void TestPressureTesting::resetOpeningTheInletIsRefusedUnderPressure()

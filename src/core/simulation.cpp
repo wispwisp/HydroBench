@@ -429,8 +429,13 @@ TestChecks Simulation::testChecks() const
 
 bool Simulation::guardsTest(QStringView id, int outlet) const
 {
-    if (outlet == 0)
-        return firstValve(Line::Cold) == id || firstValve(Line::Hot) == id;
+    if (outlet == 0) {
+        if (firstValve(Line::Cold) == id || firstValve(Line::Hot) == id)
+            return true;
+        // Shut, it keeps that port closed for check 2, as an outlet's valve does.
+        const PortRef out{ id.toString(), u"out"_s };
+        return hasValve(id) && out != m_pump && pumpPorts().contains(out);
+    }
     if (!hasValve(id, outlet))
         return false;
     const QString port = outletPort(outlet);
