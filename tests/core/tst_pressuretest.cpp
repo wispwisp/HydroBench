@@ -7,9 +7,22 @@
 
 #include <QTest>
 
+#include <cmath>
+
 using namespace Qt::StringLiterals;
 
+// Within that many bar of the hand value.
+#define VERIFY_BAR(actual, expected, within) \
+    QVERIFY2(std::abs((actual) - (expected)) <= (within), \
+             qPrintable(u"%1, expected %2"_s.arg(double(actual), 0, 'g', 12) \
+                                .arg(double(expected), 0, 'g', 12)))
+
 namespace {
+
+// The laws of the plan's global constraints, written out.
+constexpr double Seep = 300; // bar per (L/min)², a wrong seal's or a damaged part's (ADR 0025)
+constexpr double Tau = 120;  // s, the pipes' stretch's time constant
+constexpr double BarSeconds = 60 * 0.045; // s 1 L/min takes to let out a bar of needle (45 mL)
 
 QString add(Project &project, const QString &type, Line line, int index, bool flipped = false)
 {
@@ -72,6 +85,44 @@ void prepare(Simulation &simulation, const TestUnit &unit)
     simulation.attachPump({ unit.t1, u"side"_s });
 }
 
+// The same, pumped at the manifold's free outlet instead: the top tee gets a plug first.
+void prepareAtTheManifold(Project &project, Simulation &simulation, const TestUnit &unit)
+{
+    addAt(project, u"plug-1-2"_s, { .host = unit.t1 });
+    simulation.setTestMode(true);
+    simulation.plugOutlets();
+    simulation.attachPump({ unit.m1, u"outlet-2"_s });
+}
+
+// That many strokes; false if one is refused.
+bool strokes(Simulation &simulation, int count)
+{
+    for (int stroke = 0; stroke < count; ++stroke) {
+        if (!simulation.stroke())
+            return false;
+    }
+    return true;
+}
+
+// Every seal of the joint a gasket, the plain way; false if it doesn't fit. A gasket on a thread
+// seeps (F09).
+bool sealWithGaskets(Project &project, const QString &key)
+{
+    const std::optional<Joint> joint = project.joint(key);
+    return joint && joint->fits
+            && project.setJointChoice(
+                    key, { FittingWay::Plain, QStringList(joint->seals.size(), u"gasket"_s) });
+}
+
+// The leak keys of the latest solve.
+QStringList leakKeys(const Simulation &simulation)
+{
+    QStringList keys;
+    for (const Leak &leak : simulation.leaks())
+        keys << leak.key;
+    return keys;
+}
+
 } // namespace
 
 class tst_pressuretest : public QObject
@@ -97,6 +148,18 @@ private slots:
     void readyNeedsAllFour();
     void guardsTestTheInletsAndTheBareOutlets();
     void resetLeavesTheMode();
+    void strokesRaiseTheNeedleABarEach();
+    void strokeRefusedUntilReady();
+    void releaseLowersABarAndEmptiesAtZero();
+    void noPipeInReachNoStretch();
+    void seepAtThePumpsPort();
+    void seepBehindTheReducerDrawsThroughIt();
+    void stretchBehindTheReducer();
+    void stretchPumpedAtTheManifold();
+    void tenthStrokeDamagesNothingEleventhDamagesTheCheckValve();
+    void overpumpedBelowTheReducerDamagesTheManifold();
+    void pumpOnAnOpenLineReadsTheRiser();
+    void needleMovesTheSameAtEveryTick();
 };
 
 void tst_pressuretest::modeTurnsOnAndOff()
@@ -375,6 +438,212 @@ void tst_pressuretest::resetLeavesTheMode()
     QVERIFY(!simulation.isTestMode());
     QVERIFY(!simulation.pump());
     QVERIFY(!simulation.isPlugged());
+}
+
+void tst_pressuretest::strokesRaiseTheNeedleABarEach()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    QCOMPARE(simulation.needle(), 9.0);
+    VERIFY_BAR(simulation.pressure(unit.bv, u"out"_s), 9.0, 1e-9);
+    VERIFY_BAR(simulation.pressure(unit.cv, u"in"_s), 9.0, 1e-9);
+    VERIFY_BAR(simulation.pressure(unit.prv, u"out"_s), 3.0, 1e-9); // its set point
+    VERIFY_BAR(simulation.pressure(unit.bv, u"in"_s), 4.0, 1e-9);   // the riser, untouched
+}
+
+void tst_pressuretest::strokeRefusedUntilReady()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project, true);
+    prepare(simulation, unit);
+    QVERIFY(!simulation.stroke());
+    QCOMPARE(simulation.needle(), 0.0);
+    QVERIFY(project.removePart(unit.sp1)); // the line closes up without its meter
+    QVERIFY(simulation.stroke());
+    QCOMPARE(simulation.needle(), 1.0);
+}
+
+void tst_pressuretest::releaseLowersABarAndEmptiesAtZero()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 1, true)); // its pipe is in reach behind the reducer
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(300);
+    const double before = simulation.needle();
+    QVERIFY(simulation.release());
+    QCOMPARE(before - simulation.needle(), 1.0);
+    int releases = 0;
+    while (releases < 20 && simulation.release())
+        ++releases;
+    QVERIFY(releases < 20);
+    QVERIFY(simulation.needle() == 0);
+    QVERIFY(!simulation.holdsPressure());
+    simulation.step(600);
+    QVERIFY(simulation.needle() == 0); // the stretch was let out too
+}
+
+void tst_pressuretest::noPipeInReachNoStretch()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(600);
+    QVERIFY2(simulation.needle() == 9, qPrintable(QString::number(simulation.needle(), 'g', 17)));
+}
+
+void tst_pressuretest::seepAtThePumpsPort()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const QString key = unit.bv + u'|' + unit.t1; // it seeps from t1's in, the pump's node
+    QVERIFY(sealWithGaskets(project, key));
+    prepare(simulation, unit);
+    QVERIFY(simulation.leaks().isEmpty());
+    QVERIFY(strokes(simulation, 9));
+    QCOMPARE(leakKeys(simulation), QStringList{ u"joint:"_s + key });
+    VERIFY_BAR(simulation.leaks().first().flow, std::sqrt(9 / Seep), 1e-9);
+    simulation.step(0.1);
+    VERIFY_BAR(simulation.needle(), 9 - 0.1 * std::sqrt(9 / Seep) / BarSeconds, 1e-6); // 8.993585
+    // √needle falls at a steady 1 / (2 · BarSeconds · √300) per s: from 3 to 0 in about 281 s.
+    simulation.step(269.9);
+    QVERIFY(simulation.needle() > 0);
+    simulation.step(12);
+    QVERIFY(simulation.needle() == 0);
+    QVERIFY(!simulation.holdsPressure());
+}
+
+void tst_pressuretest::seepBehindTheReducerDrawsThroughIt()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const QString key = unit.t2 + u'|' + unit.m1;
+    QVERIFY(sealWithGaskets(project, key));
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    QCOMPARE(leakKeys(simulation), QStringList{ u"joint:"_s + key });
+    simulation.step(0.1);
+    // The reducer holds the seep at 3 bar.
+    VERIFY_BAR(simulation.needle(), 9 - 0.1 * std::sqrt(3 / Seep) / BarSeconds, 1e-6); // 8.996296
+}
+
+void tst_pressuretest::stretchBehindTheReducer()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 1, true));
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(300);
+    // The pipe sits at the reducer's 3 bar: the stretch moves toward 0.3 bar of needle.
+    VERIFY_BAR(simulation.needle(), 9 - 0.3 * (1 - std::exp(-300 / Tau)), 1e-6); // 8.724625
+    QVERIFY(simulation.stroke());
+    VERIFY_BAR(simulation.needle(), 10 - 0.3 * (1 - std::exp(-300 / Tau)), 1e-6); // 9.724625
+    simulation.step(1500);
+    VERIFY_BAR(simulation.needle(), 10 - 0.3 * (1 - std::exp(-1800 / Tau)), 1e-6); // 9.7
+}
+
+void tst_pressuretest::stretchPumpedAtTheManifold()
+{
+    // The pipe sits at the needle: with s the stretch, ds/dt = (0.1 · (9 − s) − s) / Tau, so the
+    // needle settles at 9 / 1.1 with a time constant of Tau / 1.1.
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TestUnit unit = testUnit(project);
+        prepareAtTheManifold(project, simulation, unit);
+        QVERIFY(simulation.setOpen(unit.m1, 2, true));
+        QVERIFY(simulation.setOpen(unit.m1, 1, true));
+        QVERIFY(strokes(simulation, 9));
+        simulation.step(300);
+        VERIFY_BAR(simulation.needle(), 9 - 0.9 / 1.1 * (1 - std::exp(-300 * 1.1 / Tau)),
+                   0.005); // 8.2341
+        simulation.step(1500);
+        VERIFY_BAR(simulation.needle(), 9 / 1.1, 0.005);
+    }
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepareAtTheManifold(project, simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QVERIFY(simulation.setOpen(unit.m1, 1, true));
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(300);
+    QVERIFY(simulation.stroke()); // the needle and the stretch now hold 10 bar between them
+    simulation.step(1500);
+    VERIFY_BAR(simulation.needle(), 10 / 1.1, 0.005);
+}
+
+void tst_pressuretest::tenthStrokeDamagesNothingEleventhDamagesTheCheckValve()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 10));
+    QCOMPARE(simulation.damagePressure(unit.cv), 0.0); // rated 10 bar: damage is strictly above
+    QVERIFY(simulation.stroke());
+    VERIFY_BAR(simulation.damagePressure(unit.cv), 11.0, 1e-9);
+    QVERIFY(leakKeys(simulation).contains(u"damage:"_s + unit.cv));
+}
+
+void tst_pressuretest::overpumpedBelowTheReducerDamagesTheManifold()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepareAtTheManifold(project, simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QVERIFY(strokes(simulation, 11));
+    VERIFY_BAR(simulation.damagePressure(unit.m1), 11.0, 1e-9);
+    QCOMPARE(simulation.damagePressure(unit.cv), 0.0); // the reducer shut against the pump
+}
+
+void tst_pressuretest::pumpOnAnOpenLineReadsTheRiser()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(simulation.setOpen(unit.bv, 0, true));
+    VERIFY_BAR(simulation.needle(), 4.0, 1e-9);
+    QVERIFY(!simulation.holdsPressure()); // edits stay free: the pump holds no water of its own
+    QVERIFY(!simulation.stroke());
+    QVERIFY(simulation.setOpen(unit.bv, 0, false));
+    QCOMPARE(simulation.needle(), 0.0);
+}
+
+void tst_pressuretest::needleMovesTheSameAtEveryTick()
+{
+    // The needle after that many ticks of that many seconds, on the unit with the seep behind the
+    // reducer and a pipe in reach; -1 if the unit can't be pumped.
+    const auto needleAfter = [](int ticks, double tick) {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TestUnit unit = testUnit(project);
+        const bool sealed = sealWithGaskets(project, unit.t2 + u'|' + unit.m1);
+        prepare(simulation, unit);
+        if (!sealed || !simulation.setOpen(unit.m1, 1, true) || !strokes(simulation, 9))
+            return -1.0;
+        for (int i = 0; i < ticks; ++i)
+            simulation.step(tick);
+        return simulation.needle();
+    };
+    const double whole = needleAfter(1, 600);
+    QVERIFY(whole >= 0);
+    VERIFY_BAR(needleAfter(12000, 0.05), whole, 1e-6);
+    VERIFY_BAR(needleAfter(200, 3), whole, 1e-6);
 }
 
 QTEST_APPLESS_MAIN(tst_pressuretest)

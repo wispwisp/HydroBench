@@ -10,12 +10,14 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QStringView>
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -174,6 +176,15 @@ public:
     [[nodiscard]] std::optional<PortRef> pump() const;
     // The line of the pump's part (a side part's host's); Cold without a pump.
     [[nodiscard]] Line pumpLine() const;
+    // One stroke: the needle 1 bar up. False without a pump, while it doesn't feed its line (on,
+    // the line's first valve shut and the pump below it) or with a check unticked. Solves.
+    bool stroke();
+    // Lets 1 bar out; at 0 or below lets everything out, the pipes' stretch too. False unless
+    // holdsPressure(). Solves.
+    bool release();
+    // bar: what the pump holds while it feeds, else the latest pressure at its port; 0 without one.
+    [[nodiscard]] double needle() const;
+    [[nodiscard]] bool holdsPressure() const; // the pump feeds with the needle above 0
     [[nodiscard]] TestChecks testChecks() const;
     // Whether opening this valve would untick a check: a line's first valve from the riser, or a
     // manifold outlet's valve with no pipe on it that the pump isn't on.
@@ -205,6 +216,7 @@ private:
         QHash<QString, int> elements;            // by part, pipe or fixture id
         QList<Opening> openings;                 // in leaks()' order
         std::array<int, 2> riserNodes{ -1, -1 }; // each riser's source node, by Line; -1: none
+        int pumpNode = -1; // the pump's source node while it feeds; -1 otherwise
     };
     [[nodiscard]] Built build() const;
     void solve();    // settle(), then announce()
@@ -215,6 +227,13 @@ private:
     // Whether the pump sits below the first valve of its line: on its out, after it in the line,
     // on a side part of such a part, or on the manifold.
     [[nodiscard]] bool isBelowFirstValve() const;
+    // Whether the pump feeds its line: on it, the line's first valve shut and the pump below it.
+    [[nodiscard]] bool feeds() const;
+    // The nodes the latest network's elements link to the pump's node (either way, any state) at
+    // above 1e-9 bar; empty while it doesn't feed.
+    [[nodiscard]] QSet<int> pumpReach() const;
+    // L/min out of the pump's node; 0 while it doesn't feed.
+    [[nodiscard]] double pumpFlow() const;
     void onProjectChanged(); // takes the pump off if its port is gone, then solves
     // The parts a knock on the line reaches, from the manifold up, each with the port it comes in
     // by.
@@ -254,6 +273,11 @@ private:
     std::optional<PortRef> m_pump;
     double m_needle = 0;  // bar, what the pump holds
     double m_stretch = 0; // needle bars the pipes' stretch holds
+    // The needle's moment, from the latest solve: the flow out of the pump's node (L/min), the
+    // needle bars the stretch moves toward, and the simulated s where the moment ends.
+    double m_pumpFlow = 0;
+    double m_stretchTarget = 0;
+    double m_needleUntil = std::numeric_limits<double>::infinity();
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

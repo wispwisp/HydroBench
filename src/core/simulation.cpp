@@ -241,6 +241,40 @@ Line Simulation::pumpLine() const
     return spot ? spot->line : Line::Cold;
 }
 
+bool Simulation::stroke()
+{
+    if (!feeds() || !testChecks().ready())
+        return false;
+    m_needle += 1; // the unit takes a stroke's StrokeLitres per bar
+    solve();
+    return true;
+}
+
+bool Simulation::release()
+{
+    if (!holdsPressure())
+        return false;
+    m_needle -= 1;
+    if (m_needle <= 1e-9) { // everything goes out, the pipes' stretch too
+        m_needle = 0;
+        m_stretch = 0;
+    }
+    solve();
+    return true;
+}
+
+double Simulation::needle() const
+{
+    if (!m_pump)
+        return 0;
+    return feeds() ? m_needle : pressure(m_pump->id, m_pump->port);
+}
+
+bool Simulation::holdsPressure() const
+{
+    return feeds() && m_needle > 0;
+}
+
 TestChecks Simulation::testChecks() const
 {
     TestChecks checks;
@@ -316,6 +350,45 @@ bool Simulation::isBelowFirstValve() const
     };
     // A part not in the line's list is a manifold section or its end, below every valve.
     return position(part) > position(valve);
+}
+
+bool Simulation::feeds() const
+{
+    return isBelowFirstValve() && !isOpen(firstValve(pumpLine()));
+}
+
+QSet<int> Simulation::pumpReach() const
+{
+    QSet<int> linked;
+    if (m_built.pumpNode < 0)
+        return linked;
+    linked << m_built.pumpNode;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const Element &element : m_built.network.elements) {
+            if (element.from == OpenAir || element.to == OpenAir
+                || linked.contains(element.from) == linked.contains(element.to))
+                continue;
+            linked << element.from << element.to;
+            grew = true;
+        }
+    }
+    linked.removeIf([this](int node) { return m_solution.pressures[node] <= 1e-9; });
+    return linked;
+}
+
+double Simulation::pumpFlow() const
+{
+    // The water leaving for the open air from the nodes in reach is the net flow out of the
+    // pump's node, without the rounding noise the solve leaves on elements where no water runs.
+    const QSet<int> reach = pumpReach();
+    double flow = 0;
+    for (qsizetype element = 0; element < m_built.network.elements.size(); ++element) {
+        const Element &edge = m_built.network.elements[element];
+        if (edge.to == OpenAir && reach.contains(edge.from))
+            flow += m_solution.flows[element];
+    }
+    return flow;
 }
 
 void Simulation::onProjectChanged()
@@ -672,6 +745,9 @@ void Simulation::step(double seconds)
         }
         // And where the controller's drive ends, as the motorized valves shut there.
         moment = std::min(moment, driveTimeLeft());
+        // And where the needle has moved by NeedleStep, as the pump's pressure changes there.
+        const double needleLeft = m_needleUntil - m_elapsed;
+        moment = std::min(moment, needleLeft);
         for (const Leak &leak : leaking) {
             const double litres = leak.flow * moment / 60;
             const auto puddle = puddleOf(leak);
@@ -703,13 +779,24 @@ void Simulation::step(double seconds)
                 m_level.insert(id, level);
             }
         }
+        // The water leaving the pump's node and the pipes' stretch lower the needle.
+        const double stretch = m_stretchTarget
+                + (m_stretch - m_stretchTarget) * std::exp(-moment / StretchSeconds);
+        m_needle -= m_pumpFlow * moment / (60 * StrokeLitres) + (stretch - m_stretch);
+        m_stretch = stretch;
+        const bool moved = moment >= needleLeft;
+        // The 1e-9 keeps a needle that lands on NeedleStep, as exact moments would.
+        if (moved && m_needle < NeedleStep - 1e-9) {
+            m_needle = 0;
+            m_stretch = 0;
+        }
         m_elapsed += moment;
         seconds -= moment;
         LeakController *controller = placedController();
         const bool shut = controller && controller->advance(moment) == AlarmChange::Shut;
         if (shut)
             setMotorizedOpen(false);
-        if (full || shut || stepped) {
+        if (full || shut || stepped || moved) {
             solve();
             solvedAny = true;
         } else {
@@ -784,6 +871,11 @@ Simulation::Built Simulation::build() const
             built.network.sources.insert(source, riserPressure(joint.line));
             built.riserNodes[static_cast<std::size_t>(joint.line)] = source;
         }
+    }
+    // While the pump feeds its line, its port holds the needle's pressure.
+    if (feeds()) {
+        built.pumpNode = node(m_pump->id, m_pump->port);
+        built.network.sources.insert(built.pumpNode, m_needle);
     }
 
     const auto addElement = [&](const QString &object, const Element &element) {
@@ -895,6 +987,10 @@ void Simulation::solve()
 
 void Simulation::settle()
 {
+    if (!feeds()) { // the pump holds no water of its own
+        m_needle = 0;
+        m_stretch = 0;
+    }
     // A part that goes above its rating is damaged and leaks from the next round on; damage only
     // grows, so the rounds end within one per part.
     bool damaged = true;
@@ -910,12 +1006,29 @@ void Simulation::settle()
             double highest = 0;
             for (const PortSpec &port : type.ports)
                 highest = std::max(highest, pressure(id, port.name));
-            if (highest > rated) {
+            // The 1e-9 keeps the solve's rounding from taking a part held at its rating above it.
+            if (highest > rated + 1e-9) {
                 m_damage.insert(id, highest);
                 damaged = true;
             }
         }
     }
+
+    // The needle's moment: the water leaving the pump's node, and the stretch moving toward its
+    // share of the highest pressure at the outlet of a pipe in reach.
+    m_pumpFlow = pumpFlow();
+    const QSet<int> reach = pumpReach();
+    double piped = 0; // bar
+    for (const Pipe &pipe : m_project.pipes()) {
+        const int node = m_built.nodes.value(portKey(pipe.outlet.id, pipe.outlet.port), -1);
+        if (reach.contains(node))
+            piped = std::max(piped, m_solution.pressures[node]);
+    }
+    m_stretchTarget = StretchShare * piped;
+    const double rate = m_pumpFlow / (60 * StrokeLitres)
+            + std::abs(m_stretchTarget - m_stretch) / StretchSeconds; // bar/s
+    m_needleUntil
+            = rate > 0 ? m_elapsed + NeedleStep / rate : std::numeric_limits<double>::infinity();
 }
 
 void Simulation::announce()
