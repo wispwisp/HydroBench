@@ -164,7 +164,7 @@ QStringList underThePump(const QGraphicsScene *scene)
 {
     const QList<QGraphicsItem *> items = scene->items();
     const auto pump = std::ranges::find_if(items, [](const QGraphicsItem *item) {
-        return item->data(PartItem::IdKey).toString() == u"pump";
+        return item->data(PartItem::IdKey).toString() == u"pump"_s;
     });
     if (pump == items.end())
         return { u"no pump"_s };
@@ -924,7 +924,7 @@ void TestPressureTesting::attachPumpLightsThePorts()
     QCOMPARE(message(), u"Click a lit port to attach the pump"_s);
     QVERIFY(saveScreenshot(*window, u"f12"_s, u"ports-lit"_s));
 
-    const QPointF side = project.portPosition(unit.t1, u"side");
+    const QPointF side = project.portPosition(unit.t1, u"side"_s);
     clickAt(*window, side);
     QCOMPARE(simulation.pump(), std::optional<PortRef>(PortRef{ unit.t1, u"side"_s }));
     QVERIFY(litPorts(scene).isEmpty());
@@ -979,7 +979,7 @@ void TestPressureTesting::pickAsksTheGate()
     QVERIFY(press(u"attachPumpButton"_s));
     RefusingGate gate;
     window->setActionGate(&gate);
-    clickAt(*window, project.portPosition(unit.t1, u"side"));
+    clickAt(*window, project.portPosition(unit.t1, u"side"_s));
     window->setActionGate(nullptr);
     QCOMPARE(gate.asked.size(), 1);
     QCOMPARE(gate.asked.first().kind, UserAction::Kind::AttachPump);
@@ -1051,7 +1051,7 @@ void TestPressureTesting::failedLeaksAreOutlined()
     QVERIFY(joint && joint->fits);
     QList<int> changed;
     for (int seal = 0; seal < joint->seals.size(); ++seal) {
-        if (joint->seals[seal].sealing == u"gasket")
+        if (joint->seals[seal].sealing == u"gasket"_s)
             continue;
         QVERIFY(editor->setSealing(key, seal, u"gasket"_s));
         changed << seal;
@@ -1099,7 +1099,7 @@ void TestPressureTesting::pumpOverlapsNothingOnTheBoard()
     QVERIFY(press(u"attachPumpButton"_s));
     clickAt(*window, project.portPosition(hotSide.id, hotSide.port));
     QCOMPARE(simulation.pump(), std::optional<PortRef>(hotSide));
-    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", ")));
+    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", "_s)));
     QVERIFY(saveScreenshot(*window, u"f12"_s, u"pump-hot"_s));
 
     // The free cold outlet is beside the line's drop into the manifold.
@@ -1108,7 +1108,8 @@ void TestPressureTesting::pumpOverlapsNothingOnTheBoard()
     QVERIFY(press(u"attachPumpButton"_s));
     clickAt(*window, project.portPosition(outlet.id, outlet.port));
     QCOMPARE(simulation.pump(), std::optional<PortRef>(outlet));
-    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", ")));
+    QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", "_s)));
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"pump-cold-outlet"_s));
 }
 
 QTEST_MAIN(TestPressureTesting)
