@@ -66,6 +66,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_simulation = new Simulation(*m_project, this); // before the scene: it solves first
     m_undoStack = new QUndoStack(this);
     m_editor = new Editor(*m_project, *m_undoStack, this);
+    m_editor->setSimulation(m_simulation);
     m_scene = new EditorScene(*m_project, *m_editor, *m_simulation, this);
     auto *canvas = new CanvasView(m_scene, this);
     canvas->setObjectName(QStringLiteral("canvasView"));

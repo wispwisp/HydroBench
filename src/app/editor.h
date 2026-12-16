@@ -8,6 +8,7 @@
 
 class ActionGate;
 class QUndoStack;
+class Simulation;
 
 // Every edit goes through here: the gate, then the model's check, then the undo stack (ADR 0018).
 class Editor : public QObject
@@ -16,6 +17,8 @@ class Editor : public QObject
 public:
     Editor(Project &project, QUndoStack &undoStack, QObject *parent = nullptr);
     void setActionGate(ActionGate *gate); // nullptr lets everything through
+    // Lets the pressure test refuse after the gate (ADR 0014); nullptr: it never does.
+    void setSimulation(const Simulation *simulation);
     bool place(const QString &type, const Spot &spot);
     bool move(const QString &id, const Spot &to);
     bool remove(const QString &id);
@@ -50,4 +53,5 @@ private:
     Project &m_project;
     QUndoStack &m_undoStack;
     ActionGate *m_gate = nullptr;
+    const Simulation *m_simulation = nullptr;
 };

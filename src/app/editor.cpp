@@ -3,6 +3,7 @@
 
 #include "app/actiongate.h"
 #include "app/editcommands.h"
+#include "app/pressuretesttext.h"
 
 #include <QUndoStack>
 
@@ -20,11 +21,16 @@ void Editor::setActionGate(ActionGate *gate)
     m_gate = gate;
 }
 
+void Editor::setSimulation(const Simulation *simulation)
+{
+    m_simulation = simulation;
+}
+
 bool Editor::allowed(const UserAction &action)
 {
-    if (!m_gate)
-        return true;
-    const QString text = m_gate->refusal(action);
+    QString text = m_gate ? m_gate->refusal(action) : QString();
+    if (text.isEmpty() && m_simulation)
+        text = testRefusal(m_project, *m_simulation, action);
     if (text.isEmpty())
         return true;
     emit hint(text);

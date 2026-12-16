@@ -35,6 +35,12 @@ struct UserAction
         NightPressure,   // on: to turn it on
         PressureDrop,    // on: to turn it on
         CleanStrainer,   // id: the strainer
+        PressureTest,    // on: to turn the mode on
+        PlugOutlets,
+        AttachPump, // outlet: the port
+        DetachPump,
+        Stroke,
+        Release,
         Undo,
         Redo,
         New,  // File > New
@@ -48,9 +54,9 @@ struct UserAction
                      // ResetController, CleanStrainer
     Spot spot{};     // PlacePart, MovePart; PlaceFixture, MoveFixture and Mop use spot.x
     QString joint{}; // EditJoint: the joint's key
-    PortRef outlet{}, inlet{}; // AddPipe
+    PortRef outlet{}, inlet{}; // AddPipe; AttachPump: outlet is the port
     int valveOutlet = 0; // SetValve: 0 the part's own valve, n a manifold section's outlet-<n>
-    bool on = false; // SetValve: to open it; SwitchFixture, NightPressure, PressureDrop: to turn it
-                     // on
+    // SetValve: to open it; SwitchFixture, NightPressure, PressureDrop, PressureTest: to turn it on
+    bool on = false;
     FixtureFault fault = FixtureFault::None; // SetFault
 };

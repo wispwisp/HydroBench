@@ -49,6 +49,7 @@ add_gui_test(tst_jointing gui/tst_jointing.cpp gui/editorhelpers.cpp gui/testset
 add_gui_test(tst_fixtures gui/tst_fixtures.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_piping gui/tst_piping.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_simulating gui/tst_simulating.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+add_gui_test(tst_pressuretesting gui/tst_pressuretesting.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_protecting gui/tst_protecting.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_waterevents gui/tst_waterevents.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_files gui/tst_files.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
