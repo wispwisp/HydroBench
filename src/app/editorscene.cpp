@@ -16,6 +16,7 @@
 #include <QApplication>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsLineItem>
+#include <QGraphicsPathItem>
 #include <QGraphicsSceneDragDropEvent>
 #include <QGraphicsSceneMouseEvent>
 #include <QKeyEvent>
@@ -26,6 +27,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -51,6 +53,7 @@ constexpr qreal kPumpStep = 10; // mm, out along its side while it would cover a
 constexpr qreal kPumpOutletY = 52.5;       // mm, the hose's height in the pump's picture
 constexpr double kPumpScale = 60;          // bar, the full scale of the pump's own gauge
 constexpr qreal kHoseWidth = 4;            // mm
+constexpr qreal kHoseDrop = 40;            // mm, straight down from a port facing down
 const QColor kHoseColor(0x1e, 0x22, 0x26); // rubber, as the pictures' outlines
 
 Line lineAt(double x)
@@ -1229,10 +1232,11 @@ void EditorScene::showPump()
         m_pump = new PartItem(u":/svg/ui/hand-pump.svg"_s, u"pump"_s);
         m_pump->setAcceptedMouseButtons(Qt::NoButton);
         addItem(m_pump);
-        m_pumpHose = new QGraphicsLineItem;
+        m_pumpHose = new QGraphicsPathItem;
         m_pumpHose->setData(PartItem::IdKey, u"pump-hose"_s);
         m_pumpHose->setZValue(PipeItem::PipeZ); // behind the part it goes to
-        m_pumpHose->setPen(QPen(kHoseColor, kHoseWidth, Qt::SolidLine, Qt::RoundCap));
+        m_pumpHose->setPen(
+                QPen(kHoseColor, kHoseWidth, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         m_pumpHose->setAcceptedMouseButtons(Qt::NoButton);
         addItem(m_pumpHose);
     }
@@ -1240,6 +1244,10 @@ void EditorScene::showPump()
     m_pump->setNeedle(needle / kPumpScale);
     m_pump->setReading(pressureText(needle), true);
     const QPointF at = m_project.portPosition(port->id, port->port);
+    // From a port facing down, a manifold's outlet or a line's bottom, the hose drops first: across
+    // below the neighbouring ports it crosses their pipes, not their ports.
+    const bool down = std::abs(at.y() - m_project.partRect(port->id).bottom()) < 0.5;
+    const QPointF end = down ? at + QPointF(0, kHoseDrop) : at;
     QRectF taken(at, at);
     if (const PartItem *part = m_parts.value(port->id))
         taken = (part->boundingRect() | part->childrenBoundingRect())
@@ -1249,7 +1257,7 @@ void EditorScene::showPump()
     const bool left = m_simulation.pumpLine() == Line::Cold;
     QRectF picture(QPointF(left ? std::min(at.x(), taken.left()) - kPumpGap - footprint.right()
                                 : std::max(at.x(), taken.right()) + kPumpGap - footprint.left(),
-                           at.y() - kPumpOutletY),
+                           end.y() - kPumpOutletY),
                    m_pump->boundingRect().size());
     // Further out along its side, where the model has the parts, until it covers none of them and
     // no joint; the hose gets longer.
@@ -1262,7 +1270,10 @@ void EditorScene::showPump()
                                [&](const QRectF &other) { return other.intersects(picture); }))
         picture.translate(left ? -kPumpStep : kPumpStep, 0);
     m_pump->setPos(picture.topLeft());
-    m_pumpHose->setLine(QLineF(at, QPointF(left ? picture.right() : picture.left(), at.y())));
+    QPainterPath hose(at);
+    hose.lineTo(end);
+    hose.lineTo(left ? picture.right() : picture.left(), end.y());
+    m_pumpHose->setPath(hose);
     // As the joints, it would hang loose while the parts stand elsewhere.
     const bool shown = !m_preview && !m_lifted;
     m_pump->setVisible(shown);

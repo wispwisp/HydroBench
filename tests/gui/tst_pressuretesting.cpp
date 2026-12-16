@@ -25,7 +25,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDockWidget>
-#include <QGraphicsLineItem>
+#include <QGraphicsEllipseItem>
+#include <QGraphicsPathItem>
 #include <QGraphicsScene>
 #include <QLabel>
 #include <QMenu>
@@ -192,6 +193,32 @@ QStringList litPorts(const QGraphicsScene *scene)
     return keys;
 }
 
+// The radius of a lit port's ring; 0 with none lit.
+qreal litRingRadius(const QGraphicsScene *scene)
+{
+    for (const QGraphicsItem *item : scene->items()) {
+        if (item->data(PartItem::IdKey).toString().startsWith(u"pump-port:"_s))
+            return static_cast<const QGraphicsEllipseItem *>(item)->rect().width() / 2;
+    }
+    return 0;
+}
+
+// Every port on the board, the parts' and the fixtures', with its position.
+QList<std::pair<PortRef, QPointF>> boardPorts(const Project &project)
+{
+    QList<std::pair<PortRef, QPointF>> ports;
+    for (const QString &id : project.partIds()) {
+        for (const PortSpec &port : project.catalog().part(project.part(id)->type)->ports)
+            ports.append({ { id, port.name }, project.portPosition(id, port.name) });
+    }
+    for (const PlacedFixture &fixture : project.fixtures()) {
+        for (const PortSpec &port : project.catalog().fixture(fixture.type)->ports)
+            ports.append(
+                    { { fixture.id, port.name }, project.portPosition(fixture.id, port.name) });
+    }
+    return ports;
+}
+
 // The design's scenario unit, by id.
 struct ScenarioUnit
 {
@@ -334,6 +361,7 @@ private slots:
     void disconnectedFixtureClickShowsTheHintOnTheBoard();
     void failedLeaksAreOutlined();
     void pumpOverlapsNothingOnTheBoard();
+    void theHoseTouchesNoPortButItsOwn();
 
 private:
     template<typename T>
@@ -929,13 +957,13 @@ void TestPressureTesting::attachPumpLightsThePorts()
     QCOMPARE(simulation.pump(), std::optional<PortRef>(PortRef{ unit.t1, u"side"_s }));
     QVERIFY(litPorts(scene).isEmpty());
     const auto *pump = static_cast<const PartItem *>(sceneItem(scene, u"pump"_s));
-    const auto *hose = static_cast<const QGraphicsLineItem *>(sceneItem(scene, u"pump-hose"_s));
+    const auto *hose = static_cast<const QGraphicsPathItem *>(sceneItem(scene, u"pump-hose"_s));
     QVERIFY(pump && hose);
     const QRectF tee = sceneItem(scene, unit.t1)->sceneBoundingRect();
     QVERIFY(!pump->sceneBoundingRect().intersects(tee));
     // On the cold line's side away from the hot line, its hose from the port.
     QVERIFY(pump->sceneBoundingRect().right() < tee.left());
-    QCOMPARE(hose->mapToScene(hose->line().p1()), side);
+    QCOMPARE(hose->mapToScene(hose->path().elementAt(0)), side);
     QVERIFY(pump->readingItem());
     QCOMPARE(pump->readingItem()->text(), u"0.0 bar"_s);
 }
@@ -1110,6 +1138,44 @@ void TestPressureTesting::pumpOverlapsNothingOnTheBoard()
     QCOMPARE(simulation.pump(), std::optional<PortRef>(outlet));
     QVERIFY2(underThePump(scene).isEmpty(), qPrintable(underThePump(scene).join(u", "_s)));
     QVERIFY(saveScreenshot(*window, u"f12"_s, u"pump-cold-outlet"_s));
+}
+
+void TestPressureTesting::theHoseTouchesNoPortButItsOwn()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    const Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    QGraphicsScene *scene = canvasOf(*window)->scene();
+    QVERIFY(press(u"detachPumpButton"_s));
+    QVERIFY(editor->remove(unit.hotPlug));
+    // A sideways port on each line, and a free outlet facing down beside two piped ones.
+    for (const PortRef &own :
+         { PortRef{ unit.topTee, u"side"_s }, PortRef{ unit.hotTee, u"side"_s },
+           PortRef{ unit.coldSection, u"outlet-3"_s } }) {
+        QVERIFY(press(u"attachPumpButton"_s));
+        const qreal reach = litRingRadius(scene);
+        QVERIFY(reach > 0);
+        clickAt(*window, project.portPosition(own.id, own.port));
+        QCOMPARE(simulation.pump(), std::optional<PortRef>(own));
+        const QGraphicsItem *hose = sceneItem(scene, u"pump-hose"_s);
+        QVERIFY(hose);
+        const QPainterPath shape = hose->mapToScene(hose->shape());
+        QStringList touched;
+        for (const auto &[port, at] : boardPorts(project)) {
+            QPainterPath ring;
+            ring.addEllipse(at, reach, reach);
+            if (port != own && shape.intersects(ring))
+                touched << port.id + u'/' + port.port;
+        }
+        QVERIFY2(touched.isEmpty(),
+                 qPrintable(own.id + u'/' + own.port + u" touches "_s + touched.join(u", "_s)));
+        QVERIFY(press(u"detachPumpButton"_s));
+    }
 }
 
 QTEST_MAIN(TestPressureTesting)

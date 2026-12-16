@@ -22,6 +22,7 @@ class QAction;
 class QActionGroup;
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
+class QGraphicsPathItem;
 class QMenu;
 class QTimer;
 class Simulation;
@@ -215,5 +216,5 @@ private:
     bool m_pumpPick = false;
     QList<QGraphicsEllipseItem *> m_pumpRings;
     PartItem *m_pump = nullptr; // with its hose, while a pump is on
-    QGraphicsLineItem *m_pumpHose = nullptr;
+    QGraphicsPathItem *m_pumpHose = nullptr;
 };
