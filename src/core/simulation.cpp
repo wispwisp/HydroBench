@@ -530,9 +530,14 @@ bool Simulation::testWatch(bool timed)
             m_held.insert(key, std::max(m_held.value(key), m_solution.pressures[node]));
     };
     const Line line = pumpLine();
+    // The pump's own port never counts: a part is tested only where its water got beyond it.
+    const QString pumpPort = portKey(m_pump->id, m_pump->port);
     for (const QString &id : testParts(line)) {
-        for (const PortSpec &port : partType(id)->ports)
-            record(portKey(id, port.name), m_built.nodes.value(portKey(id, port.name), -1));
+        for (const PortSpec &port : partType(id)->ports) {
+            const QString key = portKey(id, port.name);
+            if (key != pumpPort)
+                record(key, m_built.nodes.value(key, -1));
+        }
     }
     for (const Pipe &pipe : m_project.pipes()) {
         if (m_project.pipeLine(pipe.id) == line)

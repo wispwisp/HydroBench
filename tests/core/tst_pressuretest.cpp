@@ -226,6 +226,7 @@ private slots:
     void sectionsReportTheHighestEachHeld();
     void aPipeJoinsTheTestWhenItsValveOpens();
     void pumpedFromBelowTheCheckValveTheTopIsUntested();
+    void thePumpsOwnPortIsNeverTested();
     void aLineWithoutCutsIsOneSection();
     void ratedBelowNamesThePartsTheTestWouldDamage();
     void whatDropsTheTest();
@@ -973,6 +974,34 @@ void tst_pressuretest::pumpedFromBelowTheCheckValveTheTopIsUntested()
     const PlacedPart *plug = project.sidePart(unit.t1);
     QVERIFY(plug);
     QCOMPARE(result.untestedParts, (QStringList{ unit.bv, unit.t1, plug->id, unit.f1, unit.sp1 }));
+}
+
+// Ruling R12: the pump's own port never counts as tested, only the ports its water reaches beyond
+// it. On a shut outlet it reaches none, so the line stays untested, with a seep below the reducer
+// or without one.
+void tst_pressuretest::thePumpsOwnPortIsNeverTested()
+{
+    for (const bool seep : { false, true }) {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TestUnit unit = testUnit(project);
+        if (seep)
+            QVERIFY(sealWithGaskets(project, unit.t2 + u'|' + unit.m1));
+        prepareAtTheManifold(project, simulation, unit);
+        QVERIFY(!simulation.isOpen(unit.m1, 2));
+        QVERIFY(strokes(simulation, 9));
+        simulation.step(HoldSeconds);
+        for (int release = 0; release < 3; ++release)
+            QVERIFY(simulation.release());
+        simulation.step(HoldSeconds);
+        QCOMPARE(simulation.testStage(), TestStage::Done);
+        const TestResult result = simulation.testResult();
+        QCOMPARE(sectionsText(result.sections),
+                 sectionsText({ { QString(), unit.cv, 0 },
+                                { unit.cv, unit.prv, 0 },
+                                { unit.prv, QString(), 0 } }));
+        QVERIFY2(result.untestedParts.contains(unit.m1), seep ? "with a seep" : "without a seep");
+    }
 }
 
 void tst_pressuretest::aLineWithoutCutsIsOneSection()
