@@ -53,6 +53,16 @@ is offered, not imposed.
   - the optional pages as listed;
   - the builder writes the wording in all three languages;
   - the engine is a port of Electricity's.
+- **(c), after the builder check: the pressure test's checks narrow to the
+  pump's line.** F12's checks cover both lines, so preparing only the hot
+  line left Pump refused until the cold meter, gauges and arrestor were off
+  too. A plumber testing one line doesn't touch the other. So, in the app
+  and not only in the tutorial: with no pump attached, the checks cover the
+  whole unit, as now; once the pump is on a line, they cover that line only.
+  Not "the learner strips the cold line too" (a), and not "the tutorial
+  strips it" (b). This changes F12's approved design. The owner's choice
+  approves changing the F12 tests that assumed whole-unit checks with a pump
+  on (see "Change to F12" below).
 
 ## Goals
 
@@ -89,8 +99,9 @@ These would make F13 a failure even if every test passed:
 - **A dead end.** A page whose next action is refused, unreachable,
   off-screen or hidden behind a dock, so the learner can't go on.
 - **The planted mistake shows itself before the test.** No puddle may
-  appear, and no leak condition may be raised, before the pressure test
-  names the joint.
+  appear, and no leak condition may be raised, before the first stroke.
+  Once the pump raises the line, the drip under the joint and the status
+  bar's leak line are the test doing its job.
 - **Text a beginner can't follow:** jargon without a word of what it means,
   an instruction that names a designation the board doesn't show, or a page
   that asks two things at once.
@@ -159,8 +170,9 @@ flax instead of a gasket. It sits below the reducer, so it sees 3 bar at the
 pressure test and 3 bar in use.
 
 **Water stays off until the test has passed.** Every valve starts closed
-(ADR 0024), so the inlet ball valves stay shut through the build and the
-test. No water reaches the planted joint before the test. The water-on page
+except the motorized valves (ADR 0024). The ball valve is first on each
+line, so the inlet ball valves keep the water out through the build and
+the test. No water reaches the planted joint before the test. The water-on page
 is the first to open them, after the joint is fixed. The pages say this is
 how a plumber works.
 
@@ -202,32 +214,40 @@ from the board as built, never from the script.
 5. **The kitchen mixer.** The learner places it on the floor and runs its
    two pipes: cold manifold outlet to cold inlet, hot outlet to hot inlet.
    The tutorial then places the other fixtures with their pipes.
-6. **The pressure test, on the hot line** (P1). One page per stage:
-   1. Turn the test mode on. The checklist shows four unticked checks.
-   2. Swap the hot meter for the spacer: take the meter out, place the
+6. **The pressure test, on the hot line** (P1, checks narrowed by (c)).
+   One page per stage:
+   1. Turn the test mode on. The checklist shows the checks for both lines,
+      unticked.
+   2. Take the gauge off the hot gauge tee, before the reducer, and attach
+      the pump on that free port. The checklist now covers the hot line only.
+   3. Swap the hot meter for the spacer: take the meter out, place the
       spacer.
-   3. Take off the hot gauges and the arrestor. Plug the reducer's gauge port
-      and the arrestor's tee. The gauge tee before the reducer stays free:
-      the pump goes there.
-   4. The inlet: the hot ball valve is already shut; the page says why it
-      must be. Then Plug the outlets.
-   5. Attach the pump on the free gauge-tee port, and pump to 9.0 bar.
-   6. The tutorial runs the first half hour. The learner releases to 6.0 bar.
-      The tutorial runs the second half hour. The result is Failed, naming
-      the joint below the reducer, outlined in red.
-   7. Release to 0. Open the named joint and change its seal to a gasket.
-      Pump to 9.0 again. The tutorial runs both holds (releasing to 6 between
-      them is the learner's). The result is Passed. The page explains why the
-      parts above the check valve are listed as untested: the check valve
-      lets no pressure back up.
+   4. Take off the reducer's gauge and the arrestor, and plug both ports.
+   5. The inlet: the hot ball valve is already shut, and the page says why
+      it must be. Open the hot manifold's three outlet valves, so the pipes
+      are tested too. Then Plug the outlets.
+   6. Pump to 9.0 bar. Strokes repeat until the needle reads 9.0 or more,
+      and a stroke after that is refused. The needle falls at once. The
+      status bar names the leaking joint and a drip shows under it: that is
+      how the test finds a leak. The tutorial runs both half hours. The
+      needle is at 0 well before the end, so there is nothing to release.
+      The result is Failed, naming the joint below the reducer, outlined in
+      red. This page is mostly watching.
+   7. Open the named joint and change its seal to a gasket. Mop the floor.
+      Pump to 9.0 again. The tutorial runs the first half hour, the learner
+      releases to 6.0, the tutorial runs the second half hour, and the
+      result is Passed. The page explains why the parts above the check
+      valve are listed as untested: the check valve lets no pressure back
+      up.
    8. Put it back: release to 0, take off the pump, put the meter, the two
       gauges and the arrestor back (removing the spacer and the plugs), and
       leave the test mode.
 7. **Water on.**
    - Open both inlet ball valves. The gauges read 4 bar before the reducers
      and 3 after.
-   - Open the kitchen mixer's outlet valves on the manifolds, then turn the
-     mixer on. The meters count.
+   - Open the kitchen mixer's cold outlet valve; its hot outlet is already
+     open from the test. Turn the mixer on. The tutorial runs a minute, and
+     the meters count.
    - The tutorial opens the other outlets. The learner turns on two more
      fixtures and sees the flow at the mixer drop.
    - Turn them off.
@@ -237,26 +257,36 @@ from the board as built, never from the script.
 
 ### Optional pages (after Next on the stopping page)
 
-Each page starts from the finished unit, with water on.
+Each page starts from the finished unit, with water on, and ends by
+putting the unit back as it began. So the pages chain in order and replay
+stays a single list.
+
+A part taken out or put back with water on is done the way a plumber does
+it: shut that line's inlet ball valve first, and open it again after.
+Otherwise the open port pours (about 36 L/min from the arrestor's tee).
 
 1. **Night pressure.** Turn it on. The gauge before the reducer reads 7.5
    bar, the one after still 3: the reducer holds. Turn it off.
 2. **Water hammer.**
    - Turn the washing machine on, then off: the knock shows on the gauges.
-   - Swap the arrestor for a plug, and do it again: a bigger knock.
-   - Put the arrestor back.
+   - Shut the cold inlet, swap the arrestor for a plug, and open it again.
+     Do the washing machine again: a bigger knock. Without the arrestor it
+     peaks near 9.6 bar, so nothing is damaged.
+   - Shut the inlet, put the arrestor back, and open it.
 3. **A burst hose.**
    - The tutorial places the leak controller and a floor sensor under the
      washing machine.
    - The learner bursts the washing machine's hose. Water reaches the
      sensor, and after the drive time the controller shuts both motorized
      valves.
-   - Mop the floor, then reset the controller: the valves open again.
+   - Fix the hose, mop the floor, then reset the controller: the valves open
+     again. A reset with the hose still burst would only shut them again.
 4. **A pressure drop without the cold check valve.**
-   - Take out the cold check valve.
+   - Shut the cold inlet, take out the cold check valve, and open it again.
    - Turn on the pressure drop, and open the kitchen mixer: hot water runs
      back into the cold riser and the cold meter counts down.
-   - Put the check valve back, turn the drop off, and the meter stops.
+   - Turn the mixer off. Shut the inlet, put the check valve back, open it,
+     and turn the drop off.
 5. **The end.** Save…, and Finish.
 
 ## The engine (the port)
@@ -274,17 +304,24 @@ Each page starts from the finished unit, with water on.
   - **waits:** simulated time runs in steps until a condition holds or a
     duration passes. Examples: until the test's stage ends, until the
     controller has shut, until the test is done. Waits never use wall time.
+- **The clock.** During the tutorial the clock is paused, and the speed
+  buttons are refused. Time moves only in the tutorial's waits. At any real
+  speed, the planted seep drains the needle about 0.037 bar per simulated
+  second, so at ×60 a beginner's strokes could never reach 9 bar. With time
+  moving only in waits, every page comes out the same on any machine. A wait
+  plays out visibly, as a short run of time, and the builder sets its pace.
 - **Repeats.** Where the learner repeats one action until a reading holds
   (strokes to 9.0 bar, releases to 6.0 or 0), the step is written as
-  "repeat until", not as a fixed count. An extra stroke past 9.0 is refused,
-  so overpumping can't damage the unit in the tutorial.
+  "repeat until", not as a fixed count. A stroke once the needle reads 9.0
+  or more is refused, so overpumping can't damage the unit in the tutorial.
 - **The filter.** The tutorial is the app's `ActionGate` (ADR 0018). Only the
   next expected action passes. Anything else is refused with a line naming
   what to do next.
   - New, Open, Undo and Redo are refused during the tutorial.
   - Save passes only where Save is expected.
-  - Clicks that change nothing, like selecting, panning, zooming and the
-    speed buttons, are not actions and always work.
+  - Clicks that change nothing, like selecting, panning and zooming, are
+    not actions and always work. The speed buttons are refused (see the
+    clock).
   - Attach the pump asks the gate twice (ADR 0028): first without a port
     (the panel's button), then with the port (the board's click). Both pass
     when the next expected action is attaching at that port.
@@ -376,6 +413,40 @@ Each page starts from the finished unit, with water on.
   Russian, and spot-check pages in Kazakh and English.
 - Screenshots are looked at.
 - The smoke test and the quality gates, as every feature.
+
+## Change to F12 (the owner's choice c)
+
+The pressure test's four checks narrow to the pump's line:
+- **With no pump attached,** the checks cover the whole unit, as F12 built
+  them.
+- **With the pump on a line,** they cover that line only:
+  - no meter on it;
+  - no gauge or arrestor on it, and none of its ports open to the air;
+  - its first valve shut;
+  - the fixture outlets plugged (one button for the whole unit, as now).
+- **The lock above 0 bar** (`guardsTest`) follows the same line.
+- **ADR 0028** is amended.
+- **F12 tests** whose expected values assume whole-unit checks with a pump on
+  are changed. The owner's choice approves exactly those, and the plan lists
+  each one.
+
+## Calls made after the builder check
+
+The builder check ran every page against the app's own simulation. These
+calls followed it; the owner can change any of them:
+- The clock is paused in the tutorial, and time moves only in its waits
+  (see the engine).
+- The failed run is watched, not driven. The needle falls to 0 inside stage
+  1, so there is nothing to release. The leak line in the status bar and the
+  drip during the test are how the test finds the joint.
+- The learner opens the hot manifold's outlet valves before pumping, so the
+  pipes are tested and only the parts above the check valve stay untested.
+- A part swapped with water on is swapped with that line's inlet shut first.
+- The burst-hose page has the learner fix the hose before the reset.
+- Optional pages chain in order, each ending as it began.
+- Taking the meter or check valve out drops the union choices on its
+  joints. Putting it back restores them as automatic actions, so the unit
+  stays as built.
 
 ## Left to the builder
 
