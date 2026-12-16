@@ -4,6 +4,7 @@
 #include "core/hydraulics.h"
 #include "core/leakcontroller.h"
 #include "core/leaks.h"
+#include "core/pressuretest.h"
 #include "core/project.h"
 
 #include <QHash>
@@ -15,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 inline constexpr double RiserPressure = 4;          // bar, by day, each riser (ADR 0014)
@@ -153,9 +155,32 @@ public:
     [[nodiscard]] double openShare(QStringView partId) const;
     // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
     bool cleanStrainer(const QString &id);
-    // Back to the starting state, as on launch: every valve, fixture, fault, damage, tank, meter,
-    // mesh's dirt, puddle, controller alarm, condition and the last knock forgotten, both risers
-    // at RiserPressure and no event on, time 0. Solves.
+    // The pressure test's mode (ADR 0014); false if unchanged. Turning it off takes the pump off
+    // with its water, reconnects the fixtures (all off) and drops the test. Solves.
+    bool setTestMode(bool on);
+    [[nodiscard]] bool isTestMode() const;
+    // In the mode: switches every running fixture off without a knock. Until the mode is left no
+    // fixture runs, whether placed before or after, a fault on one adds no opening, a mixer joins
+    // nothing and a cistern keeps its level. False outside the mode or when plugged. Solves.
+    bool plugOutlets();
+    [[nodiscard]] bool isPlugged() const;
+    // Every port of a placed part that nothing is screwed onto, as build() finds pours: partIds()
+    // order, then the type's ports. The pump's own port is included.
+    [[nodiscard]] QList<PortRef> pumpPorts() const;
+    // False outside the mode, with a pump on, or for a port not in pumpPorts(). Solves.
+    bool attachPump(const PortRef &port);
+    // False without a pump. Its water goes with it and the test is dropped. Solves.
+    bool detachPump();
+    [[nodiscard]] std::optional<PortRef> pump() const;
+    // The line of the pump's part (a side part's host's); Cold without a pump.
+    [[nodiscard]] Line pumpLine() const;
+    [[nodiscard]] TestChecks testChecks() const;
+    // Whether opening this valve would untick a check: a line's first valve from the riser, or a
+    // manifold outlet's valve with no pipe on it that the pump isn't on.
+    [[nodiscard]] bool guardsTest(QStringView id, int outlet = 0) const;
+    // Back to the starting state, as on launch (the test mode too): every valve, fixture, fault,
+    // damage, tank, meter, mesh's dirt, puddle, controller alarm, condition and the last knock
+    // forgotten, both risers at RiserPressure and no event on, time 0. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -185,6 +210,12 @@ private:
     void solve();    // settle(), then announce()
     void settle();   // builds and solves until no part goes above its rating undamaged
     void announce(); // warns if the latest solve didn't settle, watch() and emits solved()
+    // The first valve from the riser of a line's parts; "" if none.
+    [[nodiscard]] QString firstValve(Line line) const;
+    // Whether the pump sits below the first valve of its line: on its out, after it in the line,
+    // on a side part of such a part, or on the manifold.
+    [[nodiscard]] bool isBelowFirstValve() const;
+    void onProjectChanged(); // takes the pump off if its port is gone, then solves
     // The parts a knock on the line reaches, from the manifold up, each with the port it comes in
     // by.
     [[nodiscard]] QList<std::pair<QString, QString>> knockReach(Line line) const;
@@ -218,6 +249,11 @@ private:
     QHash<QString, LeakController> m_controllers;
     QList<Condition> m_conditions; // going, oldest first
     Knock m_knock;
+    bool m_testMode = false;
+    bool m_plugged = false;
+    std::optional<PortRef> m_pump;
+    double m_needle = 0;  // bar, what the pump holds
+    double m_stretch = 0; // needle bars the pipes' stretch holds
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

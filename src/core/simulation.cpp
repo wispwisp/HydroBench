@@ -61,7 +61,7 @@ Simulation::Simulation(const Project &project, QObject *parent)
     : QObject(parent)
     , m_project(project)
 {
-    connect(&m_project, &Project::changed, this, &Simulation::solve);
+    connect(&m_project, &Project::changed, this, &Simulation::onProjectChanged);
     solve();
 }
 
@@ -141,7 +141,190 @@ void Simulation::reset()
     m_controllers.clear();
     m_conditions.clear();
     m_knock = {};
+    m_testMode = false;
+    m_plugged = false;
+    m_pump.reset();
+    m_needle = 0;
+    m_stretch = 0;
     m_elapsed = 0;
+    solve();
+}
+
+bool Simulation::setTestMode(bool on)
+{
+    if (m_testMode == on)
+        return false;
+    m_testMode = on;
+    if (!on) {
+        m_pump.reset();
+        m_needle = 0;
+        m_stretch = 0;
+        m_plugged = false; // the fixtures were switched off when plugged
+    }
+    solve();
+    return true;
+}
+
+bool Simulation::isTestMode() const
+{
+    return m_testMode;
+}
+
+bool Simulation::plugOutlets()
+{
+    if (!m_testMode || m_plugged)
+        return false;
+    m_plugged = true;
+    m_on.clear();
+    solve();
+    return true;
+}
+
+bool Simulation::isPlugged() const
+{
+    return m_plugged;
+}
+
+QList<PortRef> Simulation::pumpPorts() const
+{
+    QSet<QString> joined; // as build() finds them
+    for (const Joint &joint : m_project.joints()) {
+        if (joint.fits)
+            joined << portKey(joint.a, joint.aPort) << portKey(joint.b, joint.bPort);
+    }
+    for (const Pipe &pipe : m_project.pipes())
+        joined << portKey(pipe.outlet.id, pipe.outlet.port);
+    QList<PortRef> ports;
+    for (const QString &id : m_project.partIds()) {
+        for (const PortSpec &port : partType(id)->ports) {
+            if (!joined.contains(portKey(id, port.name)))
+                ports.append({ id, port.name });
+        }
+    }
+    return ports;
+}
+
+bool Simulation::attachPump(const PortRef &port)
+{
+    if (!m_testMode || m_pump || !pumpPorts().contains(port))
+        return false;
+    m_pump = port;
+    m_needle = 0;
+    m_stretch = 0;
+    solve();
+    return true;
+}
+
+bool Simulation::detachPump()
+{
+    if (!m_pump)
+        return false;
+    m_pump.reset();
+    m_needle = 0;
+    m_stretch = 0;
+    solve();
+    return true;
+}
+
+std::optional<PortRef> Simulation::pump() const
+{
+    return m_pump;
+}
+
+Line Simulation::pumpLine() const
+{
+    if (!m_pump)
+        return Line::Cold;
+    std::optional<Spot> spot = m_project.spot(m_pump->id);
+    if (spot && !spot->host.isEmpty())
+        spot = m_project.spot(spot->host);
+    return spot ? spot->line : Line::Cold;
+}
+
+TestChecks Simulation::testChecks() const
+{
+    TestChecks checks;
+    for (const QString &id : m_project.partIds()) {
+        const PartType &type = *partType(id);
+        if (type.counts)
+            checks.meters << id;
+        if (type.scale || type.softensKnock)
+            checks.fitted << id;
+    }
+    for (const PortRef &port : pumpPorts()) {
+        if (port == m_pump)
+            continue;
+        const PartType &type = *partType(port.id);
+        const bool shutOutlet = type.mount == Mount::Manifold && port.port.startsWith(u"outlet-")
+                && hasValve(port.id, port.port.mid(7).toInt())
+                && !isOpen(port.id, port.port.mid(7).toInt());
+        const bool shutOut = port.port == u"out" && hasValve(port.id) && !isOpen(port.id);
+        if (!shutOutlet && !shutOut)
+            checks.open.append(port);
+    }
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        if (m_project.lineParts(line).isEmpty() && m_project.manifold(line).isEmpty())
+            continue;
+        const QString valve = firstValve(line);
+        if (valve.isEmpty() || isOpen(valve)
+            || (m_pump && pumpLine() == line && !isBelowFirstValve()))
+            checks.openLines.append(line);
+    }
+    checks.plugged = m_plugged || m_project.fixtures().isEmpty();
+    return checks;
+}
+
+bool Simulation::guardsTest(QStringView id, int outlet) const
+{
+    if (outlet == 0)
+        return firstValve(Line::Cold) == id || firstValve(Line::Hot) == id;
+    if (!hasValve(id, outlet))
+        return false;
+    const QString port = outletPort(outlet);
+    if (m_pump && m_pump->id == id && m_pump->port == port)
+        return false;
+    return std::ranges::none_of(m_project.pipes(), [&](const Pipe &pipe) {
+        return pipe.outlet.id == id && pipe.outlet.port == port;
+    });
+}
+
+QString Simulation::firstValve(Line line) const
+{
+    for (const PlacedPart &part : m_project.lineParts(line)) {
+        if (partType(part.id)->valve != Valve::None)
+            return part.id;
+    }
+    return {};
+}
+
+bool Simulation::isBelowFirstValve() const
+{
+    if (!m_pump)
+        return false;
+    const Line line = pumpLine();
+    const QString valve = firstValve(line);
+    if (valve.isEmpty())
+        return false;
+    QString part = m_pump->id;
+    if (const std::optional<Spot> spot = m_project.spot(part); spot && !spot->host.isEmpty())
+        part = spot->host;
+    if (part == valve)
+        return m_pump->port == u"out";
+    const QList<PlacedPart> &parts = m_project.lineParts(line);
+    const auto position = [&](const QString &id) {
+        return std::ranges::find(parts, id, &PlacedPart::id) - parts.begin();
+    };
+    // A part not in the line's list is a manifold section or its end, below every valve.
+    return position(part) > position(valve);
+}
+
+void Simulation::onProjectChanged()
+{
+    if (m_pump && !pumpPorts().contains(*m_pump)) {
+        m_pump.reset();
+        m_needle = 0;
+        m_stretch = 0;
+    }
     solve();
 }
 
@@ -178,7 +361,7 @@ bool Simulation::isOn(QStringView fixtureId) const
 bool Simulation::setOn(const QString &fixtureId, bool on)
 {
     const PlacedFixture *fixture = m_project.fixture(fixtureId);
-    if (!fixture || isOn(fixtureId) == on)
+    if (!fixture || m_plugged || isOn(fixtureId) == on)
         return false;
     if (m_project.catalog().fixture(fixture->type)->tank > 0) {
         if (!on) // a cistern's float valve shuts it when full
@@ -665,7 +848,8 @@ Simulation::Built Simulation::build() const
     };
     for (const QString &id : partIds) {
         for (const PortSpec &port : partType(id)->ports) {
-            if (joined.contains(portKey(id, port.name)))
+            if (joined.contains(portKey(id, port.name))
+                || (m_pump && m_pump->id == id && m_pump->port == port.name))
                 continue;
             addOpening({ LeakKind::Pour, u"pour:"_s + portKey(id, port.name), id, port.name, 0,
                          m_project.portPosition(id, port.name) },
@@ -684,7 +868,7 @@ Simulation::Built Simulation::build() const
     }
     for (const PlacedFixture &fixture : m_project.fixtures()) {
         const FixtureFault hoseFault = fault(fixture.id);
-        if (hoseFault == FixtureFault::None)
+        if (hoseFault == FixtureFault::None || m_plugged)
             continue;
         const QList<PortSpec> &ports = catalog.fixture(fixture.type)->ports;
         const PortSpec &cold = *std::ranges::find(ports, u"cold"_s, &PortSpec::name);

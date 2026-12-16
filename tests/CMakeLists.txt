@@ -31,6 +31,7 @@ add_core_test(tst_leakcontroller core/tst_leakcontroller.cpp)
 add_core_test(tst_floor core/tst_floor.cpp)
 add_core_test(tst_protection core/tst_protection.cpp)
 add_core_test(tst_events core/tst_events.cpp)
+add_core_test(tst_pressuretest core/tst_pressuretest.cpp)
 add_core_test(tst_projectfile core/tst_projectfile.cpp)
 target_compile_definitions(tst_projectfile PRIVATE
     TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
