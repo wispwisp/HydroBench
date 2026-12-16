@@ -11,6 +11,8 @@
 
 #include <algorithm>
 
+using namespace Qt::StringLiterals;
+
 namespace {
 QString notReady(const TestChecks &checks)
 {
@@ -25,7 +27,7 @@ QString notReady(const TestChecks &checks)
     if (!checks.plugged)
         items << QCoreApplication::translate("PressureTest", "plug the fixture outlets");
     return QCoreApplication::translate("PressureTest", "Not ready for the test: %1")
-            .arg(items.join(u"; "));
+            .arg(items.join(u"; "_s));
 }
 
 // Whether a motorized valve that guards the test is shut, so that a reset would open it.

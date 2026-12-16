@@ -157,7 +157,7 @@ public:
     [[nodiscard]] double openShare(QStringView partId) const;
     // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
     bool cleanStrainer(const QString &id);
-    // The pressure test's mode (ADR 0014); false if unchanged. Turning it off takes the pump off
+    // The pressure test's mode (ADR 0028); false if unchanged. Turning it off takes the pump off
     // with its water, reconnects the fixtures (all off) and drops the test. Solves.
     bool setTestMode(bool on);
     [[nodiscard]] bool isTestMode() const;

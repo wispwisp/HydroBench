@@ -342,7 +342,7 @@ TestResult Simulation::testResult() const
         const QString sideWith = type.setPoint ? u"out"_s : u"in"_s;
         TestSection next{ part.id, QString(), 0 };
         for (const PortSpec &port : type.ports) {
-            const bool up = (port.name == u"side" ? sideWith : port.name) == upper;
+            const bool up = (port.name == u"side"_s ? sideWith : port.name) == upper;
             TestSection &into = up ? section : next;
             into.highest = std::max(into.highest, held(part.id, port.name));
         }
@@ -408,10 +408,10 @@ TestChecks Simulation::testChecks() const
         if (port == m_pump)
             continue;
         const PartType &type = *partType(port.id);
-        const bool shutOutlet = type.mount == Mount::Manifold && port.port.startsWith(u"outlet-")
+        const bool shutOutlet = type.mount == Mount::Manifold && port.port.startsWith(u"outlet-"_s)
                 && hasValve(port.id, port.port.mid(7).toInt())
                 && !isOpen(port.id, port.port.mid(7).toInt());
-        const bool shutOut = port.port == u"out" && hasValve(port.id) && !isOpen(port.id);
+        const bool shutOut = port.port == u"out"_s && hasValve(port.id) && !isOpen(port.id);
         if (!shutOutlet && !shutOut)
             checks.open.append(port);
     }
@@ -467,7 +467,7 @@ bool Simulation::isBelowFirstValve() const
     if (const std::optional<Spot> spot = m_project.spot(part); spot && !spot->host.isEmpty())
         part = spot->host;
     if (part == valve)
-        return m_pump->port == u"out";
+        return m_pump->port == u"out"_s;
     const QList<PlacedPart> &parts = m_project.lineParts(line);
     const auto position = [&](const QString &id) {
         return std::ranges::find(parts, id, &PlacedPart::id) - parts.begin();
