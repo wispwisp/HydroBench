@@ -8,7 +8,12 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
+#include <tuple>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -115,13 +120,62 @@ bool sealWithGaskets(Project &project, const QString &key)
                     key, { FittingWay::Plain, QStringList(joint->seals.size(), u"gasket"_s) });
 }
 
+QStringList leakKeys(const QList<Leak> &leaks)
+{
+    QStringList keys;
+    for (const Leak &leak : leaks)
+        keys << leak.key;
+    return keys;
+}
+
 // The leak keys of the latest solve.
 QStringList leakKeys(const Simulation &simulation)
 {
-    QStringList keys;
-    for (const Leak &leak : simulation.leaks())
-        keys << leak.key;
-    return keys;
+    return leakKeys(simulation.leaks());
+}
+
+// The sections as text, each highest to 6 decimals, so that a comparison ignores the solve's
+// rounding.
+QString sectionsText(const QList<TestSection> &sections)
+{
+    QStringList lines;
+    for (const TestSection &section : sections)
+        lines << u"%1 to %2: %3"_s.arg(section.above, section.below)
+                         .arg(section.highest, 0, 'f', 6);
+    return lines.join(u"; "_s);
+}
+
+// Releases until the needle is at 0; false if that takes more than 20 releases.
+bool releaseAll(Simulation &simulation)
+{
+    for (int release = 0; release < 20; ++release) {
+        if (!simulation.release())
+            return true;
+    }
+    return false;
+}
+
+// The whole test on the ready unit: pumped to 9, stage 1, let down to 6, stage 2. False if a
+// stroke or a release is refused.
+bool runTest(Simulation &simulation, const TestUnit &unit)
+{
+    prepare(simulation, unit);
+    if (!strokes(simulation, 9))
+        return false;
+    simulation.step(1800);
+    for (int release = 0; release < 3; ++release) {
+        if (!simulation.release())
+            return false;
+    }
+    simulation.step(1800);
+    return true;
+}
+
+// Steps to that simulated time in ticks of at most that many s.
+void stepTo(Simulation &simulation, double time, double tick)
+{
+    while (simulation.elapsed() < time - 1e-9)
+        simulation.step(std::min(tick, time - simulation.elapsed()));
 }
 
 } // namespace
@@ -163,6 +217,18 @@ private slots:
     void needleMovesTheSameAtEveryTick();
     void pumpFeedsOnlyOncePlugged();
     void aNeedleNeverStaysBelowZero();
+    void stageOneStartsWhenTheNeedleReachesNine();
+    void theStagesRunHalfAnHourEach();
+    void aLeakInStageOneStartsStageTwoAtItsEnd();
+    void aLeakThatStartsInStageTwoFails();
+    void stagesAreTheSameAtEveryTick();
+    void sectionsReportTheHighestEachHeld();
+    void aPipeJoinsTheTestWhenItsValveOpens();
+    void pumpedFromBelowTheCheckValveTheTopIsUntested();
+    void aLineWithoutCutsIsOneSection();
+    void ratedBelowNamesThePartsTheTestWouldDamage();
+    void whatDropsTheTest();
+    void aStrokeAfterTheResultStartsAgain();
 };
 
 void tst_pressuretest::modeTurnsOnAndOff()
@@ -715,6 +781,291 @@ void tst_pressuretest::aNeedleNeverStaysBelowZero()
     QVERIFY(!simulation.holdsPressure());
     QVERIFY(strokes(simulation, 9));
     VERIFY_BAR(simulation.needle(), 9.0, 1e-9);
+}
+
+void tst_pressuretest::stageOneStartsWhenTheNeedleReachesNine()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QCOMPARE(simulation.testStage(), TestStage::None);
+    QVERIFY(strokes(simulation, 8));
+    QCOMPARE(simulation.testStage(), TestStage::Pumping);
+    QVERIFY(simulation.stroke());
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QCOMPARE(simulation.stageTimeLeft(), 1800.0);
+    simulation.step(1000);
+    QCOMPARE(simulation.stageTimeLeft(), 800.0);
+}
+
+void tst_pressuretest::theStagesRunHalfAnHourEach()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    QSignalSpy done(&simulation, &Simulation::testDone);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(1800);
+    QCOMPARE(simulation.testStage(), TestStage::Lowering);
+    QCOMPARE(simulation.stageTimeLeft(), 0.0);
+    QVERIFY(simulation.release());
+    QVERIFY(simulation.release());
+    VERIFY_BAR(simulation.needle(), 7.0, 1e-9);
+    QCOMPARE(simulation.testStage(), TestStage::Lowering);
+    QVERIFY(simulation.release());
+    VERIFY_BAR(simulation.needle(), 6.0, 1e-9);
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QCOMPARE(simulation.stageTimeLeft(), 1800.0);
+    simulation.step(1799.9);
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QCOMPARE(done.count(), 0);
+    simulation.step(0.1);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    QCOMPARE(done.count(), 1);
+    QVERIFY(simulation.testResult().passed());
+}
+
+void tst_pressuretest::aLeakInStageOneStartsStageTwoAtItsEnd()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const QString key = unit.bv + u'|' + unit.t1;
+    QVERIFY(sealWithGaskets(project, key));
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(1800);
+    QCOMPARE(simulation.needle(), 0.0); // the seep let it all out in about 281 s
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QCOMPARE(simulation.stageTimeLeft(), 1800.0);
+    simulation.step(1800);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    const TestResult result = simulation.testResult();
+    QVERIFY(!result.passed());
+    QCOMPARE(leakKeys(result.leaks), QStringList{ u"joint:"_s + key });
+}
+
+void tst_pressuretest::aLeakThatStartsInStageTwoFails()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    simulation.step(1800);
+    for (int release = 0; release < 3; ++release)
+        QVERIFY(simulation.release());
+    VERIFY_BAR(simulation.needle(), 6.0, 1e-9);
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QVERIFY(strokes(simulation, 5));
+    VERIFY_BAR(simulation.damagePressure(unit.cv), 11.0, 1e-9);
+    simulation.step(1800);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    const TestResult result = simulation.testResult();
+    QVERIFY(leakKeys(result.leaks).contains(u"damage:"_s + unit.cv));
+    QVERIFY(!result.passed());
+}
+
+void tst_pressuretest::stagesAreTheSameAtEveryTick()
+{
+    // One unit with the seep behind the reducer and a pipe in reach, three simulations of it:
+    // stepped whole, in 0.05 s ticks and in 3 s ticks. The seep empties the needle long before
+    // stage 1 ends at 1800 s, so stage 2 starts there and ends at 3600 s.
+    Project project(embeddedCatalog());
+    const TestUnit unit = testUnit(project);
+    QVERIFY(sealWithGaskets(project, unit.t2 + u'|' + unit.m1));
+    Simulation whole(project);
+    Simulation fine(project);
+    Simulation coarse(project);
+    const std::array<std::pair<Simulation *, double>, 3> copies{
+        { { &whole, 1e9 }, { &fine, 0.05 }, { &coarse, 3 } }
+    };
+    for (const auto &[simulation, tick] : copies) {
+        prepare(*simulation, unit);
+        QVERIFY(simulation->setOpen(unit.m1, 1, true));
+        QVERIFY(strokes(*simulation, 9));
+    }
+    const std::array<std::tuple<double, TestStage, double>, 3> expected{
+        { { 1799, TestStage::Holding, 1 },
+          { 1801, TestStage::Working, 1799 },
+          { 3601, TestStage::Done, 0 } }
+    };
+    for (const auto &[time, stage, left] : expected) {
+        for (const auto &[simulation, tick] : copies)
+            stepTo(*simulation, time, tick);
+        QCOMPARE(whole.testStage(), stage);
+        VERIFY_BAR(whole.stageTimeLeft(), left, 1e-6);
+        for (const Simulation *other : { &fine, &coarse }) {
+            QCOMPARE(other->testStage(), whole.testStage());
+            VERIFY_BAR(other->needle(), whole.needle(), 1e-6);
+            VERIFY_BAR(other->stageTimeLeft(), whole.stageTimeLeft(), 1e-6);
+        }
+    }
+}
+
+void tst_pressuretest::sectionsReportTheHighestEachHeld()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QCOMPARE(sectionsText(simulation.testResult().sections),
+             sectionsText({ { QString(), unit.cv, 0 },
+                            { unit.cv, unit.prv, 0 },
+                            { unit.prv, QString(), 0 } })); // nothing pumped yet
+    QVERIFY(strokes(simulation, 9));
+    const QString held = sectionsText({ { QString(), unit.cv, 9.0 },
+                                        { unit.cv, unit.prv, 9.0 },
+                                        { unit.prv, QString(), 3.0 } }); // the reducer's set point
+    QCOMPARE(sectionsText(simulation.testResult().sections), held);
+    for (int release = 0; release < 4; ++release)
+        QVERIFY(simulation.release());
+    VERIFY_BAR(simulation.needle(), 5.0, 1e-9);
+    const TestResult result = simulation.testResult();
+    QCOMPARE(sectionsText(result.sections), held);
+    QVERIFY(result.untestedParts.isEmpty());
+    QCOMPARE(result.untestedPipes, QStringList{ unit.pipe }); // outlet 1 is shut
+}
+
+void tst_pressuretest::aPipeJoinsTheTestWhenItsValveOpens()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepare(simulation, unit);
+    QVERIFY(strokes(simulation, 9));
+    QCOMPARE(simulation.testResult().untestedPipes, QStringList{ unit.pipe });
+    QVERIFY(simulation.setOpen(unit.m1, 1, true));
+    QVERIFY(simulation.testResult().untestedPipes.isEmpty());
+}
+
+void tst_pressuretest::pumpedFromBelowTheCheckValveTheTopIsUntested()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepareAtTheManifold(project, simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QVERIFY(strokes(simulation, 9));
+    const TestResult result = simulation.testResult();
+    // The reducer passed the pump's water up until its outlet went above its set point, then shut
+    // against it; the check valve passed none of it.
+    QCOMPARE(sectionsText(result.sections),
+             sectionsText({ { QString(), unit.cv, 0 },
+                            { unit.cv, unit.prv, 3.0 },
+                            { unit.prv, QString(), 9.0 } }));
+    const PlacedPart *plug = project.sidePart(unit.t1);
+    QVERIFY(plug);
+    QCOMPARE(result.untestedParts, (QStringList{ unit.bv, unit.t1, plug->id, unit.f1, unit.sp1 }));
+}
+
+void tst_pressuretest::aLineWithoutCutsIsOneSection()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    add(project, u"ball-valve"_s, Line::Hot, 0);
+    const QString tee = add(project, u"tee"_s, Line::Hot, 1);
+    addAt(project, u"manifold-2"_s, { .line = Line::Hot, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Hot });
+    simulation.setTestMode(true);
+    QVERIFY(simulation.plugOutlets());
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+    QVERIFY(strokes(simulation, 9));
+    const TestResult result = simulation.testResult();
+    QCOMPARE(result.line, Line::Hot);
+    QCOMPARE(sectionsText(result.sections), sectionsText({ { QString(), QString(), 9.0 } }));
+}
+
+void tst_pressuretest::ratedBelowNamesThePartsTheTestWouldDamage()
+{
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TestUnit unit = testUnit(project);
+        QVERIFY(simulation.ratedBelow(11.0).isEmpty()); // no pump
+        prepare(simulation, unit);
+        QVERIFY(simulation.ratedBelow(9.0).isEmpty());
+        QVERIFY(simulation.ratedBelow(10.0).isEmpty()); // rated 10 bar: damage is strictly above
+        QCOMPARE(simulation.ratedBelow(11.0), QStringList{ unit.cv });
+        QCOMPARE(simulation.damagePressure(unit.cv), 0.0);
+        QVERIFY(simulation.leaks().isEmpty());
+    }
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    prepareAtTheManifold(project, simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QCOMPARE(simulation.ratedBelow(11.0), QStringList{ unit.m1 }); // the reducer shuts against it
+    QCOMPARE(simulation.damagePressure(unit.m1), 0.0);
+}
+
+void tst_pressuretest::whatDropsTheTest()
+{
+    using Drop = std::function<bool(Project &, Simulation &, const TestUnit &)>;
+    const QList<std::pair<const char *, Drop>> drops{
+        { "a joint's choice",
+          [](Project &project, Simulation &, const TestUnit &unit) {
+              return sealWithGaskets(project, unit.bv + u'|' + unit.t1);
+          } },
+        { "the inlet opened",
+          [](Project &, Simulation &simulation, const TestUnit &unit) {
+              return simulation.setOpen(unit.bv, 0, true);
+          } },
+        { "the pump taken off",
+          [](Project &, Simulation &simulation, const TestUnit &) {
+              return simulation.detachPump();
+          } },
+        { "the mode left",
+          [](Project &, Simulation &simulation, const TestUnit &) {
+              return simulation.setTestMode(false);
+          } },
+        { "reset",
+          [](Project &, Simulation &simulation, const TestUnit &) {
+              simulation.reset();
+              return true;
+          } },
+    };
+    for (const auto &[name, drop] : drops) {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const TestUnit unit = testUnit(project);
+        QVERIFY2(runTest(simulation, unit) && releaseAll(simulation), name);
+        QVERIFY2(simulation.testStage() == TestStage::Done, name);
+        QVERIFY2(simulation.testResult().passed(), name);
+        QVERIFY2(drop(project, simulation, unit), name);
+        QVERIFY2(simulation.testStage() == TestStage::None, name);
+        const TestResult result = simulation.testResult();
+        QVERIFY2(result.leaks.isEmpty(), name);
+        const auto untested = [](const TestSection &section) { return section.highest == 0; };
+        QVERIFY2(std::ranges::all_of(result.sections, untested), name);
+    }
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    QVERIFY(runTest(simulation, unit) && releaseAll(simulation));
+    QVERIFY(simulation.setOpen(unit.m1, 1, true)); // piped: no check unticks
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+}
+
+void tst_pressuretest::aStrokeAfterTheResultStartsAgain()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    QVERIFY(runTest(simulation, unit));
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    const double before = simulation.needle();
+    QVERIFY(simulation.stroke());
+    VERIFY_BAR(simulation.needle() - before, 1.0, 1e-9);
+    QCOMPARE(simulation.testStage(), TestStage::Pumping);
+    QCOMPARE(simulation.stageTimeLeft(), 0.0);
+    // The record starts again from this stroke: 6.0 + 1.0, not the test's 9.0.
+    QCOMPARE(sectionsText(simulation.testResult().sections),
+             sectionsText({ { QString(), unit.cv, 7.0 },
+                            { unit.cv, unit.prv, 7.0 },
+                            { unit.prv, QString(), 3.0 } }));
 }
 
 QTEST_APPLESS_MAIN(tst_pressuretest)

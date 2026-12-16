@@ -178,7 +178,7 @@ public:
     [[nodiscard]] Line pumpLine() const;
     // One stroke: the needle 1 bar up. False without a pump, while it doesn't feed its line (on,
     // the outlets plugged, the line's first valve shut and the pump below it) or with a check
-    // unticked. Solves.
+    // unticked. At stage None or Done it clears the record and starts Pumping. Solves.
     bool stroke();
     // Lets 1 bar out; at 1e-9 or less lets everything out, the pipes' stretch too. False unless
     // holdsPressure(). Solves.
@@ -186,6 +186,16 @@ public:
     // bar: what the pump holds while it feeds, else the latest pressure at its port; 0 without one.
     [[nodiscard]] double needle() const;
     [[nodiscard]] bool holdsPressure() const; // the pump feeds with the needle above 0
+    // Dropped back to None, with the record, by a Project::changed(), a solve with a check
+    // unticked, the pump attached or taken off, leaving the mode and reset().
+    [[nodiscard]] TestStage testStage() const;
+    [[nodiscard]] double stageTimeLeft() const; // s left in Holding or Working; else 0
+    // What the running or finished test recorded on the pump's line; before a stroke every section
+    // holds 0 and every part and pipe is untested. A default one without a pump.
+    [[nodiscard]] TestResult testResult() const;
+    // The parts in reach that the pump at that many bar would press strictly above their rating,
+    // partIds() order, from a separate solve that damages nothing. Empty unless the pump feeds.
+    [[nodiscard]] QStringList ratedBelow(double bar) const;
     [[nodiscard]] TestChecks testChecks() const;
     // Whether opening this valve would untick a check: a line's first valve from the riser, or a
     // manifold outlet's valve with no pipe on it that the pump isn't on.
@@ -202,6 +212,7 @@ public:
 signals:
     void solved();   // after every solve
     void advanced(); // after a step that didn't solve, and after a mop
+    void testDone(); // after the solve at which stage 2 ended, after its solved()
 
 private:
     // A network built from the project and the settings, with where each port and object is in it.
@@ -220,7 +231,9 @@ private:
         int pumpNode = -1; // the pump's source node while it feeds; -1 otherwise
     };
     [[nodiscard]] Built build() const;
-    void solve();    // settle(), then announce()
+    // settle(), testWatch() and announce(), then testDone() if the test has just ended. Timed: at a
+    // step's moment.
+    void solve(bool timed = false);
     void settle();   // builds and solves until no part goes above its rating undamaged
     void announce(); // warns if the latest solve didn't settle, watch() and emits solved()
     // The first valve from the riser of a line's parts; "" if none.
@@ -236,7 +249,16 @@ private:
     [[nodiscard]] QSet<int> pumpReach() const;
     // L/min out of the pump's node; 0 while it doesn't feed.
     [[nodiscard]] double pumpFlow() const;
-    void onProjectChanged(); // takes the pump off if its port is gone, then solves
+    // The parts a test of the line covers: its line parts with their side parts, its manifold
+    // sections and its end, in partIds() order.
+    [[nodiscard]] QStringList testParts(Line line) const;
+    // After a solve: drops the test if a check is unticked, else records what the pump's water
+    // reached and moves the stages on. True when it has just reached Done. Time alone unticks no
+    // check (in a step the controller only shuts valves), so a timed solve skips the checks.
+    bool testWatch(bool timed);
+    void dropTest(); // stage None, the record cleared
+    // Drops the test and takes the pump off if its port is gone, then solves.
+    void onProjectChanged();
     // The parts a knock on the line reaches, from the manifold up, each with the port it comes in
     // by.
     [[nodiscard]] QList<std::pair<QString, QString>> knockReach(Line line) const;
@@ -280,6 +302,13 @@ private:
     double m_pumpFlow = 0;
     double m_stretchTarget = 0;
     double m_needleUntil = std::numeric_limits<double>::infinity();
+    TestStage m_stage = TestStage::None;
+    double m_stageEnd = 0; // simulated s where the running stage ends
+    // The test's record: the highest bar of the pump's water at each port of the pumped line's
+    // parts, by "<id>/<port>", and at each of its pipes' outlets, by pipe id; and what it reached
+    // that leaked, by key, as first seen.
+    QHash<QString, double> m_held;
+    QHash<QString, Leak> m_testLeaks;
     double m_elapsed = 0;
     Built m_built; // the latest solve's network
     Solution m_solution;

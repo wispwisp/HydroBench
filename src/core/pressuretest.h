@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/leaks.h"
 #include "core/project.h"
 
 #include <QList>
 #include <QStringList>
+
+#include <cstdint>
 
 inline constexpr double TestPressure = 9;     // bar, 1.5 x the working pressure (ADR 0014)
 inline constexpr double WorkingPressure = 6;  // bar (ADR 0014)
@@ -27,4 +30,30 @@ struct TestChecks
         return meters.isEmpty() && fitted.isEmpty() && open.isEmpty() && openLines.isEmpty()
                 && plugged;
     }
+};
+
+enum class TestStage : std::uint8_t {
+    None,     // no stroke since the test was last dropped
+    Pumping,  // pumped, the needle not yet at TestPressure
+    Holding,  // stage 1
+    Lowering, // stage 1 over, the needle not yet down to WorkingPressure
+    Working,  // stage 2
+    Done      // the result is in
+};
+
+struct TestSection
+{
+    QString above;      // the check valve or reducer above it; "" at the top
+    QString below;      // the one below it; "" at the bottom
+    double highest = 0; // bar, the most any of its ports held of the pump's water; 0: untested
+};
+
+struct TestResult
+{
+    Line line = Line::Cold;      // the pumped line
+    QList<Leak> leaks;           // what the pump's water reached that leaked, leaks()' order
+    QList<TestSection> sections; // top to bottom
+    QStringList untestedParts;   // the line's parts that held nothing, partIds() order
+    QStringList untestedPipes;   // the line's pipes that held nothing, pipes() order
+    [[nodiscard]] bool passed() const { return leaks.isEmpty(); }
 };

@@ -40,6 +40,24 @@ double meshSteps(double litres)
     return std::floor((litres + 1e-9) / MeshStepLitres);
 }
 
+// The nodes the network's elements link to that node (either way, any state) at above 1e-9 bar.
+QSet<int> linkedTo(const Network &network, const Solution &solution, int node)
+{
+    QSet<int> linked{ node };
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const Element &element : network.elements) {
+            if (element.from == OpenAir || element.to == OpenAir
+                || linked.contains(element.from) == linked.contains(element.to))
+                continue;
+            linked << element.from << element.to;
+            grew = true;
+        }
+    }
+    linked.removeIf([&](int linkedNode) { return solution.pressures[linkedNode] <= 1e-9; });
+    return linked;
+}
+
 double largestDriveTime(const Catalog &catalog)
 {
     double largest = 0;
@@ -146,6 +164,7 @@ void Simulation::reset()
     m_pump.reset();
     m_needle = 0;
     m_stretch = 0;
+    dropTest();
     m_elapsed = 0;
     solve();
 }
@@ -160,6 +179,7 @@ bool Simulation::setTestMode(bool on)
         m_needle = 0;
         m_stretch = 0;
         m_plugged = false; // the fixtures were switched off when plugged
+        dropTest();
     }
     solve();
     return true;
@@ -211,6 +231,7 @@ bool Simulation::attachPump(const PortRef &port)
     m_pump = port;
     m_needle = 0;
     m_stretch = 0;
+    dropTest();
     solve();
     return true;
 }
@@ -222,6 +243,7 @@ bool Simulation::detachPump()
     m_pump.reset();
     m_needle = 0;
     m_stretch = 0;
+    dropTest();
     solve();
     return true;
 }
@@ -245,6 +267,10 @@ bool Simulation::stroke()
 {
     if (!feeds() || !testChecks().ready())
         return false;
+    if (m_stage == TestStage::None || m_stage == TestStage::Done) {
+        dropTest();
+        m_stage = TestStage::Pumping;
+    }
     m_needle += 1; // the unit takes a stroke's StrokeLitres per bar
     solve();
     return true;
@@ -269,6 +295,103 @@ double Simulation::needle() const
 bool Simulation::holdsPressure() const
 {
     return feeds() && m_needle > 0;
+}
+
+TestStage Simulation::testStage() const
+{
+    return m_stage;
+}
+
+double Simulation::stageTimeLeft() const
+{
+    const bool running = m_stage == TestStage::Holding || m_stage == TestStage::Working;
+    return running ? m_stageEnd - m_elapsed : 0;
+}
+
+TestResult Simulation::testResult() const
+{
+    TestResult result;
+    if (!m_pump)
+        return result;
+    result.line = pumpLine();
+    for (const Built::Opening &opening : m_built.openings) {
+        if (m_testLeaks.contains(opening.leak.key))
+            result.leaks.append(m_testLeaks.value(opening.leak.key));
+    }
+
+    const auto held = [this](const QString &id, QStringView port) {
+        return m_held.value(portKey(id, port));
+    };
+    const auto holdAll = [&](TestSection &section, const QString &id) {
+        for (const PortSpec &port : partType(id)->ports)
+            section.highest = std::max(section.highest, held(id, port.name));
+    };
+    TestSection section;
+    for (const PlacedPart &part : m_project.lineParts(result.line)) {
+        const PartType &type = *partType(part.id);
+        const PlacedPart *side = m_project.sidePart(part.id);
+        if (!type.oneWay && !type.setPoint) {
+            holdAll(section, part.id);
+            if (side)
+                holdAll(section, side->id);
+            continue;
+        }
+        // A cut: its upper port closes the section above, its lower port opens the next. A side
+        // port, and the part on it, go with the port build() merges it with.
+        const QString upper = part.flipped ? u"out"_s : u"in"_s;
+        const QString sideWith = type.setPoint ? u"out"_s : u"in"_s;
+        TestSection next{ part.id, QString(), 0 };
+        for (const PortSpec &port : type.ports) {
+            const bool up = (port.name == u"side" ? sideWith : port.name) == upper;
+            TestSection &into = up ? section : next;
+            into.highest = std::max(into.highest, held(part.id, port.name));
+        }
+        if (side)
+            holdAll(sideWith == upper ? section : next, side->id);
+        section.below = part.id;
+        result.sections.append(section);
+        section = next;
+    }
+    for (const PlacedPart &manifoldPart : m_project.manifold(result.line))
+        holdAll(section, manifoldPart.id);
+    if (const PlacedPart *end = m_project.manifoldEnd(result.line))
+        holdAll(section, end->id);
+    result.sections.append(section);
+
+    for (const QString &id : testParts(result.line)) {
+        if (std::ranges::none_of(partType(id)->ports,
+                                 [&](const PortSpec &port) { return held(id, port.name) > 0; }))
+            result.untestedParts << id;
+    }
+    for (const Pipe &pipe : m_project.pipes()) {
+        if (m_project.pipeLine(pipe.id) == result.line && m_held.value(pipe.id) <= 0)
+            result.untestedPipes << pipe.id;
+    }
+    return result;
+}
+
+QStringList Simulation::ratedBelow(double bar) const
+{
+    QStringList parts;
+    if (!feeds())
+        return parts;
+    Built built = build();
+    built.network.sources.insert(built.pumpNode, bar);
+    const Solution solution = solveNetwork(built.network);
+    const QSet<int> reach = linkedTo(built.network, solution, built.pumpNode);
+    for (const QString &id : m_project.partIds()) {
+        const PartType &type = *partType(id);
+        if (!type.ratedPressure)
+            continue;
+        // The 1e-9 is settle()'s: a part held at its rating is not above it.
+        const auto above = [&](const PortSpec &port) {
+            const int node = built.nodes.value(portKey(id, port.name), -1);
+            return reach.contains(node) && solution.pressures[node] > *type.ratedPressure + 1e-9;
+        };
+        if (std::ranges::any_of(type.ports, above))
+            parts << id;
+    }
+    return parts;
 }
 
 TestChecks Simulation::testChecks() const
@@ -355,22 +478,9 @@ bool Simulation::feeds() const
 
 QSet<int> Simulation::pumpReach() const
 {
-    QSet<int> linked;
     if (m_built.pumpNode < 0)
-        return linked;
-    linked << m_built.pumpNode;
-    for (bool grew = true; grew;) {
-        grew = false;
-        for (const Element &element : m_built.network.elements) {
-            if (element.from == OpenAir || element.to == OpenAir
-                || linked.contains(element.from) == linked.contains(element.to))
-                continue;
-            linked << element.from << element.to;
-            grew = true;
-        }
-    }
-    linked.removeIf([this](int node) { return m_solution.pressures[node] <= 1e-9; });
-    return linked;
+        return {};
+    return linkedTo(m_built.network, m_solution, m_built.pumpNode);
 }
 
 double Simulation::pumpFlow() const
@@ -387,8 +497,84 @@ double Simulation::pumpFlow() const
     return flow;
 }
 
+QStringList Simulation::testParts(Line line) const
+{
+    QStringList ids;
+    for (const PlacedPart &part : m_project.lineParts(line)) {
+        ids << part.id;
+        if (const PlacedPart *side = m_project.sidePart(part.id))
+            ids << side->id;
+    }
+    for (const PlacedPart &section : m_project.manifold(line))
+        ids << section.id;
+    if (const PlacedPart *end = m_project.manifoldEnd(line))
+        ids << end->id;
+    return ids;
+}
+
+bool Simulation::testWatch(bool timed)
+{
+    if (m_stage == TestStage::None)
+        return false;
+    if (!timed && !testChecks().ready()) {
+        dropTest();
+        return false;
+    }
+    if (m_stage == TestStage::Done)
+        return false;
+
+    const QSet<int> reach = pumpReach();
+    const auto record = [&](const QString &key, int node) {
+        if (reach.contains(node))
+            m_held.insert(key, std::max(m_held.value(key), m_solution.pressures[node]));
+    };
+    const Line line = pumpLine();
+    for (const QString &id : testParts(line)) {
+        for (const PortSpec &port : partType(id)->ports)
+            record(portKey(id, port.name), m_built.nodes.value(portKey(id, port.name), -1));
+    }
+    for (const Pipe &pipe : m_project.pipes()) {
+        if (m_project.pipeLine(pipe.id) == line)
+            record(pipe.id, m_built.nodes.value(portKey(pipe.outlet.id, pipe.outlet.port), -1));
+    }
+    for (const Built::Opening &opening : m_built.openings) {
+        Leak leak = opening.leak;
+        leak.flow = m_solution.flows[opening.element];
+        if (leak.flow >= LeakingFlow && !m_testLeaks.contains(leak.key)
+            && reach.contains(m_built.network.elements[opening.element].from))
+            m_testLeaks.insert(leak.key, leak);
+    }
+
+    // The stages, chained, so that a stage 1 that ends with the needle already down starts stage 2
+    // at once. The 1e-9 lets a stroke that lands on a pressure, and a moment cut at a stage's end,
+    // count.
+    if (m_stage == TestStage::Pumping && m_needle >= TestPressure - 1e-9) {
+        m_stage = TestStage::Holding;
+        m_stageEnd = m_elapsed + HoldSeconds;
+    }
+    if (m_stage == TestStage::Holding && m_elapsed >= m_stageEnd - 1e-9)
+        m_stage = TestStage::Lowering;
+    if (m_stage == TestStage::Lowering && m_needle <= WorkingPressure + 1e-9) {
+        m_stage = TestStage::Working;
+        m_stageEnd = m_elapsed + HoldSeconds;
+    }
+    if (m_stage == TestStage::Working && m_elapsed >= m_stageEnd - 1e-9) {
+        m_stage = TestStage::Done;
+        return true;
+    }
+    return false;
+}
+
+void Simulation::dropTest()
+{
+    m_stage = TestStage::None;
+    m_held.clear();
+    m_testLeaks.clear();
+}
+
 void Simulation::onProjectChanged()
 {
+    dropTest();
     if (m_pump && !pumpPorts().contains(*m_pump)) {
         m_pump.reset();
         m_needle = 0;
@@ -744,6 +930,11 @@ void Simulation::step(double seconds)
         // And where the needle has moved by NeedleStep, as the pump's pressure changes there.
         const double needleLeft = m_needleUntil - m_elapsed;
         moment = std::min(moment, needleLeft);
+        // And where the running stage ends.
+        const double stageLeft = m_stage == TestStage::Holding || m_stage == TestStage::Working
+                ? m_stageEnd - m_elapsed
+                : std::numeric_limits<double>::infinity();
+        moment = std::min(moment, stageLeft);
         for (const Leak &leak : leaking) {
             const double litres = leak.flow * moment / 60;
             const auto puddle = puddleOf(leak);
@@ -782,6 +973,7 @@ void Simulation::step(double seconds)
         m_needle = std::max(0.0, m_needle - fall);
         m_stretch = stretch;
         const bool moved = moment >= needleLeft;
+        const bool staged = moment >= stageLeft - 1e-9; // as testWatch() counts a stage's end
         // The 1e-9 keeps a needle that lands on NeedleStep, as exact moments would.
         if (moved && m_needle < NeedleStep - 1e-9) {
             m_needle = 0;
@@ -793,8 +985,8 @@ void Simulation::step(double seconds)
         const bool shut = controller && controller->advance(moment) == AlarmChange::Shut;
         if (shut)
             setMotorizedOpen(false);
-        if (full || shut || stepped || moved) {
-            solve();
+        if (full || shut || stepped || moved || staged) {
+            solve(true);
             solvedAny = true;
         } else {
             watch();
@@ -976,10 +1168,13 @@ Simulation::Built Simulation::build() const
     return built;
 }
 
-void Simulation::solve()
+void Simulation::solve(bool timed)
 {
     settle();
+    const bool done = testWatch(timed);
     announce();
+    if (done)
+        emit testDone();
 }
 
 void Simulation::settle()
