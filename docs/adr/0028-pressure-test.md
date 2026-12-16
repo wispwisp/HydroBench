@@ -169,11 +169,12 @@ While it holds pressure:
   moving, deleting, flipping and editing parts, joints, fixtures and pipes,
   and Undo and Redo. So is taking the pump off.
 - so is anything that would untick a check: opening a valve that
-  `guardsTest()` (a line's first valve from the riser, or the valve of a
-  manifold outlet with no pipe that the pump isn't on), and a controller
-  reset that would open a shut motorized valve that guards the test. So the
-  pump's water never pours out or meets a riser, and the pass rule looks
-  only at leaks.
+  `guardsTest()` (a line's first valve from the riser; a valve whose `out`
+  is free, as at the bottom of a line with no manifold; or the valve of a
+  manifold outlet with no pipe; the last two unless the pump is on that
+  port), and a controller reset that would open a shut motorized valve that
+  guards the test. So the pump's water never pours out or meets a riser, and
+  the pass rule looks only at leaks.
 - other valve clicks are allowed, as physics: opening a piped outlet's valve
   brings its pipe into the test.
 
@@ -201,6 +202,13 @@ screwed on), the pump comes off.
   pipes keeps the highest pressure it held while in reach, and every
   opening in reach leaking at least `LeakingFlow` is kept as first seen. A
   riser-fed port is never recorded.
+- **The pump's own port is never recorded:** a part, and its section, count
+  as tested only through a port the pump's water reached beyond it. On a
+  shut manifold outlet or the free `out` of a shut valve, the pump's port is
+  a node of its own. Recording it would report the manifold, and the section
+  below the reducer at the needle's 9.0 bar, as tested with no water past
+  the valve: the design's anti-goal of a section reported as tested that the
+  pump's water never reached.
 - **The result** (`testResult()`):
   - **the leaks,** in F09's leak order, with F09's texts; passed when there
     are none, failed otherwise;
@@ -217,9 +225,10 @@ screwed on), the pump comes off.
   - **the other line:** "Hot line: untested" (or cold).
 - **Before pumping,** the panel lists the parts in reach that the pump at
   `TestPressure` would press strictly above their rating (`ratedBelow()`,
-  from a separate solve that damages nothing). No part in today's catalog is
-  rated below 10 bar, so the list stays hidden until F14 makes the test
-  pressure editable.
+  from a separate solve that damages nothing). It asks, and shows the list,
+  only at stage None and Pumping. No part in today's catalog is rated below
+  10 bar, so the list stays hidden until F14 makes the test pressure
+  editable.
 - **The test is dropped** (stage None, the record cleared) by a design
   change, a solve with a check unticked, the pump attached or taken off,
   leaving the mode and `reset()`.
@@ -253,7 +262,9 @@ screwed on), the pump comes off.
   A refused one changes nothing and shows the gate's text:
   - **`PressureTest`** (`on`: to turn the mode on);
   - **`PlugOutlets`**;
-  - **`AttachPump`** (`outlet`: the port);
+  - **`AttachPump`** (`outlet`: the port). It is asked twice: first by the
+    panel's "Attach the pump" with no port, then by the board's click with
+    the port picked. F13's tutorial gate sees the port-less ask first;
   - **`DetachPump`**;
   - **`Stroke`**;
   - **`Release`**.
@@ -293,9 +304,10 @@ screwed on), the pump comes off.
 ### The board
 
 - **Picking the port:** "Attach the pump" puts the pipe tool's ring on every
-  port in `pumpPorts()` and says "Click a lit port to attach the pump". A
-  click on a lit port asks the gate and attaches the pump. Esc or any other
-  click cancels.
+  port in `pumpPorts()`. The status bar says "Click a lit port to attach the
+  pump" as its idle text, as it shows the pipe tool's instruction, until the
+  pick ends. A click on a lit port asks the gate and attaches the pump. Esc,
+  any other click, leaving the mode and New or Open cancel.
 - **The pump** is an original picture of a hand test pump
   (`hand-pump.svg`: a tank, a lever and a round gauge, 60 × 100 mm),
   drawn beside its port with its reading below it as a gauge's. Its own
@@ -335,9 +347,23 @@ have not been seen by the owner yet:
 - **Readiness drop inside a step.** The timed solves inside `step()` skip the
   readiness check that drops the test: nothing inside a step can untick a
   check, since the leak controller only shuts valves and plugged cisterns
-  don't fill. The check recomputes the joints, which cost about 65% on every
-  needle moment. A future change that opens a valve inside a step must
-  solve untimed.
+  don't fill. A future change that opens a valve inside a step must solve
+  untimed. The check recomputes the joints, which costs about 65% more on
+  each needle moment in the core alone. In the app the saving is smaller,
+  because the panel recomputes the checks itself at every `solved()`. The
+  final review measured, in Release, offscreen, with a seep at the pump's
+  port, at ×60, before `ratedBelow()` was limited to the time before
+  pumping:
+
+  | Setup | Cost per 50 ms tick |
+  |---|---|
+  | Core alone | 1.85 ms |
+  | Core with the panel's `testChecks()` and `ratedBelow()` | 4.9 ms |
+  | Whole app | 10.5 ms |
+  | Whole app, panel refresh disconnected | 7.4 ms |
+
+  `ratedBelow()` now runs only at stage None and Pumping, so in the stages
+  the panel's own cost is its `testChecks()`.
 - **The stage cut** at a stage's end uses a 1e-9 s tolerance. After about
   900 needle moments the step's remaining seconds land a hair short of the
   stage's end.
@@ -356,6 +382,19 @@ have not been seen by the owner yet:
   other line and steps out until it covers no part or joint. From a port
   facing down, its hose drops 40 mm first and then runs across. The drawn
   gauge reads to 60 bar.
+- **The pump's own port never counts as tested (R12).** Found at the final
+  review: a pump on a shut manifold outlet reached only its own port, yet
+  the manifold counted as tested and the section below the reducer read
+  9.0 bar. A part, and its section, are now tested only through a port the
+  pump's water reached beyond the pump's own port. Such a test still reads
+  "Passed" when nothing leaked; a hint to open the valve would be new scope.
+- **A lower valve with a free `out` guards the test (R13).** Found at the
+  final review: check 2 counts such an `out` closed only while the valve is
+  shut, but `guardsTest()` covered only first valves and pipeless outlets.
+  So the valve could be opened at pressure, and a controller reset could
+  open a motorized one: the pump's water poured out and the test dropped.
+  `guardsTest()` now also covers a valve whose `out` is in `pumpPorts()`,
+  unless the pump is on it.
 
 ### Reference data
 
@@ -426,7 +465,8 @@ tests.
   same quantity, but it carried the solve's rounding noise (up to about
   1e-7 L/min) and moved a leak-free needle.
 - **A readiness check at every timed solve** — the same result, about 65%
-  slower on every needle moment.
+  slower on every needle moment in the core alone (see "Readiness drop
+  inside a step" for the app's numbers).
 
 ## Consequences
 
@@ -441,8 +481,9 @@ tests.
   `scenarioFixingTheJointPasses`) drives it through the app.
 - A seep at 9 bar makes a needle moment about every 0.16 simulated s, each a
   solve of about 1.4 ms; at ×60 that is a few hundred solves a real second.
-  The panel also runs `testChecks()` and `ratedBelow()` on every refresh in
-  the mode. `tst_pressuretest` takes about 30 s, mostly its two tick tests.
+  The panel also runs `testChecks()` on every refresh in the mode, and
+  `ratedBelow()` only before pumping (stage None and Pumping).
+  `tst_pressuretest` takes about 30 s, mostly its two tick tests.
 - F13's tutorial step 6 tests a line whose pump port reaches the hidden
   wrong joint; it can wait for the new actions and read `testStage()` and
   `testResult()`.
