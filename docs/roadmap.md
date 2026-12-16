@@ -45,7 +45,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F09 | Leaks and leak protection | ☑ |
 | F10 | Project files | ☑ |
 | F11 | Riser pressure events, water hammer, strainer clogging | ☑ |
-| F12 | Pressure test | ☐ |
+| F12 | Pressure test | ☑ |
 | F13 | Tutorial: the apartment water unit | ☐ |
 | F14 | Engineering values | ☐ |
 | F15 | Reading the results | ☐ |
@@ -454,11 +454,14 @@ Screenshots, ru and kk.
 
 ## F12. Pressure test
 
+Design: [docs/superpowers/specs/2026-12-16-f12-pressure-test-design.md](superpowers/specs/2026-12-16-f12-pressure-test-design.md). Plan: [docs/superpowers/plans/2026-12-16-f12-pressure-test.md](superpowers/plans/2026-12-16-f12-pressure-test.md).
+
 **Goal:** the PDF's test, in the app: prepare the unit, pump, hold and read
 the needle.
 
-- **Preparing:** "Pressure test" mode in the Simulation toolbar. Its checks
-  ask the user to:
+- **Preparing:** "Pressure test" mode on a toolbar of its own after the
+  Risers toolbar (owner-approved). Every check must be ticked before the
+  first stroke (owner, 2026-12-16). The checks ask the user to:
   - swap the meter for a spacer;
   - take off or plug the gauges and the arrestor;
   - close the inlet valves;
@@ -466,6 +469,9 @@ the needle.
 - **Pumping and holding:**
   - the hand pump attaches at a port the user picks: a tee port near the top
     or a manifold outlet;
+  - the user pumps stroke by stroke, about a bar a click (owner, 2026-12-16);
+  - one line per test; the other line is reported as untested (owner,
+    2026-12-16);
   - the check valve and the reducer still act;
   - pump to 1.5× working pressure (9 bar by default);
   - the test reports which sections reached that pressure, for example

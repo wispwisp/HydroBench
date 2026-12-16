@@ -17,7 +17,7 @@ class Editor : public QObject
 public:
     Editor(Project &project, QUndoStack &undoStack, QObject *parent = nullptr);
     void setActionGate(ActionGate *gate); // nullptr lets everything through
-    // Lets the pressure test refuse after the gate (ADR 0014); nullptr: it never does.
+    // Lets the pressure test refuse after the gate (ADR 0028); nullptr: it never does.
     void setSimulation(const Simulation *simulation);
     bool place(const QString &type, const Spot &spot);
     bool move(const QString &id, const Spot &to);

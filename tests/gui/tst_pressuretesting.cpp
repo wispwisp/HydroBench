@@ -40,6 +40,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -362,6 +363,12 @@ private slots:
     void failedLeaksAreOutlined();
     void pumpOverlapsNothingOnTheBoard();
     void theHoseTouchesNoPortButItsOwn();
+    void scenarioMeterStillFittedIsRefused();
+    void scenarioCleanUnitFromTheTopPasses();
+    void scenarioFlaxOnAUnionFails_data();
+    void scenarioFlaxOnAUnionFails();
+    void scenarioFromAManifoldOutletLeavesTheTopUntested();
+    void scenarioFixingTheJointPasses();
 
 private:
     template<typename T>
@@ -412,6 +419,22 @@ private:
     // Nine clicks on Pump, stage 1 stepped through, Release clicked down to 6 bar and stage 2
     // stepped through.
     void runTheTest();
+    // From stage 1: its rest stepped through, Release clicked until stage 2 starts, and stage 2
+    // stepped through.
+    void holdBothStages();
+    // Scenario case 1: the scenario unit in the mode, the outlets plugged by the panel's button,
+    // the gauges and the arrestor swapped for plugs, the top tee's plug taken off and the pump
+    // attached on its side by clicks. The meter is still fitted, so a click on Pump is refused.
+    void meterStillFitted(ScenarioUnit *unit);
+    // Case 1, then the meter swapped for the spacer: every check ticked.
+    void cleanScenario(ScenarioUnit *unit);
+    // Scenario case 2 from cleanScenario(): nine strokes, five minutes' sag, one stroke to top it
+    // up, then both stages held; passed.
+    void passFromTheTop(const ScenarioUnit &unit);
+    // Scenario case 3 from cleanScenario(): the joint below the reducer (or above it) a union with
+    // flax under its nut, nine strokes, the needle below sagged 6 s later, both stages held; failed
+    // on that joint, which is outlined.
+    void failOnFlax(const ScenarioUnit &unit, bool below, double sagged);
 
     std::unique_ptr<MainWindow> window;
 };
@@ -453,7 +476,7 @@ void TestPressureTesting::readyScenario(ScenarioUnit *unit, bool withMeter)
             { unit->hotGauge, u"plug-1-4"_s },
     } };
     for (const auto &[id, plug] : swaps) {
-        const QString host = project.spot(id)->host;
+        const QString host = project.spot(id).value_or(Spot{}).host;
         QVERIFY(editor->remove(id));
         QVERIFY(editor->place(plug, { .host = host }));
     }
@@ -486,6 +509,141 @@ void TestPressureTesting::runTheTest()
     QCOMPARE(simulation.testStage(), TestStage::Done);
 }
 
+void TestPressureTesting::holdBothStages()
+{
+    Simulation &simulation = window->simulation();
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    simulation.step(simulation.stageTimeLeft());
+    QVERIFY(simulation.testStage() != TestStage::Holding);
+    for (int click = 0; click < 10 && simulation.testStage() == TestStage::Lowering; ++click)
+        QVERIFY(press(u"releaseButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+}
+
+void TestPressureTesting::meterStillFitted(ScenarioUnit *unit)
+{
+    buildScenarioUnit(*window, unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    const std::array<std::pair<QString, QString>, 3> swaps{ {
+            { unit->coldGauge, u"plug-1-4"_s },
+            { unit->hotGauge, u"plug-1-4"_s },
+            { unit->arrestor, u"plug-1-2"_s },
+    } };
+    for (const auto &[id, plug] : swaps) {
+        const QString host = project.spot(id).value_or(Spot{}).host;
+        QVERIFY(editor->remove(id));
+        QVERIFY(editor->place(plug, { .host = host }));
+    }
+    QVERIFY(editor->remove(unit->topPlug));
+    QVERIFY(press(u"attachPumpButton"_s));
+    const PortRef side{ unit->topTee, u"side"_s };
+    clickAt(*window, project.portPosition(side.id, side.port));
+    QCOMPARE(window->simulation().pump(), std::optional<PortRef>(side));
+
+    QVERIFY(!ticked(u"meterCheck"_s));
+    QVERIFY(ticked(u"portsCheck"_s));
+    QVERIFY(ticked(u"inletsCheck"_s));
+    QVERIFY(ticked(u"outletsCheck"_s));
+    QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(message(), u"Not ready for the test: swap the meter for the spacer"_s);
+    QCOMPARE(labelText(u"needleLabel"_s), u"0.0 bar"_s);
+}
+
+void TestPressureTesting::cleanScenario(ScenarioUnit *unit)
+{
+    meterStillFitted(unit);
+    if (QTest::currentTestFailed())
+        return;
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor->remove(unit->meter));
+    QVERIFY(editor->place(u"meter-spacer"_s, { .line = Line::Cold, .index = 3 }));
+    for (const QString &check :
+         { u"meterCheck"_s, u"portsCheck"_s, u"inletsCheck"_s, u"outletsCheck"_s })
+        QVERIFY2(ticked(check), qPrintable(check));
+}
+
+void TestPressureTesting::passFromTheTop(const ScenarioUnit &unit)
+{
+    const Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(labelText(u"needleLabel"_s), u"9.0 bar"_s);
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Stage 1 of 2: hold at 9.0 bar"_s);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-2-stage-1"_s));
+
+    // The pipes sit behind the reducer at its 3.0 bar, so they stretch toward 0.3 needle bars:
+    // 9 − 0.3 · (1 − e^−2.5) after five minutes. One stroke tops it up by 1 bar.
+    simulation.step(300);
+    QVERIFY2(std::abs(simulation.needle() - 8.72) < 0.01, qPrintable(labelText(u"needleLabel"_s)));
+    QVERIFY(press(u"pumpButton"_s));
+    QVERIFY2(std::abs(simulation.needle() - 9.72) < 0.01, qPrintable(labelText(u"needleLabel"_s)));
+    holdBothStages();
+    if (QTest::currentTestFailed())
+        return;
+
+    const QString result = labelText(u"resultLabel"_s);
+    const QStringList lines = result.split(u'\n');
+    const QString cv = project.designation(unit.checkValve);
+    const QString prv = project.designation(unit.coldReducer);
+    QCOMPARE(lines.first(), u"Passed"_s);
+    QVERIFY2(lines.contains(u"  above %1: 9.7 bar"_s.arg(cv)), qPrintable(result));
+    QVERIFY2(lines.contains(u"  %1 to %2: 9.7 bar"_s.arg(cv, prv)), qPrintable(result));
+    QVERIFY2(lines.contains(u"  below %1: 3.0 bar"_s.arg(prv)), qPrintable(result));
+    QCOMPARE(lines.last(), u"Hot line: untested"_s);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-2-passed"_s));
+}
+
+void TestPressureTesting::failOnFlax(const ScenarioUnit &unit, bool below, double sagged)
+{
+    const Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    const QString key = below ? unit.coldReducer + u'|' + unit.coldTee
+                              : unit.checkValve + u'|' + unit.coldReducer;
+    QVERIFY(editor->setJointWay(key, FittingWay::Union));
+    const Joint joint = project.joint(key).value_or(Joint{});
+    QVERIFY(joint.fits);
+    QCOMPARE(joint.way, FittingWay::Union);
+    const auto nut = std::ranges::find(joint.seals, SealKind::Nut, &Seal::kind);
+    QVERIFY(nut != joint.seals.end());
+    QVERIFY(editor->setSealing(key, static_cast<int>(nut - joint.seals.begin()), u"flax-paste"_s));
+
+    // The seep lets water out from the first stroke: at the needle above the reducer, and at the
+    // reducer's 3.0 bar below it, which the reducer opens again to feed.
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    simulation.step(6);
+    QVERIFY2(simulation.needle() < sagged, qPrintable(labelText(u"needleLabel"_s)));
+    holdBothStages();
+    if (QTest::currentTestFailed())
+        return;
+
+    const QList<Leak> leaks = simulation.testResult().leaks;
+    QCOMPARE(leaks.size(), 1);
+    QCOMPARE(leaks.first().key, u"joint:"_s + key);
+    const QString leak = leakText(project, simulation, leaks.first());
+    QCOMPARE(leak,
+             u"Joint %1 – %2 leaks: winding on a union nut"_s.arg(project.designation(joint.a),
+                                                                  project.designation(joint.b)));
+    const QString result = labelText(u"resultLabel"_s);
+    const QStringList lines = result.split(u'\n');
+    QCOMPARE(lines.first(), u"Failed"_s);
+    QVERIFY2(lines.contains(u"  "_s + leak), qPrintable(result));
+    const auto *item = static_cast<const JointItem *>(sceneItem(canvasOf(*window)->scene(), key));
+    QVERIFY(item);
+    QVERIFY(item->isFlagged());
+}
+
 void TestPressureTesting::editsAreRefusedUnderPressure()
 {
     Project project(embeddedCatalog());
@@ -497,7 +655,7 @@ void TestPressureTesting::editsAreRefusedUnderPressure()
     readyUnit(project, simulation);
     QVERIFY(strokes(simulation, 9));
 
-    const int parts = project.partIds().size();
+    const qsizetype parts = project.partIds().size();
     QVERIFY(!editor.place(u"tee"_s, { .line = Line::Hot, .index = 0 }));
     QCOMPARE(hint.last().first().toString(), Under);
     QCOMPARE(project.partIds().size(), parts);
@@ -1075,11 +1233,11 @@ void TestPressureTesting::failedLeaksAreOutlined()
     const Unit unit = readyUnit(project, simulation);
     // A gasket on each thread of the joint below the reducer: it seeps (F09).
     const QString key = unit.t2 + u'|' + unit.m1;
-    const std::optional<Joint> joint = project.joint(key);
-    QVERIFY(joint && joint->fits);
+    const Joint joint = project.joint(key).value_or(Joint{});
+    QVERIFY(joint.fits);
     QList<int> changed;
-    for (int seal = 0; seal < joint->seals.size(); ++seal) {
-        if (joint->seals[seal].sealing == u"gasket"_s)
+    for (int seal = 0; seal < joint.seals.size(); ++seal) {
+        if (joint.seals[seal].sealing == u"gasket"_s)
             continue;
         QVERIFY(editor->setSealing(key, seal, u"gasket"_s));
         changed << seal;
@@ -1104,7 +1262,7 @@ void TestPressureTesting::failedLeaksAreOutlined()
 
     QCOMPARE(simulation.needle(), 0.0);
     for (const int seal : std::as_const(changed))
-        QVERIFY(editor->setSealing(key, seal, joint->seals[seal].sealing));
+        QVERIFY(editor->setSealing(key, seal, joint.seals[seal].sealing));
     QVERIFY(!item->isFlagged());
 }
 
@@ -1176,6 +1334,174 @@ void TestPressureTesting::theHoseTouchesNoPortButItsOwn()
                  qPrintable(own.id + u'/' + own.port + u" touches "_s + touched.join(u", "_s)));
         QVERIFY(press(u"detachPumpButton"_s));
     }
+}
+
+// The design's scenario 1: starting with the meter still fitted is refused with a hint.
+void TestPressureTesting::scenarioMeterStillFittedIsRefused()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    meterStillFitted(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    QCOMPARE(window->simulation().needle(), 0.0);
+    QCOMPARE(window->simulation().testStage(), TestStage::None);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-1-refused"_s));
+}
+
+// The design's scenario 2: a clean unit pumped from the top holds after a top-up and reports the
+// part below the reducer at its set point; the panel also in Russian and Kazakh.
+void TestPressureTesting::scenarioCleanUnitFromTheTopPasses()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    cleanScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    passFromTheTop(unit);
+    if (QTest::currentTestFailed())
+        return;
+    const std::array<std::pair<QString, QString>, 2> languages{ {
+            { u"ru"_s, u"Пройдена"_s },
+            { u"kk"_s, u"Өтті"_s },
+    } };
+    for (const auto &[code, passed] : languages) {
+        chooseLanguage(code);
+        QTest::qWait(100); // the docks lay out the new texts on the event loop
+        QCOMPARE(labelText(u"resultLabel"_s).split(u'\n').first(), passed);
+        QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-2-passed-"_s + code));
+    }
+}
+
+void TestPressureTesting::scenarioFlaxOnAUnionFails_data()
+{
+    QTest::addColumn<bool>("below");    // the reducer | tee joint, else check valve | reducer
+    QTest::addColumn<double>("sagged"); // bar the needle is below 6 s after the ninth stroke
+    QTest::newRow("above") << false << 8.7;
+    QTest::newRow("below") << true << 8.85;
+}
+
+// The design's scenario 3: flax on a union joint fails the test, and that joint is shown, both
+// above and below the reducer.
+void TestPressureTesting::scenarioFlaxOnAUnionFails()
+{
+    QFETCH(bool, below);
+    QFETCH(double, sagged);
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    cleanScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    failOnFlax(unit, below, sagged);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(saveScreenshot(*window, u"f12"_s,
+                           u"scenario-3-failed-"_s + QLatin1StringView(QTest::currentDataTag())));
+}
+
+// The design's scenario 4: pumped from a manifold outlet, the parts above the check valve are
+// reported as untested.
+void TestPressureTesting::scenarioFromAManifoldOutletLeavesTheTopUntested()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    cleanScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    passFromTheTop(unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    for (int click = 0; click < 10 && simulation.holdsPressure(); ++click)
+        QVERIFY(press(u"releaseButton"_s));
+    QCOMPARE(simulation.needle(), 0.0);
+    QVERIFY(press(u"detachPumpButton"_s));
+    QVERIFY(!simulation.pump());
+
+    // The top tee plugged again, the pump on the free cold outlet, then its valve opened.
+    QVERIFY(editor->place(u"plug-1-2"_s, { .host = unit.topTee }));
+    const QString plug = project.sidePart(unit.topTee)->id;
+    const PortRef outlet{ unit.coldSection, u"outlet-3"_s };
+    QVERIFY(press(u"attachPumpButton"_s));
+    clickAt(*window, project.portPosition(outlet.id, outlet.port));
+    QCOMPARE(simulation.pump(), std::optional<PortRef>(outlet));
+    clickAt(*window, handleOf(*window, unit.coldSection, 3));
+    QVERIFY(simulation.isOpen(unit.coldSection, 3));
+
+    // The pipes, at the needle here, sag it toward 9 / 1.1 bar: about 8.23 after five minutes,
+    // 9.23 after the top-up. The reducer passes the pump's water up until its outlet reaches 3.0
+    // bar, and the check valve none.
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    simulation.step(300);
+    QVERIFY(press(u"pumpButton"_s));
+    holdBothStages();
+    if (QTest::currentTestFailed())
+        return;
+    const QString result = labelText(u"resultLabel"_s);
+    const QStringList lines = result.split(u'\n');
+    const QString cv = project.designation(unit.checkValve);
+    const QString prv = project.designation(unit.coldReducer);
+    QCOMPARE(lines.first(), u"Passed"_s);
+    QVERIFY2(lines.contains(u"  below %1: 9.2 bar"_s.arg(prv)), qPrintable(result));
+    QVERIFY2(lines.contains(u"  %1 to %2: 3.0 bar"_s.arg(cv, prv)), qPrintable(result));
+    QVERIFY2(lines.contains(u"  above %1: untested"_s.arg(cv)), qPrintable(result));
+
+    const QString spacer = project.lineParts(Line::Cold)[3].id;
+    QCOMPARE(project.part(spacer)->type, u"meter-spacer"_s);
+    const QStringList above{ unit.bv, unit.topTee, plug, unit.strainer, spacer };
+    QStringList untested;
+    for (const QString &id : project.partIds()) {
+        if (above.contains(id))
+            untested << id;
+    }
+    QCOMPARE(untested.size(), above.size());
+    QCOMPARE(simulation.testResult().untestedParts, untested);
+    QStringList names;
+    for (const QString &id : std::as_const(untested))
+        names << project.designation(id);
+    QVERIFY2(lines.contains(u"Untested: "_s + names.join(u", "_s)), qPrintable(result));
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-4-untested"_s));
+}
+
+// The design's scenario 5: fixing the joint and testing again passes.
+void TestPressureTesting::scenarioFixingTheJointPasses()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    cleanScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    failOnFlax(unit, true, 8.85);
+    if (QTest::currentTestFailed())
+        return;
+    const Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    for (int click = 0; click < 10 && simulation.holdsPressure(); ++click)
+        QVERIFY(press(u"releaseButton"_s));
+    QCOMPARE(simulation.needle(), 0.0);
+
+    // The nut's seal back to its default: a design change at 0 bar, which drops the result.
+    const QString key = unit.coldReducer + u'|' + unit.coldTee;
+    const QList<Seal> seals = project.joint(key).value_or(Joint{}).seals;
+    const auto nut = std::ranges::find(seals, SealKind::Nut, &Seal::kind);
+    QVERIFY(nut != seals.end());
+    QVERIFY(editor->setSealing(key, static_cast<int>(nut - seals.begin()),
+                               defaultSealing(SealKind::Nut)));
+    QCOMPARE(simulation.testStage(), TestStage::None);
+    const auto *item = static_cast<const JointItem *>(sceneItem(canvasOf(*window)->scene(), key));
+    QVERIFY(item);
+    QVERIFY(!item->isFlagged());
+
+    runTheTest();
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(simulation.testResult().passed());
+    QCOMPARE(labelText(u"resultLabel"_s).split(u'\n').first(), u"Passed"_s);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"scenario-5-passed"_s));
 }
 
 QTEST_MAIN(TestPressureTesting)
