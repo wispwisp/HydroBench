@@ -70,6 +70,8 @@ constexpr qreal kPuddleClickBelow = 4;  // mm below it
 constexpr qreal kSelectedPipeWidth = 9;
 constexpr qreal kArrowWidth = 1.5;
 constexpr qreal kSelectedPipeCoreWidth = 3;
+constexpr qreal kCapThickness = 4; // mm, a plugged pipe's cap along the route
+constexpr qreal kCapAcross = 12;   // mm, under PipeItem::ClickWidth
 
 QFont pixelFont(int pixelSize)
 {
@@ -175,6 +177,19 @@ void PartItem::setRefused(bool refused)
 bool PartItem::isRefused() const
 {
     return m_refused;
+}
+
+void PartItem::setFlagged(bool flagged)
+{
+    if (flagged == m_flagged)
+        return;
+    m_flagged = flagged;
+    update();
+}
+
+bool PartItem::isFlagged() const
+{
+    return m_flagged;
 }
 
 void PartItem::setDesignation(const QString &text, bool beside)
@@ -429,10 +444,15 @@ void PartItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
         painter->drawArc(QRectF(centre - corner, centre + corner), 120 * 16, 300 * 16);
         painter->drawLine(centre - QPointF(0, kPowerRadius + 2), centre - QPointF(0, 1));
     }
+    // The selection goes over the flag.
+    const qreal inset = kSelectionWidth / 2;
+    painter->setBrush(Qt::NoBrush);
+    if (m_flagged) {
+        painter->setPen(QPen(kNoFitColor, kSelectionWidth));
+        painter->drawRect(boundingRect().adjusted(inset, inset, -inset, -inset));
+    }
     if (m_selected) {
         painter->setPen(QPen(QApplication::palette().color(QPalette::Highlight), kSelectionWidth));
-        painter->setBrush(Qt::NoBrush);
-        const qreal inset = kSelectionWidth / 2;
         painter->drawRect(boundingRect().adjusted(inset, inset, -inset, -inset));
     }
 }
@@ -540,6 +560,19 @@ bool JointItem::isSelectedLook() const
     return m_selected;
 }
 
+void JointItem::setFlagged(bool flagged)
+{
+    if (flagged == m_flagged)
+        return;
+    m_flagged = flagged;
+    update();
+}
+
+bool JointItem::isFlagged() const
+{
+    return m_flagged;
+}
+
 QRectF JointItem::boundingRect() const
 {
     return m_shape.boundingRect();
@@ -589,11 +622,18 @@ void JointItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
                                         at(side, 0), at(side - end, end), at(-side + end, end) });
     }
 
+    if (!m_flagged && !m_selected)
+        return;
+    // Clipped to the shape, so that the outline lies inside it, as a part's inside its picture. The
+    // selection goes over the flag.
+    painter->setClipPath(m_shape, Qt::IntersectClip);
+    painter->setBrush(Qt::NoBrush);
+    if (m_flagged) {
+        painter->setPen(QPen(kNoFitColor, 2 * kSelectionWidth));
+        painter->drawPath(m_shape);
+    }
     if (m_selected) {
-        // Clipped to the shape, so that the outline lies inside it, as a part's inside its picture.
-        painter->setClipPath(m_shape, Qt::IntersectClip);
         painter->setPen(QPen(palette.color(QPalette::Highlight), 2 * kSelectionWidth));
-        painter->setBrush(Qt::NoBrush);
         painter->drawPath(m_shape);
     }
 }
@@ -671,6 +711,19 @@ bool PipeItem::arrowsShown() const
     return m_arrows;
 }
 
+void PipeItem::setCapped(bool capped)
+{
+    if (capped == m_capped)
+        return;
+    m_capped = capped;
+    update();
+}
+
+bool PipeItem::isCapped() const
+{
+    return m_capped;
+}
+
 // An arrow is centred every ArrowSpacing along the route from half of it, as long as it fits.
 int PipeItem::arrowCount() const
 {
@@ -721,6 +774,7 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
         painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         painter->drawPolyline(m_route.constData(), points);
         paintArrows(painter);
+        paintCap(painter);
         return;
     }
     // The text colour stands out from both water colours and the board in either theme, which the
@@ -732,6 +786,23 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     painter->setPen(QPen(water, kSelectedPipeCoreWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
     painter->drawPolyline(m_route.constData(), points);
     paintArrows(painter);
+    paintCap(painter);
+}
+
+// Its outer side flush with the route's end, within the click shape's width.
+void PipeItem::paintCap(QPainter *painter) const
+{
+    if (!m_capped)
+        return;
+    const QLineF last(m_route[m_route.size() - 2], m_route.last());
+    if (last.length() == 0)
+        return;
+    const QPointF along = QPointF(last.dx(), last.dy()) / last.length();
+    const QPointF across(-along.y(), along.x());
+    const QPointF centre = last.p2() - along * (kCapThickness / 2);
+    painter->setPen(QPen(QApplication::palette().color(QPalette::Text), kCapThickness,
+                         Qt::SolidLine, Qt::FlatCap));
+    painter->drawLine(centre - across * (kCapAcross / 2), centre + across * (kCapAcross / 2));
 }
 
 // A chevron centred at each arrow position, its tip towards the flow.

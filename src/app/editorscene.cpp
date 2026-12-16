@@ -22,6 +22,7 @@
 #include <QLineF>
 #include <QMenu>
 #include <QMimeData>
+#include <QSet>
 #include <QTimer>
 
 #include <algorithm>
@@ -43,6 +44,13 @@ const QColor kPourColor(0xE0, 0x40, 0x40); // the no-fit red
 constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lifted part
 // Drops and leak labels: over the placed parts, even one made after them, and under a lifted one.
 constexpr qreal kLeakZ = (PartItem::PlacedZ + PartItem::LiftedZ) / 2;
+constexpr qreal kPluggedOpacity = 0.4; // a fixture disconnected for the pressure test
+// mm, between the pump with its reading and the part it is on with its labels
+constexpr qreal kPumpGap = 12;
+constexpr qreal kPumpOutletY = 52.5;       // mm, the hose's height in the pump's picture
+constexpr double kPumpScale = 60;          // bar, the full scale of the pump's own gauge
+constexpr qreal kHoseWidth = 4;            // mm
+const QColor kHoseColor(0x1e, 0x22, 0x26); // rubber, as the pictures' outlines
 
 Line lineAt(double x)
 {
@@ -321,6 +329,8 @@ void EditorScene::setPipeTool(bool on)
 {
     if (on == m_pipeTool)
         return;
+    if (on)
+        cancelPumpPick();
     m_pipeTool = on;
     m_pipeStart.reset();
     m_cursorOnCanvas = false;
@@ -367,6 +377,7 @@ void EditorScene::dropTransientState()
     selectPipe({});
     cancelMove();
     cancelPipe();
+    cancelPumpPick();
 }
 
 void EditorScene::escapePipeTool()
@@ -375,6 +386,24 @@ void EditorScene::escapePipeTool()
         cancelPipe();
     else
         setPipeTool(false);
+}
+
+void EditorScene::startPumpPick()
+{
+    setPipeTool(false); // its press and its Esc would compete with the pick's
+    m_pumpPick = true;
+    lightPumpPorts();
+    emit pumpPickChanged(true);
+    emit hint(tr("Click a lit port to attach the pump"));
+}
+
+void EditorScene::cancelPumpPick()
+{
+    if (!m_pumpPick)
+        return;
+    m_pumpPick = false;
+    lightPumpPorts();
+    emit pumpPickChanged(false);
 }
 
 void EditorScene::retranslate()
@@ -403,13 +432,24 @@ bool EditorScene::flowArrowsShown() const
 
 void EditorScene::showWater()
 {
+    // A failed test's leaks: joints by key, parts and fixtures by id.
+    QSet<QString> flagged;
+    if (m_simulation.testStage() == TestStage::Done) {
+        for (const Leak &leak : m_simulation.testResult().leaks)
+            flagged.insert(leak.id);
+    }
+    for (auto it = m_joints.cbegin(); it != m_joints.cend(); ++it)
+        it.value()->setFlagged(flagged.contains(it.key()));
+    const bool plugged = m_simulation.isPlugged();
     for (auto it = m_parts.cbegin(); it != m_parts.cend(); ++it) {
         const QString &id = it.key();
         PartItem *item = it.value();
+        item->setFlagged(flagged.contains(id));
         if (m_project.fixture(id)) {
             const double flow = m_simulation.fixtureFlow(id);
             item->setButton(m_simulation.isOn(id));
             item->setReading(flow >= MinShownFlow ? flowText(flow) : QString(), true);
+            item->setOpacity(plugged ? kPluggedOpacity : 1);
             continue;
         }
         const PlacedPart *part = m_project.part(id);
@@ -431,6 +471,7 @@ void EditorScene::showWater()
     for (PipeItem *item : std::as_const(m_pipes)) {
         item->setFlow(m_simulation.pipeFlow(item->data(PartItem::IdKey).toString()));
         item->setArrowsShown(m_arrowsShown);
+        item->setCapped(plugged);
     }
 
     QHash<QString, TextItem *> previous = std::exchange(m_leakLabels, {});
@@ -535,6 +576,10 @@ void EditorScene::showWater()
         if (PartItem *item = m_parts.value(controller->id))
             item->setAlarm(m_simulation.alarmState() != AlarmState::Watching);
     }
+
+    if (!m_simulation.isTestMode() || m_simulation.pump())
+        cancelPumpPick();
+    showPump();
 }
 
 void EditorScene::setPartContextActions(const QList<QAction *> &actions)
@@ -628,6 +673,7 @@ void EditorScene::sync()
         cancelPipe();
     else
         updatePipeOverlays();
+    lightPumpPorts(); // the ports that take the pump may have changed
     showWater();
 }
 
@@ -655,6 +701,10 @@ void EditorScene::showJoints()
         label->setVisible(shown);
     for (DropsItem *drops : std::as_const(m_drops))
         drops->setVisible(shown);
+    if (m_pump) {
+        m_pump->setVisible(shown);
+        m_pumpHose->setVisible(shown);
+    }
 }
 
 bool EditorScene::event(QEvent *event)
@@ -668,6 +718,10 @@ bool EditorScene::event(QEvent *event)
 
 void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
+    if (m_pumpPick) {
+        pressPumpPick(event);
+        return;
+    }
     if (m_pipeTool && pressPipeTool(event))
         return;
     const QString id = partAt(event->scenePos());
@@ -941,7 +995,7 @@ void EditorScene::liftTo(QPointF centre)
 
 bool EditorScene::switchAt(QPointF scenePos) const
 {
-    if (m_pipeTool || m_lifted)
+    if (m_pipeTool || m_pumpPick || m_lifted)
         return false;
     const QString id = partAt(scenePos);
     // A press on a joint or a pipe selects it, even over a puddle.
@@ -1120,6 +1174,88 @@ void EditorScene::updatePipeOverlays()
                 QLineF(m_project.portPosition(m_pipeStart->id, m_pipeStart->port), m_cursor));
         m_pipePreview->setPen(QPen(highlight, kPipePreviewWidth, Qt::DashLine));
     }
+}
+
+void EditorScene::lightPumpPorts()
+{
+    qDeleteAll(std::exchange(m_pumpRings, {}));
+    if (!m_pumpPick)
+        return;
+    const QColor highlight = QApplication::palette().color(QPalette::Highlight);
+    for (const PortRef &port : m_simulation.pumpPorts()) {
+        auto *ring = new QGraphicsEllipseItem(-kPortRingRadius, -kPortRingRadius,
+                                              2 * kPortRingRadius, 2 * kPortRingRadius);
+        ring->setData(PartItem::IdKey, u"pump-port:%1/%2"_s.arg(port.id, port.port));
+        ring->setZValue(kPipeToolZ);
+        ring->setAcceptedMouseButtons(Qt::NoButton);
+        ring->setPen(QPen(highlight, kPortRingWidth));
+        ring->setPos(m_project.portPosition(port.id, port.port));
+        addItem(ring);
+        m_pumpRings << ring;
+    }
+}
+
+void EditorScene::pressPumpPick(QGraphicsSceneMouseEvent *event)
+{
+    event->accept();
+    std::optional<PortRef> picked; // the nearest lit port within reach
+    double reach = kPortReach;
+    if (event->button() == Qt::LeftButton) {
+        for (const PortRef &port : m_simulation.pumpPorts()) {
+            const double distance
+                    = QLineF(m_project.portPosition(port.id, port.port), event->scenePos())
+                              .length();
+            if (distance <= reach) {
+                reach = distance;
+                picked = port;
+            }
+        }
+    }
+    cancelPumpPick();
+    if (picked && m_editor.allowed({ .kind = UserAction::Kind::AttachPump, .outlet = *picked }))
+        m_simulation.attachPump(*picked);
+}
+
+void EditorScene::showPump()
+{
+    const std::optional<PortRef> port = m_simulation.pump();
+    if (!port) {
+        delete std::exchange(m_pump, nullptr);
+        delete std::exchange(m_pumpHose, nullptr);
+        return;
+    }
+    if (!m_pump) {
+        m_pump = new PartItem(u":/svg/ui/hand-pump.svg"_s, u"pump"_s);
+        m_pump->setAcceptedMouseButtons(Qt::NoButton);
+        addItem(m_pump);
+        m_pumpHose = new QGraphicsLineItem;
+        m_pumpHose->setData(PartItem::IdKey, u"pump-hose"_s);
+        m_pumpHose->setZValue(PipeItem::PipeZ); // behind the part it goes to
+        m_pumpHose->setPen(QPen(kHoseColor, kHoseWidth, Qt::SolidLine, Qt::RoundCap));
+        m_pumpHose->setAcceptedMouseButtons(Qt::NoButton);
+        addItem(m_pumpHose);
+    }
+    const double needle = m_simulation.needle();
+    m_pump->setNeedle(needle / kPumpScale);
+    m_pump->setReading(pressureText(needle), true);
+    const QPointF at = m_project.portPosition(port->id, port->port);
+    QRectF taken(at, at);
+    if (const PartItem *part = m_parts.value(port->id))
+        taken = (part->boundingRect() | part->childrenBoundingRect())
+                        .translated(m_project.partRect(port->id).topLeft());
+    // The reading under the picture may be the wider: it keeps the gap too.
+    const QRectF footprint = m_pump->boundingRect() | m_pump->childrenBoundingRect();
+    const bool left = m_simulation.pumpLine() == Line::Cold;
+    const QPointF topLeft(left ? std::min(at.x(), taken.left()) - kPumpGap - footprint.right()
+                               : std::max(at.x(), taken.right()) + kPumpGap - footprint.left(),
+                          at.y() - kPumpOutletY);
+    m_pump->setPos(topLeft);
+    const double width = m_pump->boundingRect().width();
+    m_pumpHose->setLine(QLineF(at, QPointF(left ? topLeft.x() + width : topLeft.x(), at.y())));
+    // As the joints, it would hang loose while the parts stand elsewhere.
+    const bool shown = !m_preview && !m_lifted;
+    m_pump->setVisible(shown);
+    m_pumpHose->setVisible(shown);
 }
 
 void EditorScene::dragEnterEvent(QGraphicsSceneDragDropEvent *event)

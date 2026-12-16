@@ -78,8 +78,14 @@ public:
     void dropTransientState();
     void escapePipeTool(); // cancels the pipe in progress, or else turns the tool off
     // A click at the point would switch a valve or a fixture, mop a wet sensor or a puddle, or
-    // reset the controller in alarm: false with the pipe tool on and while a part is moved.
+    // reset the controller in alarm: false with the pipe tool on, while the pump's port is picked
+    // and while a part is moved.
     [[nodiscard]] bool switchAt(QPointF scenePos) const;
+    // "Attach the pump": a ring at every port that takes it. A left click on one asks the gate,
+    // then attaches the pump there; any other press, leaving the mode, the pipe tool and
+    // dropTransientState() cancel. Turns the pipe tool off.
+    void startPumpPick();
+    void cancelPumpPick(); // and Esc
 
 signals:
     void selectionChangedTo(const QString &id);
@@ -88,6 +94,7 @@ signals:
     void pipeToolChanged(bool on);
     void hint(const QString &text); // refusals and the controller's hints, for the status bar
     void pipeInstructionChanged();  // not sent on a language change, which changes it too
+    void pumpPickChanged(bool on);
 
 protected:
     bool event(QEvent *event) override; // the cursor leaving the canvas puts the port ring out
@@ -108,11 +115,13 @@ private:
     // shown where the model has it when the layout is empty. The joints hide while a part is
     // dragged or lifted.
     void placeItems(const QHash<QString, QRectF> &layout = {});
-    // And the pipes and the leaks' labels and drops, unless a part is dragged over the scene or
-    // lifted.
+    // And the pipes, the leaks' labels and drops and the pump, unless a part is dragged over the
+    // scene or lifted.
     void showJoints();
     // The simulation's water: handles, needles, readings, buttons, the pipes' flow, the leaks, the
-    // puddles with their litres, the wet sensors and the controller's alarm.
+    // puddles with their litres, the wet sensors and the controller's alarm; in the pressure test,
+    // the plugged fixtures dimmed and their pipes capped, a failed test's leaks flagged, and the
+    // pump.
     void showWater();
     void removePreview();
     [[nodiscard]] QString partAt(QPointF scenePos) const;  // the part or fixture there; "" if none
@@ -150,6 +159,12 @@ private:
     // The ring on the port under the cursor, red if it has a pipe; the line from the pipe in
     // progress's start to the cursor.
     void updatePipeOverlays();
+    void lightPumpPorts(); // a ring on each port of pumpPorts() while picking; none otherwise
+    // Any press ends the pick; a left one on a lit port attaches the pump there, through the gate.
+    void pressPumpPick(QGraphicsSceneMouseEvent *event);
+    // While a pump is on: its picture beside its port, away from the other line and clear of the
+    // part it is on and its labels, its needle and reading, and its hose to the port.
+    void showPump();
 
     Project &m_project;
     Editor &m_editor;
@@ -196,4 +211,8 @@ private:
     bool m_cursorOnCanvas = false;
     QGraphicsEllipseItem *m_portRing = nullptr;
     QGraphicsLineItem *m_pipePreview = nullptr;
+    bool m_pumpPick = false;
+    QList<QGraphicsEllipseItem *> m_pumpRings;
+    PartItem *m_pump = nullptr; // with its hose, while a pump is on
+    QGraphicsLineItem *m_pumpHose = nullptr;
 };

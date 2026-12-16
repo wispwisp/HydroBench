@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/actiongate.h"
 #include "app/appsetup.h"
 #include "app/canvasview.h"
 #include "app/conditiontext.h"
@@ -24,6 +25,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDockWidget>
+#include <QGraphicsLineItem>
+#include <QGraphicsScene>
 #include <QLabel>
 #include <QMenu>
 #include <QPushButton>
@@ -70,10 +73,11 @@ QString addAt(Project &project, const QString &type, const Spot &spot)
 // and a washing machine piped from outlet 1.
 struct Unit
 {
-    QString bv, t1, m1, wm;
+    QString bv, t1, t2, m1, wm;
 };
 
-Unit readyUnit(Project &project, Simulation &simulation, bool withMeter = false)
+// The unit outside the mode.
+Unit buildUnit(Project &project, bool withMeter = false)
 {
     Unit unit;
     unit.bv = add(project, u"ball-valve"_s, Line::Cold, 0);
@@ -83,12 +87,19 @@ Unit readyUnit(Project &project, Simulation &simulation, bool withMeter = false)
     add(project, u"check-valve"_s, Line::Cold, 4);
     const QString prv = add(project, u"reducer"_s, Line::Cold, 5);
     addAt(project, u"plug-1-4"_s, { .host = prv });
-    const QString t2 = add(project, u"tee"_s, Line::Cold, 6);
-    addAt(project, u"plug-1-2"_s, { .host = t2 });
+    unit.t2 = add(project, u"tee"_s, Line::Cold, 6);
+    addAt(project, u"plug-1-2"_s, { .host = unit.t2 });
     unit.m1 = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
     addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
     unit.wm = project.addFixture({ {}, u"washing-machine"_s, 610 });
     project.addPipe({ {}, { unit.m1, u"outlet-1"_s }, { unit.wm, u"cold"_s }, u"ppr-20"_s, 8 });
+    return unit;
+}
+
+// The unit in the mode, its outlets plugged and the pump on t1's side.
+Unit readyUnit(Project &project, Simulation &simulation, bool withMeter = false)
+{
+    const Unit unit = buildUnit(project, withMeter);
     simulation.setTestMode(true);
     simulation.plugOutlets();
     simulation.attachPump({ unit.t1, u"side"_s });
@@ -132,6 +143,31 @@ QPointF handleOf(MainWindow &window, const QString &valve, int outlet = 0)
 {
     const auto *item = static_cast<const PartItem *>(sceneItem(canvasOf(window)->scene(), valve));
     return item->mapToScene(item->handleTarget(outlet).center());
+}
+
+// Refuses every action with "Not now.", remembering what it was asked.
+class RefusingGate : public ActionGate
+{
+public:
+    QList<UserAction> asked;
+    QString refusal(const UserAction &action) override
+    {
+        asked << action;
+        return u"Not now."_s;
+    }
+};
+
+// The data of each lit port's ring, "pump-port:<id>/<port>", sorted.
+QStringList litPorts(const QGraphicsScene *scene)
+{
+    QStringList keys;
+    for (const QGraphicsItem *item : scene->items()) {
+        const QString key = item->data(PartItem::IdKey).toString();
+        if (key.startsWith(u"pump-port:"_s))
+            keys << key;
+    }
+    keys.sort();
+    return keys;
 }
 
 // The design's scenario unit, by id.
@@ -268,6 +304,13 @@ private slots:
     void resultFollowsTheLanguage();
     void newLeavesTheMode();
     void toolbarRowFitsEveryLanguage();
+    void attachPumpLightsThePorts();
+    void escapeCancelsThePick();
+    void pickAsksTheGate();
+    void pumpReadingFollowsTheNeedle();
+    void pluggedFixturesAreDimmedAndPipesCapped();
+    void disconnectedFixtureClickShowsTheHintOnTheBoard();
+    void failedLeaksAreOutlined();
 
 private:
     template<typename T>
@@ -835,6 +878,183 @@ void TestPressureTesting::toolbarRowFitsEveryLanguage()
                      qPrintable(code + u" "_s + toolBar->objectName()));
         }
     }
+}
+
+void TestPressureTesting::attachPumpLightsThePorts()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    QGraphicsScene *scene = canvasOf(*window)->scene();
+    const Unit unit = buildUnit(project);
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    QVERIFY(!simulation.pump());
+
+    QVERIFY(press(u"attachPumpButton"_s));
+    QStringList ports;
+    for (const PortRef &port : simulation.pumpPorts())
+        ports << u"pump-port:%1/%2"_s.arg(port.id, port.port);
+    ports.sort();
+    QVERIFY(!ports.isEmpty());
+    QCOMPARE(litPorts(scene), ports);
+    QCOMPARE(message(), u"Click a lit port to attach the pump"_s);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"ports-lit"_s));
+
+    const QPointF side = project.portPosition(unit.t1, u"side");
+    clickAt(*window, side);
+    QCOMPARE(simulation.pump(), std::optional<PortRef>(PortRef{ unit.t1, u"side"_s }));
+    QVERIFY(litPorts(scene).isEmpty());
+    const auto *pump = static_cast<const PartItem *>(sceneItem(scene, u"pump"_s));
+    const auto *hose = static_cast<const QGraphicsLineItem *>(sceneItem(scene, u"pump-hose"_s));
+    QVERIFY(pump && hose);
+    const QRectF tee = sceneItem(scene, unit.t1)->sceneBoundingRect();
+    QVERIFY(!pump->sceneBoundingRect().intersects(tee));
+    // On the cold line's side away from the hot line, its hose from the port.
+    QVERIFY(pump->sceneBoundingRect().right() < tee.left());
+    QCOMPARE(hose->mapToScene(hose->line().p1()), side);
+    QVERIFY(pump->readingItem());
+    QCOMPARE(pump->readingItem()->text(), u"0.0 bar"_s);
+}
+
+void TestPressureTesting::escapeCancelsThePick()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    const Simulation &simulation = window->simulation();
+    QGraphicsScene *scene = canvasOf(*window)->scene();
+    buildUnit(project);
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    QVERIFY(press(u"attachPumpButton"_s));
+    QVERIFY(!litPorts(scene).isEmpty());
+    QTest::keyClick(window.get(), Qt::Key_Escape);
+    QVERIFY(litPorts(scene).isEmpty());
+    QVERIFY(!simulation.pump());
+    QVERIFY(!sceneItem(scene, u"pump"_s));
+
+    // A click elsewhere on the board cancels it too, as does leaving the mode.
+    QVERIFY(press(u"attachPumpButton"_s));
+    QVERIFY(!litPorts(scene).isEmpty());
+    clickAt(*window, QPointF(400, 300));
+    QVERIFY(litPorts(scene).isEmpty());
+    QVERIFY(!simulation.pump());
+    QVERIFY(press(u"attachPumpButton"_s));
+    QVERIFY(!litPorts(scene).isEmpty());
+    QVERIFY(clickModeButton());
+    QVERIFY(!simulation.isTestMode());
+    QVERIFY(litPorts(scene).isEmpty());
+}
+
+void TestPressureTesting::pickAsksTheGate()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    const Unit unit = buildUnit(project);
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    QVERIFY(press(u"attachPumpButton"_s));
+    RefusingGate gate;
+    window->setActionGate(&gate);
+    clickAt(*window, project.portPosition(unit.t1, u"side"));
+    window->setActionGate(nullptr);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, UserAction::Kind::AttachPump);
+    QCOMPARE(gate.asked.first().outlet, (PortRef{ unit.t1, u"side"_s }));
+    QCOMPARE(message(), u"Not now."_s);
+    QVERIFY(!window->simulation().pump());
+    QVERIFY(litPorts(canvasOf(*window)->scene()).isEmpty());
+}
+
+void TestPressureTesting::pumpReadingFollowsTheNeedle()
+{
+    QVERIFY(pause(*window));
+    readyUnit(window->project(), window->simulation());
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    const auto *pump
+            = static_cast<const PartItem *>(sceneItem(canvasOf(*window)->scene(), u"pump"_s));
+    QVERIFY(pump && pump->readingItem());
+    QCOMPARE(pump->readingItem()->text(), u"9.0 bar"_s);
+    QCOMPARE(pump->needle(), 9.0 / 60); // its own gauge reads to 60 bar
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"pump-on-board"_s));
+}
+
+void TestPressureTesting::pluggedFixturesAreDimmedAndPipesCapped()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    QGraphicsScene *scene = canvasOf(*window)->scene();
+    const Unit unit = buildUnit(project);
+    const QGraphicsItem *machine = sceneItem(scene, unit.wm);
+    const auto *pipe = static_cast<const PipeItem *>(sceneItem(scene, project.pipes().first().id));
+    QVERIFY(machine && pipe);
+    QVERIFY(clickModeButton());
+    QCOMPARE(machine->opacity(), 1.0);
+    QVERIFY(!pipe->isCapped());
+
+    QVERIFY(press(u"plugOutletsButton"_s));
+    QVERIFY(machine->opacity() < 1);
+    QVERIFY(pipe->isCapped());
+
+    QVERIFY(clickModeButton());
+    QVERIFY(!window->simulation().isTestMode());
+    QCOMPARE(machine->opacity(), 1.0);
+    QVERIFY(!pipe->isCapped());
+}
+
+void TestPressureTesting::disconnectedFixtureClickShowsTheHintOnTheBoard()
+{
+    QVERIFY(pause(*window));
+    const Unit unit = readyUnit(window->project(), window->simulation());
+    const auto *machine
+            = static_cast<const PartItem *>(sceneItem(canvasOf(*window)->scene(), unit.wm));
+    QVERIFY(machine);
+    clickAt(*window, machine->mapToScene(machine->buttonTarget().center()));
+    QCOMPARE(message(), u"Washing machine is disconnected for the pressure test"_s);
+    QVERIFY(!window->simulation().isOn(unit.wm));
+}
+
+void TestPressureTesting::failedLeaksAreOutlined()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    const Unit unit = readyUnit(project, simulation);
+    // A gasket on each thread of the joint below the reducer: it seeps (F09).
+    const QString key = unit.t2 + u'|' + unit.m1;
+    const std::optional<Joint> joint = project.joint(key);
+    QVERIFY(joint && joint->fits);
+    QList<int> changed;
+    for (int seal = 0; seal < joint->seals.size(); ++seal) {
+        if (joint->seals[seal].sealing == u"gasket")
+            continue;
+        QVERIFY(editor->setSealing(key, seal, u"gasket"_s));
+        changed << seal;
+    }
+    QVERIFY(!changed.isEmpty());
+    const auto *item = static_cast<const JointItem *>(sceneItem(canvasOf(*window)->scene(), key));
+    QVERIFY(item);
+
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QVERIFY(!item->isFlagged()); // not before the result is in
+    // The seep lets the needle down to 0 in stage 1, so stage 2 starts as stage 1 ends.
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QVERIFY(!item->isFlagged());
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    QVERIFY(!simulation.testResult().passed());
+    QVERIFY(item->isFlagged());
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"failed"_s));
+
+    QCOMPARE(simulation.needle(), 0.0);
+    for (const int seal : std::as_const(changed))
+        QVERIFY(editor->setSealing(key, seal, joint->seals[seal].sealing));
+    QVERIFY(!item->isFlagged());
 }
 
 QTEST_MAIN(TestPressureTesting)

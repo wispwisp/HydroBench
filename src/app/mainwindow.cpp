@@ -95,7 +95,9 @@ MainWindow::MainWindow(QWidget *parent)
     m_testDock = new QDockWidget(this);
     m_testDock->setObjectName(QStringLiteral("pressureTestDock"));
     m_testDock->setFeatures(QDockWidget::DockWidgetMovable);
-    m_testDock->setWidget(new PressureTestPanel(*m_project, *m_simulation, *m_editor));
+    auto *testPanel = new PressureTestPanel(*m_project, *m_simulation, *m_editor);
+    m_testDock->setWidget(testPanel);
+    connect(testPanel, &PressureTestPanel::attachPumpPressed, m_scene, &EditorScene::startPumpPick);
     addDockWidget(Qt::RightDockWidgetArea, m_testDock);
     tabifyDockWidget(m_properties, m_testDock);
     m_testDock->hide();
@@ -267,6 +269,14 @@ MainWindow::MainWindow(QWidget *parent)
     addAction(pipeEscapeAction);
     connect(m_scene, &EditorScene::pipeToolChanged, pipeEscapeAction, &QAction::setEnabled);
     connect(pipeEscapeAction, &QAction::triggered, m_scene, &EditorScene::escapePipeTool);
+    // The same for picking the pump's port, which turns the tool off.
+    auto *pumpPickEscapeAction = new QAction(this);
+    pumpPickEscapeAction->setObjectName(QStringLiteral("pumpPickEscapeAction"));
+    pumpPickEscapeAction->setShortcut(Qt::Key_Escape);
+    pumpPickEscapeAction->setEnabled(false);
+    addAction(pumpPickEscapeAction);
+    connect(m_scene, &EditorScene::pumpPickChanged, pumpPickEscapeAction, &QAction::setEnabled);
+    connect(pumpPickEscapeAction, &QAction::triggered, m_scene, &EditorScene::cancelPumpPick);
     m_newPipeSystemCombo = new QComboBox(this);
     m_newPipeSystemCombo->setObjectName(QStringLiteral("newPipeSystemCombo"));
     m_newPipeSystemCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);

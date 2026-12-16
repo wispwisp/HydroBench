@@ -60,6 +60,8 @@ public:
     void setSelectedLook(bool selected); // an outline in the palette's Highlight colour
     void setRefused(bool refused);       // a red tint: the part can't go where it is shown
     [[nodiscard]] bool isRefused() const;
+    void setFlagged(bool flagged); // an outline in the no-fit red: it leaked in a failed test
+    [[nodiscard]] bool isFlagged() const;
     // Right-aligned left of the picture when beside, else centred above it.
     void setDesignation(const QString &text, bool beside);
 
@@ -113,6 +115,7 @@ private:
     bool m_flipped = false;
     bool m_selected = false;
     bool m_refused = false;
+    bool m_flagged = false;
 };
 
 // The cabinet board with the risers and their labels, a dashed guide down each empty line, and the
@@ -147,9 +150,11 @@ public:
     explicit JointItem(const QString &key); // data(PartItem::IdKey) is the key
     void setJoint(QPointF from, QPointF to, bool drop, bool fits, bool comesApart);
     void setSelectedLook(bool selected);
+    void setFlagged(bool flagged); // an outline in the no-fit red: it leaked in a failed test
     [[nodiscard]] bool fits() const;
     [[nodiscard]] bool comesApart() const;
     [[nodiscard]] bool isSelectedLook() const;
+    [[nodiscard]] bool isFlagged() const;
     [[nodiscard]] QRectF boundingRect() const override;
     [[nodiscard]] QPainterPath shape() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
@@ -165,6 +170,7 @@ private:
     bool m_fits = false;
     bool m_comesApart = false;
     bool m_selected = false;
+    bool m_flagged = false;
     QPainterPath m_shape;
 };
 
@@ -186,6 +192,9 @@ public:
     [[nodiscard]] double flow() const;
     void setArrowsShown(bool shown);
     [[nodiscard]] bool arrowsShown() const;
+    // A cap across the route's last point, the fixture end, in the text colour.
+    void setCapped(bool capped);
+    [[nodiscard]] bool isCapped() const;
     [[nodiscard]] int arrowCount() const; // drawn now: 0 if hidden or under MinShownFlow
     [[nodiscard]] QList<QPointF> route() const;
     [[nodiscard]] Line line() const;
@@ -196,12 +205,14 @@ public:
 
 private:
     void paintArrows(QPainter *painter) const;
+    void paintCap(QPainter *painter) const;
 
     QList<QPointF> m_route;
     Line m_line = Line::Cold;
     double m_flow = 0;
     bool m_arrows = true;
     bool m_selected = false;
+    bool m_capped = false;
     QPainterPath m_shape;
 };
 
