@@ -398,7 +398,6 @@ void EditorScene::startPumpPick()
     m_pumpPick = true;
     lightPumpPorts();
     emit pumpPickChanged(true);
-    emit hint(tr("Click a lit port to attach the pump"));
 }
 
 void EditorScene::cancelPumpPick()
@@ -408,6 +407,11 @@ void EditorScene::cancelPumpPick()
     m_pumpPick = false;
     lightPumpPorts();
     emit pumpPickChanged(false);
+}
+
+QString EditorScene::pumpPickInstruction() const
+{
+    return m_pumpPick ? tr("Click a lit port to attach the pump") : QString();
 }
 
 void EditorScene::retranslate()

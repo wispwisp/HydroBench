@@ -87,6 +87,8 @@ public:
     // dropTransientState() cancel. Turns the pipe tool off.
     void startPumpPick();
     void cancelPumpPick(); // and Esc
+    // What the pick asks for, for the status bar; "" with no pick on.
+    [[nodiscard]] QString pumpPickInstruction() const;
 
 signals:
     void selectionChangedTo(const QString &id);

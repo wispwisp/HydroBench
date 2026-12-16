@@ -34,6 +34,7 @@
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUndoStack>
@@ -128,6 +129,23 @@ bool releaseAll(Simulation &simulation)
 }
 
 const QString Under = u"Release the pressure first"_s;
+
+// Times out the status bar's message at once; false if it had no timeout.
+bool timeOutStatus(MainWindow &window)
+{
+    // The status bar times a message out with a timer of its own.
+    const QList<QTimer *> timers
+            = window.statusBar()->findChildren<QTimer *>(Qt::FindDirectChildrenOnly);
+    bool ran = false;
+    for (QTimer *timer : timers) {
+        if (timer->isActive()) {
+            timer->start(1);
+            ran = true;
+        }
+    }
+    QTest::qWait(20);
+    return ran;
+}
 
 CanvasView *canvasOf(MainWindow &window)
 {
@@ -359,6 +377,7 @@ private slots:
     void attachPumpLightsThePorts();
     void escapeCancelsThePick();
     void pickAsksTheGate();
+    void thePickInstructionLastsUntilThePickEnds();
     void pumpReadingFollowsTheNeedle();
     void pluggedFixturesAreDimmedAndPipesCapped();
     void disconnectedFixtureClickShowsTheHintOnTheBoard();
@@ -1244,6 +1263,42 @@ void TestPressureTesting::pickAsksTheGate()
     QCOMPARE(message(), u"Not now."_s);
     QVERIFY(!window->simulation().pump());
     QVERIFY(litPorts(canvasOf(*window)->scene()).isEmpty());
+}
+
+// The pick's instruction has no timeout, as the pipe tool's has none, and goes when the pick ends:
+// on the pump attached, Esc, a click elsewhere and leaving the mode.
+void TestPressureTesting::thePickInstructionLastsUntilThePickEnds()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    const Unit unit = buildUnit(project);
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    const QString instruction = u"Click a lit port to attach the pump"_s;
+
+    QVERIFY(press(u"attachPumpButton"_s));
+    QCOMPARE(message(), instruction);
+    QVERIFY(!timeOutStatus(*window));
+    QCOMPARE(message(), instruction);
+    clickAt(*window, project.portPosition(unit.t1, u"side"_s));
+    QVERIFY(window->simulation().pump());
+    QCOMPARE(message(), u"Ready"_s);
+    QVERIFY(press(u"detachPumpButton"_s));
+
+    QVERIFY(press(u"attachPumpButton"_s));
+    QCOMPARE(message(), instruction);
+    QTest::keyClick(window.get(), Qt::Key_Escape);
+    QCOMPARE(message(), u"Ready"_s);
+
+    QVERIFY(press(u"attachPumpButton"_s));
+    QCOMPARE(message(), instruction);
+    clickAt(*window, QPointF(400, 300));
+    QCOMPARE(message(), u"Ready"_s);
+
+    QVERIFY(press(u"attachPumpButton"_s));
+    QCOMPARE(message(), instruction);
+    QVERIFY(clickModeButton());
+    QCOMPARE(message(), u"Ready"_s);
 }
 
 void TestPressureTesting::pumpReadingFollowsTheNeedle()

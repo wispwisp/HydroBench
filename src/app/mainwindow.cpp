@@ -425,6 +425,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_scene, &EditorScene::hint, this,
             [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
     connect(m_scene, &EditorScene::pipeInstructionChanged, this, &MainWindow::showIdleMessage);
+    connect(m_scene, &EditorScene::pumpPickChanged, this, &MainWindow::showIdleMessage);
     connect(m_simulation, &Simulation::solved, this, &MainWindow::refreshIdleMessage);
     connect(m_simulation, &Simulation::advanced, this, &MainWindow::refreshIdleMessage);
     // A hint explains the last refusal; an edit that went through makes it stale.
@@ -578,6 +579,8 @@ void MainWindow::retranslateUi()
 QString MainWindow::idleText() const
 {
     QString instruction = m_scene->pipeInstruction();
+    if (instruction.isEmpty())
+        instruction = m_scene->pumpPickInstruction(); // the two are never on together
     if (!instruction.isEmpty())
         return instruction;
     const QList<Condition> conditions = m_simulation->conditions();
