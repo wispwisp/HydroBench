@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp language.cpp qtstrings.cpp settings.cpp languagedialog.cpp
     svgpixmap.cpp readings.cpp palettewidget.cpp editcommands.cpp editor.cpp editorscene.cpp canvasview.cpp
-    sceneitems.cpp propertiespanel.cpp conditiontext.cpp filesuffix.cpp pressuretesttext.cpp)
+    sceneitems.cpp propertiespanel.cpp conditiontext.cpp filesuffix.cpp pressuretesttext.cpp pressuretestpanel.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
@@ -40,7 +40,8 @@ set(ui_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/night-pressure.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/pause.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/pipe.svg"
-    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pressure-drop.svg")
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pressure-drop.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/pressure-test.svg")
 qt_add_resources(hydrobench_lib "pictures" PREFIX "/" BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES ${part_pictures} ${fixture_pictures} ${ui_pictures})
 

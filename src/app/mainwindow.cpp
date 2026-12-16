@@ -8,6 +8,8 @@
 #include "app/filesuffix.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
+#include "app/pressuretestpanel.h"
+#include "app/pressuretesttext.h"
 #include "app/propertiespanel.h"
 #include "app/readings.h"
 #include "app/settings.h"
@@ -89,6 +91,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_scene, &EditorScene::selectionChangedTo, m_panel, &PropertiesPanel::showPart);
     connect(m_scene, &EditorScene::jointSelectionChangedTo, m_panel, &PropertiesPanel::showJoint);
     connect(m_scene, &EditorScene::pipeSelectionChangedTo, m_panel, &PropertiesPanel::showPipe);
+
+    m_testDock = new QDockWidget(this);
+    m_testDock->setObjectName(QStringLiteral("pressureTestDock"));
+    m_testDock->setFeatures(QDockWidget::DockWidgetMovable);
+    m_testDock->setWidget(new PressureTestPanel(*m_project, *m_simulation, *m_editor));
+    addDockWidget(Qt::RightDockWidgetArea, m_testDock);
+    tabifyDockWidget(m_properties, m_testDock);
+    m_testDock->hide();
 
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));
@@ -367,6 +377,33 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(m_simulation, &Simulation::solved, this, &MainWindow::updateRisers);
 
+    m_testToolBar = addToolBar(QString());
+    m_testToolBar->setObjectName(QStringLiteral("pressureTestToolBar"));
+    m_testToolBar->setMovable(false);
+    m_testToolBar->setIconSize(QSize(kIconSize, kIconSize));
+    // Its text doesn't fit the row in Kazakh beside the Risers toolbar; the tooltip names it.
+    m_testToolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_testAction = m_testToolBar->addAction(QString());
+    m_testAction->setObjectName(QStringLiteral("pressureTestAction"));
+    m_testAction->setCheckable(true);
+    QIcon testIcon;
+    for (const qreal ratio : { 1.0, 2.0 })
+        testIcon.addPixmap(
+                svgPixmap(QStringLiteral(":/svg/ui/pressure-test.svg"), kIconSize, ratio));
+    m_testAction->setIcon(testIcon);
+    // updateTestMode() sets the button to the simulation, so a refusal puts its check back.
+    connect(m_testAction, &QAction::triggered, this, [this](bool on) {
+        if (m_editor->allowed({ .kind = UserAction::Kind::PressureTest, .on = on }))
+            m_simulation->setTestMode(on);
+        updateTestMode();
+    });
+    // New and Open reset the simulation, which leaves the mode.
+    connect(m_simulation, &Simulation::solved, this, &MainWindow::updateTestMode);
+    connect(m_simulation, &Simulation::testDone, this, [this] {
+        const TestResult result = m_simulation->testResult();
+        statusBar()->showMessage(testDoneText(result.line, result.passed()), kHintTimeout);
+    });
+
     // Hovering a menu item or a hint's timeout clears the status bar; it falls back to the idle
     // text.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) {
@@ -392,12 +429,13 @@ MainWindow::MainWindow(QWidget *parent)
 
 // The commands, the editor and the scene refer to the project, which as the older child would
 // otherwise be deleted first. The properties panel holds the editor and reacts to focus loss, so
-// it goes before them.
+// it goes before them, as does the pressure test panel, which holds the editor and the simulation.
 MainWindow::~MainWindow()
 {
     // Clearing the undo stack clears the status bar, whose idle text reads what is deleted first.
     statusBar()->disconnect(this);
     delete m_properties;
+    delete m_testDock;
     delete m_scene;
     delete m_simulation;
     delete m_editor;
@@ -455,6 +493,19 @@ void MainWindow::updateRisers()
     m_pressureDropAction->setChecked(m_simulation->isPressureDrop());
 }
 
+void MainWindow::updateTestMode()
+{
+    const bool on = m_simulation->isTestMode();
+    m_testAction->setChecked(on);
+    // Raised only as the mode comes on, so that the Properties tab can still be picked in it.
+    if (on && m_testDock->isHidden()) {
+        m_testDock->show();
+        m_testDock->raise();
+    } else if (!on) {
+        m_testDock->hide();
+    }
+}
+
 void MainWindow::retranslateUi()
 {
     m_fileMenu->setTitle(tr("File"));
@@ -492,6 +543,13 @@ void MainWindow::retranslateUi()
             tr("Lowers the cold riser to %1, as when the building draws a lot of cold water.")
                     .arg(pressureText(DroppedRiserPressure)));
     updateRisers();
+    m_testToolBar->setWindowTitle(tr("Pressure test"));
+    m_testAction->setText(tr("Pressure test"));
+    m_testAction->setToolTip(QStringLiteral("%1\n%2").arg(
+            m_testAction->text(),
+            tr("Prepares the unit and tests it with a hand pump at %1, as plumbers do before the "
+               "water goes on.")
+                    .arg(pressureText(TestPressure))));
     m_pipeAction->setText(tr("Pipe"));
     m_pipeAction->setToolTip(tr("Run pipes: click a manifold outlet, then a fixture inlet."));
     m_newPipeSystemCombo->setToolTip(tr("The system of new pipes"));
@@ -502,6 +560,7 @@ void MainWindow::retranslateUi()
                 i, QCoreApplication::translate("Catalog", pipes.at(i).name.toUtf8().constData()));
     m_palette->setWindowTitle(tr("Components"));
     m_properties->setWindowTitle(tr("Properties"));
+    m_testDock->setWindowTitle(tr("Pressure test"));
     m_scene->retranslate();
     refreshIdleMessage();
 }

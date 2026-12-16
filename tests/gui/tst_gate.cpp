@@ -7,12 +7,14 @@
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/palettewidget.h"
+#include "app/pressuretestpanel.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
 #include "core/board.h"
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/simulation.h"
 #include "core/useraction.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
@@ -24,9 +26,11 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QMenu>
+#include <QPushButton>
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
+#include <QToolBar>
 #include <QUndoStack>
 
 #include <algorithm>
@@ -84,6 +88,18 @@ void chooseTheme(MainWindow &window, const QString &mode)
     openSubmenu(settingsMenu, themeMenu);
     clickMenuItem(themeMenu, window.findChild<QAction *>("themeAction_" + mode));
 }
+
+// Clicks Pause on the simulation toolbar, so that only the test's own steps move time; false if
+// time still runs.
+bool pause(MainWindow &window)
+{
+    auto *bar = window.findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *action = window.findChild<QAction *>(u"pauseAction"_s);
+    if (!bar || !action)
+        return false;
+    QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+    return action->isChecked();
+}
 } // namespace
 
 class TestGate : public QObject
@@ -104,6 +120,7 @@ private slots:
     void saveAsksTheGate();
     void newAndOpenAskTheGate();
     void openRecentAsksTheGate();
+    void pressureTestActionsAsk();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -325,6 +342,87 @@ void TestGate::openRecentAsksTheGate()
     QCOMPARE(snapshot(project), before);
     QCOMPARE(window->undoStack().count(), 0);
     QCOMPARE(recent->actions().size(), 1);
+}
+
+void TestGate::pressureTestActionsAsk()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    // A cold line ready for the test once plugged, with the pump on the tee's side: a ball valve,
+    // the tee, a manifold-2 with a cap, and a washing machine piped from outlet 1.
+    add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString tee = add(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+    const QString section = add(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    add(project, u"manifold-cap"_s, { .line = Line::Cold });
+    const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    project.addPipe({ {}, { section, u"outlet-1"_s }, { machine, u"cold"_s }, u"ppr-20"_s, 8 });
+    auto *bar = window->findChild<QToolBar *>(u"pressureTestToolBar"_s);
+    auto *mode = window->findChild<QAction *>(u"pressureTestAction"_s);
+    QVERIFY(bar && mode);
+    UserAction asked;
+
+    gate.answer = u"Not now."_s;
+    QTest::mouseClick(bar->widgetForAction(mode), Qt::LeftButton);
+    askedOnce(UserAction::Kind::PressureTest, &asked);
+    QVERIFY(asked.on);
+    QVERIFY(!simulation.isTestMode());
+    QVERIFY(!mode->isChecked());
+    gate.answer.clear();
+    QTest::mouseClick(bar->widgetForAction(mode), Qt::LeftButton);
+    QVERIFY(simulation.isTestMode());
+    gate.asked.clear();
+
+    auto *panel = window->findChild<PressureTestPanel *>(u"pressureTestPanel"_s);
+    QVERIFY(panel);
+    QSignalSpy attachPressed(panel, &PressureTestPanel::attachPumpPressed);
+    // A click on the panel's button that the gate refuses: it is asked once, for the kind.
+    const auto refusedClick = [&](const QString &name, UserAction::Kind kind) {
+        auto *button = panel->findChild<QPushButton *>(name);
+        QVERIFY2(button && button->isVisible(), qPrintable(name));
+        gate.answer = u"Not now."_s;
+        QTest::mouseClick(button, Qt::LeftButton);
+        UserAction refused;
+        askedOnce(kind, &refused);
+        gate.answer.clear();
+    };
+    // A click the gate lets through.
+    const auto click = [&](const QString &name) {
+        auto *button = panel->findChild<QPushButton *>(name);
+        QVERIFY2(button && button->isVisible(), qPrintable(name));
+        QTest::mouseClick(button, Qt::LeftButton);
+        gate.asked.clear();
+    };
+
+    refusedClick(u"plugOutletsButton"_s, UserAction::Kind::PlugOutlets);
+    QVERIFY(!simulation.isPlugged());
+    refusedClick(u"attachPumpButton"_s, UserAction::Kind::AttachPump);
+    QCOMPARE(attachPressed.count(), 0);
+    QVERIFY(!simulation.pump());
+    click(u"attachPumpButton"_s);
+    QCOMPARE(attachPressed.count(), 1);
+    click(u"plugOutletsButton"_s);
+    QVERIFY(simulation.isPlugged());
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+
+    refusedClick(u"pumpButton"_s, UserAction::Kind::Stroke);
+    QCOMPARE(simulation.needle(), 0.0);
+    click(u"pumpButton"_s);
+    QCOMPARE(simulation.needle(), 1.0);
+    refusedClick(u"releaseButton"_s, UserAction::Kind::Release);
+    QCOMPARE(simulation.needle(), 1.0);
+    click(u"releaseButton"_s);
+    QCOMPARE(simulation.needle(), 0.0);
+    refusedClick(u"detachPumpButton"_s, UserAction::Kind::DetachPump);
+    QVERIFY(simulation.pump());
+
+    gate.answer = u"Not now."_s;
+    QTest::mouseClick(bar->widgetForAction(mode), Qt::LeftButton);
+    askedOnce(UserAction::Kind::PressureTest, &asked);
+    QVERIFY(!asked.on);
+    QVERIFY(simulation.isTestMode());
+    QVERIFY(mode->isChecked());
+    QVERIFY(simulation.pump());
 }
 
 void TestGate::viewingNeverAsks()

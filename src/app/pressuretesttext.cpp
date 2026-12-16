@@ -3,6 +3,7 @@
 
 #include "app/conditiontext.h"
 #include "core/pressuretest.h"
+#include "core/project.h"
 #include "core/simulation.h"
 
 #include <QCoreApplication>
@@ -95,4 +96,40 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
         return {};
     }
     return {};
+}
+
+QString sectionName(const Project &project, const TestSection &section, Line line)
+{
+    if (section.above.isEmpty() && section.below.isEmpty())
+        return line == Line::Cold ? QCoreApplication::translate("PressureTest", "the cold line")
+                                  : QCoreApplication::translate("PressureTest", "the hot line");
+    if (section.above.isEmpty())
+        return QCoreApplication::translate("PressureTest", "above %1")
+                .arg(project.designation(section.below));
+    if (section.below.isEmpty())
+        return QCoreApplication::translate("PressureTest", "below %1")
+                .arg(project.designation(section.above));
+    return QCoreApplication::translate("PressureTest", "%1 to %2")
+            .arg(project.designation(section.above), project.designation(section.below));
+}
+
+QString testPipeName(const Project &project, const QString &pipeId)
+{
+    const Pipe *pipe = project.pipe(pipeId);
+    if (!pipe)
+        return {};
+    return QCoreApplication::translate("PressureTest", "pipe to %1")
+            .arg(fixtureName(project, pipe->inlet.id));
+}
+
+QString testDoneText(Line line, bool passed)
+{
+    if (line == Line::Cold)
+        return passed ? QCoreApplication::translate("PressureTest",
+                                                    "Pressure test on the cold line: passed")
+                      : QCoreApplication::translate("PressureTest",
+                                                    "Pressure test on the cold line: failed");
+    return passed
+            ? QCoreApplication::translate("PressureTest", "Pressure test on the hot line: passed")
+            : QCoreApplication::translate("PressureTest", "Pressure test on the hot line: failed");
 }

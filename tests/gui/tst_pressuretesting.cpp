@@ -1,18 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/appsetup.h"
+#include "app/canvasview.h"
+#include "app/conditiontext.h"
 #include "app/editor.h"
+#include "app/editorscene.h"
+#include "app/language.h"
+#include "app/mainwindow.h"
+#include "app/pressuretesttext.h"
+#include "app/sceneitems.h"
+#include "app/settings.h"
+#include "app/theme.h"
 #include "core/catalog.h"
 #include "core/pressuretest.h"
 #include "core/project.h"
 #include "core/simulation.h"
 #include "core/useraction.h"
+#include "editorhelpers.h"
+#include "menuclicks.h"
+#include "screenshot.h"
+#include "testsettings.h"
 
 #include <QAction>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDockWidget>
+#include <QLabel>
+#include <QMenu>
+#include <QPushButton>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QTest>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUndoStack>
 
-#include "app/mainwindow.h"
+#include <array>
+#include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -20,7 +44,7 @@ namespace {
 
 // Clicks Pause on the simulation toolbar, so that only the test's own steps move time; false if
 // time still runs.
-[[maybe_unused]] bool pause(MainWindow &window)
+bool pause(MainWindow &window)
 {
     auto *bar = window.findChild<QToolBar *>(u"simulationToolBar"_s);
     auto *action = window.findChild<QAction *>(u"pauseAction"_s);
@@ -91,19 +115,282 @@ bool releaseAll(Simulation &simulation)
 
 const QString Under = u"Release the pressure first"_s;
 
+CanvasView *canvasOf(MainWindow &window)
+{
+    return window.findChild<CanvasView *>(u"canvasView"_s);
+}
+
+void clickAt(MainWindow &window, QPointF scenePos)
+{
+    CanvasView *canvas = canvasOf(window);
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, viewportPoint(canvas, scenePos));
+}
+
+// The scene point over a valve's handle: outlet 0 is a part's own valve, n the one on a manifold
+// section's outlet-<n>.
+QPointF handleOf(MainWindow &window, const QString &valve, int outlet = 0)
+{
+    const auto *item = static_cast<const PartItem *>(sceneItem(canvasOf(window)->scene(), valve));
+    return item->mapToScene(item->handleTarget(outlet).center());
+}
+
+// The design's scenario unit, by id.
+struct ScenarioUnit
+{
+    QString bv, topTee, topPlug, strainer, meter, checkValve, coldReducer, coldGauge, coldTee,
+            arrestor, coldSection, hotValve, hotReducer, hotGauge, hotTee, hotPlug, hotSection,
+            mixer, machine, mixerCold, mixerHot, machinePipe;
+};
+
+// The design's scenario unit, built through the editor and the Pipe tool. The cold line: ball
+// valve, the top tee with a ½″ plug, strainer, meter, check valve, reducer with a gauge-6, tee with
+// an arrestor, and a manifold-3 with a cap. The hot line: ball valve, reducer with a gauge-6, tee
+// with a ½″ plug, and a manifold-2 with a cap. A kitchen mixer piped on PPR 20 from outlet 1 of
+// both, a washing machine on metal-plastic 16 from cold outlet 2; those three outlet valves are
+// clicked open, the ball valves and cold outlet 3 stay shut.
+void buildScenarioUnit(MainWindow &window, ScenarioUnit *unit)
+{
+    Project &project = window.project();
+    Simulation &simulation = window.simulation();
+    auto *editor = window.findChild<Editor *>();
+    auto *mainBar = window.findChild<QToolBar *>(u"mainToolBar"_s);
+    auto *systems = window.findChild<QComboBox *>(u"newPipeSystemCombo"_s);
+    auto *scene = window.findChild<EditorScene *>();
+    auto *pipeAction = window.findChild<QAction *>(u"pipeAction"_s);
+    QVERIFY(editor && mainBar && systems && scene && pipeAction);
+    int index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"tee"_s, u"y-strainer"_s, u"meter"_s,
+                                 u"check-valve"_s, u"reducer"_s, u"tee"_s })
+        QVERIFY(editor->place(type, { .line = Line::Cold, .index = index++ }));
+    index = 0;
+    for (const QString &type : { u"ball-valve"_s, u"reducer"_s, u"tee"_s })
+        QVERIFY(editor->place(type, { .line = Line::Hot, .index = index++ }));
+    QVERIFY(editor->place(u"manifold-3"_s, { .line = Line::Cold, .index = 0 }));
+    QVERIFY(editor->place(u"manifold-2"_s, { .line = Line::Hot, .index = 0 }));
+    for (const Line line : { Line::Cold, Line::Hot })
+        QVERIFY(editor->place(u"manifold-cap"_s, { .line = line }));
+    const QList<PlacedPart> cold = project.lineParts(Line::Cold);
+    const QList<PlacedPart> hot = project.lineParts(Line::Hot);
+    QCOMPARE(cold.size(), 7);
+    QCOMPARE(hot.size(), 3);
+    unit->bv = cold[0].id;
+    unit->topTee = cold[1].id;
+    unit->strainer = cold[2].id;
+    unit->meter = cold[3].id;
+    unit->checkValve = cold[4].id;
+    unit->coldReducer = cold[5].id;
+    unit->coldTee = cold[6].id;
+    unit->coldSection = project.manifold(Line::Cold).first().id;
+    unit->hotValve = hot[0].id;
+    unit->hotReducer = hot[1].id;
+    unit->hotTee = hot[2].id;
+    unit->hotSection = project.manifold(Line::Hot).first().id;
+    QVERIFY(editor->place(u"plug-1-2"_s, { .host = unit->topTee }));
+    QVERIFY(editor->place(u"gauge-6"_s, { .host = unit->coldReducer }));
+    QVERIFY(editor->place(u"arrestor"_s, { .host = unit->coldTee }));
+    QVERIFY(editor->place(u"gauge-6"_s, { .host = unit->hotReducer }));
+    QVERIFY(editor->place(u"plug-1-2"_s, { .host = unit->hotTee }));
+    unit->topPlug = project.sidePart(unit->topTee)->id;
+    unit->coldGauge = project.sidePart(unit->coldReducer)->id;
+    unit->arrestor = project.sidePart(unit->coldTee)->id;
+    unit->hotGauge = project.sidePart(unit->hotReducer)->id;
+    unit->hotPlug = project.sidePart(unit->hotTee)->id;
+    QVERIFY(editor->placeFixture(u"kitchen-mixer"_s, 300));
+    QVERIFY(editor->placeFixture(u"washing-machine"_s, 900));
+    QCOMPARE(project.fixtures().size(), 2);
+    unit->mixer = project.fixtures()[0].id;
+    unit->machine = project.fixtures()[1].id;
+
+    // The Pipe tool draws each pipe from a click on the outlet and one on the inlet, in the
+    // system chosen beside it.
+    const auto drawPipes = [&](const QList<std::pair<PortRef, PortRef>> &pipes) {
+        QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+        QVERIFY(scene->pipeTool());
+        for (const auto &[outlet, inlet] : pipes) {
+            clickAt(window, project.portPosition(outlet.id, outlet.port));
+            clickAt(window, project.portPosition(inlet.id, inlet.port));
+        }
+        QTest::mouseClick(mainBar->widgetForAction(pipeAction), Qt::LeftButton);
+        QVERIFY(!scene->pipeTool());
+    };
+    QCOMPARE(systems->currentData().toString(), u"ppr-20"_s);
+    drawPipes({ { { unit->coldSection, u"outlet-1"_s }, { unit->mixer, u"cold"_s } },
+                { { unit->hotSection, u"outlet-1"_s }, { unit->mixer, u"hot"_s } } });
+    chooseComboItem(systems, u"Metal-plastic pipe 16 (compression)"_s);
+    drawPipes({ { { unit->coldSection, u"outlet-2"_s }, { unit->machine, u"cold"_s } } });
+    const QList<Pipe> pipes = project.pipes();
+    QCOMPARE(pipes.size(), 3);
+    QCOMPARE(pipes[0].inlet, (PortRef{ unit->mixer, u"cold"_s }));
+    QCOMPARE(pipes[1].inlet, (PortRef{ unit->mixer, u"hot"_s }));
+    QCOMPARE(pipes[2].inlet, (PortRef{ unit->machine, u"cold"_s }));
+    QCOMPARE(pipes[2].system, u"mp-16"_s);
+    unit->mixerCold = pipes[0].id;
+    unit->mixerHot = pipes[1].id;
+    unit->machinePipe = pipes[2].id;
+
+    for (const int outlet : { 1, 2 })
+        clickAt(window, handleOf(window, unit->coldSection, outlet));
+    clickAt(window, handleOf(window, unit->hotSection, 1));
+    QVERIFY(simulation.isOpen(unit->coldSection, 1));
+    QVERIFY(simulation.isOpen(unit->coldSection, 2));
+    QVERIFY(!simulation.isOpen(unit->coldSection, 3));
+    QVERIFY(simulation.isOpen(unit->hotSection, 1));
+    QVERIFY(!simulation.isOpen(unit->bv));
+    QVERIFY(!simulation.isOpen(unit->hotValve));
+    QVERIFY(simulation.leaks().isEmpty());
+}
+
 } // namespace
 
 class TestPressureTesting : public QObject
 {
     Q_OBJECT
 private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
     void editsAreRefusedUnderPressure();
     void strokeRefusedUntilReady();
     void inletsAndBareOutletsLockUnderPressure();
     void resetOpeningTheInletIsRefusedUnderPressure();
     void disconnectedFixtureClickShowsTheHint();
     void undoNeverUndoesAStroke();
+    void resultTextsNameTheSectionsAndPipes();
+    void resultLeakIsNamedFromTheLeak();
+    void toolbarHoldsTheModeButton();
+    void modeButtonShowsAndHidesThePanel();
+    void checksTickAsTheUnitChanges();
+    void plugTheOutletsButton();
+    void refusedStrokeShowsWhatIsLeft();
+    void pumpingStartsStageOne();
+    void resultShowsAndHints();
+    void leavingTheModeMidTestDropsIt();
+    void resultFollowsTheLanguage();
+    void newLeavesTheMode();
+    void toolbarRowFitsEveryLanguage();
+
+private:
+    template<typename T>
+    [[nodiscard]] T *named(const QString &name) const
+    {
+        return window->findChild<T *>(name);
+    }
+    [[nodiscard]] QString labelText(const QString &name) const
+    {
+        const auto *label = named<QLabel>(name);
+        return label ? label->text() : QString();
+    }
+    [[nodiscard]] bool ticked(const QString &name) const
+    {
+        const auto *box = named<QCheckBox>(name);
+        return box && box->isChecked();
+    }
+    [[nodiscard]] QString message() const { return window->statusBar()->currentMessage(); }
+    // Clicks the mode's button on its toolbar; false if there is none.
+    bool clickModeButton()
+    {
+        auto *bar = named<QToolBar>(u"pressureTestToolBar"_s);
+        auto *action = named<QAction>(u"pressureTestAction"_s);
+        if (!bar || !action || !bar->widgetForAction(action))
+            return false;
+        QTest::mouseClick(bar->widgetForAction(action), Qt::LeftButton);
+        return true;
+    }
+    // Clicks the panel's button; false if it isn't shown.
+    bool press(const QString &name)
+    {
+        auto *button = named<QPushButton>(name);
+        if (!button || !button->isVisible())
+            return false;
+        QTest::mouseClick(button, Qt::LeftButton);
+        return true;
+    }
+    void chooseLanguage(const QString &code)
+    {
+        auto *menu = named<QMenu>(u"languageMenu"_s);
+        clickMenuBarItem(*window, menu);
+        clickMenuItem(menu, named<QAction>("languageAction_" + code));
+    }
+    // The scenario unit in the mode, ready for the test with the pump on the top tee's side: the
+    // outlets plugged by the panel's button, the gauges and the arrestor swapped for plugs, the top
+    // tee's plug taken off, and the meter swapped for the spacer unless withMeter.
+    void readyScenario(ScenarioUnit *unit, bool withMeter = false);
+    // Nine clicks on Pump, stage 1 stepped through, Release clicked down to 6 bar and stage 2
+    // stepped through.
+    void runTheTest();
+
+    std::unique_ptr<MainWindow> window;
 };
+
+void TestPressureTesting::initTestCase()
+{
+    useTemporarySettings();
+    Settings::saveLanguage(Language::English);
+    setupApplication(*qApp);
+}
+
+void TestPressureTesting::init()
+{
+    Theme::apply(Theme::Mode::Dark);
+    installLanguage(Language::English);
+    window = std::make_unique<MainWindow>();
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+}
+
+void TestPressureTesting::cleanup()
+{
+    window.reset();
+}
+
+void TestPressureTesting::readyScenario(ScenarioUnit *unit, bool withMeter)
+{
+    buildScenarioUnit(*window, unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(clickModeButton());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    const std::array<std::pair<QString, QString>, 3> swaps{ {
+            { unit->coldGauge, u"plug-1-4"_s },
+            { unit->arrestor, u"plug-1-2"_s },
+            { unit->hotGauge, u"plug-1-4"_s },
+    } };
+    for (const auto &[id, plug] : swaps) {
+        const QString host = project.spot(id)->host;
+        QVERIFY(editor->remove(id));
+        QVERIFY(editor->place(plug, { .host = host }));
+    }
+    QVERIFY(editor->remove(unit->topPlug));
+    if (!withMeter) {
+        QVERIFY(editor->remove(unit->meter));
+        QVERIFY(editor->place(u"meter-spacer"_s, { .line = Line::Cold, .index = 3 }));
+    }
+    QVERIFY(simulation.attachPump({ unit->topTee, u"side"_s }));
+    const TestChecks checks = simulation.testChecks();
+    QCOMPARE(checks.meters.isEmpty(), !withMeter);
+    QVERIFY(checks.fitted.isEmpty());
+    QVERIFY(checks.open.isEmpty());
+    QVERIFY(checks.openLines.isEmpty());
+    QVERIFY(checks.plugged);
+}
+
+void TestPressureTesting::runTheTest()
+{
+    Simulation &simulation = window->simulation();
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Lowering);
+    for (int click = 0; click < 9 && simulation.needle() > WorkingPressure; ++click)
+        QVERIFY(press(u"releaseButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+}
 
 void TestPressureTesting::editsAreRefusedUnderPressure()
 {
@@ -249,6 +536,305 @@ void TestPressureTesting::undoNeverUndoesAStroke()
     QVERIFY(editor.undo());
     QCOMPARE(project.pipe(pipe)->length, length);
     QCOMPARE(simulation.testStage(), TestStage::None);
+}
+
+void TestPressureTesting::resultTextsNameTheSectionsAndPipes()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    readyUnit(project, simulation);
+    const QString cv = project.lineParts(Line::Cold)[4].id;
+    const QString prv = project.lineParts(Line::Cold)[5].id;
+    QCOMPARE(project.part(cv)->type, u"check-valve"_s);
+    QCOMPARE(project.part(prv)->type, u"reducer"_s);
+    QCOMPARE(sectionName(project, { QString(), cv, 0 }, Line::Cold),
+             u"above "_s + project.designation(cv));
+    QCOMPARE(sectionName(project, { cv, prv, 0 }, Line::Cold),
+             u"%1 to %2"_s.arg(project.designation(cv), project.designation(prv)));
+    QCOMPARE(sectionName(project, { prv, QString(), 0 }, Line::Cold),
+             u"below "_s + project.designation(prv));
+    QCOMPARE(sectionName(project, {}, Line::Cold), u"the cold line"_s);
+    QCOMPARE(sectionName(project, {}, Line::Hot), u"the hot line"_s);
+    QCOMPARE(testPipeName(project, project.pipes().first().id), u"pipe to Washing machine"_s);
+    QCOMPARE(testDoneText(Line::Cold, true), u"Pressure test on the cold line: passed"_s);
+    QCOMPARE(testDoneText(Line::Hot, false), u"Pressure test on the hot line: failed"_s);
+}
+
+// A plugged fixture's fault doesn't leak, so it isn't among leaks(); a result's leak is still
+// named.
+void TestPressureTesting::resultLeakIsNamedFromTheLeak()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const Unit unit = readyUnit(project, simulation);
+    QVERIFY(simulation.setFault(unit.wm, FixtureFault::Drip));
+    QVERIFY(simulation.leaks().isEmpty());
+    Leak drip;
+    drip.kind = LeakKind::Fault;
+    drip.key = u"fault:"_s + unit.wm;
+    drip.id = unit.wm;
+    QCOMPARE(leakText(project, simulation, drip), u"Washing machine drips"_s);
+}
+
+void TestPressureTesting::toolbarHoldsTheModeButton()
+{
+    QVERIFY(pause(*window));
+    auto *bar = named<QToolBar>(u"pressureTestToolBar"_s);
+    auto *risers = named<QToolBar>(u"riserToolBar"_s);
+    auto *mode = named<QAction>(u"pressureTestAction"_s);
+    QVERIFY(bar && risers);
+    QVERIFY(mode);
+    QCOMPARE(bar->actions(), QList<QAction *>{ mode });
+    QVERIFY(mode->isCheckable());
+    QVERIFY(!mode->isChecked());
+    QVERIFY(!mode->icon().isNull());
+    QCOMPARE(mode->text(), u"Pressure test"_s);
+    // The button shows its icon only, so that the row fits in Kazakh: its tooltip names it.
+    QVERIFY2(mode->toolTip().startsWith(u"Pressure test\n"_s), qPrintable(mode->toolTip()));
+    QVERIFY(!bar->isMovable());
+    QCOMPARE(window->toolBarArea(bar), Qt::TopToolBarArea);
+    QVERIFY(!window->toolBarBreak(bar));
+    QCOMPARE(bar->y(), risers->y());
+    QVERIFY(bar->x() > risers->x());
+}
+
+void TestPressureTesting::modeButtonShowsAndHidesThePanel()
+{
+    QVERIFY(pause(*window));
+    auto *dock = named<QDockWidget>(u"pressureTestDock"_s);
+    auto *properties = named<QDockWidget>(u"propertiesDock"_s);
+    auto *panel = named<QWidget>(u"pressureTestPanel"_s);
+    QVERIFY(dock && properties && panel);
+    QCOMPARE(window->dockWidgetArea(dock), Qt::RightDockWidgetArea);
+    QVERIFY(!dock->isVisible());
+    QVERIFY(properties->isVisible());
+    const QSize canvas = canvasOf(*window)->viewport()->size();
+
+    QVERIFY(clickModeButton());
+    QVERIFY(window->simulation().isTestMode());
+    QVERIFY(named<QAction>(u"pressureTestAction"_s)->isChecked());
+    QVERIFY(panel->isVisible());
+    QVERIFY(window->tabifiedDockWidgets(dock).contains(properties));
+    QCOMPARE(dock->windowTitle(), u"Pressure test"_s);
+    QCOMPARE(labelText(u"testTitleLabel"_s), u"Pressure test"_s);
+    QTest::qWait(100); // the docks lay out again on the event loop
+    QCOMPARE(canvasOf(*window)->viewport()->size(), canvas);
+
+    QVERIFY(clickModeButton());
+    QVERIFY(!window->simulation().isTestMode());
+    QVERIFY(!named<QAction>(u"pressureTestAction"_s)->isChecked());
+    QVERIFY(!dock->isVisible());
+    QVERIFY(properties->isVisible());
+}
+
+void TestPressureTesting::checksTickAsTheUnitChanges()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(*window, &unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    clickAt(*window, handleOf(*window, unit.bv));
+    QVERIFY(simulation.isOpen(unit.bv));
+    QVERIFY(clickModeButton());
+    auto *meterCheck = named<QCheckBox>(u"meterCheck"_s);
+    auto *inletsCheck = named<QCheckBox>(u"inletsCheck"_s);
+    QVERIFY(meterCheck && inletsCheck);
+    QVERIFY(!meterCheck->isChecked());
+    QVERIFY(!inletsCheck->isChecked());
+    QCOMPARE(labelText(u"meterCheckDetail"_s),
+             u"Still fitted: "_s + project.designation(unit.meter));
+    QCOMPARE(labelText(u"inletsCheckDetail"_s), u"The cold line is open to its riser"_s);
+    // A user's click on a check goes through the window, and doesn't tick it.
+    QTest::mouseClick(window->windowHandle(), Qt::LeftButton, {},
+                      inletsCheck->mapTo(window.get(), inletsCheck->rect().center()));
+    QVERIFY(!inletsCheck->isChecked());
+
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor->remove(unit.meter));
+    QVERIFY(editor->place(u"meter-spacer"_s, { .line = Line::Cold, .index = 3 }));
+    clickAt(*window, handleOf(*window, unit.bv));
+    QVERIFY(!simulation.isOpen(unit.bv));
+    QVERIFY(meterCheck->isChecked());
+    QVERIFY(inletsCheck->isChecked());
+    QVERIFY(!named<QLabel>(u"meterCheckDetail"_s)->isVisible());
+    QVERIFY(!named<QLabel>(u"inletsCheckDetail"_s)->isVisible());
+    QVERIFY(!ticked(u"portsCheck"_s));
+    QVERIFY(!ticked(u"outletsCheck"_s));
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"checks-half"_s));
+}
+
+void TestPressureTesting::plugTheOutletsButton()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(*window, &unit);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(clickModeButton());
+    auto *check = named<QCheckBox>(u"outletsCheck"_s);
+    QVERIFY(check);
+    QVERIFY(!check->isChecked());
+    QVERIFY(press(u"plugOutletsButton"_s));
+    QVERIFY(window->simulation().isPlugged());
+    QVERIFY(!named<QPushButton>(u"plugOutletsButton"_s)->isVisible());
+    QVERIFY(check->isChecked());
+}
+
+void TestPressureTesting::refusedStrokeShowsWhatIsLeft()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit, true);
+    if (QTest::currentTestFailed())
+        return;
+    QCOMPARE(labelText(u"needleLabel"_s), u"0.0 bar"_s);
+    QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(message(), u"Not ready for the test: swap the meter for the spacer"_s);
+    QCOMPARE(window->simulation().needle(), 0.0);
+    QCOMPARE(labelText(u"needleLabel"_s), u"0.0 bar"_s);
+}
+
+void TestPressureTesting::pumpingStartsStageOne()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    // No part in today's catalog is rated below 9 bar.
+    auto *ratedBelow = named<QLabel>(u"ratedBelowLabel"_s);
+    QVERIFY(ratedBelow);
+    QVERIFY(!ratedBelow->isVisible());
+    QVERIFY(!named<QPushButton>(u"attachPumpButton"_s)->isVisible());
+    QCOMPARE(labelText(u"testTitleLabel"_s), u"Pressure test: cold line"_s);
+    QCOMPARE(labelText(u"pumpLabel"_s), u"Pump on "_s + window->project().designation(unit.topTee));
+    QCOMPARE(labelText(u"stageLabel"_s), u"Pump to 9.0 bar"_s);
+    QVERIFY(!named<QLabel>(u"timeLeftLabel"_s)->isVisible());
+
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(labelText(u"needleLabel"_s), u"9.0 bar"_s);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Stage 1 of 2: hold at 9.0 bar"_s);
+    QCOMPARE(labelText(u"timeLeftLabel"_s), u"30:00 left"_s);
+    QVERIFY(named<QLabel>(u"timeLeftLabel"_s)->isVisible());
+    QVERIFY(!named<QLabel>(u"resultLabel"_s)->isVisible());
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"stage-1"_s));
+}
+
+void TestPressureTesting::resultShowsAndHints()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    runTheTest();
+    if (QTest::currentTestFailed())
+        return;
+    const Project &project = window->project();
+    auto *result = named<QLabel>(u"resultLabel"_s);
+    QVERIFY(result);
+    QVERIFY(result->isVisible());
+    const QStringList lines = result->text().split(u'\n');
+    QVERIFY2(lines.contains(u"Passed"_s), qPrintable(result->text()));
+    QVERIFY2(lines.contains(u"Sections"_s), qPrintable(result->text()));
+    // Pumped at the top to 9.0 bar: the reducer holds its 3.0 bar below it.
+    const QString cv = project.designation(unit.checkValve);
+    const QString prv = project.designation(unit.coldReducer);
+    QVERIFY2(lines.contains(u"  above %1: 9.0 bar"_s.arg(cv)), qPrintable(result->text()));
+    QVERIFY2(lines.contains(u"  %1 to %2: 9.0 bar"_s.arg(cv, prv)), qPrintable(result->text()));
+    QVERIFY2(lines.contains(u"  below %1: 3.0 bar"_s.arg(prv)), qPrintable(result->text()));
+    QCOMPARE(lines.last(), u"Hot line: untested"_s);
+    QVERIFY(!named<QLabel>(u"stageLabel"_s)->isVisible());
+    QVERIFY(!named<QLabel>(u"timeLeftLabel"_s)->isVisible());
+    QCOMPARE(message(), u"Pressure test on the cold line: passed"_s);
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"panel-result"_s));
+}
+
+// Review Focus 3: leaving the mode in stage 1 drops the test and leaves the unit as it was.
+void TestPressureTesting::leavingTheModeMidTestDropsIt()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    const QStringList parts = project.partIds();
+
+    QVERIFY(clickModeButton());
+    QVERIFY(!simulation.isTestMode());
+    QVERIFY(!simulation.pump());
+    QVERIFY(!simulation.isPlugged());
+    QCOMPARE(simulation.needle(), 0.0);
+    QCOMPARE(simulation.testStage(), TestStage::None);
+    QVERIFY(!named<QDockWidget>(u"pressureTestDock"_s)->isVisible());
+    QCOMPARE(project.partIds(), parts);
+    QCOMPARE(project.lineParts(Line::Cold)[3].type, u"meter-spacer"_s);
+    QVERIFY(!simulation.isOpen(unit.bv));
+    QVERIFY(!simulation.isOpen(unit.hotValve));
+    QVERIFY(!simulation.isOn(unit.mixer));
+    QVERIFY(!simulation.isOn(unit.machine));
+}
+
+// Review Focus 2: the result and the mode's button follow a language switch at once.
+void TestPressureTesting::resultFollowsTheLanguage()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    runTheTest();
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(labelText(u"resultLabel"_s).contains(u"Passed"_s));
+    chooseLanguage(u"ru"_s);
+    QVERIFY2(labelText(u"resultLabel"_s).contains(u"Пройдена"_s),
+             qPrintable(labelText(u"resultLabel"_s)));
+    QCOMPARE(named<QAction>(u"pressureTestAction"_s)->text(), u"Опрессовка"_s);
+    QTest::qWait(100); // the toolbars lay out the new texts on the event loop
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"panel-result-ru"_s));
+}
+
+void TestPressureTesting::newLeavesTheMode()
+{
+    QVERIFY(pause(*window));
+    QVERIFY(clickModeButton());
+    auto *dock = named<QDockWidget>(u"pressureTestDock"_s);
+    QVERIFY(dock->isVisible());
+    auto *fileMenu = named<QMenu>(u"fileMenu"_s);
+    clickMenuBarItem(*window, fileMenu);
+    clickMenuItem(fileMenu, named<QAction>(u"newAction"_s));
+    QVERIFY(!window->simulation().isTestMode());
+    QVERIFY(!named<QAction>(u"pressureTestAction"_s)->isChecked());
+    QVERIFY(!dock->isVisible());
+}
+
+void TestPressureTesting::toolbarRowFitsEveryLanguage()
+{
+    QVERIFY(pause(*window));
+    auto *bar = named<QToolBar>(u"pressureTestToolBar"_s);
+    QVERIFY(bar);
+    QVERIFY(named<QAction>(u"pressureTestAction"_s));
+    for (const QString &code : { u"en"_s, u"ru"_s, u"kk"_s }) {
+        chooseLanguage(code);
+        QTest::qWait(100); // the toolbars lay out again on the event loop
+        QVERIFY(saveScreenshot(*window, u"f12"_s, u"toolbar-"_s + code));
+        QVERIFY2(bar->geometry().right() <= window->width(), qPrintable(code));
+        for (const QToolBar *toolBar : window->findChildren<QToolBar *>()) {
+            const auto *extension = toolBar->findChild<QToolButton *>(u"qt_toolbar_ext_button"_s);
+            QVERIFY2(!extension || extension->isHidden(),
+                     qPrintable(code + u" "_s + toolBar->objectName()));
+        }
+    }
 }
 
 QTEST_MAIN(TestPressureTesting)

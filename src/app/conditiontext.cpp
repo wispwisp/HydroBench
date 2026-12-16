@@ -92,17 +92,7 @@ QString leakText(const Project &project, const Simulation &simulation, const QSt
     const auto leak = std::ranges::find(leaks, key, &Leak::key);
     if (leak == leaks.end())
         return {};
-    switch (leak->kind) {
-    case LeakKind::Pour: // never a condition
-        return {};
-    case LeakKind::Joint:
-        return jointText(project, leak->id);
-    case LeakKind::Fault:
-        return faultText(project, simulation, leak->id);
-    case LeakKind::Damage:
-        return damageText(project, simulation, leak->id);
-    }
-    return {};
+    return ::leakText(project, simulation, *leak);
 }
 
 QString alarmText(const Project &project, const QString &controllerId)
@@ -122,6 +112,21 @@ QString motorizedValves(const Project &project, const Simulation &simulation)
     return valves.join(u", "_s);
 }
 } // namespace
+
+QString leakText(const Project &project, const Simulation &simulation, const Leak &leak)
+{
+    switch (leak.kind) {
+    case LeakKind::Pour: // never a condition
+        return {};
+    case LeakKind::Joint:
+        return jointText(project, leak.id);
+    case LeakKind::Fault:
+        return faultText(project, simulation, leak.id);
+    case LeakKind::Damage:
+        return damageText(project, simulation, leak.id);
+    }
+    return {};
+}
 
 QString fixtureName(const Project &project, const QString &id)
 {
