@@ -350,6 +350,7 @@ private slots:
     void plugTheOutletsButton();
     void refusedStrokeShowsWhatIsLeft();
     void pumpingStartsStageOne();
+    void theWindowRefusesUnderPressure();
     void resultShowsAndHints();
     void leavingTheModeMidTestDropsIt();
     void resultFollowsTheLanguage();
@@ -999,6 +1000,51 @@ void TestPressureTesting::pumpingStartsStageOne()
     QVERIFY(named<QLabel>(u"timeLeftLabel"_s)->isVisible());
     QVERIFY(!named<QLabel>(u"resultLabel"_s)->isVisible());
     QVERIFY(saveScreenshot(*window, u"f12"_s, u"stage-1"_s));
+}
+
+// Under pressure a click on the inlet's handle, Undo and "Take off the pump" are refused with the
+// hint; at 0 bar the inlet opens, which drops the test.
+void TestPressureTesting::theWindowRefusesUnderPressure()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    readyScenario(&unit);
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+    const QUndoStack &stack = window->undoStack();
+    QSignalSpy hint(window->findChild<Editor *>(), &Editor::hint);
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(press(u"pumpButton"_s));
+    QCOMPARE(labelText(u"needleLabel"_s), u"9.0 bar"_s);
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+
+    clickAt(*window, handleOf(*window, unit.bv));
+    QCOMPARE(hint.size(), 1);
+    QCOMPARE(message(), Under);
+    QVERIFY(!simulation.isOpen(unit.bv));
+    QVERIFY(saveScreenshot(*window, u"f12"_s, u"locked"_s));
+
+    QVERIFY(stack.canUndo());
+    const int index = stack.index();
+    QTest::keyClick(window.get(), Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(hint.size(), 2);
+    QCOMPARE(message(), Under);
+    QCOMPARE(stack.index(), index);
+
+    QVERIFY(press(u"detachPumpButton"_s));
+    QCOMPARE(hint.size(), 3);
+    QCOMPARE(message(), Under);
+    QCOMPARE(simulation.pump(), std::optional<PortRef>(PortRef{ unit.topTee, u"side"_s }));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+
+    for (int click = 0; click < 10 && simulation.holdsPressure(); ++click)
+        QVERIFY(press(u"releaseButton"_s));
+    QCOMPARE(labelText(u"needleLabel"_s), u"0.0 bar"_s);
+    clickAt(*window, handleOf(*window, unit.bv));
+    QCOMPARE(hint.size(), 3);
+    QVERIFY(simulation.isOpen(unit.bv));
+    QCOMPARE(simulation.testStage(), TestStage::None);
 }
 
 void TestPressureTesting::resultShowsAndHints()
