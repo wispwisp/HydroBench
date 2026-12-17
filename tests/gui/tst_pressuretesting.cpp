@@ -368,6 +368,7 @@ private slots:
     void modeButtonShowsAndHidesThePanel();
     void checksTickAsTheUnitChanges();
     void plugTheOutletsButton();
+    void checksFollowThePumpsLine();
     void refusedStrokeShowsWhatIsLeft();
     void pumpingStartsStageOne();
     void theWindowRefusesUnderPressure();
@@ -1015,6 +1016,27 @@ void TestPressureTesting::plugTheOutletsButton()
     QVERIFY(window->simulation().isPlugged());
     QVERIFY(!named<QPushButton>(u"plugOutletsButton"_s)->isVisible());
     QVERIFY(check->isChecked());
+}
+
+void TestPressureTesting::checksFollowThePumpsLine()
+{
+    QVERIFY(pause(*window));
+    ScenarioUnit unit;
+    buildScenarioUnit(*window, &unit);
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    QVERIFY(clickModeButton());
+    QVERIFY(!ticked(u"meterCheck"_s)); // the cold meter
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor->remove(unit.hotPlug));
+    QVERIFY(press(u"attachPumpButton"_s));
+    const PortRef side{ unit.hotTee, u"side"_s };
+    clickAt(*window, project.portPosition(side.id, side.port));
+    QCOMPARE(window->simulation().pump(), std::optional<PortRef>(side));
+    QVERIFY(project.part(unit.meter));
+    QVERIFY(ticked(u"meterCheck"_s)); // the hot line has none
+    QVERIFY(saveScreenshot(*window, u"checksFollowThePumpsLine"_s, u"hot"_s));
 }
 
 void TestPressureTesting::refusedStrokeShowsWhatIsLeft()

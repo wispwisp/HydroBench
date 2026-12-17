@@ -397,7 +397,12 @@ QStringList Simulation::ratedBelow(double bar) const
 TestChecks Simulation::testChecks() const
 {
     TestChecks checks;
+    // With a pump on, only its line is tested; the other one is not touched.
+    const QStringList pumpParts = m_pump ? testParts(pumpLine()) : QStringList();
+    const auto tested = [&](const QString &id) { return !m_pump || pumpParts.contains(id); };
     for (const QString &id : m_project.partIds()) {
+        if (!tested(id))
+            continue;
         const PartType &type = *partType(id);
         if (type.counts)
             checks.meters << id;
@@ -405,7 +410,7 @@ TestChecks Simulation::testChecks() const
             checks.fitted << id;
     }
     for (const PortRef &port : pumpPorts()) {
-        if (port == m_pump)
+        if (port == m_pump || !tested(port.id))
             continue;
         const PartType &type = *partType(port.id);
         const bool shutOutlet = type.mount == Mount::Manifold && port.port.startsWith(u"outlet-"_s)
@@ -416,6 +421,8 @@ TestChecks Simulation::testChecks() const
             checks.open.append(port);
     }
     for (const Line line : { Line::Cold, Line::Hot }) {
+        if (m_pump && line != pumpLine())
+            continue;
         if (m_project.lineParts(line).isEmpty() && m_project.manifold(line).isEmpty())
             continue;
         const QString valve = firstValve(line);
@@ -429,6 +436,8 @@ TestChecks Simulation::testChecks() const
 
 bool Simulation::guardsTest(QStringView id, int outlet) const
 {
+    if (m_pump && !testParts(pumpLine()).contains(id))
+        return false;
     if (outlet == 0) {
         if (firstValve(Line::Cold) == id || firstValve(Line::Hot) == id)
             return true;

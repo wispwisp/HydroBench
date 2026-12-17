@@ -196,10 +196,11 @@ public:
     // The parts in reach that the pump at that many bar would press strictly above their rating,
     // partIds() order, from a separate solve that damages nothing. Empty unless the pump feeds.
     [[nodiscard]] QStringList ratedBelow(double bar) const;
+    // With a pump attached the checks cover only its line (the plugged outlets stay global).
     [[nodiscard]] TestChecks testChecks() const;
     // Whether opening this valve would untick a check: a line's first valve from the riser, a valve
     // whose out is free, or a manifold outlet's valve with no pipe on it, the last two unless the
-    // pump is on that port.
+    // pump is on that port. With a pump attached, only on its line.
     [[nodiscard]] bool guardsTest(QStringView id, int outlet = 0) const;
     // Back to the starting state, as on launch (the test mode too): every valve, fixture, fault,
     // damage, tank, meter, mesh's dirt, puddle, controller alarm, condition and the last knock

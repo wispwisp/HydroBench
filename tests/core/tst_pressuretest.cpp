@@ -204,6 +204,8 @@ private slots:
     void readyNeedsAllFour();
     void guardsTestTheInletsAndTheBareOutlets();
     void guardsTestALowerValveWithAFreeOut();
+    void checksNarrowToThePumpsLine();
+    void guardsTestFollowsThePumpsLine();
     void resetLeavesTheMode();
     void strokesRaiseTheNeedleABarEach();
     void strokeRefusedUntilReady();
@@ -428,7 +430,10 @@ void tst_pressuretest::inletCheck()
         add(project, u"tee"_s, Line::Hot, 1);
         QVERIFY(simulation.testChecks().openLines.isEmpty());
         simulation.setOpen(hotValve, 0, true);
-        QCOMPARE(simulation.testChecks().openLines, QList<Line>{ Line::Hot });
+        QVERIFY(simulation.testChecks().openLines.isEmpty()); // F13 (c): the pump is on cold
+        QVERIFY(simulation.detachPump());
+        QCOMPARE(simulation.testChecks().openLines,
+                 QList<Line>{ Line::Hot }); // no pump: whole unit
         simulation.setOpen(hotValve, 0, false);
         QVERIFY(simulation.testChecks().openLines.isEmpty());
     }
@@ -440,6 +445,73 @@ void tst_pressuretest::inletCheck()
     simulation.attachPump({ above, u"side"_s });
     QCOMPARE(simulation.pump(), (PortRef{ above, u"side"_s }));
     QCOMPARE(simulation.testChecks().openLines, QList<Line>{ Line::Cold });
+}
+
+// F13 (c): once a pump is attached, the checks cover the pump's line only.
+struct HotLine
+{
+    QString valve, meter, tee, gauge, manifold;
+};
+
+HotLine addHotLine(Project &project)
+{
+    HotLine hot;
+    hot.valve = add(project, u"ball-valve"_s, Line::Hot, 0);
+    hot.meter = add(project, u"meter"_s, Line::Hot, 1);
+    hot.tee = add(project, u"tee"_s, Line::Hot, 2);
+    hot.gauge = addAt(project, u"gauge-10"_s, { .host = hot.tee });
+    hot.manifold = addAt(project, u"manifold-2"_s, { .line = Line::Hot, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Line::Hot });
+    return hot;
+}
+
+void tst_pressuretest::checksNarrowToThePumpsLine()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project, true);
+    const HotLine hot = addHotLine(project);
+    simulation.setTestMode(true);
+    // A free open outlet on each line is an open port for check 2.
+    simulation.setOpen(unit.m1, 2, true);
+    simulation.setOpen(hot.manifold, 2, true);
+    // partIds() order: the cold line, then the hot one.
+    QCOMPARE(simulation.testChecks().meters, (QStringList{ unit.sp1, hot.meter })); // no pump
+    QVERIFY(simulation.attachPump({ unit.t1, u"side"_s }));
+    QCOMPARE(simulation.testChecks().meters, QStringList{ unit.sp1 });
+    QVERIFY(!simulation.testChecks().fitted.contains(hot.gauge));
+    QVERIFY(simulation.testChecks().open.contains(PortRef{ unit.m1, u"outlet-2"_s }));
+    QVERIFY(std::ranges::none_of(simulation.testChecks().open,
+                                 [&](const PortRef &port) { return port.id == hot.manifold; }));
+    simulation.setOpen(hot.valve, 0, true);
+    QVERIFY(!simulation.testChecks().openLines.contains(Line::Hot));
+    simulation.setOpen(hot.valve, 0, false);
+
+    // Pumped on the hot tee, the cold meter no longer counts.
+    QVERIFY(simulation.detachPump());
+    QVERIFY(project.removePart(hot.gauge));
+    QVERIFY(simulation.attachPump({ hot.tee, u"side"_s }));
+    QCOMPARE(simulation.testChecks().meters, QStringList{ hot.meter });
+    QVERIFY(std::ranges::any_of(simulation.testChecks().open,
+                                [&](const PortRef &port) { return port.id == hot.manifold; }));
+    QVERIFY(!simulation.testChecks().open.contains(PortRef{ unit.m1, u"outlet-2"_s }));
+}
+
+void tst_pressuretest::guardsTestFollowsThePumpsLine()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const HotLine hot = addHotLine(project);
+    simulation.setTestMode(true);
+    simulation.plugOutlets();
+    QVERIFY(simulation.attachPump({ unit.t1, u"side"_s }));
+    QVERIFY(simulation.stroke());
+    QVERIFY(simulation.needle() > 0);
+    QVERIFY(simulation.guardsTest(unit.bv));
+    QVERIFY(!simulation.guardsTest(hot.valve));
+    QVERIFY(!simulation.guardsTest(hot.manifold, 1)); // a hot outlet with no pipe
+    QVERIFY(simulation.guardsTest(unit.m1, 2));       // a cold one still guards
 }
 
 void tst_pressuretest::outletsCheck()
@@ -785,7 +857,8 @@ void tst_pressuretest::pumpFeedsOnlyOncePlugged()
 
     QVERIFY(simulation.plugOutlets());
     QCOMPARE(simulation.needle(), 0.0);
-    QVERIFY(simulation.setOpen(hotValve, 0, false)); // check 3 for the hot line too
+    QVERIFY(simulation.setOpen(
+            hotValve, 0, false)); // shut too, though since F13 only the cold line's checks count
     QVERIFY(simulation.stroke());
     QCOMPARE(simulation.needle(), 1.0);
     solves.clear();
