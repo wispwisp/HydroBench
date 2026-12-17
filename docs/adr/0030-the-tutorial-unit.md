@@ -99,9 +99,9 @@ places the rest.
 
 ## Consequences
 
-- The tutorial's pressure test needs ADR 0028's checks to follow the
-  pump's line, since the cold meter, gauges and arrestor stay on while the
-  hot line is tested.
+- The tutorial's pressure test needs the checks to follow the pump's line
+  ([ADR 0031](0031-the-pressure-test-follows-the-pumps-line.md)), since the
+  cold meter, gauges and arrestor stay on while the hot line is tested.
 - `tst_tutorialscript` pins the readings: 4 and 3 bar on the gauges with
   water on, a failed test naming the planted joint, a passed test at 9.0
   and 3.0 bar, and no leak or puddle before the first stroke.
