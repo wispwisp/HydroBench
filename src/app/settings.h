@@ -23,6 +23,11 @@ void saveFlowArrows(bool shown);
 // the home folder.
 QString savedFileFolder();
 void saveFileFolder(const QString &folder);
+// The tutorial's page, 0-based, to resume at; none when it was never started or has ended.
+std::optional<int> savedTutorialStep();
+void saveTutorialStep(std::optional<int> step); // none removes it
+bool savedTutorialEnded();                      // false when unset
+void saveTutorialEnded(bool ended);
 QStringList savedRecentFiles(); // absolute paths, newest first
 void saveRecentFiles(const QStringList &files);
 

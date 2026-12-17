@@ -12,5 +12,6 @@ int main(int argc, char *argv[])
     MainWindow window;
     window.show();
     openFileOnLaunch(window, QApplication::arguments());
+    startTutorialOnLaunch(window, QApplication::arguments());
     return app.exec();
 }

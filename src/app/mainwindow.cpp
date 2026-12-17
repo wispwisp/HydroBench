@@ -796,11 +796,14 @@ void MainWindow::startTutorial(int step)
                 endTutorial();
         });
         connect(m_tutorial, &TutorialController::finishRequested, this, &MainWindow::endTutorial);
+        connect(m_tutorial, &TutorialController::stepChanged, this,
+                [](int page) { Settings::saveTutorialStep(page); });
         // As File > Save: through the gate, which lets it through on an ending page.
         connect(m_tutorial, &TutorialController::saveRequested, m_saveAction, &QAction::trigger);
         connect(m_tutorial, &TutorialController::hint, this,
                 [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
     }
+    Settings::saveTutorialEnded(false);
     setActionGate(m_tutorial);
     setFilePath(QString());
     m_tutorial->start(step);
@@ -826,6 +829,8 @@ void MainWindow::endTutorial()
     if (!saved && !empty)
         m_undoStack->resetClean();
     m_speed1Action->setChecked(true); // the clock runs as at launch
+    Settings::saveTutorialStep(std::nullopt);
+    Settings::saveTutorialEnded(true);
 }
 
 bool MainWindow::tutorialRunning() const

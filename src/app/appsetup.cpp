@@ -6,6 +6,7 @@
 #include "app/mainwindow.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "core/tutorial.h"
 #include "core/version.h"
 
 #include <QApplication>
@@ -51,4 +52,13 @@ void openFileOnLaunch(MainWindow &window, const QStringList &arguments)
     // Absolute, so that the file path, Save and Open Recent don't depend on the working directory.
     if (arguments.size() > 1 && !arguments.at(1).isEmpty())
         window.openFile(QFileInfo(arguments.at(1)).absoluteFilePath());
+}
+
+void startTutorialOnLaunch(MainWindow &window, const QStringList &arguments)
+{
+    if (arguments.size() > 1 || Settings::savedTutorialEnded())
+        return;
+    const int pages = static_cast<int>(embeddedTutorial().size());
+    const int step = Settings::savedTutorialStep().value_or(0);
+    window.startTutorial(step >= 0 && step < pages ? step : 0);
 }
