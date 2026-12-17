@@ -16,7 +16,9 @@
 #include "tutorialhelpers.h"
 
 #include <QAbstractButton>
+#include <QAbstractScrollArea>
 #include <QComboBox>
+#include <QDebug>
 #include <QDockWidget>
 #include <QImage>
 #include <QLabel>
@@ -100,6 +102,8 @@ private:
     // On test-fix with the ring on Pump and Properties picked: Back brings the test's dock to the
     // front with the ring on Pump; then Next twice back to test-fix's start.
     void backFromPumpRing();
+    // A late start at test-fix: once the joint is picked, Properties shows its ringed seal whole.
+    void checkSealInView(Language language);
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -415,6 +419,28 @@ void TestTutorialWalk::backFromPumpRing()
     goOn(*window, page - 1);
 }
 
+void TestTutorialWalk::checkSealInView(Language language)
+{
+    window->startTutorial(pageOf(u"test-fix"_s));
+    gestureOnRing(*window); // the joint
+    if (QTest::currentTestFailed())
+        return;
+    auto *seal = window->findChild<QWidget *>(u"sealCombo_1"_s);
+    QVERIFY(seal);
+    QCOMPARE(window->findChild<TutorialController *>()->ringTargets().widgets,
+             QList<QWidget *>{ seal });
+    QCoreApplication::processEvents();
+    screenshot(shotName(languageCode(language)) + u"-seal"_s);
+    const QWidget *viewport = window->findChild<QDockWidget *>(u"propertiesDock"_s)
+                                      ->findChild<QAbstractScrollArea *>()
+                                      ->viewport();
+    const QRect inViewport(seal->mapTo(viewport, QPoint()), seal->size());
+    QVERIFY2(viewport->rect().contains(inViewport),
+             qPrintable(u"%1 in %2"_s.arg(QDebug::toString(inViewport),
+                                          QDebug::toString(viewport->rect()))));
+    checkWidgetRingsShow();
+}
+
 // walk-<language>-<page number>-<page id>
 QString TestTutorialWalk::shotName(const QString &language) const
 {
@@ -535,6 +561,11 @@ void TestTutorialWalk::walkSpotChecksKazakhAndEnglish()
             QCoreApplication::processEvents(); // the dock's layout is posted
             QCOMPARE(tutorial().step(), page);
             walkPage(languageCode(language));
+            if (QTest::currentTestFailed())
+                return;
+        }
+        if (language == Language::Kazakh) {
+            checkSealInView(language);
             if (QTest::currentTestFailed())
                 return;
         }

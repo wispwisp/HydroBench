@@ -395,12 +395,21 @@ void TutorialController::scrollTo(QWidget *widget)
 {
     for (QWidget *parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
         if (auto *scroll = qobject_cast<QScrollArea *>(parent)) {
-            scroll->ensureWidgetVisible(widget);
+            // Out of view, the widget comes in with room around it; just inside the viewport, Qt
+            // leaves it there, so it also moves in far enough for its ring to show whole.
+            const auto show = [scroll](QWidget *target) {
+                scroll->ensureWidgetVisible(target);
+                const int reach = RingOverlay::ringReach();
+                const QPoint center = target->mapTo(scroll->widget(), target->rect().center());
+                scroll->ensureVisible(center.x(), center.y(), target->width() / 2 + reach,
+                                      target->height() / 2 + reach);
+            };
+            show(widget);
             // A dock just brought to the front, or a panel that just grew, is laid out on the
             // event loop: once it is, the widget is scrolled to where it has ended up.
-            QTimer::singleShot(0, scroll, [scroll, target = QPointer(widget)] {
+            QTimer::singleShot(0, scroll, [show, target = QPointer(widget)] {
                 if (target)
-                    scroll->ensureWidgetVisible(target);
+                    show(target);
             });
             return;
         }

@@ -11,6 +11,8 @@
 #include <QScrollBar>
 #include <QTreeWidgetItemIterator>
 
+#include <cmath>
+
 namespace {
 // Pixels, as the scene's rings.
 constexpr qreal kRingGap = 1;
@@ -77,6 +79,11 @@ void RingOverlay::setRings(const QList<QWidget *> &widgets, PaletteWidget *palet
     }
     raise(); // above a dock just brought to the front of its tabs
     relayout();
+}
+
+int RingOverlay::ringReach()
+{
+    return static_cast<int>(std::ceil(kRingGrow + kRingHalf));
 }
 
 bool RingOverlay::eventFilter(QObject *watched, QEvent *event)

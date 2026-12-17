@@ -20,6 +20,8 @@ public:
     // paletteId "" for none; the entry is scrolled into view
     void setRings(const QList<QWidget *> &widgets, PaletteWidget *palette,
                   const QString &paletteId);
+    // How far a ring reaches past its widget's edges, in pixels.
+    static int ringReach();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
