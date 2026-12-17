@@ -92,6 +92,7 @@ private slots:
     void firstLaunchOpensTheTutorial();
     void helpTutorialClearsEnded();
     void quitKeepsThePage();
+    void endingTwiceIsHarmless();
 
 private:
     void makeWindow();
@@ -270,6 +271,21 @@ void TestTutorialLaunch::quitKeepsThePage()
     QVERIFY(window->close());
     window.reset();
     QCOMPARE(Settings::savedTutorialStep(), std::optional<int>(2));
+    QVERIFY(!Settings::savedTutorialEnded());
+}
+
+void TestTutorialLaunch::endingTwiceIsHarmless()
+{
+    makeWindow();
+    window->startTutorial(2);
+    window->endTutorial();
+    QVERIFY(!window->tutorialRunning());
+    // A second end, as a queued Finish after a Skip would give.
+    Settings::saveTutorialStep(7);
+    Settings::saveTutorialEnded(false);
+    window->endTutorial();
+    QVERIFY(!window->tutorialRunning());
+    QCOMPARE(Settings::savedTutorialStep(), std::optional<int>(7));
     QVERIFY(!Settings::savedTutorialEnded());
 }
 

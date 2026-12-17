@@ -816,6 +816,8 @@ void MainWindow::startTutorial(int step)
 // the event loop.
 void MainWindow::endTutorial()
 {
+    if (!m_tutorial)
+        return;
     const bool saved = m_tutorial->savedHere();
     m_tutorial->stopWaiting();
     setActionGate(nullptr);
