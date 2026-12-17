@@ -21,5 +21,8 @@ Mode currentMode();
 QColor coldWaterColor();
 QColor hotWaterColor();
 QColor refusedColor(); // a part shown where it can't go
+// The tutorial's rings: amber, with a dark edge around the widgets' rings.
+QColor ringColor();
+QColor ringEdgeColor();
 
 } // namespace Theme

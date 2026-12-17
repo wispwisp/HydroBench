@@ -37,7 +37,6 @@ namespace {
 constexpr qreal kSceneMargin = 1000; // room to pan around the board
 constexpr qreal kPreviewOpacity = 0.6;
 constexpr double kPortReach = 14; // mm: a press this close to a port is on it
-constexpr qreal kPortRingRadius = 11;
 constexpr qreal kPortRingWidth = 3;
 constexpr qreal kPipePreviewWidth = 3;
 constexpr int kGaugeJump = 1000; // ms of real time a gauge shows a knock's peak
@@ -141,8 +140,8 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
     addItem(m_board);
     setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
     m_pipeSystem = m_project.catalog().pipes.value(0).id;
-    m_portRing = new QGraphicsEllipseItem(-kPortRingRadius, -kPortRingRadius, 2 * kPortRingRadius,
-                                          2 * kPortRingRadius);
+    m_portRing = new QGraphicsEllipseItem(-PortRingRadius, -PortRingRadius, 2 * PortRingRadius,
+                                          2 * PortRingRadius);
     m_pipePreview = new QGraphicsLineItem;
     const auto addOverlay = [this](QGraphicsItem *overlay, const QString &id) {
         overlay->setData(PartItem::IdKey, id);
@@ -201,6 +200,11 @@ QRectF EditorScene::boardRect() const
 QString EditorScene::selectedPartId() const
 {
     return m_selectedId;
+}
+
+const PartItem *EditorScene::partItem(QStringView id) const
+{
+    return m_parts.value(id.toString());
 }
 
 void EditorScene::select(const QString &id)
@@ -1191,8 +1195,8 @@ void EditorScene::lightPumpPorts()
         return;
     const QColor highlight = QApplication::palette().color(QPalette::Highlight);
     for (const PortRef &port : m_simulation.pumpPorts()) {
-        auto *ring = new QGraphicsEllipseItem(-kPortRingRadius, -kPortRingRadius,
-                                              2 * kPortRingRadius, 2 * kPortRingRadius);
+        auto *ring = new QGraphicsEllipseItem(-PortRingRadius, -PortRingRadius, 2 * PortRingRadius,
+                                              2 * PortRingRadius);
         ring->setData(PartItem::IdKey, u"pump-port:%1/%2"_s.arg(port.id, port.port));
         ring->setZValue(kPipeToolZ);
         ring->setAcceptedMouseButtons(Qt::NoButton);

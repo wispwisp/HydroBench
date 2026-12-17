@@ -106,6 +106,18 @@ This is a port of Electricity's tutorial (its ADR 0033), as
   a click on a valve or a fixture does nothing. Next and Back cancel a pipe
   in progress and a pump pick; after Skip or Finish they stay, like the
   unit, as nothing is rebuilt.
+- **The rings.** What the instruction names is ringed in amber, and the
+  ring follows the pipe tool, a selected joint and a pump pick as the
+  instruction does. On the board a ring is an ellipse in the scene, above
+  the parts and taking no clicks. A palette entry, a toolbar or panel
+  button, a Properties combo, Next or Finish get theirs from an overlay over
+  the window, which lets clicks through and follows the widgets as they
+  move, scroll or resize. New board rings come into view once: the view
+  zooms out only if they don't fit, then scrolls as little as it takes,
+  rather than centring them, so the learner's view moves least; fitting
+  the board keeps them in. A ringed widget in a tabbed dock brings its dock
+  to the front once; a tab picked afterwards covers the ring with the
+  dock. A wait has no ring.
 
 ## Rejected alternatives
 

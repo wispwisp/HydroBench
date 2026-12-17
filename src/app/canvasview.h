@@ -14,8 +14,11 @@ class CanvasView : public QGraphicsView
     Q_OBJECT
 public:
     explicit CanvasView(EditorScene *scene, QWidget *parent = nullptr);
-    // fits the scene's board rect with a margin, keeping the aspect ratio; resizes refit again
+    // fits the scene's board rect and the rect kept in view with a margin, keeping the aspect
+    // ratio; resizes refit again
     void fitToBoard();
+    // Brings the rect into view now and keeps it in every fit after; an empty rect keeps nothing.
+    void keepInView(const QRectF &rect);
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -31,10 +34,13 @@ protected:
 
 private:
     void fitUntilViewChanged();
+    // Zooms out if the rect with a margin doesn't fit, then scrolls as little as it takes.
+    void bringIntoView(const QRectF &rect);
     // Starts a pan or takes part in one; true if the press belongs to a pan.
     bool panPress(QMouseEvent *event);
     void updateCursor();
 
+    QRectF m_kept;
     bool m_viewChanged = false; // the user zoomed or panned
     bool m_spaceHeld = false;
     bool m_overSwitch = false; // the last move without a pan was where a click would switch

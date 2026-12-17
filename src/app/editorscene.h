@@ -39,12 +39,16 @@ class EditorScene : public QGraphicsScene
 {
     Q_OBJECT
 public:
+    static constexpr qreal PortRingRadius = 11; // mm, the pipe tool's and the pump pick's rings
+
     EditorScene(Project &project, Editor &editor, Simulation &simulation,
                 QObject *parent = nullptr);
     // The board, the risers and the floor under it without its side overhang, with every fixture:
     // what Fit shows.
     [[nodiscard]] QRectF boardRect() const;
     [[nodiscard]] QString selectedPartId() const; // a part's or a fixture's id; "" if none
+    // A part's or a fixture's item; nullptr if there is none.
+    [[nodiscard]] const PartItem *partItem(QStringView id) const;
     void select(const QString &id); // "" clears; an id with no part or fixture is ignored
     [[nodiscard]] QString selectedJointKey() const; // "" if none
     // "" clears; a key with no joint is ignored. One thing is selected at a time: selecting a joint

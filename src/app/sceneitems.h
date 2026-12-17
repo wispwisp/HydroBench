@@ -244,7 +244,8 @@ public:
     [[nodiscard]] double left() const;
     [[nodiscard]] double right() const;
     // The span from FloorY − 12 to FloorY + 4: the area that takes clicks.
-    [[nodiscard]] QRectF boundingRect() const override;
+    [[nodiscard]] static QRectF clickArea(double left, double right);
+    [[nodiscard]] QRectF boundingRect() const override; // the click area
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
 private:

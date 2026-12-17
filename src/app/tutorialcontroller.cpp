@@ -1,20 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/tutorialcontroller.h"
 
+#include "app/canvasview.h"
 #include "app/editorscene.h"
+#include "app/ringoverlay.h"
+#include "app/sceneitems.h"
+#include "app/theme.h"
 #include "app/tutorialpanel.h"
 #include "app/tutorialtext.h"
 #include "core/tutorial.h"
 
+#include <QAction>
+#include <QDockWidget>
 #include <QEvent>
+#include <QGraphicsEllipseItem>
+#include <QLineF>
+#include <QMainWindow>
+#include <QPen>
+#include <QPushButton>
 #include <QTimer>
+#include <QToolBar>
 #include <QUndoStack>
+
+#include <algorithm>
+#include <numbers>
+#include <utility>
+
+using namespace Qt::StringLiterals;
 
 namespace {
 constexpr int kWaitTick = 50;    // ms of real time between steps of a wait
 constexpr double kWaitPace = 60; // simulated s per step of a wait
 static_assert(static_cast<int>(kWaitPace) % static_cast<int>(TutorialWaitStep) == 0,
               "a wait runs in whole TutorialWaitStep amounts, as on replay");
+constexpr qreal kRingGap = 4;   // mm, from a ringed rect's corners to its ring
+constexpr qreal kRingWidth = 3; // px at any zoom
+constexpr qreal kRingZ = 3;     // above the parts, a lifted one and the pipe tool's ring
+
+// An ellipse through the rect's corners is √2 times its size; the ring keeps kRingGap clear of
+// them. Empty for an empty rect.
+QRectF around(const QRectF &rect)
+{
+    if (rect.isEmpty())
+        return {};
+    const QSizeF half = rect.size() * (std::numbers::sqrt2 / 2) + QSizeF(kRingGap, kRingGap);
+    return { rect.center() - QPointF(half.width(), half.height()), half * 2 };
+}
+
+QRectF circle(QPointF centre, qreal radius)
+{
+    return { centre - QPointF(radius, radius), QSizeF(2 * radius, 2 * radius) };
+}
 } // namespace
 
 TutorialController::TutorialController(const TutorialParts &parts, QObject *parent)
@@ -22,6 +58,8 @@ TutorialController::TutorialController(const TutorialParts &parts, QObject *pare
     , m_parts(parts)
     , m_tutorial(new Tutorial(embeddedTutorial(), parts.project, parts.simulation, this))
     , m_waitTimer(new QTimer(this))
+    , m_ringScene(&parts.scene)
+    , m_overlay(new RingOverlay(&parts.window))
 {
     setObjectName(QStringLiteral("tutorialController"));
     m_waitTimer->setObjectName(QStringLiteral("tutorialWaitTimer"));
@@ -39,6 +77,7 @@ TutorialController::TutorialController(const TutorialParts &parts, QObject *pare
         refresh();
     });
     connect(&scene, &EditorScene::jointSelectionChangedTo, this, &TutorialController::refresh);
+    connect(&scene, &EditorScene::selectionChangedTo, this, &TutorialController::layRings);
     connect(&parts.panel, &TutorialPanel::backClicked, this, [this] {
         dropGestures();
         start(m_tutorial->step() - 1);
@@ -49,6 +88,16 @@ TutorialController::TutorialController(const TutorialParts &parts, QObject *pare
             &TutorialController::finishRequested);
     connect(&parts.panel, &TutorialPanel::saveClicked, this, &TutorialController::saveRequested);
     parts.panel.installEventFilter(this); // its LanguageChange
+}
+
+// The window deletes its scene before its children.
+TutorialController::~TutorialController()
+{
+    if (m_ringScene) {
+        qDeleteAll(m_rings);
+        keepInView({});
+    }
+    delete m_overlay;
 }
 
 // goTo() shows the page through progressed().
@@ -95,6 +144,128 @@ QString TutorialController::refusal(const UserAction &action)
         next = instruction();
     }
     return refusalText(m_tutorial->check(action), next, m_parts.project.catalog());
+}
+
+// What the instruction names: the ring follows the pipe tool, a selected joint and a pump pick.
+RingTargets TutorialController::ringTargets() const
+{
+    using Kind = TutorialAction::Kind;
+    RingTargets targets;
+    const TutorialAction *action = m_tutorial->nextAction();
+    if (!action) {
+        const bool last = m_tutorial->step() == m_tutorial->steps().size() - 1;
+        targets.widgets = { last ? m_parts.panel.finishButton() : m_parts.panel.nextButton() };
+        return targets;
+    }
+    const Project &project = m_parts.project;
+    const EditorScene &scene = m_parts.scene;
+    const auto id = [this](const QString &reference) { return m_tutorial->objectId(reference); };
+    const auto port = [&](const QString &reference) {
+        const std::optional<PortRef> ref = m_tutorial->portRef(reference);
+        return ref ? circle(project.portPosition(ref->id, ref->port), EditorScene::PortRingRadius)
+                   : QRectF();
+    };
+    const auto widget
+            = [this](const QString &name) { return m_parts.window.findChild<QWidget *>(name); };
+    switch (action->kind) {
+    case Kind::Place:
+        targets.paletteId = action->part;
+        if (const std::optional<Spot> spot = m_tutorial->spot(*action))
+            targets.scene = { around(project.rectIfPlaced(action->part, *spot)) };
+        break;
+    case Kind::PlaceFixture:
+        targets.paletteId = action->part;
+        targets.scene = { around(project.fixtureRectIfPlaced(action->part, action->x)) };
+        break;
+    case Kind::Remove:
+        targets.scene = { around(project.partRect(id(action->target))) };
+        break;
+    case Kind::Reset:
+        targets.scene = { around(project.partRect(id(u"controller"_s))) };
+        break;
+    case Kind::Fault:
+        targets.scene = { around(project.fixtureRect(id(action->target))) };
+        break;
+    case Kind::Pipe: {
+        const std::optional<PortRef> start = scene.pipeStart();
+        if (!scene.pipeTool())
+            targets.widgets = { toolButton(u"pipeAction"_s) };
+        else if (start && start == m_tutorial->portRef(action->from))
+            targets.scene = { port(action->to) };
+        else
+            targets.scene = { port(action->from) };
+        break;
+    }
+    case Kind::Joint: {
+        const QString key = m_tutorial->jointKey(action->from, action->to);
+        const std::optional<Joint> joint = project.joint(key);
+        if (!joint)
+            break;
+        if (!key.isEmpty() && scene.selectedJointKey() == key) {
+            if (action->way && joint->way != *action->way) {
+                targets.widgets = { widget(u"jointWayCombo"_s) };
+                break;
+            }
+            const auto seal = std::ranges::find_if(joint->seals, [action](const Seal &s) {
+                return s.kind == SealKind::Nut && !action->nutSealing.isEmpty()
+                        && s.sealing != action->nutSealing;
+            });
+            if (seal != joint->seals.end()) {
+                targets.widgets = { widget(u"sealCombo_%1"_s.arg(seal - joint->seals.begin())) };
+                break;
+            }
+        }
+        const qreal radius = QLineF(joint->from, joint->to).length() / 2 + kRingGap;
+        targets.scene = { circle((joint->from + joint->to) / 2,
+                                 std::max(radius, EditorScene::PortRingRadius)) };
+        break;
+    }
+    case Kind::Valve:
+        if (const PartItem *item = scene.partItem(id(action->target)))
+            targets.scene = { around(item->mapRectToScene(item->handleTarget(action->outlet))) };
+        break;
+    case Kind::Switch:
+        if (const PartItem *item = scene.partItem(id(action->target)))
+            targets.scene = { around(item->mapRectToScene(item->buttonTarget())) };
+        break;
+    case Kind::Mop:
+        if (const QList<Stretch> floor = m_parts.simulation.floor(); !floor.isEmpty())
+            targets.scene
+                    = { around(PuddleItem::clickArea(floor.first().left, floor.first().right)) };
+        break;
+    case Kind::NightPressure:
+        targets.widgets = { toolButton(u"nightPressureAction"_s) };
+        break;
+    case Kind::PressureDrop:
+        targets.widgets = { toolButton(u"pressureDropAction"_s) };
+        break;
+    case Kind::TestMode:
+        targets.widgets = { toolButton(u"pressureTestAction"_s) };
+        break;
+    case Kind::Plug:
+        targets.widgets = { widget(u"plugOutletsButton"_s) };
+        break;
+    case Kind::AttachPump:
+        if (m_pumpPick)
+            targets.scene = { port(action->target) };
+        else
+            targets.widgets = { widget(u"attachPumpButton"_s) };
+        break;
+    case Kind::DetachPump:
+        targets.widgets = { widget(u"detachPumpButton"_s) };
+        break;
+    case Kind::Stroke:
+        targets.widgets = { widget(u"pumpButton"_s) };
+        break;
+    case Kind::Release:
+        targets.widgets = { widget(u"releaseButton"_s) };
+        break;
+    case Kind::Wait:
+        break;
+    }
+    targets.scene.removeIf([](const QRectF &rect) { return rect.isEmpty(); });
+    targets.widgets.removeAll(nullptr);
+    return targets;
 }
 
 bool TutorialController::savedHere() const
@@ -155,6 +326,64 @@ void TutorialController::refresh()
     m_parts.panel.setStep(step, static_cast<int>(ending - steps.begin()) + 1,
                           tutorialText(current.title), tutorialText(current.text), instruction(),
                           current.ending, step == steps.size() - 1);
+    layRings();
+}
+
+// New targets on the board come into view, and a ringed widget's dock comes to the front of the
+// docks tabbed with it; the same targets again leave the learner's view and tabs alone.
+void TutorialController::layRings()
+{
+    const RingTargets targets = ringTargets();
+    qDeleteAll(std::exchange(m_rings, {}));
+    QRectF area;
+    for (const QRectF &rect : targets.scene) {
+        auto *ring = new QGraphicsEllipseItem(rect);
+        ring->setData(PartItem::IdKey, u"tutorialRing"_s);
+        ring->setZValue(kRingZ);
+        ring->setAcceptedMouseButtons(Qt::NoButton);
+        QPen pen(Theme::ringColor(), kRingWidth);
+        pen.setCosmetic(true);
+        ring->setPen(pen);
+        m_parts.scene.addItem(ring);
+        m_rings << ring;
+        area |= ring->sceneBoundingRect();
+    }
+    if (targets.scene != m_ringRects) {
+        m_ringRects = targets.scene;
+        keepInView(area);
+    }
+    if (targets.widgets != m_ringWidgets) {
+        m_ringWidgets = targets.widgets;
+        for (QWidget *widget : targets.widgets) {
+            QWidget *dock = widget;
+            while (dock && !qobject_cast<QDockWidget *>(dock))
+                dock = dock->parentWidget();
+            if (dock
+                && !m_parts.window.tabifiedDockWidgets(static_cast<QDockWidget *>(dock)).isEmpty())
+                dock->raise();
+        }
+    }
+    m_overlay->setRings(targets.widgets, &m_parts.palette, targets.paletteId);
+}
+
+void TutorialController::keepInView(const QRectF &area)
+{
+    for (QGraphicsView *view : m_parts.scene.views()) {
+        if (auto *canvas = qobject_cast<CanvasView *>(view))
+            canvas->keepInView(area);
+    }
+}
+
+QWidget *TutorialController::toolButton(const QString &action) const
+{
+    auto *act = m_parts.window.findChild<QAction *>(action);
+    if (!act)
+        return nullptr;
+    for (const QToolBar *bar : m_parts.window.findChildren<QToolBar *>()) {
+        if (QWidget *button = bar->widgetForAction(act))
+            return button;
+    }
+    return nullptr;
 }
 
 // A pipe started, or a port being picked for the pump, goes with the page it was for.

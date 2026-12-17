@@ -110,4 +110,14 @@ QColor refusedColor()
     return { 220, 40, 40 };
 }
 
+QColor ringColor()
+{
+    return { 0xff, 0xab, 0x00 };
+}
+
+QColor ringEdgeColor()
+{
+    return { 0x1c, 0x1e, 0x21 };
+}
+
 } // namespace Theme

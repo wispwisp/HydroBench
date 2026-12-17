@@ -31,9 +31,31 @@ CanvasView::CanvasView(EditorScene *scene, QWidget *parent)
 void CanvasView::fitToBoard()
 {
     m_viewChanged = false;
-    const QRectF board = static_cast<EditorScene *>(scene())->boardRect();
+    QRectF board = static_cast<EditorScene *>(scene())->boardRect();
+    if (!m_kept.isEmpty())
+        board |= m_kept;
     fitInView(board.adjusted(-kFitMargin, -kFitMargin, kFitMargin, kFitMargin),
               Qt::KeepAspectRatio);
+}
+
+void CanvasView::keepInView(const QRectF &rect)
+{
+    m_kept = rect;
+    if (!rect.isEmpty() && isVisible() && !viewport()->size().isEmpty())
+        bringIntoView(rect);
+}
+
+void CanvasView::bringIntoView(const QRectF &rect)
+{
+    const QRectF wanted = rect.adjusted(-kFitMargin, -kFitMargin, kFitMargin, kFitMargin);
+    const qreal zoom = transform().m11();
+    const qreal fit = std::min(viewport()->width() / wanted.width(),
+                               viewport()->height() / wanted.height());
+    if (fit < zoom) {
+        const qreal factor = std::max(fit, kMinZoom) / zoom;
+        scale(factor, factor);
+    }
+    ensureVisible(wanted, 0, 0);
 }
 
 void CanvasView::showEvent(QShowEvent *event)

@@ -20,6 +20,7 @@
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
+#include "tutorialhelpers.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -53,17 +54,6 @@ namespace {
 constexpr int kModalTimeout = 5000; // ms
 
 using Kind = TutorialAction::Kind;
-
-// The page's index in the embedded script; -1 if it has none.
-int pageOf(const QString &id)
-{
-    const QList<TutorialStep> &steps = embeddedTutorial();
-    for (int i = 0; i < steps.size(); ++i) {
-        if (steps.at(i).id == id)
-            return i;
-    }
-    return -1;
-}
 
 // Runs trigger, and callback on the first modal T of that object name that shows meanwhile
 // (checked every 10 ms). Returns whether one showed. A modal the callback leaves open is closed;

@@ -895,10 +895,15 @@ double PuddleItem::right() const
     return m_right;
 }
 
+QRectF PuddleItem::clickArea(double left, double right)
+{
+    return { left, Board::FloorY - kPuddleClickAbove, right - left,
+             kPuddleClickAbove + kPuddleClickBelow };
+}
+
 QRectF PuddleItem::boundingRect() const
 {
-    return { m_left, Board::FloorY - kPuddleClickAbove, m_right - m_left,
-             kPuddleClickAbove + kPuddleClickBelow };
+    return clickArea(m_left, m_right);
 }
 
 void PuddleItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
