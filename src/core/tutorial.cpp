@@ -7,7 +7,11 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include "core/board.h"
+
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -312,6 +316,10 @@ Tutorial::Tutorial(QList<TutorialStep> steps, Project &project, Simulation &simu
     , m_project(project)
     , m_simulation(simulation)
 {
+    connect(&m_project, &Project::changed, this, &Tutorial::tick);
+    connect(&m_simulation, &Simulation::solved, this, &Tutorial::tick);
+    connect(&m_simulation, &Simulation::advanced, this, &Tutorial::tick);
+    noteWait();
 }
 
 const QList<TutorialStep> &Tutorial::steps() const
@@ -400,4 +408,316 @@ std::optional<Spot> Tutorial::spot(const TutorialAction &action) const
         return Spot{};
     }
     return std::nullopt;
+}
+
+int Tutorial::step() const
+{
+    return m_step;
+}
+
+const TutorialAction *Tutorial::nextAction() const
+{
+    if (m_step < 0 || m_step >= m_steps.size())
+        return nullptr;
+    const auto &actions = m_steps.at(m_step).actions;
+    return m_done < actions.size() ? &actions.at(m_done) : nullptr;
+}
+
+bool Tutorial::isStepDone() const
+{
+    return nextAction() == nullptr;
+}
+
+bool Tutorial::isWaiting() const
+{
+    const TutorialAction *next = nextAction();
+    return next && next->kind == TutorialAction::Kind::Wait;
+}
+
+void Tutorial::noteWait()
+{
+    if (isWaiting())
+        m_waitStart = m_simulation.elapsed();
+}
+
+bool Tutorial::goTo(int step)
+{
+    if (step < 0 || step >= m_steps.size())
+        return false;
+    const bool wasBusy = std::exchange(m_busy, true);
+    bool ok = true;
+    m_simulation.reset();
+    m_project.replace(Project(m_project.catalog()));
+    for (int i = 0; i < step; ++i) {
+        for (const TutorialAction &action : m_steps.at(i).actions) {
+            m_waitStart = m_simulation.elapsed();
+            ok = perform(action) && ok;
+        }
+    }
+    m_step = step;
+    m_done = 0;
+    noteWait();
+    tickOff();
+    m_busy = wasBusy;
+    emit progressed();
+    return ok;
+}
+
+bool Tutorial::finishStep()
+{
+    const bool wasBusy = std::exchange(m_busy, true);
+    bool ok = true;
+    while (const TutorialAction *action = nextAction()) {
+        ok = perform(*action) && ok;
+        ++m_done;
+        noteWait();
+    }
+    m_busy = wasBusy;
+    emit progressed();
+    return ok;
+}
+
+bool Tutorial::runWait(double seconds)
+{
+    const TutorialAction *wait = nextAction();
+    if (!wait || wait->kind != TutorialAction::Kind::Wait)
+        return true;
+    bool ok = true;
+    double spent = 0;
+    // Ticking may move on past the wait (and start the next one) while it runs.
+    while (nextAction() == wait && !happened(*wait)) {
+        const double left = TutorialMaxWait - (m_simulation.elapsed() - m_waitStart);
+        if (left <= 1e-9) {
+            ok = false;
+            break;
+        }
+        if (spent >= seconds - 1e-9)
+            break;
+        const double amount = std::min({ TutorialWaitStep, seconds - spent, left });
+        m_simulation.step(amount);
+        spent += amount;
+    }
+    tick();
+    return ok;
+}
+
+void Tutorial::tick()
+{
+    if (m_busy)
+        return;
+    m_busy = true;
+    const bool moved = tickOff();
+    m_busy = false;
+    if (moved)
+        emit progressed();
+}
+
+bool Tutorial::tickOff()
+{
+    const int before = m_done;
+    while (const TutorialAction *action = nextAction()) {
+        if (action->kind != TutorialAction::Kind::Wait && action->automatic) {
+            if (!perform(*action))
+                break;
+        } else if (!happened(*action)) {
+            break;
+        }
+        ++m_done;
+        noteWait();
+    }
+    return m_done != before;
+}
+
+bool Tutorial::happened(const TutorialAction &action) const
+{
+    using Kind = TutorialAction::Kind;
+    using Until = TutorialAction::Until;
+    switch (action.kind) {
+    case Kind::Place:
+        return placed(action);
+    case Kind::Remove:
+        return objectId(action.target).isEmpty();
+    case Kind::PlaceFixture:
+        return std::ranges::any_of(m_project.fixtures(), [&](const PlacedFixture &f) {
+            return f.type == action.part && std::abs(f.x - action.x) <= TutorialFixtureMargin;
+        });
+    case Kind::Pipe: {
+        const std::optional<PortRef> outlet = portRef(action.from);
+        const std::optional<PortRef> inlet = portRef(action.to);
+        if (!outlet || !inlet)
+            return false;
+        const Pipe *pipe = m_project.pipeOn(*outlet);
+        return pipe && pipe->inlet == *inlet;
+    }
+    case Kind::Joint: {
+        const std::optional<Joint> joint = m_project.joint(jointKey(action.from, action.to));
+        if (!joint || (action.way && joint->way != *action.way))
+            return false;
+        return std::ranges::all_of(joint->seals, [&](const Seal &seal) {
+            return seal.kind != SealKind::Nut || action.nutSealing.isEmpty()
+                    || seal.sealing == action.nutSealing;
+        });
+    }
+    case Kind::Valve:
+        return m_simulation.isOpen(objectId(action.target), action.outlet) == action.on;
+    case Kind::Switch:
+        return m_simulation.isOn(objectId(action.target)) == action.on;
+    case Kind::Fault:
+        return m_simulation.fault(objectId(action.target)) == action.fault;
+    case Kind::Mop:
+        return m_simulation.puddles().isEmpty();
+    case Kind::Reset:
+        return m_simulation.alarmState() == AlarmState::Watching;
+    case Kind::NightPressure:
+        return m_simulation.isNightPressure() == action.on;
+    case Kind::PressureDrop:
+        return m_simulation.isPressureDrop() == action.on;
+    case Kind::TestMode:
+        return m_simulation.isTestMode() == action.on;
+    case Kind::Plug:
+        return m_simulation.isPlugged();
+    case Kind::AttachPump:
+        return m_simulation.pump() == portRef(action.target);
+    case Kind::DetachPump:
+        return !m_simulation.pump();
+    case Kind::Stroke:
+        return m_simulation.needle() >= action.value - 1e-9;
+    case Kind::Release:
+        return m_simulation.needle() <= action.value + 1e-9;
+    case Kind::Wait:
+        switch (action.until) {
+        case Until::Seconds:
+            return m_simulation.elapsed() >= m_waitStart + action.value - 1e-9;
+        case Until::FirstHoldOver: {
+            const TestStage stage = m_simulation.testStage();
+            return stage == TestStage::Lowering || stage == TestStage::Working
+                    || stage == TestStage::Done;
+        }
+        case Until::TestDone:
+            return m_simulation.testStage() == TestStage::Done;
+        case Until::ControllerShut:
+            return m_simulation.alarmState() == AlarmState::Shut;
+        case Until::None:
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Tutorial::placed(const TutorialAction &action) const
+{
+    const PartType *type = m_project.catalog().part(action.part);
+    const std::optional<Spot> where = spot(action);
+    if (!type || !where)
+        return false;
+    const auto isIt = [&](const PlacedPart *part) { return part && part->type == action.part; };
+    switch (type->mount) {
+    case Mount::Line: {
+        const QList<PlacedPart> &parts = m_project.lineParts(where->line);
+        return where->index < parts.size() && parts.at(where->index).type == action.part;
+    }
+    case Mount::Manifold: {
+        const QList<PlacedPart> &parts = m_project.manifold(where->line);
+        return where->index < parts.size() && parts.at(where->index).type == action.part;
+    }
+    case Mount::ManifoldEnd:
+        return isIt(m_project.manifoldEnd(where->line));
+    case Mount::Side:
+        return isIt(m_project.sidePart(where->host));
+    case Mount::Floor:
+        return std::ranges::any_of(m_project.sensors(), [&](const PlacedPart &sensor) {
+            const std::optional<Spot> at = m_project.spot(sensor.id);
+            return sensor.type == action.part && at && at->x == where->x;
+        });
+    case Mount::Board:
+        return isIt(m_project.controller());
+    }
+    return false;
+}
+
+bool Tutorial::perform(const TutorialAction &action)
+{
+    using Kind = TutorialAction::Kind;
+    if (action.kind == Kind::Wait)
+        return runWait(TutorialMaxWait);
+    if (happened(action))
+        return true;
+    switch (action.kind) {
+    case Kind::Place: {
+        const PartType *type = m_project.catalog().part(action.part);
+        const std::optional<Spot> where = spot(action);
+        return type && where && !m_project.addPart(partFromType(*type), *where).isEmpty();
+    }
+    case Kind::Remove:
+        return m_project.removePart(objectId(action.target));
+    case Kind::PlaceFixture:
+        return !m_project.addFixture({ {}, action.part, action.x }).isEmpty();
+    case Kind::Pipe: {
+        const std::optional<PortRef> outlet = portRef(action.from);
+        const std::optional<PortRef> inlet = portRef(action.to);
+        const PlacedFixture *fixture = inlet ? m_project.fixture(inlet->id) : nullptr;
+        const FixtureType *type = fixture ? m_project.catalog().fixture(fixture->type) : nullptr;
+        return outlet && inlet && type
+                && !m_project.addPipe({ {}, *outlet, *inlet, action.system, type->pipeLength })
+                            .isEmpty();
+    }
+    case Kind::Joint:
+        return performJoint(action);
+    case Kind::Valve:
+        return m_simulation.setOpen(objectId(action.target), action.outlet, action.on);
+    case Kind::Switch:
+        return m_simulation.setOn(objectId(action.target), action.on);
+    case Kind::Fault:
+        return m_simulation.setFault(objectId(action.target), action.fault);
+    case Kind::Mop:
+        return m_simulation.mop(Board::FloorLeft, Board::FloorRight);
+    case Kind::Reset:
+        return m_simulation.resetController();
+    case Kind::NightPressure:
+        return m_simulation.setNightPressure(action.on);
+    case Kind::PressureDrop:
+        return m_simulation.setPressureDrop(action.on);
+    case Kind::TestMode:
+        return m_simulation.setTestMode(action.on);
+    case Kind::Plug:
+        return m_simulation.plugOutlets();
+    case Kind::AttachPump: {
+        const std::optional<PortRef> port = portRef(action.target);
+        return port && m_simulation.attachPump(*port);
+    }
+    case Kind::DetachPump:
+        return m_simulation.detachPump();
+    case Kind::Stroke:
+    case Kind::Release: {
+        const bool stroke = action.kind == Kind::Stroke;
+        for (int i = 0; i < TutorialMaxRepeats && !happened(action); ++i) {
+            if (!(stroke ? m_simulation.stroke() : m_simulation.release()))
+                return false;
+        }
+        return happened(action);
+    }
+    case Kind::Wait:
+        break;
+    }
+    return false;
+}
+
+bool Tutorial::performJoint(const TutorialAction &action)
+{
+    const QString key = jointKey(action.from, action.to);
+    std::optional<Joint> joint = m_project.joint(key);
+    if (!joint)
+        return false;
+    if (action.way && *action.way != joint->way) {
+        // The seals differ from way to way: take the new way's defaults, then adjust them.
+        if (!m_project.setJointChoice(key, { *action.way, {} }))
+            return false;
+        joint = m_project.joint(key);
+    }
+    QStringList sealings;
+    for (const Seal &seal : joint->seals) {
+        const bool nut = seal.kind == SealKind::Nut && !action.nutSealing.isEmpty();
+        sealings << (nut ? action.nutSealing : seal.sealing);
+    }
+    return m_project.setJointChoice(key, { joint->way, sealings });
 }

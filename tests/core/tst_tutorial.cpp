@@ -4,7 +4,10 @@
 #include "core/simulation.h"
 #include "core/tutorial.h"
 
+#include <QSignalSpy>
 #include <QTest>
+
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -34,6 +37,54 @@ using Until = TutorialAction::Until;
 QString addPart(Project &project, const QString &type, const Spot &spot)
 {
     return project.addPart(partFromType(*project.catalog().part(type)), spot);
+}
+
+// The steps of a script that must load cleanly.
+QList<TutorialStep> loadSteps(const QString &json)
+{
+    const TutorialLoad load = loadTutorial(script(json), embeddedCatalog());
+    if (!load.errors.isEmpty())
+        qWarning("%s", qPrintable(load.errors.join(u'\n')));
+    return load.steps;
+}
+
+const QString placeBall = u"\"do\":\"place\",\"part\":\"ball-valve\",\"line\":\"cold\""_s;
+const QString placeMotor
+        = u"\"do\":\"place\",\"part\":\"motorized-valve\",\"after\":\"cold:ball-valve\""_s;
+
+QString addPipe(Project &project, const QString &section, int outlet, const QString &fixture,
+                const QString &port)
+{
+    return project.addPipe(
+            { {}, { section, u"outlet-%1"_s.arg(outlet) }, { fixture, port }, u"ppr-20"_s, 8 });
+}
+
+// The cold line of a pressure test, as tst_pressuretest builds it, with the pump ready.
+struct TestUnit
+{
+    QString t1;
+};
+
+TestUnit readyTestUnit(Project &project, Simulation &simulation)
+{
+    TestUnit unit;
+    addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    unit.t1 = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+    addPart(project, u"y-strainer"_s, { .line = Line::Cold, .index = 2 });
+    addPart(project, u"meter-spacer"_s, { .line = Line::Cold, .index = 3 });
+    addPart(project, u"check-valve"_s, { .line = Line::Cold, .index = 4 });
+    const QString prv = addPart(project, u"reducer"_s, { .line = Line::Cold, .index = 5 });
+    addPart(project, u"plug-1-4"_s, { .host = prv });
+    const QString t2 = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 6 });
+    addPart(project, u"plug-1-2"_s, { .host = t2 });
+    const QString m1 = addPart(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+    const QString wm = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    addPipe(project, m1, 1, wm, u"cold"_s);
+    simulation.setTestMode(true);
+    simulation.plugOutlets();
+    simulation.attachPump({ unit.t1, u"side"_s });
+    return unit;
 }
 
 } // namespace
@@ -329,7 +380,230 @@ private slots:
         a.kind = Kind::Mop;
         QVERIFY(!tutorial.spot(a));
     }
+    void learnerActionsTickOff()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString both = action(placeBall) + u","_s
+                + action(u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:ball-valve\""_s);
+        Tutorial tutorial(loadSteps(step(both)), project, simulation);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->part, u"ball-valve"_s);
+
+        const QString wrong = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->part, u"ball-valve"_s);
+        project.removePart(wrong);
+
+        QSignalSpy spy(&tutorial, &Tutorial::progressed);
+        addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->part, u"tee"_s);
+        QVERIFY(!tutorial.isStepDone());
+        addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+        QVERIFY(tutorial.isStepDone());
+        QVERIFY(!tutorial.nextAction());
+        QCOMPARE(tutorial.step(), 0);
+    }
+
+    void automaticActionsRunWhenReached()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString actions = action(placeBall) + u","_s
+                + action(u"\"auto\":true,"_s + placeMotor) + u","_s
+                + action(u"\"do\":\"valve\",\"target\":\"cold:ball-valve\",\"on\":true"_s);
+        Tutorial tutorial(loadSteps(step(actions)), project, simulation);
+        addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        QCOMPARE(project.lineParts(Line::Cold).size(), 2);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->kind, Kind::Valve);
+    }
+
+    void finishStepDoesTheRest()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString actions = action(placeBall) + u","_s + action(placeMotor) + u","_s
+                + action(u"\"do\":\"valve\",\"target\":\"cold:ball-valve\",\"on\":true"_s);
+        Tutorial tutorial(loadSteps(step(actions)), project, simulation);
+        QVERIFY(tutorial.finishStep());
+        QVERIFY(tutorial.isStepDone());
+        QCOMPARE(project.lineParts(Line::Cold).size(), 2);
+        QCOMPARE(project.lineParts(Line::Cold).at(1).type, u"motorized-valve"_s);
+        QVERIFY(simulation.isOpen(tutorial.objectId(u"cold:ball-valve"_s), 0));
+    }
+
+    void goToReplaysEarlierSteps()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString steps
+                = step(action(placeBall), u"a"_s, u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(placeMotor), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QSignalSpy spy(&tutorial, &Tutorial::progressed);
+        QVERIFY(tutorial.goTo(1));
+        QCOMPARE(project.lineParts(Line::Cold).size(), 1);
+        QCOMPARE(tutorial.step(), 1);
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->kind, Kind::Place);
+        QVERIFY(!tutorial.goTo(2));
+    }
+
+    void goToStartsFromScratch()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(placeBall))), project, simulation);
+        const QString bv = addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+        simulation.setOpen(bv, 0, true);
+        simulation.step(5);
+        QVERIFY(tutorial.goTo(0));
+        QVERIFY(project.lineParts(Line::Cold).isEmpty());
+        QCOMPARE(simulation.elapsed(), 0.0);
+        QVERIFY(tutorial.nextAction());
+    }
+
+    void waitRunsSimulatedTimeOnly()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString wait = u"\"do\":\"wait\",\"until\":\"seconds\",\"value\":60"_s;
+        Tutorial tutorial(loadSteps(step(action(wait))), project, simulation);
+        QVERIFY(tutorial.isWaiting());
+        QVERIFY(tutorial.runWait(30));
+        QVERIFY(tutorial.isWaiting());
+        QCOMPARE(simulation.elapsed(), 30.0);
+        QVERIFY(tutorial.runWait(30));
+        QVERIFY(tutorial.isStepDone());
+        QVERIFY(!tutorial.isWaiting());
+        QCOMPARE(simulation.elapsed(), 60.0);
+    }
+
+    void waitInPartsEqualsWaitAtOnce()
+    {
+        struct Result
+        {
+            double litres = 0, elapsed = 0;
+        };
+        const auto run = [](bool inParts) {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            const QString bv
+                    = addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+            const QString meter = addPart(project, u"meter"_s, { .line = Line::Cold, .index = 1 });
+            const QString m1
+                    = addPart(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+            addPart(project, u"manifold-cap"_s, { .line = Line::Cold });
+            const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 300 });
+            addPipe(project, m1, 1, mixer, u"cold"_s);
+            simulation.setOpen(bv, 0, true);
+            simulation.setOpen(m1, 1, true);
+            simulation.setOn(mixer, true);
+            const QString wait = u"\"do\":\"wait\",\"until\":\"seconds\",\"value\":600"_s;
+            Tutorial tutorial(loadSteps(step(action(wait))), project, simulation);
+            if (inParts) {
+                for (int i = 0; i < 10; ++i)
+                    tutorial.runWait(60);
+            } else {
+                tutorial.runWait(TutorialMaxWait);
+            }
+            return Result{ simulation.meterLitres(meter), simulation.elapsed() };
+        };
+        const Result parts = run(true);
+        const Result once = run(false);
+        QVERIFY(parts.litres > 0);
+        QVERIFY(std::abs(parts.litres - once.litres) < 1e-9);
+        QVERIFY(std::abs(parts.elapsed - once.elapsed) < 1e-9);
+        QCOMPARE(once.elapsed, 600.0);
+    }
+
+    void waitGivesUp()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString wait = u"\"do\":\"wait\",\"until\":\"controllerShut\""_s;
+        Tutorial tutorial(loadSteps(step(action(wait))), project, simulation);
+        QVERIFY(!tutorial.runWait(TutorialMaxWait));
+        QCOMPARE(simulation.elapsed(), TutorialMaxWait);
+        QVERIFY(tutorial.isWaiting());
+    }
+
+    void strokeRepeatsUntilTheNeedleHolds()
+    {
+        const QString stroke = u"\"do\":\"stroke\",\"value\":9"_s;
+        const QString release = u"\"do\":\"release\",\"value\":6"_s;
+        {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            readyTestUnit(project, simulation);
+            Tutorial tutorial(loadSteps(step(action(stroke) + u","_s + action(release))), project,
+                              simulation);
+            QVERIFY(simulation.stroke());
+            QVERIFY(simulation.stroke());
+            QVERIFY(tutorial.nextAction());
+            QCOMPARE(tutorial.nextAction()->kind, Kind::Stroke);
+            for (int i = 0; i < 7; ++i)
+                QVERIFY(simulation.stroke());
+            QVERIFY(tutorial.nextAction());
+            QCOMPARE(tutorial.nextAction()->kind, Kind::Release);
+            for (int i = 0; i < 2; ++i)
+                QVERIFY(simulation.release());
+            QVERIFY(!tutorial.isStepDone());
+            QVERIFY(simulation.release());
+            QVERIFY(tutorial.isStepDone());
+        }
+        {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            readyTestUnit(project, simulation);
+            Tutorial tutorial(loadSteps(step(action(stroke))), project, simulation);
+            QVERIFY(simulation.stroke());
+            QVERIFY(simulation.stroke());
+            QVERIFY(!tutorial.isStepDone());
+            QVERIFY(tutorial.finishStep());
+            QVERIFY(simulation.needle() >= 9.0);
+            QVERIFY(tutorial.isStepDone());
+        }
+    }
+
+    void jointItemTicksOnWayAndNutSealing()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        addPart(project, u"reducer"_s, { .line = Line::Cold, .index = 0 });
+        addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+        const QString joint = u"\"do\":\"joint\",\"from\":\"cold:reducer\",\"to\":\"cold:tee\","_s
+                + u"\"way\":\"union\",\"nutSealing\":\"gasket\""_s;
+        Tutorial tutorial(loadSteps(step(action(joint))), project, simulation);
+        const QString key = tutorial.jointKey(u"cold:reducer"_s, u"cold:tee"_s);
+        QVERIFY(!key.isEmpty());
+        const QString flax = u"flax-paste"_s, gasket = u"gasket"_s;
+        QVERIFY(project.setJointChoice(key, { FittingWay::Union, { flax, flax, flax } }));
+        QVERIFY(!tutorial.isStepDone());
+        QVERIFY(project.setJointChoice(key, { FittingWay::Union, { flax, gasket, flax } }));
+        QVERIFY(tutorial.isStepDone());
+    }
+
+    void removeTicksWhenTheReferenceIsGone()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString tee = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 0 });
+        const QString gauge = addPart(project, u"gauge-10"_s, { .host = tee });
+        QVERIFY(!gauge.isEmpty());
+        Tutorial tutorial(
+                loadSteps(step(action(u"\"do\":\"remove\",\"target\":\"cold:tee#1/side\""_s))),
+                project, simulation);
+        QVERIFY(!tutorial.isStepDone());
+        QVERIFY(project.removePart(gauge));
+        QVERIFY(tutorial.isStepDone());
+    }
 };
 
-QTEST_APPLESS_MAIN(TestTutorial)
+QTEST_GUILESS_MAIN(TestTutorial)
 #include "tst_tutorial.moc"

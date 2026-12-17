@@ -96,8 +96,34 @@ public:
     // a Place action's spot; nullopt for another kind or when a reference doesn't resolve
     [[nodiscard]] std::optional<Spot> spot(const TutorialAction &action) const;
 
+    [[nodiscard]] int step() const; // 0-based
+    // The first action of the step not yet ticked off; nullptr when the step is done.
+    [[nodiscard]] const TutorialAction *nextAction() const;
+    [[nodiscard]] bool isStepDone() const;
+    [[nodiscard]] bool isWaiting() const; // the next action is a Wait
+    // Empties the project and the simulation, replays the steps before it, runs the leading
+    // automatic actions of this one. False if an action failed or a wait gave up.
+    bool goTo(int step);
+    bool finishStep(); // performs the rest of the step, waits included, at once
+    // Runs the next action, a Wait, for up to that many simulated s in TutorialWaitStep steps;
+    // false only if it gave up (TutorialMaxWait from where the wait began).
+    bool runWait(double seconds);
+signals:
+    void progressed(); // the step, its next action or its done state changed
+
 private:
+    void tick(); // ticks off what the model now shows; muted while the tutorial itself edits it
+    bool tickOff();
+    [[nodiscard]] bool happened(const TutorialAction &action) const;
+    bool perform(const TutorialAction &action);
+    void noteWait(); // a Wait that has just become next starts counting from now
+    [[nodiscard]] bool placed(const TutorialAction &action) const;
+    bool performJoint(const TutorialAction &action);
     QList<TutorialStep> m_steps;
     Project &m_project;
     Simulation &m_simulation;
+    int m_step = 0;
+    int m_done = 0;         // actions of the step ticked off
+    double m_waitStart = 0; // simulated s when the next action, a Wait, became next
+    bool m_busy = false;    // the tutorial is editing the model: ticking is muted
 };
