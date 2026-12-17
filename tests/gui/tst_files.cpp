@@ -1210,7 +1210,7 @@ void TestFiles::fileMenuItemsInOrder()
     QStringList titles;
     for (QAction *action : window->menuBar()->actions())
         titles << action->text();
-    QCOMPARE(titles, (QStringList{ "File", "Edit", "View", "Settings", "Language" }));
+    QCOMPARE(titles, (QStringList{ "File", "Edit", "View", "Settings", "Language", "Help" }));
     auto *menu = named<QMenu>("fileMenu");
     QVERIFY(menu);
     QStringList items;
