@@ -5,6 +5,8 @@
 #include <QRectF>
 #include <QString>
 
+#include <functional>
+
 class MainWindow;
 
 // The page's index in the embedded script; -1 if it has none.
@@ -15,7 +17,8 @@ int pageOf(const QString &id);
 void gestureOnRing(MainWindow &window);
 // Does the next learner item through its rings, a gesture at a time, once a wait running before it
 // has played out: a pipe, a joint or the pump's port takes several, a stroke or a release repeats.
-void actOnRing(MainWindow &window);
+// beforeGesture, if any, runs before each gesture.
+void actOnRing(MainWindow &window, const std::function<void()> &beforeGesture = {});
 // The page is done and the ring is on Next, or on Finish on the last page: clicks it.
 void goOn(MainWindow &window, int page);
 // The board's rings: each ring item's rect, in scene coordinates.

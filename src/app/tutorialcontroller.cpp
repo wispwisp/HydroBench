@@ -396,6 +396,12 @@ void TutorialController::scrollTo(QWidget *widget)
     for (QWidget *parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
         if (auto *scroll = qobject_cast<QScrollArea *>(parent)) {
             scroll->ensureWidgetVisible(widget);
+            // A dock just brought to the front, or a panel that just grew, is laid out on the
+            // event loop: once it is, the widget is scrolled to where it has ended up.
+            QTimer::singleShot(0, scroll, [scroll, target = QPointer(widget)] {
+                if (target)
+                    scroll->ensureWidgetVisible(target);
+            });
             return;
         }
     }

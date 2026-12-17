@@ -155,7 +155,7 @@ void gestureOnRing(MainWindow &window)
     }
 }
 
-void actOnRing(MainWindow &window)
+void actOnRing(MainWindow &window, const std::function<void()> &beforeGesture)
 {
     TutorialController *controller = controllerOf(window);
     QVERIFY(controller);
@@ -164,6 +164,11 @@ void actOnRing(MainWindow &window)
     QVERIFY2(tutorial.nextAction(), "the page is done");
     QSignalSpy ticked(&tutorial, &Tutorial::progressed);
     for (int i = 0; i <= TutorialMaxRepeats && ticked.isEmpty(); ++i) {
+        if (beforeGesture) {
+            beforeGesture();
+            if (QTest::currentTestFailed())
+                return;
+        }
         gestureOnRing(window);
         if (QTest::currentTestFailed())
             return;

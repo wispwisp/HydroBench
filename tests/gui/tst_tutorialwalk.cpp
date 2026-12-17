@@ -18,16 +18,19 @@
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QDockWidget>
+#include <QImage>
 #include <QLabel>
 #include <QTest>
 
 #include <cmath>
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
 namespace {
 constexpr int kWaitTimeout = 60000; // ms: a wait plays out on the controller's timer
+constexpr int kRingReach = 8;       // px, from a ringed widget's edge past its ring
 
 bool near(double value, double expected)
 {
@@ -88,6 +91,8 @@ private:
     // In the Properties and the pressure test's panels, whichever show, no two texts, boxes,
     // buttons or drop-downs overlap, and none is cut short of the height it needs.
     void checkPanelsReadWhole();
+    // Each ringed widget's ring shows in the window, as the learner sees it, on all four sides.
+    void checkWidgetRingsShow();
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -118,7 +123,7 @@ void TestTutorialWalk::act(const QString &name, int items)
             QTRY_VERIFY_WITH_TIMEOUT(!tutorial().isWaiting(), kWaitTimeout);
             continue;
         }
-        actOnRing(*window);
+        actOnRing(*window, [this] { checkWidgetRingsShow(); });
         if (QTest::currentTestFailed())
             return;
         ++done;
@@ -290,6 +295,48 @@ void TestTutorialWalk::checkPanelsReadWhole()
                          qPrintable(u"%1, %2: %3 / %4"_s.arg(page, name, said(shown.at(i)),
                                                              said(shown.at(j)))));
             }
+        }
+    }
+}
+
+void TestTutorialWalk::checkWidgetRingsShow()
+{
+    const RingTargets targets = window->findChild<TutorialController *>()->ringTargets();
+    if (targets.widgets.isEmpty())
+        return;
+    QCoreApplication::processEvents();
+    const QString page = tutorial().steps().at(tutorial().step()).id;
+    for (const QWidget *widget : targets.widgets) {
+        const QRect rect(widget->mapTo(window.get(), QPoint()), widget->size());
+        const QRect around
+                = rect.adjusted(-kRingReach, -kRingReach, kRingReach, kRingReach) & window->rect();
+        // The window's own rendering, the overlay included, docks and all in their order.
+        const QImage shot = window->grab(around).toImage();
+        const auto ringIn = [&](const QRect &band) {
+            const QRect inShot = band.translated(-around.topLeft()) & shot.rect();
+            for (int y = inShot.top(); y <= inShot.bottom(); ++y) {
+                for (int x = inShot.left(); x <= inShot.right(); ++x) {
+                    if (shot.pixelColor(x, y) == Theme::ringColor())
+                        return true;
+                }
+            }
+            return false;
+        };
+        const QList<std::pair<const char *, QRect>> sides = {
+            { "above",
+              QRect(QPoint(rect.left(), around.top()), QPoint(rect.right(), rect.top() - 1)) },
+            { "below",
+              QRect(QPoint(rect.left(), rect.bottom() + 1),
+                    QPoint(rect.right(), around.bottom())) },
+            { "left",
+              QRect(QPoint(around.left(), rect.top()), QPoint(rect.left() - 1, rect.bottom())) },
+            { "right",
+              QRect(QPoint(rect.right() + 1, rect.top()), QPoint(around.right(), rect.bottom())) },
+        };
+        for (const auto &[side, band] : sides) {
+            QVERIFY2(ringIn(band),
+                     qPrintable(u"%1: no ring %2 %3"_s.arg(page, QLatin1StringView(side),
+                                                           widget->objectName())));
         }
     }
 }

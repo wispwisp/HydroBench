@@ -7,6 +7,7 @@
 #include <QChildEvent>
 #include <QPainter>
 #include <QRegion>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QTreeWidgetItemIterator>
 
@@ -19,6 +20,19 @@ constexpr qreal kRingRadius = 4;
 // From the middle of the stroke to its outer edge, and from a marked rect to that middle.
 constexpr qreal kRingHalf = kRingEdgeWidth + kRingWidth / 2;
 constexpr qreal kRingGrow = kRingGap + kRingHalf;
+
+// The viewport of the scroll area the widget scrolls in, in the window's coordinates; null if none.
+QRect scrollRoom(const QWidget *widget, const QWidget *window)
+{
+    for (const QWidget *parent = widget->parentWidget(); parent && parent != window;
+         parent = parent->parentWidget()) {
+        if (const auto *scroll = qobject_cast<const QScrollArea *>(parent)) {
+            const QWidget *viewport = scroll->viewport();
+            return { viewport->mapTo(window, QPoint()), viewport->size() };
+        }
+    }
+    return {};
+}
 } // namespace
 
 RingOverlay::RingOverlay(QWidget *window)
@@ -61,6 +75,7 @@ void RingOverlay::setRings(const QList<QWidget *> &widgets, PaletteWidget *palet
             connect(bar, &QScrollBar::valueChanged, this, &RingOverlay::relayout,
                     Qt::UniqueConnection);
     }
+    raise(); // above a dock just brought to the front of its tabs
     relayout();
 }
 
@@ -76,6 +91,9 @@ bool RingOverlay::eventFilter(QObject *watched, QEvent *event)
     case QEvent::Show:
     case QEvent::Hide:
         relayout();
+        break;
+    case QEvent::ZOrderChange:
+        raise(); // a raised dock would cover the rings of the widgets in it
         break;
     case QEvent::ChildAdded: {
         // A widget added to the window later would cover the rings. A dialog is a window of its
@@ -106,7 +124,8 @@ void RingOverlay::paintEvent(QPaintEvent *)
 }
 
 // A palette entry spans the viewport's width, so its ring keeps inside the viewport, clear of the
-// scroll bar; above and below, it lies on the neighbouring entries.
+// scroll bar; above and below, it lies on the neighbouring entries. A widget in a scroll area keeps
+// its ring inside the area's viewport too, and has none while scrolled out of it.
 void RingOverlay::relayout()
 {
     QWidget *window = parentWidget();
@@ -117,18 +136,26 @@ void RingOverlay::relayout()
         return rect.adjusted(-kRingGrow, -kRingGrow, kRingGrow, kRingGrow);
     };
     QList<QRectF> rings;
+    // The ring around rect, kept inside room; none if rect is out of it.
+    const auto ringIn = [&](const QRect &rect, const QRect &room) {
+        if (rect.intersects(room)) {
+            rings << grown(rect).intersected(
+                    QRectF(room).adjusted(kRingHalf, kRingHalf, -kRingHalf, -kRingHalf));
+        }
+    };
     for (const QPointer<QWidget> &widget : std::as_const(m_widgets)) {
-        if (shown(widget))
-            rings << grown(QRectF(widget->mapTo(window, QPoint()), widget->size()));
+        if (!shown(widget))
+            continue;
+        const QRect rect(widget->mapTo(window, QPoint()), widget->size());
+        if (const QRect room = scrollRoom(widget, window); !room.isNull())
+            ringIn(rect, room);
+        else
+            rings << grown(rect);
     }
     if (shown(m_palette) && m_entry.isValid()) {
         const QWidget *viewport = m_palette->viewport();
         const QRect room(viewport->mapTo(window, QPoint()), viewport->size());
-        const QRect entry = m_palette->visualRect(m_entry).translated(room.topLeft());
-        if (entry.intersects(room)) {
-            rings << grown(entry).intersected(
-                    QRectF(room).adjusted(kRingHalf, kRingHalf, -kRingHalf, -kRingHalf));
-        }
+        ringIn(m_palette->visualRect(m_entry).translated(room.topLeft()), room);
     }
     if (rings == m_rings)
         return;
