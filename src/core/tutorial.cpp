@@ -191,15 +191,17 @@ TutorialAction parseAction(const QJsonObject &o, const Catalog &catalog, const Q
             a.from = objectField(o, "from", catalog, where, errors);
             a.to = objectField(o, "to", catalog, where, errors);
         }
-        const QString way = o.value("way").toString();
-        if (way == u"plain")
-            a.way = FittingWay::Plain;
-        else if (way == u"union")
-            a.way = FittingWay::Union;
-        else if (way == u"extension")
-            a.way = FittingWay::Extension;
-        else
-            errors << u"%1: unknown way %2"_s.arg(where, way);
+        if (o.contains("way")) { // without one the joint keeps its way
+            const QString way = o.value("way").toString();
+            if (way == u"plain")
+                a.way = FittingWay::Plain;
+            else if (way == u"union")
+                a.way = FittingWay::Union;
+            else if (way == u"extension")
+                a.way = FittingWay::Extension;
+            else
+                errors << u"%1: unknown way %2"_s.arg(where, way);
+        }
         a.nutSealing = o.value("nutSealing").toString();
         const auto known = std::any_of(catalog.sealings.begin(), catalog.sealings.end(),
                                        [&](const SealingType &s) { return s.id == a.nutSealing; });

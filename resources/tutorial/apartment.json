@@ -206,7 +206,7 @@
       "text": "The leaking joint is a union nut sealed with flax. A nut presses its seal flat, and flax under it lets water by: a union nut needs a gasket. Change the joint's seal to a gasket, then mop up the water.\n\nThen the test runs again: 9 bar for half an hour, then down to 6 bar, the working pressure, for another half hour.",
       "result": "Passed. The parts above the check valve are listed as untested: the check valve lets no water back toward the riser, so the pump's pressure never reached them.",
       "actions": [
-        {"do": "joint", "from": "hot:reducer", "to": "hot:tee#2", "way": "union", "nutSealing": "gasket"},
+        {"do": "joint", "from": "hot:reducer", "to": "hot:tee#2", "nutSealing": "gasket"},
         {"do": "mop"},
         {"do": "stroke", "value": 9},
         {"do": "wait", "until": "firstHoldOver"},

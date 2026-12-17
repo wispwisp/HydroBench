@@ -34,6 +34,9 @@ add_core_test(tst_events core/tst_events.cpp)
 add_core_test(tst_pressuretest core/tst_pressuretest.cpp)
 add_core_test(tst_projectfile core/tst_projectfile.cpp)
 add_core_test(tst_tutorial core/tst_tutorial.cpp)
+add_core_test(tst_tutorialscript core/tst_tutorialscript.cpp)
+# Replays the embedded script's pressure test hours: kept out of the ASan gate's -L core run.
+set_tests_properties(tst_tutorialscript PROPERTIES LABELS script)
 target_compile_definitions(tst_projectfile PRIVATE
     TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 add_gui_test(tst_mainwindow gui/tst_mainwindow.cpp gui/testsettings.cpp)
