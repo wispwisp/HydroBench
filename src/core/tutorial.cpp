@@ -614,6 +614,10 @@ bool Tutorial::goTo(int step)
     m_done = 0;
     noteWait();
     tickOff();
+    // tickOff stops on an automatic item only when performing it failed: the page is stuck there.
+    const TutorialAction *next = nextAction();
+    if (next && next->automatic && next->kind != TutorialAction::Kind::Wait)
+        ok = false;
     m_busy = wasBusy;
     emit progressed();
     return ok;

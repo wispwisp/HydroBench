@@ -554,6 +554,20 @@ private slots:
         QCOMPARE(tutorial.step(), 1);
     }
 
+    void goToReportsAPageStalledOnItsOwnAutomaticItem()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        // with no ball valve on the board there is nothing to place the tee after
+        const QString bad
+                = u"\"do\":\"place\",\"auto\":true,\"part\":\"tee\",\"after\":\"cold:ball-valve\""_s;
+        const QString steps = step({}, u"a"_s, u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(bad) + u","_s + action(placeBall), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(!tutorial.goTo(1));
+        QCOMPARE(tutorial.step(), 1);
+    }
+
     void goToStartsFromScratch()
     {
         Project project(embeddedCatalog());
