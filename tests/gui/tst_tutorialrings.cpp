@@ -118,7 +118,7 @@ private:
     void checkRing();
     [[nodiscard]] QWidget *toolButton(const char *toolBar, const char *action) const;
     [[nodiscard]] QRect inWindow(const QWidget *widget) const;
-    // The overlay's rows, at column x, painted in the ring's colour.
+    // The overlay's rows, at column x, painted in the ring's colour; none if x is outside it.
     [[nodiscard]] QList<int> ringRows(int x) const;
     // Whether the overlay paints a ring just above and just below the rect, in window coordinates.
     [[nodiscard]] bool ringedAt(const QRect &rect) const;
@@ -308,6 +308,8 @@ QList<int> TestTutorialRings::ringRows(int x) const
     if (!overlay)
         return rows;
     const QImage image = overlay->grab().toImage();
+    if (x < 0 || x >= image.width())
+        return rows;
     for (int y = 0; y < image.height(); ++y) {
         if (image.pixelColor(x, y) == Theme::ringColor())
             rows << y;
@@ -630,9 +632,10 @@ void TestTutorialRings::ringedWidgetBringsItsDockToTheFront()
             tabs = bar;
     }
     QVERIFY(tabs);
+    const QRect before = inWindow(pump);
     QTest::mouseClick(tabs, Qt::LeftButton, {}, tabs->tabRect(0).center());
     QTRY_VERIFY(!seen(pump));
-    QTRY_VERIFY(!ringedAt(inWindow(pump)));
+    QTRY_VERIFY(!ringedAt(before)); // no ring stays where the button was
     QTest::mouseClick(tabs, Qt::LeftButton, {}, tabs->tabRect(1).center());
     QTRY_VERIFY(seen(pump));
     QTRY_VERIFY(ringedAt(inWindow(pump)));
