@@ -109,7 +109,10 @@ This is a port of Electricity's tutorial (its ADR 0033), as
 - **The rings.** What the instruction names is ringed in amber, and the
   ring follows the pipe tool, a selected joint and a pump pick as the
   instruction does. On the board a ring is an ellipse in the scene, above
-  the parts and taking no clicks. A palette entry, a toolbar or panel
+  the parts and taking no clicks. A part to place is ringed where it will
+  sit, except one that goes between two others: a drop goes after the parts
+  whose centres are above it, so that ring sits between their centres,
+  where a drop at its middle puts the part. A palette entry, a toolbar or panel
   button, a Properties combo, Next or Finish get theirs from an overlay over
   the window, which lets clicks through and follows the widgets as they
   move, scroll or resize. New board rings come into view once: the view

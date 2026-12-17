@@ -51,6 +51,28 @@ QRectF circle(QPointF centre, qreal radius)
 {
     return { centre - QPointF(radius, radius), QSizeF(2 * radius, 2 * radius) };
 }
+
+// Where a drop puts the part at the spot. A drop goes after the parts whose centres are above it,
+// or left of it for a section (EditorScene::spotAt), so a part that goes between two others is
+// ringed between their centres; elsewhere, where it will sit.
+QRectF dropRect(const Project &project, const QString &type, const Spot &spot)
+{
+    QRectF rect = project.rectIfPlaced(type, spot);
+    const PartType *part = project.catalog().part(type);
+    if (!part || (part->mount != Mount::Line && part->mount != Mount::Manifold))
+        return rect;
+    const bool isLine = part->mount == Mount::Line;
+    const QList<PlacedPart> &parts
+            = isLine ? project.lineParts(spot.line) : project.manifold(spot.line);
+    if (spot.index <= 0 || spot.index >= parts.size())
+        return rect;
+    const QPointF between = (project.partRect(parts.at(spot.index - 1).id).center()
+                             + project.partRect(parts.at(spot.index).id).center())
+            / 2;
+    rect.moveCenter(isLine ? QPointF(rect.center().x(), between.y())
+                           : QPointF(between.x(), rect.center().y()));
+    return rect;
+}
 } // namespace
 
 TutorialController::TutorialController(const TutorialParts &parts, QObject *parent)
@@ -171,7 +193,7 @@ RingTargets TutorialController::ringTargets() const
     case Kind::Place:
         targets.paletteId = action->part;
         if (const std::optional<Spot> spot = m_tutorial->spot(*action))
-            targets.scene = { around(project.rectIfPlaced(action->part, *spot)) };
+            targets.scene = { around(dropRect(project, action->part, *spot)) };
         break;
     case Kind::PlaceFixture:
         targets.paletteId = action->part;
