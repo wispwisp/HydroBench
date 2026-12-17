@@ -561,15 +561,17 @@ void MainWindow::updateTestMode()
 {
     const bool on = m_simulation->isTestMode();
     m_testAction->setChecked(on);
+    const bool wasHidden = m_testDock->isHidden();
     // Raised only as the mode comes on, so that the Properties tab can still be picked in it.
-    if (on && m_testDock->isHidden()) {
+    if (on && wasHidden) {
         m_testDock->show();
         m_testDock->raise();
     } else if (!on) {
         m_testDock->hide();
     }
-    // The test's dock took its room from the tutorial's, or gave it back.
-    if (m_tutorialDock)
+    // The test's dock took its room from the tutorial's, or gave it back; a split the learner
+    // dragged stays while the dock stays.
+    if (m_tutorialDock && m_testDock->isHidden() != wasHidden)
         splitTutorialDocks();
 }
 

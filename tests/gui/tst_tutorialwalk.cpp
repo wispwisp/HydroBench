@@ -20,6 +20,7 @@
 #include <QDockWidget>
 #include <QImage>
 #include <QLabel>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <cmath>
@@ -93,6 +94,8 @@ private:
     void checkPanelsReadWhole();
     // Each ringed widget's ring shows in the window, as the learner sees it, on all four sides.
     void checkWidgetRingsShow();
+    // Drags the separator under the tutorial's dock by dy, as the learner would.
+    void dragTutorialSplit(int dy);
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -341,6 +344,21 @@ void TestTutorialWalk::checkWidgetRingsShow()
     }
 }
 
+void TestTutorialWalk::dragTutorialSplit(int dy)
+{
+    auto *tutorialDock = window->findChild<QDockWidget *>(u"tutorialDock"_s);
+    QVERIFY(tutorialDock);
+    QCoreApplication::processEvents(); // the page's split is laid out on the event loop
+    const int height = tutorialDock->height();
+    // The separator's grip is the row just under the dock.
+    const QPoint from(tutorialDock->geometry().center().x(), tutorialDock->geometry().bottom() + 1);
+    QTest::mousePress(window.get(), Qt::LeftButton, {}, from);
+    QTest::mouseMove(window.get(), from + QPoint(0, dy));
+    // The window moves the separator on its timer, while the button is down.
+    QTRY_COMPARE(tutorialDock->height(), height + dy);
+    QTest::mouseRelease(window.get(), Qt::LeftButton, {}, from + QPoint(0, dy));
+}
+
 // walk-<language>-<page number>-<page id>
 QString TestTutorialWalk::shotName(const QString &language) const
 {
@@ -400,9 +418,24 @@ void TestTutorialWalk::walkTheWholeTutorial()
             checkNightPressure();
             screenshot(name + u"-on"_s);
         }
+        // A split the learner drags stays while the page's drop solves the unit again.
+        const auto *tutorialDock = window->findChild<QDockWidget *>(u"tutorialDock"_s);
+        int dragged = -1;
+        QSignalSpy solved(&window->simulation(), &Simulation::solved);
+        if (id == u"cold-ball-valve") {
+            dragTutorialSplit(-100);
+            if (QTest::currentTestFailed())
+                return;
+            dragged = tutorialDock->height();
+            solved.clear();
+        }
         walkPage(u"ru"_s);
         if (QTest::currentTestFailed())
             return;
+        if (dragged >= 0) {
+            QVERIFY(!solved.isEmpty());
+            QCOMPARE(tutorialDock->height(), dragged);
+        }
         checkAfter(id);
         if (QTest::currentTestFailed())
             return;
