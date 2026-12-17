@@ -49,15 +49,14 @@ TutorialPanel::TutorialPanel(QWidget *parent)
     m_save->hide();
     m_finish->hide();
 
-    // The texts scroll when the dock is too short for them; the buttons stay in view.
+    // The texts scroll when the dock is too short for them; what to do now and the buttons stay
+    // in view.
     auto *texts = new QWidget;
     auto *textLayout = new QVBoxLayout(texts);
     textLayout->setContentsMargins(0, 0, 0, 0);
     textLayout->addWidget(m_step);
     textLayout->addWidget(m_title);
     textLayout->addWidget(m_text);
-    textLayout->addSpacing(textLayout->spacing());
-    textLayout->addWidget(m_instruction);
     textLayout->addStretch();
     auto *scroll = new QScrollArea(this);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -67,6 +66,8 @@ TutorialPanel::TutorialPanel(QWidget *parent)
 
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(scroll, 1);
+    layout->addSpacing(layout->spacing());
+    layout->addWidget(m_instruction);
     auto *buttons = new QHBoxLayout;
     buttons->addWidget(m_back);
     buttons->addWidget(m_next, 1);

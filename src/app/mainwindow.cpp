@@ -538,6 +538,9 @@ void MainWindow::updateTestMode()
     } else if (!on) {
         m_testDock->hide();
     }
+    // The test's dock took its room from the tutorial's, or gave it back.
+    if (m_tutorialDock)
+        splitTutorialDocks();
 }
 
 void MainWindow::retranslateUi()
@@ -796,8 +799,10 @@ void MainWindow::startTutorial(int step)
                 endTutorial();
         });
         connect(m_tutorial, &TutorialController::finishRequested, this, &MainWindow::endTutorial);
-        connect(m_tutorial, &TutorialController::stepChanged, this,
-                [](int page) { Settings::saveTutorialStep(page); });
+        connect(m_tutorial, &TutorialController::stepChanged, this, [this](int page) {
+            Settings::saveTutorialStep(page);
+            splitTutorialDocks();
+        });
         // As File > Save: through the gate, which lets it through on an ending page.
         connect(m_tutorial, &TutorialController::saveRequested, m_saveAction, &QAction::trigger);
         connect(m_tutorial, &TutorialController::hint, this,
@@ -807,7 +812,11 @@ void MainWindow::startTutorial(int step)
     setActionGate(m_tutorial);
     setFilePath(QString());
     m_tutorial->start(step);
-    // After the replay: the test's dock it may have shown and hidden took room from this one.
+}
+
+// Each page starts with the tutorial's dock at its height, above Properties and the test's dock.
+void MainWindow::splitTutorialDocks()
+{
     resizeDocks({ m_tutorialDock, m_properties }, { kTutorialHeight, kTutorialPropertiesHeight },
                 Qt::Vertical);
 }

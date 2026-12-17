@@ -67,6 +67,7 @@ private:
     // The mode's button checked, and its dock shown and raised, while the simulation is in the
     // pressure test mode; the dock hidden outside it.
     void updateTestMode();
+    void splitTutorialDocks(); // the tutorial's dock back to its height
     // The pipe tool's instruction while it is on, else the newest condition still going, else
     // "Ready".
     [[nodiscard]] QString idleText() const;

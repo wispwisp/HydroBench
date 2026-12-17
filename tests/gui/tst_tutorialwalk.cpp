@@ -16,6 +16,7 @@
 #include "tutorialhelpers.h"
 
 #include <QDockWidget>
+#include <QLabel>
 #include <QTest>
 
 #include <cmath>
@@ -80,6 +81,8 @@ private:
     void checkAfter(const QString &id);
     void checkColdLine();
     void checkNightPressure();
+    // The bold line that says what to do now is seen whole, in the window.
+    void checkInstructionInView();
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -122,11 +125,15 @@ void TestTutorialWalk::walkPage(const QString &language)
     const QString name = shotName(language);
     if (!tutorial().isStepDone())
         screenshot(name + u"-start"_s);
+    checkInstructionInView();
+    if (QTest::currentTestFailed())
+        return;
     act(name);
     if (QTest::currentTestFailed())
         return;
     QVERIFY(tutorial().isStepDone());
     screenshot(name);
+    checkInstructionInView();
 }
 
 void TestTutorialWalk::checkAfter(const QString &id)
@@ -218,6 +225,18 @@ void TestTutorialWalk::checkNightPressure()
     QVERIFY2(near(flat, 3.0), qPrintable(QString::number(flat)));
 }
 
+void TestTutorialWalk::checkInstructionInView()
+{
+    QCoreApplication::processEvents();
+    const auto *label = window->findChild<QLabel *>(u"tutorialInstructionLabel"_s);
+    QVERIFY(label && label->isVisible());
+    const QString page = tutorial().steps().at(tutorial().step()).id;
+    QVERIFY2(label->visibleRegion() == QRegion(label->rect()), qPrintable(page));
+    QVERIFY2(label->height() >= label->heightForWidth(label->width()), qPrintable(page));
+    const QRect inWindow(label->mapTo(window.get(), QPoint()), label->size());
+    QVERIFY2(window->rect().contains(inWindow), qPrintable(page));
+}
+
 // walk-<language>-<page number>-<page id>
 QString TestTutorialWalk::shotName(const QString &language) const
 {
@@ -268,6 +287,9 @@ void TestTutorialWalk::walkTheWholeTutorial()
         if (id == u"night-pressure") {
             const QString name = shotName(u"ru"_s);
             screenshot(name + u"-start"_s);
+            checkInstructionInView();
+            if (QTest::currentTestFailed())
+                return;
             act(name, 1);
             if (QTest::currentTestFailed())
                 return;
