@@ -909,7 +909,7 @@ private slots:
                 [](const FilterUnit &) {
                     return UserAction{ .kind = UserKind::PlacePart,
                                        .type = u"floor-sensor"_s,
-                                       .spot = { .x = 100 } };
+                                       .spot = { .x = 450 + TutorialFixtureMargin } };
                 },
                 [](const FilterUnit &) {
                     return UserAction{ .kind = UserKind::PlacePart, .type = u"leak-controller"_s };
@@ -1132,6 +1132,27 @@ private slots:
         // ... and the item stays unticked until the choice is the scripted one.
         QVERIFY(!tutorial.isStepDone());
         QVERIFY(unit.project.setJointChoice(key, { FittingWay::Union, { flax, gasket, flax } }));
+        QVERIFY(tutorial.isStepDone());
+    }
+
+    // A learner's floor part goes where the script puts it, give or take a fixture's margin, and
+    // ticks wherever the gate let it through.
+    void learnerFloorPlaceTicksWhereTheGateLetsIt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString place = u"\"do\":\"place\",\"part\":\"floor-sensor\",\"x\":450"_s;
+        Tutorial tutorial(loadSteps(step(action(place))), project, simulation);
+        const auto sensorAt = [](double x) {
+            return UserAction{ .kind = UserKind::PlacePart,
+                               .type = u"floor-sensor"_s,
+                               .spot = { .x = x } };
+        };
+        QCOMPARE(tutorial.check(sensorAt(450 + 2 * TutorialFixtureMargin)).reason,
+                 Reason::WrongPlace);
+        const double x = 450 - TutorialFixtureMargin;
+        QCOMPARE(tutorial.check(sensorAt(x)).reason, Reason::None);
+        QVERIFY(!addPart(project, u"floor-sensor"_s, { .x = x }).isEmpty());
         QVERIFY(tutorial.isStepDone());
     }
 };

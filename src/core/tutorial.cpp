@@ -477,8 +477,9 @@ Refusal Tutorial::check(const UserAction &action) const
         case Mount::ManifoldEnd:
             return yes(action.spot.line == want->line);
         case Mount::Floor:
+            return yes(std::abs(action.spot.x - want->x) <= TutorialFixtureMargin);
         case Mount::Board:
-            return yes(true);
+            return yes(true); // the controller has one place
         }
         break;
     }
@@ -793,7 +794,8 @@ bool Tutorial::placed(const TutorialAction &action) const
     case Mount::Floor:
         return std::ranges::any_of(m_project.sensors(), [&](const PlacedPart &sensor) {
             const std::optional<Spot> at = m_project.spot(sensor.id);
-            return sensor.type == action.part && at && at->x == where->x;
+            return sensor.type == action.part && at
+                    && std::abs(at->x - where->x) <= TutorialFixtureMargin;
         });
     case Mount::Board:
         return isIt(m_project.controller());
