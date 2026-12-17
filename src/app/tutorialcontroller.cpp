@@ -83,12 +83,18 @@ QString TutorialController::instruction() const
     return doneInstruction();
 }
 
-// On a done page it points at Next rather than repeating the result.
+// On a done page the refusal points at Next, where the panel shows the page's result.
 QString TutorialController::refusal(const UserAction &action)
 {
-    return refusalText(m_tutorial->check(action),
-                       m_tutorial->isStepDone() ? doneInstruction() : instruction(),
-                       m_parts.project.catalog());
+    QString next;
+    if (m_tutorial->isStepDone()) {
+        const QList<TutorialStep> &steps = m_tutorial->steps();
+        const int step = m_tutorial->step();
+        next = doneText(steps.at(step).ending, step == steps.size() - 1);
+    } else {
+        next = instruction();
+    }
+    return refusalText(m_tutorial->check(action), next, m_parts.project.catalog());
 }
 
 bool TutorialController::savedHere() const

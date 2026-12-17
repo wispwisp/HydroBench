@@ -542,6 +542,10 @@ void TestTutorialApp::waitPlaysOutAndNextStillWorks()
     QVERIFY(tutorial().isStepDone());
     QVERIFY(!waitTimer()->isActive());
     QCOMPARE(simulation.testStage(), TestStage::Done);
+    // A stray stroke on the done page, which has a result: the refusal points at Next.
+    window->statusBar()->clearMessage();
+    QTest::mouseClick(pump, Qt::LeftButton);
+    QCOMPARE(message(), u"Not now: Done. Press Next to go on."_s);
 }
 
 void TestTutorialApp::skipAsksAndEnds()
