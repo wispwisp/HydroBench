@@ -15,6 +15,8 @@
 #include "app/settings.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
+#include "app/tutorialcontroller.h"
+#include "app/tutorialpanel.h"
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/projectfile.h"
@@ -49,6 +51,9 @@ constexpr int kHintTimeout = 6000; // ms
 constexpr int kTickInterval = 50;  // ms of real time between steps
 constexpr int kMaxRecentFiles = 8;
 constexpr int kIconSize = 20; // the toolbar's, small enough to keep the default view's scale
+constexpr int kTutorialWidth = 300;
+constexpr int kTutorialHeight = 420;
+constexpr int kTutorialPropertiesHeight = 200;
 } // namespace
 
 bool startsMaximized(const QSize &availableScreenSize)
@@ -251,6 +256,16 @@ MainWindow::MainWindow(QWidget *parent)
         });
     }
 
+    m_helpMenu = menuBar()->addMenu(QString());
+    m_helpMenu->setObjectName(QStringLiteral("helpMenu"));
+    m_tutorialAction = m_helpMenu->addAction(QString());
+    m_tutorialAction->setObjectName(QStringLiteral("tutorialAction"));
+    // While the tutorial runs it starts over without asking: its page is all there is to lose.
+    connect(m_tutorialAction, &QAction::triggered, this, [this] {
+        if (m_tutorial || maybeSave())
+            startTutorial(0);
+    });
+
     m_pipeAction = new QAction(this);
     m_pipeAction->setObjectName(QStringLiteral("pipeAction"));
     QIcon pipeIcon;
@@ -338,6 +353,8 @@ MainWindow::MainWindow(QWidget *parent)
         QAction *action = addSpeedAction(QStringLiteral("speed%1Action").arg(speed), speed);
         action->setText(QStringLiteral("×%1").arg(speed)); // not translated
         action->setChecked(speed == 1);
+        if (speed == 1)
+            m_speed1Action = action;
     }
 
     m_riserToolBar = addToolBar(QString());
@@ -483,9 +500,10 @@ QString MainWindow::filePath() const
     return m_filePath;
 }
 
+// The tutorial remembers its page, so quitting it loses nothing.
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (maybeSave())
+    if (m_tutorial || maybeSave())
         event->accept();
     else
         event->ignore();
@@ -545,6 +563,10 @@ void MainWindow::retranslateUi()
     m_darkAction->setText(tr("Dark"));
     m_lightAction->setText(tr("Light"));
     m_languageMenu->setTitle(tr("Language"));
+    m_helpMenu->setTitle(tr("Help"));
+    m_tutorialAction->setText(tr("Tutorial"));
+    if (m_tutorialDock)
+        m_tutorialDock->setWindowTitle(tr("Tutorial"));
     m_toolBar->setWindowTitle(tr("Tools"));
     m_simulationToolBar->setWindowTitle(tr("Simulation"));
     m_timeLabel->setText(tr("Time"));
@@ -637,6 +659,8 @@ bool MainWindow::saveTo(const QString &path)
     Settings::saveFileFolder(QFileInfo(path).absolutePath());
     setFilePath(path);
     addRecentFile(path);
+    if (m_tutorial)
+        m_tutorial->markSaved();
     return true;
 }
 
@@ -726,6 +750,87 @@ bool MainWindow::openFile(const QString &path)
     takeOver(opened, path);
     addRecentFile(path);
     return true;
+}
+
+// The clock is paused before the tutorial becomes the gate, which refuses the speed buttons.
+void MainWindow::startTutorial(int step)
+{
+    m_pauseAction->setChecked(true);
+    if (!m_tutorial) {
+        m_tutorialDock = new QDockWidget(this);
+        m_tutorialDock->setObjectName(QStringLiteral("tutorialDock"));
+        m_tutorialDock->setFeatures(QDockWidget::DockWidgetMovable);
+        m_tutorialDock->setWindowTitle(tr("Tutorial"));
+        auto *panel = new TutorialPanel(m_tutorialDock);
+        m_tutorialDock->setWidget(panel);
+        addDockWidget(Qt::RightDockWidgetArea, m_tutorialDock);
+        // Above Properties and the pressure test's dock. The split takes Properties out of its
+        // tabs, so the test's dock goes back onto it, in front while the mode is on.
+        splitDockWidget(m_tutorialDock, m_properties, Qt::Vertical);
+        tabifyDockWidget(m_properties, m_testDock);
+        if (m_testDock->isVisible())
+            m_testDock->raise();
+        m_tutorialDock->show();
+        resizeDocks({ m_tutorialDock }, { kTutorialWidth }, Qt::Horizontal);
+        m_tutorial = new TutorialController(
+                { .project = *m_project,
+                  .simulation = *m_simulation,
+                  .scene = *m_scene,
+                  .undoStack = *m_undoStack,
+                  .panel = *panel,
+                  .palette = *qobject_cast<PaletteWidget *>(m_palette->widget()),
+                  .window = *this },
+                this);
+        // Events of the replay that follows still show.
+        connect(m_tutorial, &TutorialController::rebuilding, this, [this] {
+            m_scene->dropTransientState();
+            showIdleMessage();
+        });
+        connect(m_tutorial, &TutorialController::skipRequested, this, [this] {
+            QMessageBox box(QMessageBox::Question, QStringLiteral("HydroBench"),
+                            tr("Skip the tutorial? You can start it again from Help → Tutorial."),
+                            QMessageBox::Yes | QMessageBox::No, this);
+            box.setObjectName(QStringLiteral("skipTutorialBox"));
+            box.setDefaultButton(QMessageBox::No);
+            if (box.exec() == QMessageBox::Yes)
+                endTutorial();
+        });
+        connect(m_tutorial, &TutorialController::finishRequested, this, &MainWindow::endTutorial);
+        // As File > Save: through the gate, which lets it through on an ending page.
+        connect(m_tutorial, &TutorialController::saveRequested, m_saveAction, &QAction::trigger);
+        connect(m_tutorial, &TutorialController::hint, this,
+                [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
+    }
+    setActionGate(m_tutorial);
+    setFilePath(QString());
+    m_tutorial->start(step);
+    // After the replay: the test's dock it may have shown and hidden took room from this one.
+    resizeDocks({ m_tutorialDock, m_properties }, { kTutorialHeight, kTutorialPropertiesHeight },
+                Qt::Vertical);
+}
+
+// Called from the panel's own signals, so the controller and the dock go when control returns to
+// the event loop.
+void MainWindow::endTutorial()
+{
+    const bool saved = m_tutorial->savedHere();
+    m_tutorial->stopWaiting();
+    setActionGate(nullptr);
+    m_tutorial->deleteLater();
+    m_tutorial = nullptr;
+    m_tutorialDock->deleteLater();
+    m_tutorialDock = nullptr;
+    m_undoStack->clear();
+    const bool empty = m_project->partIds().isEmpty() && m_project->fixtures().isEmpty()
+            && m_project->pipes().isEmpty();
+    if (!saved && !empty)
+        m_undoStack->resetClean();
+    m_speed1Action->setChecked(true); // the clock runs as at launch
+}
+
+bool MainWindow::tutorialRunning() const
+{
+    return m_tutorial != nullptr;
 }
 
 // The old water and the selection go first: the scene keeps items whose ids come back, and a pipe

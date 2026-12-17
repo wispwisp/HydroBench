@@ -78,8 +78,34 @@ This is a port of Electricity's tutorial (its ADR 0033), as
   ended. Texts are English in the script, translated in the context
   "Tutorial".
 
-The app side (the controller as the gate, the panel, the rings and the
-window) is added with Task 7 of the plan.
+### In the app
+
+- **The dock.** The tutorial is a dock on the right, above Properties and
+  the pressure test's dock, which stay tabbed together below it. It shows
+  the page number, title, text and what to do now in bold, then Back and
+  Next and a flat Skip tutorial. Texts that don't fit scroll; the window
+  never grows for them. A `TutorialController` is the editor's gate while
+  the tutorial runs; it fills the dock and writes the refusal on the status
+  bar. Instructions name parts by their board designations (BV1, PRV2).
+- **The paused clock and `Speed`.** Starting checks pause; ×1, ×10 and ×60
+  are refused with a line saying that the tutorial runs the clock. Ending
+  the tutorial checks ×1, so the clock runs as at launch.
+- **Visible waits.** A wait runs on a 50 ms timer, 60 simulated s a tick,
+  so the learner sees the gauges and meters move. Next during a wait does
+  the rest of the page at once. Every exit stops the timer.
+- **Help → Tutorial.** While the tutorial runs it starts again at page 1
+  without asking; otherwise it asks to save unsaved changes first.
+  Starting clears the file path: the tutorial's unit is a new one.
+- **Quitting** doesn't ask while the tutorial runs, as the page is
+  remembered.
+- **Finish and the unsaved mark.** Save… shows on the ending pages and goes
+  through the gate like File → Save. Finish, or Skip, keeps the unit and
+  empties the undo history; unless it was saved during the tutorial, the
+  unit stays marked unsaved, so closing asks before it is lost.
+- **The pipe tool** goes off when the next item isn't a pipe, as with it on
+  a click on a valve or a fixture does nothing. Next and Back cancel a pipe
+  in progress and a pump pick; after Skip or Finish they stay, like the
+  unit, as nothing is rebuilt.
 
 ## Rejected alternatives
 

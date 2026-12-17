@@ -16,6 +16,7 @@ class QTimer;
 class QToolBar;
 class QUndoStack;
 class Simulation;
+class TutorialController;
 
 // True when the default window plus a frame allowance does not fit the available screen area.
 bool startsMaximized(const QSize &availableScreenSize);
@@ -34,6 +35,12 @@ public:
     // Opens the file as File > Open… does, without asking about unsaved changes; false, after a
     // message, if it is missing, newer or damaged, with everything left as it was.
     bool openFile(const QString &path);
+    // Starts the tutorial at the page, 0-based, on an untitled project rebuilt to that page's
+    // start, with the clock paused; the tutorial is the gate until it ends.
+    void startTutorial(int step);
+    // The dock and the gate go; the unit stays, marked unsaved unless it was saved on the page.
+    void endTutorial();
+    [[nodiscard]] bool tutorialRunning() const;
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -94,6 +101,8 @@ private:
     QMenu *m_settingsMenu = nullptr;
     QMenu *m_themeMenu = nullptr;
     QMenu *m_languageMenu = nullptr;
+    QMenu *m_helpMenu = nullptr;
+    QAction *m_tutorialAction = nullptr;
     QAction *m_darkAction = nullptr;
     QAction *m_lightAction = nullptr;
     QToolBar *m_toolBar = nullptr;
@@ -103,6 +112,7 @@ private:
     QToolBar *m_simulationToolBar = nullptr;
     QLabel *m_timeLabel = nullptr;
     QAction *m_pauseAction = nullptr;
+    QAction *m_speed1Action = nullptr;
     QToolBar *m_riserToolBar = nullptr;
     QLabel *m_risersLabel = nullptr;
     QLabel *m_coldRiserLabel = nullptr;
@@ -116,4 +126,6 @@ private:
     QString m_idleText;               // what showIdleMessage() last showed
     int m_speed = 1;                  // simulated seconds per second
     QAction *m_speedAction = nullptr; // the checked speed action, or pause
+    QDockWidget *m_tutorialDock = nullptr;
+    TutorialController *m_tutorial = nullptr; // while the tutorial runs
 };
