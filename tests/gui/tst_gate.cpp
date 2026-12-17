@@ -30,6 +30,7 @@
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QUndoStack>
 
@@ -121,6 +122,8 @@ private slots:
     void newAndOpenAskTheGate();
     void openRecentAsksTheGate();
     void pressureTestActionsAsk();
+    void addPipeTellsTheGateItsSystem();
+    void speedAsksTheGate();
 
 private:
     [[nodiscard]] QPoint at(QPointF scenePos) const { return viewportPoint(canvas, scenePos); }
@@ -624,6 +627,74 @@ void TestGate::refusedPipeEditPutsThePanelBack()
     askedOnce(UserAction::Kind::EditPipe, &action);
     QCOMPARE(action.id, pipe);
     QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestGate::addPipeTellsTheGateItsSystem()
+{
+    Project &project = window->project();
+    const QString section = add(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+    const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 300 });
+    QVERIFY(!section.isEmpty() && !mixer.isEmpty());
+    auto *pipeButton = window->findChild<QToolBar *>(u"mainToolBar"_s)
+                               ->widgetForAction(window->findChild<QAction *>(u"pipeAction"_s));
+    QVERIFY(pipeButton);
+    QTest::mouseClick(pipeButton, Qt::LeftButton);
+    QVERIFY(scene->pipeTool());
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.portPosition(section, u"outlet-1"_s)));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      at(project.portPosition(mixer, u"cold"_s)));
+    QCOMPARE(project.pipes().size(), 1);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, UserAction::Kind::AddPipe);
+    QCOMPARE(gate.asked.first().type, u"ppr-20"_s);
+}
+
+void TestGate::speedAsksTheGate()
+{
+    auto *bar = window->findChild<QToolBar *>(u"simulationToolBar"_s);
+    auto *timer = window->findChild<QTimer *>(u"simulationTimer"_s);
+    auto *speed1 = window->findChild<QAction *>(u"speed1Action"_s);
+    auto *speed10 = window->findChild<QAction *>(u"speed10Action"_s);
+    auto *pause = window->findChild<QAction *>(u"pauseAction"_s);
+    QVERIFY(bar && timer && speed1 && speed10 && pause);
+    Simulation &simulation = window->simulation();
+    // Seconds the clock adds on one tick.
+    const auto tick = [&] {
+        const double before = simulation.elapsed();
+        QMetaObject::invokeMethod(timer, "timeout");
+        return simulation.elapsed() - before;
+    };
+    QVERIFY(speed1->isChecked());
+    const double one = tick();
+    QVERIFY(one > 0);
+
+    gate.answer = u"Not now."_s;
+    QTest::mouseClick(bar->widgetForAction(speed10), Qt::LeftButton);
+    UserAction action;
+    askedOnce(UserAction::Kind::Speed, &action); // one ask, one hint
+    QVERIFY(speed1->isChecked());
+    QVERIFY(!speed10->isChecked());
+    QVERIFY(!pause->isChecked());
+    QCOMPARE(tick(), one);
+
+    // Pause never asks.
+    gate.asked.clear();
+    QTest::mouseClick(bar->widgetForAction(pause), Qt::LeftButton);
+    QVERIFY(pause->isChecked());
+    QVERIFY(gate.asked.isEmpty());
+    QVERIFY(!timer->isActive());
+    // A refused change from pause goes back to pause.
+    QTest::mouseClick(bar->widgetForAction(speed10), Qt::LeftButton);
+    QVERIFY(pause->isChecked());
+    QVERIFY(!speed10->isChecked());
+    QVERIFY(!timer->isActive());
+
+    gate.answer.clear();
+    QTest::mouseClick(bar->widgetForAction(speed10), Qt::LeftButton);
+    QVERIFY(speed10->isChecked());
+    QVERIFY(timer->isActive());
+    QCOMPARE(tick(), one * 10);
 }
 
 QTEST_MAIN(TestGate)

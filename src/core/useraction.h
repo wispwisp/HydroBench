@@ -45,10 +45,11 @@ struct UserAction
         Redo,
         New,  // File > New
         Open, // File > Open… and Open Recent
-        Save  // File > Save and Save As…
+        Save, // File > Save and Save As…
+        Speed // a clock speed button (×1, ×10, ×60); pause never asks
     };
     Kind kind = Kind::PlacePart;
-    QString type{};  // PlacePart, PlaceFixture: the catalog id
+    QString type{};  // PlacePart, PlaceFixture: the catalog id; AddPipe: the pipe's system
     QString id{};    // MovePart, DeletePart, FlipPart, EditPart, MoveFixture, DeleteFixture,
                      // DeletePipe, EditPipe, SetValve, SwitchFixture, SetFault, Mop,
                      // ResetController, CleanStrainer

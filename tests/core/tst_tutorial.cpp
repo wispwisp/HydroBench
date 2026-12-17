@@ -8,6 +8,7 @@
 #include <QTest>
 
 #include <cmath>
+#include <functional>
 
 using namespace Qt::StringLiterals;
 
@@ -87,7 +88,30 @@ TestUnit readyTestUnit(Project &project, Simulation &simulation)
     return unit;
 }
 
+// A small board whose objects the filter's references point at; nothing in it is done yet.
+struct FilterUnit
+{
+    Project project{ embeddedCatalog() };
+    Simulation simulation{ project };
+    QString ballValve, tee, reducer, section, mixer, controller;
+    FilterUnit()
+    {
+        ballValve = addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        tee = addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+        reducer = addPart(project, u"reducer"_s, { .line = Line::Cold, .index = 2 });
+        section = addPart(project, u"manifold-3"_s, { .line = Line::Cold, .index = 0 });
+        mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 300 });
+        controller = addPart(project, u"leak-controller"_s, {});
+    }
+};
+
+using Reason = Refusal::Reason;
+using UserKind = UserAction::Kind;
+using UserMaker = std::function<UserAction(const FilterUnit &)>;
+
 } // namespace
+
+Q_DECLARE_METATYPE(UserMaker)
 
 class TestTutorial : public QObject
 {
@@ -664,6 +688,397 @@ private slots:
                 project, simulation);
         QVERIFY(!tutorial.isStepDone());
         QVERIFY(project.removePart(gauge));
+        QVERIFY(tutorial.isStepDone());
+    }
+
+    void lockedKinds_data()
+    {
+        QTest::addColumn<int>("kind");
+        QTest::addColumn<QString>("stepKind"); // the next item, a wait or none
+        for (const auto &[name, kind] :
+             { std::pair{ "undo", UserKind::Undo }, std::pair{ "redo", UserKind::Redo },
+               std::pair{ "new", UserKind::New }, std::pair{ "open", UserKind::Open } }) {
+            QTest::addRow("%s-learner", name) << static_cast<int>(kind) << u"learner"_s;
+            QTest::addRow("%s-done", name) << static_cast<int>(kind) << u"done"_s;
+            QTest::addRow("%s-wait", name) << static_cast<int>(kind) << u"wait"_s;
+        }
+    }
+
+    void lockedKinds()
+    {
+        QFETCH(int, kind);
+        QFETCH(QString, stepKind);
+        const QString body = stepKind == u"wait"
+                ? u"\"do\":\"wait\",\"until\":\"seconds\",\"value\":60"_s
+                : u"\"do\":\"mop\""_s;
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(body))), project, simulation);
+        if (stepKind == u"done")
+            QVERIFY(tutorial.finishStep());
+        QCOMPARE(tutorial.check({ .kind = static_cast<UserKind>(kind) }).reason, Reason::Locked);
+    }
+
+    void speedIsTheTutorialsClock()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(u"\"do\":\"mop\""_s))), project, simulation);
+        QCOMPARE(tutorial.check({ .kind = UserKind::Speed }).reason, Reason::Clock);
+    }
+
+    void saveOnlyOnEndingSteps()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString mop = action(u"\"do\":\"mop\""_s);
+        const QString head = u"\"title\": \"T\", \"text\": \"X\","_s;
+        Tutorial tutorial(loadSteps(step(mop, u"a"_s, head, false) + u","_s + step(mop, u"b"_s)),
+                          project, simulation);
+        QCOMPARE(tutorial.check({ .kind = UserKind::Save }).reason, Reason::Locked);
+        QVERIFY(tutorial.goTo(1));
+        QCOMPARE(tutorial.check({ .kind = UserKind::Save }).reason, Reason::None);
+    }
+
+    void otherKindsAreNotNow_data()
+    {
+        QTest::addColumn<int>("kind");
+        for (const auto &[name, kind] : { std::pair{ "movePart", UserKind::MovePart },
+                                          std::pair{ "flipPart", UserKind::FlipPart },
+                                          std::pair{ "editPart", UserKind::EditPart },
+                                          std::pair{ "moveFixture", UserKind::MoveFixture },
+                                          std::pair{ "deleteFixture", UserKind::DeleteFixture },
+                                          std::pair{ "deletePipe", UserKind::DeletePipe },
+                                          std::pair{ "editPipe", UserKind::EditPipe },
+                                          std::pair{ "cleanStrainer", UserKind::CleanStrainer } })
+            QTest::newRow(name) << static_cast<int>(kind);
+    }
+
+    void otherKindsAreNotNow()
+    {
+        QFETCH(int, kind);
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(u"\"do\":\"mop\""_s))), project, simulation);
+        QCOMPARE(tutorial.check({ .kind = static_cast<UserKind>(kind) }).reason, Reason::NotNow);
+    }
+
+    void aDoneStepAllowsNothing()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(u"\"do\":\"mop\""_s))), project, simulation);
+        QVERIFY(tutorial.finishStep());
+        QCOMPARE(tutorial.check({ .kind = UserKind::Mop }).reason, Reason::NotNow);
+    }
+
+    void aDifferentKindIsNotNow()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        Tutorial tutorial(loadSteps(step(action(u"\"do\":\"mop\""_s))), project, simulation);
+        QCOMPARE(tutorial.check({ .kind = UserKind::Stroke }).reason, Reason::NotNow);
+    }
+
+    void eachKindMatchesItsTarget_data()
+    {
+        QTest::addColumn<QString>("item");
+        QTest::addColumn<UserMaker>("right");
+        QTest::addColumn<UserMaker>("wrong"); // empty: nothing to get wrong
+        const auto row
+                = [](const char *name, const QString &item, UserMaker right, UserMaker wrong = {}) {
+                      QTest::newRow(name) << item << right << wrong;
+                  };
+        row(
+                "placeOnLine", u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:reducer\""_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"tee"_s,
+                                       .spot = { .line = Line::Cold, .index = 3 } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"tee"_s,
+                                       .spot = { .line = Line::Cold, .index = 4 } };
+                });
+        row(
+                "placeWrongPart", u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:reducer\""_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"tee"_s,
+                                       .spot = { .line = Line::Cold, .index = 3 } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"reducer"_s,
+                                       .spot = { .line = Line::Cold, .index = 3 } };
+                });
+        row(
+                "placeOnManifold",
+                u"\"do\":\"place\",\"part\":\"manifold-3\",\"after\":\"cold:manifold-3#1\""_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"manifold-3"_s,
+                                       .spot = { .line = Line::Cold, .index = 1 } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"manifold-3"_s,
+                                       .spot = { .line = Line::Cold, .index = 2 } };
+                });
+        row(
+                "placeSide", u"\"do\":\"place\",\"part\":\"gauge-10\",\"host\":\"cold:tee\""_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"gauge-10"_s,
+                                       .spot = { .line = Line::Hot, .index = 7, .host = u.tee } };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"gauge-10"_s,
+                                       .spot = { .host = u.reducer } };
+                });
+        row(
+                "placeManifoldEnd",
+                u"\"do\":\"place\",\"part\":\"manifold-cap\",\"line\":\"cold\""_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"manifold-cap"_s,
+                                       .spot = { .line = Line::Cold } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"manifold-cap"_s,
+                                       .spot = { .line = Line::Hot } };
+                });
+        row(
+                "placeSensor", u"\"do\":\"place\",\"part\":\"floor-sensor\",\"x\":450"_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart,
+                                       .type = u"floor-sensor"_s,
+                                       .spot = { .x = 100 } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlacePart, .type = u"leak-controller"_s };
+                });
+        row(
+                "placeFixture", u"\"do\":\"fixture\",\"part\":\"kitchen-mixer\",\"x\":-250"_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlaceFixture,
+                                       .type = u"kitchen-mixer"_s,
+                                       .spot = { .x = -250 + TutorialFixtureMargin } };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PlaceFixture,
+                                       .type = u"kitchen-mixer"_s,
+                                       .spot = { .x = -250 + TutorialFixtureMargin + 1 } };
+                });
+        row(
+                "remove", u"\"do\":\"remove\",\"target\":\"cold:reducer\""_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::DeletePart, .id = u.reducer };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::DeletePart, .id = u.tee };
+                });
+        row(
+                "pipe",
+                u"\"do\":\"pipe\",\"from\":\"cold:manifold-3#1.outlet-1\","_s
+                        + u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"ppr-20\""_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::AddPipe,
+                                       .type = u"ppr-20"_s,
+                                       .outlet = { u.section, u"outlet-1"_s },
+                                       .inlet = { u.mixer, u"cold"_s } };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::AddPipe,
+                                       .type = u"ppr-20"_s,
+                                       .outlet = { u.section, u"outlet-2"_s },
+                                       .inlet = { u.mixer, u"cold"_s } };
+                });
+        row(
+                "joint",
+                u"\"do\":\"joint\",\"from\":\"cold:ball-valve\",\"to\":\"cold:tee\","_s
+                        + u"\"way\":\"union\""_s,
+                [](const FilterUnit &u) {
+                    for (const Joint &j : u.project.joints()) {
+                        if (j.a == u.ballValve && j.b == u.tee)
+                            return UserAction{ .kind = UserKind::EditJoint, .joint = j.key };
+                    }
+                    return UserAction{};
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::EditJoint, .joint = u"nowhere"_s };
+                });
+        row(
+                "valve",
+                u"\"do\":\"valve\",\"target\":\"cold:manifold-3\",\"outlet\":1,\"on\":true"_s,
+                [](const FilterUnit &u) {
+                    return UserAction{
+                        .kind = UserKind::SetValve, .id = u.section, .valveOutlet = 1, .on = true
+                    };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{
+                        .kind = UserKind::SetValve, .id = u.section, .valveOutlet = 1, .on = false
+                    };
+                });
+        row(
+                "valveOutlet",
+                u"\"do\":\"valve\",\"target\":\"cold:manifold-3\",\"outlet\":1,\"on\":true"_s,
+                [](const FilterUnit &u) {
+                    return UserAction{
+                        .kind = UserKind::SetValve, .id = u.section, .valveOutlet = 1, .on = true
+                    };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{
+                        .kind = UserKind::SetValve, .id = u.section, .valveOutlet = 2, .on = true
+                    };
+                });
+        row(
+                "switch", u"\"do\":\"switch\",\"target\":\"fixture:kitchen-mixer\",\"on\":true"_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::SwitchFixture, .id = u.mixer, .on = true };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::SwitchFixture,
+                                       .id = u.mixer,
+                                       .on = false };
+                });
+        row(
+                "fault",
+                u"\"do\":\"fault\",\"target\":\"fixture:kitchen-mixer\",\"fault\":\"burstHose\""_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::SetFault,
+                                       .id = u.mixer,
+                                       .fault = FixtureFault::BurstHose };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::SetFault,
+                                       .id = u.mixer,
+                                       .fault = FixtureFault::None };
+                });
+        row("mop", u"\"do\":\"mop\""_s, [](const FilterUnit &) {
+            return UserAction{ .kind = UserKind::Mop, .id = u"anything"_s };
+        });
+        row(
+                "reset", u"\"do\":\"reset\""_s,
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::ResetController, .id = u.controller };
+                },
+                [](const FilterUnit &u) {
+                    return UserAction{ .kind = UserKind::ResetController, .id = u.tee };
+                });
+        row(
+                "nightPressure", u"\"do\":\"nightPressure\",\"on\":true"_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::NightPressure, .on = true };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::NightPressure, .on = false };
+                });
+        row(
+                "pressureDrop", u"\"do\":\"pressureDrop\",\"on\":false"_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PressureDrop, .on = false };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PressureDrop, .on = true };
+                });
+        row(
+                "testMode", u"\"do\":\"testMode\",\"on\":true"_s,
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PressureTest, .on = true };
+                },
+                [](const FilterUnit &) {
+                    return UserAction{ .kind = UserKind::PressureTest, .on = false };
+                });
+        row("plug", u"\"do\":\"plug\""_s,
+            [](const FilterUnit &) { return UserAction{ .kind = UserKind::PlugOutlets }; });
+        row("detachPump", u"\"do\":\"detachPump\""_s,
+            [](const FilterUnit &) { return UserAction{ .kind = UserKind::DetachPump }; });
+        row("stroke", u"\"do\":\"stroke\",\"value\":9"_s,
+            [](const FilterUnit &) { return UserAction{ .kind = UserKind::Stroke }; });
+        row("release", u"\"do\":\"release\",\"value\":6"_s,
+            [](const FilterUnit &) { return UserAction{ .kind = UserKind::Release }; });
+    }
+
+    void eachKindMatchesItsTarget()
+    {
+        QFETCH(QString, item);
+        QFETCH(UserMaker, right);
+        QFETCH(UserMaker, wrong);
+        FilterUnit unit;
+        Tutorial tutorial(loadSteps(step(action(item))), unit.project, unit.simulation);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.check(right(unit)).reason, Reason::None);
+        if (wrong)
+            QCOMPARE(tutorial.check(wrong(unit)).reason, Reason::WrongPlace);
+    }
+
+    void pipeChecksItsSystem()
+    {
+        FilterUnit unit;
+        const QString pipe = u"\"do\":\"pipe\",\"from\":\"cold:manifold-3#1.outlet-1\","_s
+                + u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"ppr-20\""_s;
+        Tutorial tutorial(loadSteps(step(action(pipe))), unit.project, unit.simulation);
+        UserAction drawn{ .kind = UserKind::AddPipe,
+                          .type = u"mp-16"_s,
+                          .outlet = { unit.section, u"outlet-1"_s },
+                          .inlet = { unit.mixer, u"cold"_s } };
+        const Refusal refusal = tutorial.check(drawn);
+        QCOMPARE(refusal.reason, Reason::WrongSystem);
+        QCOMPARE(refusal.system, u"ppr-20"_s);
+        drawn.type = u"ppr-20"_s;
+        QCOMPARE(tutorial.check(drawn).reason, Reason::None);
+    }
+
+    void attachPumpIsAskedTwice()
+    {
+        FilterUnit unit;
+        Tutorial tutorial(
+                loadSteps(step(action(u"\"do\":\"attachPump\",\"target\":\"cold:tee.side\""_s))),
+                unit.project, unit.simulation);
+        QCOMPARE(tutorial.check({ .kind = UserKind::AttachPump }).reason, Reason::None);
+        QCOMPARE(tutorial.check({ .kind = UserKind::AttachPump, .outlet = { unit.tee, u"side"_s } })
+                         .reason,
+                 Reason::None);
+        QCOMPARE(tutorial.check({ .kind = UserKind::AttachPump,
+                                  .outlet = { unit.reducer, u"side"_s } })
+                         .reason,
+                 Reason::WrongPlace);
+    }
+
+    void waitingRefusesEverything()
+    {
+        FilterUnit unit;
+        const QString wait = u"\"do\":\"wait\",\"until\":\"seconds\",\"value\":60"_s;
+        Tutorial tutorial(loadSteps(step(action(wait))), unit.project, unit.simulation);
+        QVERIFY(tutorial.isWaiting());
+        QCOMPARE(tutorial.check({ .kind = UserKind::Stroke }).reason, Reason::Waiting);
+        QCOMPARE(tutorial.check({ .kind = UserKind::SetValve, .id = unit.section, .on = true })
+                         .reason,
+                 Reason::Waiting);
+    }
+
+    void wrongChoiceOnTheRightJointKeepsThePageOpen()
+    {
+        FilterUnit unit;
+        const QString joint = u"\"do\":\"joint\",\"from\":\"cold:reducer\",\"to\":\"cold:tee\","_s
+                + u"\"way\":\"union\",\"nutSealing\":\"gasket\""_s;
+        Tutorial tutorial(loadSteps(step(action(joint))), unit.project, unit.simulation);
+        const QString key = tutorial.jointKey(u"cold:reducer"_s, u"cold:tee"_s);
+        QVERIFY(!key.isEmpty());
+        const QString flax = u"flax-paste"_s, gasket = u"gasket"_s;
+        // The gate sees only the key: a wrong sealing on this joint passes it ...
+        QVERIFY(unit.project.setJointChoice(key, { FittingWay::Union, { flax, flax, flax } }));
+        QCOMPARE(tutorial.check({ .kind = UserKind::EditJoint, .joint = key }).reason,
+                 Reason::None);
+        // ... and the item stays unticked until the choice is the scripted one.
+        QVERIFY(!tutorial.isStepDone());
+        QVERIFY(unit.project.setJointChoice(key, { FittingWay::Union, { flax, gasket, flax } }));
         QVERIFY(tutorial.isStepDone());
     }
 };

@@ -95,6 +95,7 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
     case Kind::New:
     case Kind::Open:
     case Kind::Save:
+    case Kind::Speed:
         return {};
     }
     return {};

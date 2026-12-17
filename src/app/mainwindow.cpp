@@ -313,9 +313,14 @@ MainWindow::MainWindow(QWidget *parent)
         action->setObjectName(name);
         action->setCheckable(true);
         speedGroup->addAction(action);
-        connect(action, &QAction::toggled, this, [this, speed](bool checked) {
-            if (!checked)
+        connect(action, &QAction::toggled, this, [this, action, speed](bool checked) {
+            if (!checked || action == m_speedAction) // putting back a refused change lands here
                 return;
+            if (speed > 0 && !m_editor->allowed({ .kind = UserAction::Kind::Speed })) {
+                m_speedAction->setChecked(true);
+                return;
+            }
+            m_speedAction = action;
             m_speed = speed;
             if (speed > 0)
                 m_simulationTimer->start();

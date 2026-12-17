@@ -113,6 +113,7 @@ private:
     QAction *m_testAction = nullptr;
     QDockWidget *m_testDock = nullptr;
     QTimer *m_simulationTimer = nullptr;
-    QString m_idleText; // what showIdleMessage() last showed
-    int m_speed = 1;    // simulated seconds per second
+    QString m_idleText;               // what showIdleMessage() last showed
+    int m_speed = 1;                  // simulated seconds per second
+    QAction *m_speedAction = nullptr; // the checked speed action, or pause
 };

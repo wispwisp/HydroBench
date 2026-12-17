@@ -178,7 +178,10 @@ bool Editor::removeFixture(const QString &id)
 
 bool Editor::addPipe(const PortRef &outlet, const PortRef &inlet, const QString &system)
 {
-    if (!allowed({ .kind = UserAction::Kind::AddPipe, .outlet = outlet, .inlet = inlet }))
+    if (!allowed({ .kind = UserAction::Kind::AddPipe,
+                   .type = system,
+                   .outlet = outlet,
+                   .inlet = inlet }))
         return false;
     const PlacedFixture *fixture = m_project.fixture(inlet.id);
     const FixtureType *type = fixture ? m_project.catalog().fixture(fixture->type) : nullptr;

@@ -6,6 +6,7 @@
 #include "core/leaks.h"
 #include "core/project.h"
 #include "core/simulation.h"
+#include "core/useraction.h"
 
 #include <QList>
 #include <QObject>
@@ -78,6 +79,22 @@ struct TutorialLoad
 
 [[nodiscard]] TutorialLoad loadTutorial(const QByteArray &json, const Catalog &catalog);
 
+// What the filter says about an action: None lets it through.
+struct Refusal
+{
+    enum class Reason : std::uint8_t {
+        None,
+        NotNow,
+        Locked,
+        Clock,
+        Waiting,
+        WrongPlace,
+        WrongSystem
+    };
+    Reason reason = Reason::None;
+    QString system{}; // WrongSystem: the pipe id to choose
+};
+
 // Runs a tutorial script on a project and its simulation (ADR 0007, ported from Electricity).
 class Tutorial : public QObject
 {
@@ -108,6 +125,8 @@ public:
     // Runs the next action, a Wait, for up to that many simulated s in TutorialWaitStep steps;
     // false only if it gave up (TutorialMaxWait from where the wait began).
     bool runWait(double seconds);
+    // Whether the attempt is the next action (ADR 0029).
+    [[nodiscard]] Refusal check(const UserAction &action) const;
 signals:
     void progressed(); // the step, its next action or its done state changed
 

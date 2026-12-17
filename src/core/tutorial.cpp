@@ -410,6 +410,140 @@ std::optional<Spot> Tutorial::spot(const TutorialAction &action) const
     return std::nullopt;
 }
 
+Refusal Tutorial::check(const UserAction &action) const
+{
+    using Reason = Refusal::Reason;
+    using UKind = UserAction::Kind;
+    using Kind = TutorialAction::Kind;
+    switch (action.kind) {
+    case UKind::Undo:
+    case UKind::Redo:
+    case UKind::New:
+    case UKind::Open:
+        return { Reason::Locked };
+    case UKind::Speed:
+        return { Reason::Clock };
+    case UKind::Save: {
+        const bool ending = m_step >= 0 && m_step < m_steps.size() && m_steps.at(m_step).ending;
+        return { ending ? Reason::None : Reason::Locked };
+    }
+    default:
+        break;
+    }
+    if (isWaiting())
+        return { Reason::Waiting };
+    const TutorialAction *next = nextAction();
+    if (!next)
+        return { Reason::NotNow };
+
+    const auto yes = [](bool ok) { return Refusal{ ok ? Reason::None : Reason::WrongPlace, {} }; };
+    const auto kindIs = [&](Kind kind) { return next->kind == kind; };
+    switch (action.kind) {
+    case UKind::PlacePart: {
+        if (!kindIs(Kind::Place))
+            break;
+        const std::optional<Spot> want = spot(*next);
+        const PartType *type = m_project.catalog().part(next->part);
+        if (!want || !type || action.type != next->part)
+            return { Reason::WrongPlace };
+        switch (type->mount) {
+        case Mount::Line:
+        case Mount::Manifold:
+            return yes(action.spot.line == want->line && action.spot.index == want->index);
+        case Mount::Side:
+            return yes(action.spot.host == want->host);
+        case Mount::ManifoldEnd:
+            return yes(action.spot.line == want->line);
+        case Mount::Floor:
+        case Mount::Board:
+            return yes(true);
+        }
+        break;
+    }
+    case UKind::PlaceFixture:
+        if (kindIs(Kind::PlaceFixture))
+            return yes(action.type == next->part
+                       && std::abs(action.spot.x - next->x) <= TutorialFixtureMargin);
+        break;
+    case UKind::DeletePart:
+        if (kindIs(Kind::Remove))
+            return yes(action.id == objectId(next->target));
+        break;
+    case UKind::AddPipe: {
+        if (!kindIs(Kind::Pipe))
+            break;
+        if (portRef(next->from) != std::optional(action.outlet)
+            || portRef(next->to) != std::optional(action.inlet))
+            return { Reason::WrongPlace };
+        if (action.type != next->system)
+            return { Reason::WrongSystem, next->system };
+        return {};
+    }
+    case UKind::EditJoint:
+        if (kindIs(Kind::Joint))
+            return yes(action.joint == jointKey(next->from, next->to));
+        break;
+    case UKind::SetValve:
+        if (kindIs(Kind::Valve))
+            return yes(action.id == objectId(next->target) && action.valveOutlet == next->outlet
+                       && action.on == next->on);
+        break;
+    case UKind::SwitchFixture:
+        if (kindIs(Kind::Switch))
+            return yes(action.id == objectId(next->target) && action.on == next->on);
+        break;
+    case UKind::SetFault:
+        if (kindIs(Kind::Fault))
+            return yes(action.id == objectId(next->target) && action.fault == next->fault);
+        break;
+    case UKind::Mop:
+        if (kindIs(Kind::Mop))
+            return {};
+        break;
+    case UKind::ResetController:
+        if (kindIs(Kind::Reset))
+            return yes(action.id == objectId(u"controller"_s));
+        break;
+    case UKind::NightPressure:
+        if (kindIs(Kind::NightPressure))
+            return yes(action.on == next->on);
+        break;
+    case UKind::PressureDrop:
+        if (kindIs(Kind::PressureDrop))
+            return yes(action.on == next->on);
+        break;
+    case UKind::PressureTest:
+        if (kindIs(Kind::TestMode))
+            return yes(action.on == next->on);
+        break;
+    case UKind::PlugOutlets:
+        if (kindIs(Kind::Plug))
+            return {};
+        break;
+    case UKind::AttachPump:
+        // The panel's button asks with no port; the board asks with the port.
+        if (kindIs(Kind::AttachPump))
+            return yes(action.outlet == PortRef{}
+                       || portRef(next->target) == std::optional(action.outlet));
+        break;
+    case UKind::DetachPump:
+        if (kindIs(Kind::DetachPump))
+            return {};
+        break;
+    case UKind::Stroke:
+        if (kindIs(Kind::Stroke))
+            return {};
+        break;
+    case UKind::Release:
+        if (kindIs(Kind::Release))
+            return {};
+        break;
+    default:
+        break;
+    }
+    return { Reason::NotNow };
+}
+
 int Tutorial::step() const
 {
     return m_step;
