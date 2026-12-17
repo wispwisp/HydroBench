@@ -777,72 +777,72 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../src/app/editor.cpp" line="265"/>
+        <location filename="../src/app/editor.cpp" line="268"/>
         <source>No room: the line would run past the bottom of the board.</source>
         <translation>Нет места: линия выйдет за нижний край щита.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="267"/>
+        <location filename="../src/app/editor.cpp" line="270"/>
         <source>No room: the manifold would run into the other line or off the board.</source>
         <translation>Нет места: коллектор упрётся в другую линию или выйдет за щит.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="269"/>
+        <location filename="../src/app/editor.cpp" line="272"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
         <translation>Манометры, гасители гидроудара и пробки ставятся на тройник или на боковой отвод редуктора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="271"/>
+        <location filename="../src/app/editor.cpp" line="274"/>
         <source>That port is taken.</source>
         <translation>Этот боковой отвод занят.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="273"/>
+        <location filename="../src/app/editor.cpp" line="276"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
         <translation>Заглушка коллектора или воздухоотводчик закрывает свободный конец коллектора. Сначала поставьте секцию коллектора.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="276"/>
+        <location filename="../src/app/editor.cpp" line="279"/>
         <source>This manifold&apos;s end is already closed.</source>
         <translation>Конец этого коллектора уже закрыт.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="278"/>
+        <location filename="../src/app/editor.cpp" line="281"/>
         <source>The unit already has a leak controller.</source>
         <translation>В узле уже есть контроллер защиты от протечек.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="280"/>
+        <location filename="../src/app/editor.cpp" line="283"/>
         <source>Floor sensors go on the floor.</source>
         <translation>Датчики протечки ставятся на пол.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="282"/>
+        <location filename="../src/app/editor.cpp" line="285"/>
         <source>Another sensor is already there.</source>
         <translation>Там уже стоит другой датчик.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="284"/>
+        <location filename="../src/app/editor.cpp" line="287"/>
         <source>Something already stands there on the floor.</source>
         <translation>На этом месте пола уже что-то стоит.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="286"/>
+        <location filename="../src/app/editor.cpp" line="289"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Перетащите детали на щит шкафа.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="288"/>
+        <location filename="../src/app/editor.cpp" line="291"/>
         <source>This part can&apos;t go there.</source>
         <translation>Сюда эту деталь поставить нельзя.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="300"/>
+        <location filename="../src/app/editor.cpp" line="303"/>
         <source>That outlet already has a pipe.</source>
         <translation>К этому выходу уже подведена труба.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="302"/>
+        <location filename="../src/app/editor.cpp" line="305"/>
         <source>That inlet already has a pipe.</source>
         <translation>К этому входу уже подведена труба.</translation>
     </message>
@@ -850,63 +850,63 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="369"/>
+        <location filename="../src/app/editorscene.cpp" line="372"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Щёлкните выход коллектора или вход прибора, чтобы начать трубу.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="412"/>
+        <location filename="../src/app/editorscene.cpp" line="419"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="412"/>
+        <location filename="../src/app/editorscene.cpp" line="419"/>
         <source>Hot</source>
         <translation>Горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="370"/>
+        <location filename="../src/app/editorscene.cpp" line="373"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Щёлкните вход прибора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="371"/>
+        <location filename="../src/app/editorscene.cpp" line="374"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="398"/>
+        <location filename="../src/app/editorscene.cpp" line="414"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Щёлкните подсвеченный отвод, чтобы подключить насос</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="414"/>
+        <location filename="../src/app/editorscene.cpp" line="421"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="415"/>
+        <location filename="../src/app/editorscene.cpp" line="422"/>
         <source>Burst hose</source>
         <translation>Разрыв шланга</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="416"/>
+        <location filename="../src/app/editorscene.cpp" line="423"/>
         <source>Drip</source>
         <translation>Подтекание</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="418"/>
-        <location filename="../src/app/editorscene.cpp" line="939"/>
+        <location filename="../src/app/editorscene.cpp" line="425"/>
+        <location filename="../src/app/editorscene.cpp" line="946"/>
         <source>Fault</source>
         <translation>Неисправность</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="419"/>
+        <location filename="../src/app/editorscene.cpp" line="426"/>
         <source>Clean strainer</source>
         <translation>Очистить фильтр</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1139"/>
+        <location filename="../src/app/editorscene.cpp" line="1146"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>
@@ -914,266 +914,266 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="497"/>
+        <location filename="../src/app/mainwindow.cpp" line="503"/>
         <source>Risers:</source>
         <translation>Стояки:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="499"/>
+        <location filename="../src/app/mainwindow.cpp" line="505"/>
         <source>cold %1</source>
         <translation>холодный %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="501"/>
+        <location filename="../src/app/mainwindow.cpp" line="507"/>
         <source>hot %1</source>
         <translation>горячий %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="521"/>
+        <location filename="../src/app/mainwindow.cpp" line="527"/>
         <source>File</source>
         <translation>Файл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="522"/>
+        <location filename="../src/app/mainwindow.cpp" line="528"/>
         <source>New</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="523"/>
+        <location filename="../src/app/mainwindow.cpp" line="529"/>
         <source>Open…</source>
         <translation>Открыть…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="524"/>
+        <location filename="../src/app/mainwindow.cpp" line="530"/>
         <source>Open Recent</source>
         <translation>Недавние файлы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="525"/>
-        <location filename="../src/app/mainwindow.cpp" line="648"/>
+        <location filename="../src/app/mainwindow.cpp" line="531"/>
+        <location filename="../src/app/mainwindow.cpp" line="656"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="526"/>
+        <location filename="../src/app/mainwindow.cpp" line="532"/>
         <source>Save As…</source>
         <translation>Сохранить как…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="527"/>
+        <location filename="../src/app/mainwindow.cpp" line="533"/>
         <source>Quit</source>
         <translation>Выход</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="529"/>
+        <location filename="../src/app/mainwindow.cpp" line="535"/>
         <source>Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="530"/>
+        <location filename="../src/app/mainwindow.cpp" line="536"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="531"/>
+        <location filename="../src/app/mainwindow.cpp" line="537"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="532"/>
+        <location filename="../src/app/mainwindow.cpp" line="538"/>
         <source>Flip</source>
         <translation>Перевернуть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="533"/>
+        <location filename="../src/app/mainwindow.cpp" line="539"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="534"/>
+        <location filename="../src/app/mainwindow.cpp" line="540"/>
         <source>View</source>
         <translation>Вид</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="535"/>
+        <location filename="../src/app/mainwindow.cpp" line="541"/>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="542"/>
         <source>Show flow arrows</source>
         <translation>Показывать стрелки потока</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="537"/>
+        <location filename="../src/app/mainwindow.cpp" line="543"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="538"/>
+        <location filename="../src/app/mainwindow.cpp" line="544"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="539"/>
+        <location filename="../src/app/mainwindow.cpp" line="545"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="540"/>
+        <location filename="../src/app/mainwindow.cpp" line="546"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="541"/>
+        <location filename="../src/app/mainwindow.cpp" line="547"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="542"/>
+        <location filename="../src/app/mainwindow.cpp" line="548"/>
         <source>Tools</source>
         <translation>Инструменты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="543"/>
+        <location filename="../src/app/mainwindow.cpp" line="549"/>
         <source>Simulation</source>
         <translation>Моделирование</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="544"/>
+        <location filename="../src/app/mainwindow.cpp" line="550"/>
         <source>Time</source>
         <translation>Время</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="545"/>
+        <location filename="../src/app/mainwindow.cpp" line="551"/>
         <source>Pause</source>
         <translation>Пауза</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="546"/>
+        <location filename="../src/app/mainwindow.cpp" line="552"/>
         <source>Risers</source>
         <translation>Стояки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="547"/>
+        <location filename="../src/app/mainwindow.cpp" line="553"/>
         <source>Night pressure</source>
         <translation>Ночное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="549"/>
+        <location filename="../src/app/mainwindow.cpp" line="555"/>
         <source>Raises both risers to %1, as at night when the building uses little water.</source>
         <translation>Поднимает давление в обоих стояках до %1, как ночью, когда в доме почти не расходуют воду.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="551"/>
+        <location filename="../src/app/mainwindow.cpp" line="557"/>
         <source>Pressure drop</source>
         <translation>Падение давления</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="553"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>Lowers the cold riser to %1, as when the building draws a lot of cold water.</source>
         <translation>Снижает давление в холодном стояке до %1, как когда в доме разбирают много холодной воды.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="556"/>
-        <location filename="../src/app/mainwindow.cpp" line="557"/>
-        <location filename="../src/app/mainwindow.cpp" line="573"/>
+        <location filename="../src/app/mainwindow.cpp" line="562"/>
+        <location filename="../src/app/mainwindow.cpp" line="563"/>
+        <location filename="../src/app/mainwindow.cpp" line="579"/>
         <source>Pressure test</source>
         <translation>Опрессовка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="560"/>
+        <location filename="../src/app/mainwindow.cpp" line="566"/>
         <source>Prepares the unit and tests it with a hand pump at %1, as plumbers do before the water goes on.</source>
         <translation>Подготовка узла и испытание ручным насосом при %1 — так сантехники проверяют узел перед пуском воды.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="563"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>Pipe</source>
         <translation>Труба</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="564"/>
+        <location filename="../src/app/mainwindow.cpp" line="570"/>
         <source>Run pipes: click a manifold outlet, then a fixture inlet.</source>
         <translation>Прокладка труб: щёлкните выход коллектора, затем вход прибора.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="565"/>
+        <location filename="../src/app/mainwindow.cpp" line="571"/>
         <source>The system of new pipes</source>
         <translation>Система новых труб</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="577"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="572"/>
+        <location filename="../src/app/mainwindow.cpp" line="578"/>
         <source>Properties</source>
         <translation>Свойства</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="586"/>
+        <location filename="../src/app/mainwindow.cpp" line="594"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="625"/>
+        <location filename="../src/app/mainwindow.cpp" line="633"/>
         <source>Can&apos;t save %1: %2</source>
         <translation>Не удалось сохранить %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="642"/>
+        <location filename="../src/app/mainwindow.cpp" line="650"/>
         <source>Save changes to the new project?</source>
         <translation>Сохранить изменения в новом проекте?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="643"/>
+        <location filename="../src/app/mainwindow.cpp" line="651"/>
         <source>Save changes to %1?</source>
         <translation>Сохранить изменения в %1?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="650"/>
+        <location filename="../src/app/mainwindow.cpp" line="658"/>
         <source>Don&apos;t Save</source>
         <translation>Не сохранять</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="652"/>
+        <location filename="../src/app/mainwindow.cpp" line="660"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="671"/>
+        <location filename="../src/app/mainwindow.cpp" line="679"/>
         <source>Untitled</source>
         <translation>Без имени</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="680"/>
+        <location filename="../src/app/mainwindow.cpp" line="688"/>
         <source>Save As</source>
         <translation>Сохранить как</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="680"/>
+        <location filename="../src/app/mainwindow.cpp" line="688"/>
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="681"/>
+        <location filename="../src/app/mainwindow.cpp" line="689"/>
         <source>HydroBench projects (*.hydro)</source>
         <translation>Проекты HydroBench (*.hydro)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="700"/>
-        <location filename="../src/app/mainwindow.cpp" line="769"/>
+        <location filename="../src/app/mainwindow.cpp" line="708"/>
+        <location filename="../src/app/mainwindow.cpp" line="777"/>
         <source>Can&apos;t find %1; it was moved or deleted.</source>
         <translation>Не удаётся найти %1: файл перемещён или удалён.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="709"/>
+        <location filename="../src/app/mainwindow.cpp" line="717"/>
         <source>%1 was saved by a newer version of HydroBench. Update the app to open it.</source>
         <translation>%1 сохранён более новой версией HydroBench. Обновите программу, чтобы открыть его.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="714"/>
+        <location filename="../src/app/mainwindow.cpp" line="722"/>
         <source>%1 is not a HydroBench project file, or it is damaged.</source>
         <translation>%1 — не файл проекта HydroBench, или он повреждён.</translation>
     </message>
@@ -1181,89 +1181,89 @@
 <context>
     <name>PressureTest</name>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="19"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="21"/>
         <source>swap the meter for the spacer</source>
         <translation>замените счётчик вставкой</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="21"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="23"/>
         <source>take off the gauges and arrestors and plug the ports</source>
         <translation>снимите манометры и гасители, заглушите отводы</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="24"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="26"/>
         <source>close the inlet valves</source>
         <translation>закройте вводные краны</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="26"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="28"/>
         <source>plug the fixture outlets</source>
         <translation>заглушите подводки к приборам</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="27"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="29"/>
         <source>Not ready for the test: %1</source>
         <translation>Узел не готов к испытанию: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="63"/>
-        <location filename="../src/app/pressuretesttext.cpp" line="68"/>
-        <location filename="../src/app/pressuretesttext.cpp" line="72"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="65"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="70"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="74"/>
         <source>Release the pressure first</source>
         <translation>Сначала сбросьте давление</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="80"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="82"/>
         <source>%1 is disconnected for the pressure test</source>
         <translation>Прибор «%1» отключён на время опрессовки</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="104"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="107"/>
         <source>the cold line</source>
         <translation>холодная линия</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="105"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="108"/>
         <source>the hot line</source>
         <translation>горячая линия</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="107"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="110"/>
         <source>above %1</source>
         <translation>выше %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="110"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="113"/>
         <source>below %1</source>
         <translation>ниже %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="112"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="115"/>
         <source>%1 to %2</source>
         <translation>от %1 до %2</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="121"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="124"/>
         <source>pipe to %1</source>
         <translation>подводка к прибору «%1»</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="128"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="131"/>
         <source>Pressure test on the cold line: passed</source>
         <translation>Опрессовка холодной линии: пройдена</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="130"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="133"/>
         <source>Pressure test on the cold line: failed</source>
         <translation>Опрессовка холодной линии: не пройдена</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="133"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="136"/>
         <source>Pressure test on the hot line: passed</source>
         <translation>Опрессовка горячей линии: пройдена</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="134"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="137"/>
         <source>Pressure test on the hot line: failed</source>
         <translation>Опрессовка горячей линии: не пройдена</translation>
     </message>
@@ -1332,92 +1332,92 @@
         <translation>Заглушить подводки</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="210"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="214"/>
         <source>At %1 these parts would be above their rating: %2</source>
         <translation>При %1 эти детали окажутся выше своего номинала: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="213"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="217"/>
         <source>Attach the pump</source>
         <translation>Подключить насос</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="215"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="219"/>
         <source>Pump</source>
         <translation>Качнуть</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="216"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="220"/>
         <source>Release</source>
         <translation>Сбросить</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="217"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="221"/>
         <source>Take off the pump</source>
         <translation>Снять насос</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="223"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="227"/>
         <source>Pump on %1</source>
         <translation>Насос на %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="234"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="238"/>
         <source>Pump to %1</source>
         <translation>Накачайте до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="237"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="241"/>
         <source>Stage 1 of 2: hold at %1</source>
         <translation>Этап 1 из 2: выдержка при %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="240"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="244"/>
         <source>Let the pressure down to %1</source>
         <translation>Сбросьте давление до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="243"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="247"/>
         <source>Stage 2 of 2: hold at %1</source>
         <translation>Этап 2 из 2: выдержка при %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="250"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="254"/>
         <source>%1 left</source>
         <translation>Осталось %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="259"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="263"/>
         <source>Passed</source>
         <translation>Пройдена</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="259"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="263"/>
         <source>Failed</source>
         <translation>Не пройдена</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="262"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="266"/>
         <source>Sections</source>
         <translation>Участки</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="266"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="270"/>
         <source>untested</source>
         <translation>не испытан</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="273"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="277"/>
         <source>Untested: %1</source>
         <translation>Не испытаны: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="274"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="278"/>
         <source>Hot line: untested</source>
         <translation>Горячая линия: не испытана</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="274"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="278"/>
         <source>Cold line: untested</source>
         <translation>Холодная линия: не испытана</translation>
     </message>
@@ -2053,6 +2053,360 @@ Do you want to delete it anyway?</source>
         <location filename="../src/app/readings.cpp" line="34"/>
         <source>%1 L</source>
         <translation>%1 л</translation>
+    </message>
+</context>
+<context>
+    <name>Tutorial</name>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="10"/>
+        <source>The riser cabinet</source>
+        <translation>Сантехнический шкаф</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="11"/>
+        <source>This is the riser cabinet of a flat. The risers, cold and hot, are the building&apos;s water pipes, shared by every flat. Your zone starts at the first valve on each riser: everything after it is yours to build and look after.
+
+In this tutorial you build the flat&apos;s water unit part by part, test it for leaks, and turn the water on.</source>
+        <translation>Это сантехнический шкаф квартиры. Стояки, холодный и горячий, — общие трубы дома, по ним вода идёт во все квартиры. Ваша зона ответственности начинается с первого крана на каждом стояке: всё, что после него, собираете и обслуживаете вы.
+
+В этом уроке вы соберёте узел водоснабжения квартиры деталь за деталью, проверите его на протечки и пустите воду.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="17"/>
+        <source>The ball valve</source>
+        <translation>Шаровой кран</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="18"/>
+        <source>The cold line comes first, built from the top down. Its first part shuts off all the water to the flat with a quarter turn of its handle: a ball valve.
+
+A new valve comes shut, and this one stays shut until the unit is tested, so no water reaches a joint before it has been checked. That is how a plumber works.</source>
+        <translation>Сначала собираем холодную линию, сверху вниз. Её первая деталь перекрывает всю воду в квартиру поворотом ручки на четверть оборота: это шаровой кран.
+
+Новый кран приходит закрытым, и этот останется закрытым, пока узел не испытан, чтобы вода не дошла ни до одного соединения раньше проверки. Так работает сантехник.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="24"/>
+        <source>The motorized valve</source>
+        <translation>Кран с электроприводом</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="25"/>
+        <source>The next valve is turned by a small electric drive: a motorized valve. A leak controller can shut it by itself when a sensor on the floor gets wet, even with nobody at home.
+
+It stands open on its own, so for now the ball valve above it keeps the water out.</source>
+        <translation>Следующий кран поворачивает небольшой электромотор: это кран с электроприводом. Контроллер защиты от протечек сам закроет его, когда намокнет датчик на полу, даже если дома никого нет.
+
+Сам по себе он открыт, поэтому пока воду не пускает шаровой кран над ним.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="30"/>
+        <source>The strainer</source>
+        <translation>Фильтр</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="31"/>
+        <source>Riser water carries sand and rust. A mesh catches them before they reach the meter and the taps: a Y-strainer, named for its shape.
+
+The mesh sits in its slanted leg, the sump, which must point down so the dirt settles there. Placed as it comes, it does.</source>
+        <translation>Вода из стояка несёт песок и ржавчину. Сетка задерживает их раньше, чем они дойдут до счётчика и кранов: это косой фильтр, его так называют за форму.
+
+Сетка сидит в наклонном отростке — отстойнике, и он должен смотреть вниз, чтобы грязь оседала в нём. Если поставить фильтр как есть, так и будет.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="36"/>
+        <source>The water meter</source>
+        <translation>Счётчик воды</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="37"/>
+        <source>The meter counts the water the flat uses. It counts right only with the arrow on its body along the flow, from the riser toward the taps. Placed as it comes, it points that way.
+
+It joins the line with nut connectors, so it can come out for checking.</source>
+        <translation>Счётчик считает воду, которую расходует квартира. Правильно он считает, только если стрелка на корпусе смотрит по потоку — от стояка к кранам. Если поставить его как есть, так и будет.
+
+К линии он крепится накидными гайками, поэтому его можно снять для поверки.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="42"/>
+        <source>The check valve</source>
+        <translation>Обратный клапан</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="43"/>
+        <source>Water must go only one way, from the riser into the flat. A valve lets it through in the direction of its arrow and closes when it tries to flow back: a check valve.
+
+Without it, water from the flat could run back into the riser when the building&apos;s pressure drops, and the meter would count backwards.</source>
+        <translation>Вода должна идти только в одну сторону — из стояка в квартиру. Клапан пропускает её по своей стрелке и закрывается, когда она пытается пойти назад: это обратный клапан.
+
+Без него при падении давления в доме вода из квартиры могла бы уйти обратно в стояк, а счётчик крутился бы назад.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="49"/>
+        <source>A tee with a gauge</source>
+        <translation>Тройник с манометром</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="50"/>
+        <source>A tee lets the water straight through and out of a side port too. Here its side port carries a dial that shows the water&apos;s pressure in bar: a pressure gauge.
+
+This gauge comes before the reducer, so it shows what the riser gives: about 4 bar by day, more at night. Its scale goes up to 10 bar.</source>
+        <translation>Тройник пропускает воду прямо и ещё отдаёт её в боковой отвод. Здесь на боковом отводе стоит прибор со стрелкой, который показывает давление воды в барах: манометр.
+
+Этот манометр стоит до редуктора, поэтому показывает, что даёт стояк: днём около 4 бар, ночью больше. Его шкала — до 10 бар.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="56"/>
+        <source>The pressure reducer</source>
+        <translation>Редуктор давления</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="57"/>
+        <source>The riser&apos;s pressure changes through the day and can jump. A valve keeps the pressure after it steady at its setting, 3 bar here, whatever the riser gives: a pressure reducer. That spares the taps, the hoses and the appliances.
+
+A second gauge on its side port shows what the flat gets.</source>
+        <translation>Давление в стояке меняется в течение дня и может скакать. Клапан держит давление после себя ровным, на своей настройке — здесь 3 бар, — что бы ни давал стояк: это редуктор давления. Он бережёт краны, шланги и технику.
+
+Второй манометр на его боковом отводе показывает, что получает квартира.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="63"/>
+        <source>The water-hammer arrestor</source>
+        <translation>Гаситель гидроудара</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="64"/>
+        <source>When a washing machine or a lever tap shuts off fast, the moving water stops all at once and the pipes knock: water hammer. A small chamber with an air cushion softens the knock: a water-hammer arrestor.
+
+It sits on the side port of one more tee, below the reducer.</source>
+        <translation>Когда стиральная машина или рычажный смеситель резко закрываются, бегущая вода разом останавливается, и трубы стучат: это гидроудар. Маленькая камера с воздушной подушкой смягчает удар: гаситель гидроудара.
+
+Он стоит на боковом отводе ещё одного тройника, ниже редуктора.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="69"/>
+        <source>The manifold</source>
+        <translation>Коллектор</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="70"/>
+        <source>A row of outlets shares the water among the fixtures: the manifold. Each outlet feeds one fixture through a pipe of its own and has its own small valve, so one fixture can be shut off alone.
+
+The cold line feeds six fixtures, so it gets two sections of three outlets. The free end of the last section is closed with a cap.</source>
+        <translation>Ряд выходов делит воду между приборами: это коллектор. Каждый выход питает один прибор по своей трубе и имеет свой маленький кран, так что прибор можно отключить отдельно.
+
+Холодная линия питает шесть приборов, поэтому у неё две секции по три выхода. Свободный конец последней секции закрывают заглушкой.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="76"/>
+        <source>The joints</source>
+        <translation>Соединения</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="77"/>
+        <source>Wherever two parts screw together, the joint needs a seal. Threads are wound with flax and paste; a union nut presses a flat gasket instead.
+
+A joint with a nut that comes undone lets the part beside it come out without turning the whole line: a union. The joints above and below the meter and the reducer get one. Keep the seals the app chooses: they are right.</source>
+        <translation>Где две детали свинчиваются, соединению нужно уплотнение. Резьбу уплотняют намоткой льна с пастой, а под накидную гайку кладут плоскую прокладку.
+
+Соединение с откручивающейся гайкой позволяет снять соседнюю деталь, не разворачивая всю линию: это американка. Американки ставят выше и ниже счётчика и редуктора. Уплотнения оставьте те, что выбрала программа: они верные.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="84"/>
+        <source>The hot line</source>
+        <translation>Горячая линия</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="85"/>
+        <source>The hot line is the same chain for hot water, from the ball valve down to the arrestor&apos;s tee, with the same unions. Its manifold has one section of three outlets, for the three mixers.
+
+The tutorial has built it for you.</source>
+        <translation>Горячая линия — та же цепочка для горячей воды, от шарового крана до тройника с гасителем, с теми же американками. У её коллектора одна секция на три выхода — для трёх смесителей.
+
+Её мы уже собрали за вас.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="90"/>
+        <source>The kitchen mixer</source>
+        <translation>Кухонный смеситель</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="91"/>
+        <source>Anything that uses water, such as a mixer, a toilet cistern or a washing machine, is a fixture. Each gets a pipe of its own from a manifold outlet, and a mixer gets two, cold and hot.
+
+You set up the kitchen mixer and its two pipes, welded plastic pipes called PPR 20. Then the tutorial adds the other five fixtures with their pipes.</source>
+        <translation>Всё, что берёт воду, — смеситель, бачок унитаза, стиральная машина — это сантехприбор. К каждому идёт своя труба от выхода коллектора, а к смесителю две — холодная и горячая.
+
+Вы поставите кухонный смеситель и проложите к нему две трубы — сварные пластиковые трубы PPR 20. Остальные пять приборов с трубами мы добавим сами.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="97"/>
+        <source>The pressure test</source>
+        <translation>Опрессовка</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="98"/>
+        <source>Before the water goes on, a plumber tests the unit: it is shut off from the risers, pumped up by hand above its working pressure and watched. If the needle holds, nothing leaks. This is the pressure test.
+
+The test mode shows a checklist of what must be ready before pumping. For now it lists both lines; you will test the hot one.</source>
+        <translation>Прежде чем пустить воду, сантехник проверяет узел: отсекает его от стояков, накачивает ручным насосом выше рабочего давления и смотрит на стрелку. Если она стоит, ничего не течёт. Это испытание давлением — опрессовка.
+
+В режиме опрессовки виден список того, что нужно подготовить перед накачкой. Пока в нём обе линии; испытывать вы будете горячую.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="104"/>
+        <source>The hand pump</source>
+        <translation>Ручной насос</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="105"/>
+        <source>The hand pump screws into a free port and has a gauge of its own. Here it goes on the hot line&apos;s gauge tee, before the reducer: that gauge comes off, and the pump takes its place.
+
+Once the pump is on the hot line, the checklist covers that line only.</source>
+        <translation>Ручной насос (сантехники зовут его опрессовщиком) вкручивается в свободный отвод, и у него свой манометр. Здесь он встаёт на тройник с манометром горячей линии, до редуктора: манометр снимают, а насос ставят на его место.
+
+Когда насос стоит на горячей линии, список касается только её.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="110"/>
+        <source>Meter out, spacer in</source>
+        <translation>Вставка вместо счётчика</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="111"/>
+        <source>The meter comes out for the test, so the test pressure can&apos;t harm it. A straight insert of the same length takes its place: a meter spacer.
+
+The unions above and below the meter let it come out without turning the rest of the line.</source>
+        <translation>На время опрессовки счётчик снимают, чтобы давление ему не навредило. На его место ставят прямую вставку той же длины — вставку вместо счётчика.
+
+Американки выше и ниже счётчика позволяют снять его, не разворачивая остальную линию.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="116"/>
+        <source>Plugs instead of gauges</source>
+        <translation>Пробки вместо приборов</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="117"/>
+        <source>Only the pipes and joints are tested, and the pressure is read on the pump&apos;s gauge. So the reducer&apos;s gauge and the arrestor come off: the arrestor&apos;s air cushion would swallow the pump&apos;s water and hide a leak.
+
+The open ports are closed with plugs: a ¼″ one on the reducer and a ½″ one on the tee.</source>
+        <translation>Испытывают только трубы и соединения, а давление читают по манометру насоса. Поэтому манометр редуктора и гаситель снимают: воздушная подушка гасителя поглотила бы воду насоса и скрыла бы протечку.
+
+Открытые отводы закрывают пробками: ¼″ на редукторе и ½″ на тройнике.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="123"/>
+        <source>Shut in and plugged</source>
+        <translation>Всё закрыто и заглушено</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="124"/>
+        <source>The pump&apos;s water must stay in the line. The hot ball valve at the top is shut, and it must stay shut: open, it would let the riser&apos;s water in, and the needle would show the riser, not your joints.
+
+You open the hot manifold&apos;s three outlet valves, so the pipes to the mixers are tested too. Then you plug the outlets: in a real flat the hoses come off the mixers and the pipe ends are capped.</source>
+        <translation>Вода насоса должна остаться в линии. Горячий шаровой кран наверху закрыт, и он должен оставаться закрытым: открытый, он впустит воду стояка, и стрелка покажет стояк, а не ваши соединения.
+
+Вы откроете три крана на выходах горячего коллектора, чтобы испытать и трубы к смесителям. Затем заглушите подводки: в настоящей квартире шланги снимают со смесителей, а концы труб закрывают заглушками.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="131"/>
+        <source>Pump to 9 bar</source>
+        <translation>Накачайте до 9 бар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="132"/>
+        <source>The test pressure is one and a half times the working pressure of 6 bar: 9 bar. Pump stroke by stroke until the needle reads 9.0. A sound unit then holds it for half an hour; here that time passes in a moment.
+
+If a joint leaks, the needle falls, the status bar names the joint and water drips under it. That is how the test finds a leak.</source>
+        <translation>Испытательное давление в полтора раза выше рабочего давления 6 бар, то есть 9 бар. Качайте насосом, ход за ходом, пока стрелка не покажет 9,0. Исправный узел держит его полчаса; здесь это время пройдёт за мгновение.
+
+Если соединение течёт, стрелка падает, строка состояния называет соединение, а под ним капает вода. Так опрессовка находит протечку.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="138"/>
+        <source>Failed: the needle fell to 0. The joint below the hot reducer leaks; it is outlined in red.</source>
+        <translation>Не пройдена: стрелка упала до 0. Течёт соединение под горячим редуктором, оно обведено красным.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="141"/>
+        <source>Fix the joint, test again</source>
+        <translation>Исправьте и проверьте снова</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="142"/>
+        <source>The leaking joint is a union nut sealed with flax. A nut presses its seal flat, and flax under it lets water by: a union nut needs a gasket. Change the joint&apos;s seal to a gasket, then mop up the water.
+
+Then the test runs again: 9 bar for half an hour, then down to 6 bar, the working pressure, for another half hour.</source>
+        <translation>Течёт американка, уплотнённая льном. Гайка прижимает уплотнение плоско, и лён под ней пропускает воду: под накидную гайку нужна прокладка. Замените уплотнение этого соединения на прокладку, затем вытрите воду.
+
+Потом опрессовка идёт заново: 9 бар полчаса, затем сброс до рабочих 6 бар ещё на полчаса.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="148"/>
+        <source>Passed. The parts above the check valve are listed as untested: the check valve lets no water back toward the riser, so the pump&apos;s pressure never reached them.</source>
+        <translation>Пройдена. Детали выше обратного клапана указаны как не испытанные: клапан не пускает воду назад к стояку, поэтому давление насоса до них не дошло.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="152"/>
+        <source>Put everything back</source>
+        <translation>Верните всё на место</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="153"/>
+        <source>The test is over. The pressure goes down to 0 and the pump comes off. Then everything goes back where it was: the gauge on the tee, the meter instead of the spacer, the reducer&apos;s gauge and the arrestor instead of the plugs. Leaving the test mode connects the fixtures again.
+
+In a real flat, the cold line gets the same test.</source>
+        <translation>Опрессовка закончена. Давление сбрасывают до 0 и снимают насос. Потом всё возвращают на место: манометр на тройник, счётчик вместо вставки, манометр редуктора и гаситель вместо пробок. Выход из режима опрессовки снова подключает приборы.
+
+В настоящей квартире холодную линию испытывают так же.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="159"/>
+        <source>Water on</source>
+        <translation>Пускаем воду</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="160"/>
+        <source>Now that the unit is tested, the water can come in. Open the ball valve at the top of each line: it has kept the water out all along.
+
+Then look at the gauges.</source>
+        <translation>Узел испытан, теперь можно пустить воду. Откройте шаровой кран наверху каждой линии: всё это время он не пускал воду.
+
+Затем посмотрите на манометры.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="164"/>
+        <source>The gauges before the reducers show the riser&apos;s 4 bar, and those after them 3 bar: the reducers hold the flat&apos;s pressure.</source>
+        <translation>Манометры до редукторов показывают 4 бар стояка, а после них — 3 бар: редукторы держат давление квартиры.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="167"/>
+        <source>Running water</source>
+        <translation>Вода пошла</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="168"/>
+        <source>Open the kitchen mixer&apos;s cold outlet valve on the manifold; its hot one has been open since the test. Turn the mixer on: the tutorial lets a minute pass, and the meters count the water.
+
+The tutorial then opens the other outlets. Turn on two more mixers and watch the kitchen mixer&apos;s flow drop: they share the same pipes. Then turn all three off.</source>
+        <translation>Откройте на коллекторе кран холодного выхода кухонного смесителя; горячий открыт ещё с опрессовки. Включите смеситель: пройдёт минута, и счётчики посчитают воду.
+
+Потом мы откроем остальные выходы. Включите ещё два смесителя и посмотрите, как упадёт расход на кухне: у них общие трубы. Затем выключите все три.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="174"/>
+        <source>Your water unit is ready</source>
+        <translation>Ваш узел готов</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="175"/>
+        <source>You have built a flat&apos;s water unit: on each line a ball valve, a motorized valve, a strainer, a meter, a check valve, a reducer between two gauges and a water-hammer arrestor, then the manifolds and six fixtures. You tested the hot line, found the badly sealed joint, fixed it and turned the water on.
+
+Save your unit to keep it. Go on to see what can go wrong, or finish the tutorial here.</source>
+        <translation>Вы собрали узел водоснабжения квартиры: на каждой линии шаровой кран, кран с электроприводом, фильтр, счётчик, обратный клапан, редуктор между двумя манометрами и гаситель гидроудара, а за ними коллекторы и шесть приборов. Вы испытали горячую линию, нашли плохо уплотнённое соединение, исправили его и пустили воду.
+
+Сохраните узел, если хотите оставить его себе. Дальше можно посмотреть, что может пойти не так, или закончить обучение здесь.</translation>
     </message>
 </context>
 </TS>

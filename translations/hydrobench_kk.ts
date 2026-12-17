@@ -777,72 +777,72 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../src/app/editor.cpp" line="265"/>
+        <location filename="../src/app/editor.cpp" line="268"/>
         <source>No room: the line would run past the bottom of the board.</source>
         <translation>Орын жоқ: желі қалқанның төменгі жиегінен шығып кетеді.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="267"/>
+        <location filename="../src/app/editor.cpp" line="270"/>
         <source>No room: the manifold would run into the other line or off the board.</source>
         <translation>Орын жоқ: коллектор басқа желіге тіреледі немесе қалқаннан шығып кетеді.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="269"/>
+        <location filename="../src/app/editor.cpp" line="272"/>
         <source>Gauges, arrestors and plugs go on a tee or on the reducer&apos;s gauge port.</source>
         <translation>Манометрлер, гидравликалық соққы сөндіргіштер мен тығындар үштікке немесе редуктордың бүйір саңылауына қойылады.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="271"/>
+        <location filename="../src/app/editor.cpp" line="274"/>
         <source>That port is taken.</source>
         <translation>Бұл бүйір саңылауы бос емес.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="273"/>
+        <location filename="../src/app/editor.cpp" line="276"/>
         <source>A cap or an air vent closes a manifold&apos;s free end. Place a manifold section first.</source>
         <translation>Коллектор тығыны немесе ауа шығарғыш коллектордың бос ұшын жабады. Алдымен коллектор секциясын қойыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="276"/>
+        <location filename="../src/app/editor.cpp" line="279"/>
         <source>This manifold&apos;s end is already closed.</source>
         <translation>Бұл коллектордың ұшы жабық.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="278"/>
+        <location filename="../src/app/editor.cpp" line="281"/>
         <source>The unit already has a leak controller.</source>
         <translation>Торапта ағудан қорғау контроллері бар.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="280"/>
+        <location filename="../src/app/editor.cpp" line="283"/>
         <source>Floor sensors go on the floor.</source>
         <translation>Ағу датчиктері еденге қойылады.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="282"/>
+        <location filename="../src/app/editor.cpp" line="285"/>
         <source>Another sensor is already there.</source>
         <translation>Онда басқа датчик тұр.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="284"/>
+        <location filename="../src/app/editor.cpp" line="287"/>
         <source>Something already stands there on the floor.</source>
         <translation>Еденнің бұл жерінде бір нәрсе тұр.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="286"/>
+        <location filename="../src/app/editor.cpp" line="289"/>
         <source>Drop parts onto the cabinet board.</source>
         <translation>Бөлшектерді шкаф қалқанына апарыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="288"/>
+        <location filename="../src/app/editor.cpp" line="291"/>
         <source>This part can&apos;t go there.</source>
         <translation>Бұл бөлшекті бұған қоюға болмайды.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="300"/>
+        <location filename="../src/app/editor.cpp" line="303"/>
         <source>That outlet already has a pipe.</source>
         <translation>Бұл шығысқа құбыр жалғанып қойған.</translation>
     </message>
     <message>
-        <location filename="../src/app/editor.cpp" line="302"/>
+        <location filename="../src/app/editor.cpp" line="305"/>
         <source>That inlet already has a pipe.</source>
         <translation>Бұл кіріске құбыр жалғанып қойған.</translation>
     </message>
@@ -850,63 +850,63 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="369"/>
+        <location filename="../src/app/editorscene.cpp" line="372"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Құбырды бастау үшін коллектор шығысын немесе құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="412"/>
+        <location filename="../src/app/editorscene.cpp" line="419"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="412"/>
+        <location filename="../src/app/editorscene.cpp" line="419"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="370"/>
+        <location filename="../src/app/editorscene.cpp" line="373"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Құралдың кірісін басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="371"/>
+        <location filename="../src/app/editorscene.cpp" line="374"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Коллектор шығысын басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="398"/>
+        <location filename="../src/app/editorscene.cpp" line="414"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Сорғыны қосу үшін жарықталған саңылауды басыңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="414"/>
+        <location filename="../src/app/editorscene.cpp" line="421"/>
         <source>None</source>
         <translation>Жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="415"/>
+        <location filename="../src/app/editorscene.cpp" line="422"/>
         <source>Burst hose</source>
         <translation>Шлангтың жарылуы</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="416"/>
+        <location filename="../src/app/editorscene.cpp" line="423"/>
         <source>Drip</source>
         <translation>Тамшылау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="418"/>
-        <location filename="../src/app/editorscene.cpp" line="939"/>
+        <location filename="../src/app/editorscene.cpp" line="425"/>
+        <location filename="../src/app/editorscene.cpp" line="946"/>
         <source>Fault</source>
         <translation>Ақау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="419"/>
+        <location filename="../src/app/editorscene.cpp" line="426"/>
         <source>Clean strainer</source>
         <translation>Сүзгіні тазалау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1139"/>
+        <location filename="../src/app/editorscene.cpp" line="1146"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Құбыр коллектор шығысынан құралдың кірісіне тартылады.</translation>
     </message>
@@ -914,266 +914,266 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="497"/>
+        <location filename="../src/app/mainwindow.cpp" line="503"/>
         <source>Risers:</source>
         <translation>Тік құбырлар:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="499"/>
+        <location filename="../src/app/mainwindow.cpp" line="505"/>
         <source>cold %1</source>
         <translation>суық %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="501"/>
+        <location filename="../src/app/mainwindow.cpp" line="507"/>
         <source>hot %1</source>
         <translation>ыстық %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="521"/>
+        <location filename="../src/app/mainwindow.cpp" line="527"/>
         <source>File</source>
         <translation>Файл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="522"/>
+        <location filename="../src/app/mainwindow.cpp" line="528"/>
         <source>New</source>
         <translation>Жаңа</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="523"/>
+        <location filename="../src/app/mainwindow.cpp" line="529"/>
         <source>Open…</source>
         <translation>Ашу…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="524"/>
+        <location filename="../src/app/mainwindow.cpp" line="530"/>
         <source>Open Recent</source>
         <translation>Соңғы файлдар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="525"/>
-        <location filename="../src/app/mainwindow.cpp" line="648"/>
+        <location filename="../src/app/mainwindow.cpp" line="531"/>
+        <location filename="../src/app/mainwindow.cpp" line="656"/>
         <source>Save</source>
         <translation>Сақтау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="526"/>
+        <location filename="../src/app/mainwindow.cpp" line="532"/>
         <source>Save As…</source>
         <translation>Басқаша сақтау…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="527"/>
+        <location filename="../src/app/mainwindow.cpp" line="533"/>
         <source>Quit</source>
         <translation>Шығу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="529"/>
+        <location filename="../src/app/mainwindow.cpp" line="535"/>
         <source>Edit</source>
         <translation>Өңдеу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="530"/>
+        <location filename="../src/app/mainwindow.cpp" line="536"/>
         <source>Undo</source>
         <translation>Болдырмау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="531"/>
+        <location filename="../src/app/mainwindow.cpp" line="537"/>
         <source>Redo</source>
         <translation>Қайталау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="532"/>
+        <location filename="../src/app/mainwindow.cpp" line="538"/>
         <source>Flip</source>
         <translation>Кері бұру</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="533"/>
+        <location filename="../src/app/mainwindow.cpp" line="539"/>
         <source>Delete</source>
         <translation>Жою</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="534"/>
+        <location filename="../src/app/mainwindow.cpp" line="540"/>
         <source>View</source>
         <translation>Көрініс</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="535"/>
+        <location filename="../src/app/mainwindow.cpp" line="541"/>
         <source>Fit to window</source>
         <translation>Терезе өлшеміне сыйғызу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="542"/>
         <source>Show flow arrows</source>
         <translation>Ағын бағыттамаларын көрсету</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="537"/>
+        <location filename="../src/app/mainwindow.cpp" line="543"/>
         <source>Settings</source>
         <translation>Баптаулар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="538"/>
+        <location filename="../src/app/mainwindow.cpp" line="544"/>
         <source>Theme</source>
         <translation>Тақырып</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="539"/>
+        <location filename="../src/app/mainwindow.cpp" line="545"/>
         <source>Dark</source>
         <translation>Қараңғы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="540"/>
+        <location filename="../src/app/mainwindow.cpp" line="546"/>
         <source>Light</source>
         <translation>Ашық</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="541"/>
+        <location filename="../src/app/mainwindow.cpp" line="547"/>
         <source>Language</source>
         <translation>Тіл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="542"/>
+        <location filename="../src/app/mainwindow.cpp" line="548"/>
         <source>Tools</source>
         <translation>Саймандар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="543"/>
+        <location filename="../src/app/mainwindow.cpp" line="549"/>
         <source>Simulation</source>
         <translation>Модельдеу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="544"/>
+        <location filename="../src/app/mainwindow.cpp" line="550"/>
         <source>Time</source>
         <translation>Уақыт</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="545"/>
+        <location filename="../src/app/mainwindow.cpp" line="551"/>
         <source>Pause</source>
         <translation>Үзіліс</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="546"/>
+        <location filename="../src/app/mainwindow.cpp" line="552"/>
         <source>Risers</source>
         <translation>Тік құбырлар</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="547"/>
+        <location filename="../src/app/mainwindow.cpp" line="553"/>
         <source>Night pressure</source>
         <translation>Түнгі қысым</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="549"/>
+        <location filename="../src/app/mainwindow.cpp" line="555"/>
         <source>Raises both risers to %1, as at night when the building uses little water.</source>
         <translation>Екі тік құбырдағы қысымды %1 дейін көтереді: түнде үйде су аз жұмсалғандағыдай.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="551"/>
+        <location filename="../src/app/mainwindow.cpp" line="557"/>
         <source>Pressure drop</source>
         <translation>Қысымның төмендеуі</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="553"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>Lowers the cold riser to %1, as when the building draws a lot of cold water.</source>
         <translation>Суық су тік құбырындағы қысымды %1 дейін төмендетеді: үйде суық су көп алынғандағыдай.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="556"/>
-        <location filename="../src/app/mainwindow.cpp" line="557"/>
-        <location filename="../src/app/mainwindow.cpp" line="573"/>
+        <location filename="../src/app/mainwindow.cpp" line="562"/>
+        <location filename="../src/app/mainwindow.cpp" line="563"/>
+        <location filename="../src/app/mainwindow.cpp" line="579"/>
         <source>Pressure test</source>
         <translation>Қысыммен сынау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="560"/>
+        <location filename="../src/app/mainwindow.cpp" line="566"/>
         <source>Prepares the unit and tests it with a hand pump at %1, as plumbers do before the water goes on.</source>
         <translation>Торапты дайындап, қол сорғысымен %1 қысымда сынау — сантехниктер суды жіберер алдында осылай тексереді.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="563"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>Pipe</source>
         <translation>Құбыр</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="564"/>
+        <location filename="../src/app/mainwindow.cpp" line="570"/>
         <source>Run pipes: click a manifold outlet, then a fixture inlet.</source>
         <translation>Құбыр тарту: коллектор шығысын, содан кейін құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="565"/>
+        <location filename="../src/app/mainwindow.cpp" line="571"/>
         <source>The system of new pipes</source>
         <translation>Жаңа құбырлардың жүйесі</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="577"/>
         <source>Components</source>
         <translation>Компоненттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="572"/>
+        <location filename="../src/app/mainwindow.cpp" line="578"/>
         <source>Properties</source>
         <translation>Қасиеттер</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="586"/>
+        <location filename="../src/app/mainwindow.cpp" line="594"/>
         <source>Ready</source>
         <translation>Дайын</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="625"/>
+        <location filename="../src/app/mainwindow.cpp" line="633"/>
         <source>Can&apos;t save %1: %2</source>
         <translation>%1 сақталмады: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="642"/>
+        <location filename="../src/app/mainwindow.cpp" line="650"/>
         <source>Save changes to the new project?</source>
         <translation>Жаңа жобадағы өзгерістерді сақтау керек пе?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="643"/>
+        <location filename="../src/app/mainwindow.cpp" line="651"/>
         <source>Save changes to %1?</source>
         <translation>%1 файлындағы өзгерістерді сақтау керек пе?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="650"/>
+        <location filename="../src/app/mainwindow.cpp" line="658"/>
         <source>Don&apos;t Save</source>
         <translation>Сақтамау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="652"/>
+        <location filename="../src/app/mainwindow.cpp" line="660"/>
         <source>Cancel</source>
         <translation>Бас тарту</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="671"/>
+        <location filename="../src/app/mainwindow.cpp" line="679"/>
         <source>Untitled</source>
         <translation>Атаусыз</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="680"/>
+        <location filename="../src/app/mainwindow.cpp" line="688"/>
         <source>Save As</source>
         <translation>Басқаша сақтау</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="680"/>
+        <location filename="../src/app/mainwindow.cpp" line="688"/>
         <source>Open</source>
         <translation>Ашу</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="681"/>
+        <location filename="../src/app/mainwindow.cpp" line="689"/>
         <source>HydroBench projects (*.hydro)</source>
         <translation>HydroBench жобалары (*.hydro)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="700"/>
-        <location filename="../src/app/mainwindow.cpp" line="769"/>
+        <location filename="../src/app/mainwindow.cpp" line="708"/>
+        <location filename="../src/app/mainwindow.cpp" line="777"/>
         <source>Can&apos;t find %1; it was moved or deleted.</source>
         <translation>%1 табылмады: файл жылжытылған немесе жойылған.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="709"/>
+        <location filename="../src/app/mainwindow.cpp" line="717"/>
         <source>%1 was saved by a newer version of HydroBench. Update the app to open it.</source>
         <translation>%1 HydroBench бағдарламасының жаңарақ нұсқасында сақталған. Оны ашу үшін бағдарламаны жаңартыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="714"/>
+        <location filename="../src/app/mainwindow.cpp" line="722"/>
         <source>%1 is not a HydroBench project file, or it is damaged.</source>
         <translation>%1 — HydroBench жобасының файлы емес немесе ол бүлінген.</translation>
     </message>
@@ -1181,89 +1181,89 @@
 <context>
     <name>PressureTest</name>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="19"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="21"/>
         <source>swap the meter for the spacer</source>
         <translation>есептегішті ендірмемен ауыстырыңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="21"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="23"/>
         <source>take off the gauges and arrestors and plug the ports</source>
         <translation>манометрлер мен сөндіргіштерді алып, саңылауларды бітеңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="24"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="26"/>
         <source>close the inlet valves</source>
         <translation>кіріс крандарын жабыңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="26"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="28"/>
         <source>plug the fixture outlets</source>
         <translation>аспаптарға баратын құбырларды бітеңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="27"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="29"/>
         <source>Not ready for the test: %1</source>
         <translation>Торап сынаққа дайын емес: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="63"/>
-        <location filename="../src/app/pressuretesttext.cpp" line="68"/>
-        <location filename="../src/app/pressuretesttext.cpp" line="72"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="65"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="70"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="74"/>
         <source>Release the pressure first</source>
         <translation>Алдымен қысымды түсіріңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="80"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="82"/>
         <source>%1 is disconnected for the pressure test</source>
         <translation>«%1» қысыммен сынау кезінде ажыратылған</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="104"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="107"/>
         <source>the cold line</source>
         <translation>суық желі</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="105"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="108"/>
         <source>the hot line</source>
         <translation>ыстық желі</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="107"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="110"/>
         <source>above %1</source>
         <translation>%1 жоғары</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="110"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="113"/>
         <source>below %1</source>
         <translation>%1 төмен</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="112"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="115"/>
         <source>%1 to %2</source>
         <translation>%1 мен %2 арасы</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="121"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="124"/>
         <source>pipe to %1</source>
         <translation>«%1» құбыры</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="128"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="131"/>
         <source>Pressure test on the cold line: passed</source>
         <translation>Суық желіні қысыммен сынау: өтті</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="130"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="133"/>
         <source>Pressure test on the cold line: failed</source>
         <translation>Суық желіні қысыммен сынау: өтпеді</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="133"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="136"/>
         <source>Pressure test on the hot line: passed</source>
         <translation>Ыстық желіні қысыммен сынау: өтті</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="134"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="137"/>
         <source>Pressure test on the hot line: failed</source>
         <translation>Ыстық желіні қысыммен сынау: өтпеді</translation>
     </message>
@@ -1332,92 +1332,92 @@
         <translation>Құбырларды бітеу</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="210"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="214"/>
         <source>At %1 these parts would be above their rating: %2</source>
         <translation>%1 қысымда бұл бөлшектер өз номиналынан асады: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="213"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="217"/>
         <source>Attach the pump</source>
         <translation>Сорғыны қосу</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="215"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="219"/>
         <source>Pump</source>
         <translation>Айдау</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="216"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="220"/>
         <source>Release</source>
         <translation>Түсіру</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="217"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="221"/>
         <source>Take off the pump</source>
         <translation>Сорғыны алу</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="223"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="227"/>
         <source>Pump on %1</source>
         <translation>Сорғы: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="234"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="238"/>
         <source>Pump to %1</source>
         <translation>%1 дейін айдаңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="237"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="241"/>
         <source>Stage 1 of 2: hold at %1</source>
         <translation>Кезең 1/2: %1 қысымда ұстау</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="240"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="244"/>
         <source>Let the pressure down to %1</source>
         <translation>Қысымды %1 дейін түсіріңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="243"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="247"/>
         <source>Stage 2 of 2: hold at %1</source>
         <translation>Кезең 2/2: %1 қысымда ұстау</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="250"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="254"/>
         <source>%1 left</source>
         <translation>%1 қалды</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="259"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="263"/>
         <source>Passed</source>
         <translation>Өтті</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="259"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="263"/>
         <source>Failed</source>
         <translation>Өтпеді</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="262"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="266"/>
         <source>Sections</source>
         <translation>Бөліктер</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="266"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="270"/>
         <source>untested</source>
         <translation>сыналмады</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="273"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="277"/>
         <source>Untested: %1</source>
         <translation>Сыналмағандар: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="274"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="278"/>
         <source>Hot line: untested</source>
         <translation>Ыстық желі: сыналмады</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretestpanel.cpp" line="274"/>
+        <location filename="../src/app/pressuretestpanel.cpp" line="278"/>
         <source>Cold line: untested</source>
         <translation>Суық желі: сыналмады</translation>
     </message>
@@ -2053,6 +2053,360 @@ Do you want to delete it anyway?</source>
         <location filename="../src/app/readings.cpp" line="34"/>
         <source>%1 L</source>
         <translation>%1 л</translation>
+    </message>
+</context>
+<context>
+    <name>Tutorial</name>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="10"/>
+        <source>The riser cabinet</source>
+        <translation>Сантехникалық шкаф</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="11"/>
+        <source>This is the riser cabinet of a flat. The risers, cold and hot, are the building&apos;s water pipes, shared by every flat. Your zone starts at the first valve on each riser: everything after it is yours to build and look after.
+
+In this tutorial you build the flat&apos;s water unit part by part, test it for leaks, and turn the water on.</source>
+        <translation>Бұл — пәтердің сантехникалық шкафы. Тік құбырлар, суық және ыстық, — үйдің ортақ құбырлары, олар арқылы су барлық пәтерге барады. Сіздің аймағыңыз әр тік құбырдағы бірінші краннан басталады: одан кейінгінің бәрін сіз құрастырып, күтіп ұстайсыз.
+
+Бұл сабақта сіз пәтердің су торабын бөлшек-бөлшегімен құрастырасыз, оны ағуға тексеріп, суды жібересіз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="17"/>
+        <source>The ball valve</source>
+        <translation>Шарлы кран</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="18"/>
+        <source>The cold line comes first, built from the top down. Its first part shuts off all the water to the flat with a quarter turn of its handle: a ball valve.
+
+A new valve comes shut, and this one stays shut until the unit is tested, so no water reaches a joint before it has been checked. That is how a plumber works.</source>
+        <translation>Алдымен суық желіні жоғарыдан төмен қарай құрастырамыз. Оның бірінші бөлшегі тұтқасын ширек айналымға бұрғанда пәтерге келетін бүкіл суды жабады: бұл шарлы кран.
+
+Жаңа кран жабық күйде келеді, ал бұл кран торап сыналғанша жабық тұрады, сонда су тексерілмеген бір де бір қосылысқа жетпейді. Сантехник осылай жұмыс істейді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="24"/>
+        <source>The motorized valve</source>
+        <translation>Электр жетекті кран</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="25"/>
+        <source>The next valve is turned by a small electric drive: a motorized valve. A leak controller can shut it by itself when a sensor on the floor gets wet, even with nobody at home.
+
+It stands open on its own, so for now the ball valve above it keeps the water out.</source>
+        <translation>Келесі кранды шағын электр қозғалтқыш бұрады: бұл электр жетекті кран. Едендегі датчик суланғанда, үйде ешкім болмаса да, ағудан қорғау контроллері оны өзі жабады.
+
+Ол өздігінен ашық тұрады, сондықтан әзірге суды оның үстіндегі шарлы кран ұстап тұр.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="30"/>
+        <source>The strainer</source>
+        <translation>Сүзгі</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="31"/>
+        <source>Riser water carries sand and rust. A mesh catches them before they reach the meter and the taps: a Y-strainer, named for its shape.
+
+The mesh sits in its slanted leg, the sump, which must point down so the dirt settles there. Placed as it comes, it does.</source>
+        <translation>Тік құбырдан келетін суда құм мен тот болады. Олар есептегіш пен крандарға жеткенше тор ұстап қалады: бұл қиғаш сүзгі, пішініне қарай солай аталады.
+
+Тор қиғаш тармақта — тұндырғышта тұрады, ол кір сонда тұнуы үшін төмен қарауы керек. Сүзгіні сол күйінде қойсаңыз, солай болады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="36"/>
+        <source>The water meter</source>
+        <translation>Су есептегіш</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="37"/>
+        <source>The meter counts the water the flat uses. It counts right only with the arrow on its body along the flow, from the riser toward the taps. Placed as it comes, it points that way.
+
+It joins the line with nut connectors, so it can come out for checking.</source>
+        <translation>Есептегіш пәтер жұмсайтын суды санайды. Ол корпусындағы бағыттама ағын бойымен — тік құбырдан крандарға қарай тұрғанда ғана дұрыс санайды. Оны сол күйінде қойсаңыз, солай тұрады.
+
+Желіге ол айналмалы гайкалармен жалғанады, сондықтан оны тексеруге шешіп алуға болады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="42"/>
+        <source>The check valve</source>
+        <translation>Кері клапан</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="43"/>
+        <source>Water must go only one way, from the riser into the flat. A valve lets it through in the direction of its arrow and closes when it tries to flow back: a check valve.
+
+Without it, water from the flat could run back into the riser when the building&apos;s pressure drops, and the meter would count backwards.</source>
+        <translation>Су тек бір бағытта — тік құбырдан пәтерге қарай жүруі керек. Клапан оны өз бағыттамасы бойымен өткізеді де, су кері ағуға тырысқанда жабылады: бұл кері клапан.
+
+Онсыз үйдегі қысым түскенде пәтердегі су тік құбырға кері кетіп, есептегіш кері санар еді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="49"/>
+        <source>A tee with a gauge</source>
+        <translation>Манометрі бар үштік</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="50"/>
+        <source>A tee lets the water straight through and out of a side port too. Here its side port carries a dial that shows the water&apos;s pressure in bar: a pressure gauge.
+
+This gauge comes before the reducer, so it shows what the riser gives: about 4 bar by day, more at night. Its scale goes up to 10 bar.</source>
+        <translation>Үштік суды тура өткізеді әрі бүйір саңылауына да береді. Мұнда бүйір саңылауында су қысымын бармен көрсететін тілді аспап тұр: манометр.
+
+Бұл манометр редуктордың алдында тұр, сондықтан тік құбыр не беретінін көрсетеді: күндіз шамамен 4 бар, түнде одан көп. Оның шкаласы 10 барға дейін.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="56"/>
+        <source>The pressure reducer</source>
+        <translation>Қысым редукторы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="57"/>
+        <source>The riser&apos;s pressure changes through the day and can jump. A valve keeps the pressure after it steady at its setting, 3 bar here, whatever the riser gives: a pressure reducer. That spares the taps, the hoses and the appliances.
+
+A second gauge on its side port shows what the flat gets.</source>
+        <translation>Тік құбырдағы қысым күн бойы өзгеріп, кенет секіруі мүмкін. Клапан өзінен кейінгі қысымды тік құбыр қанша берсе де өз баптауында — мұнда 3 бар — тұрақты ұстайды: бұл қысым редукторы. Ол крандарды, шлангтарды және техниканы сақтайды.
+
+Оның бүйір саңылауындағы екінші манометр пәтерге не жететінін көрсетеді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="63"/>
+        <source>The water-hammer arrestor</source>
+        <translation>Гидросоққы сөндіргіш</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="64"/>
+        <source>When a washing machine or a lever tap shuts off fast, the moving water stops all at once and the pipes knock: water hammer. A small chamber with an air cushion softens the knock: a water-hammer arrestor.
+
+It sits on the side port of one more tee, below the reducer.</source>
+        <translation>Кір жуғыш машина немесе тұтқалы кран кенет жабылғанда, ағып келе жатқан су бірден тоқтап, құбырлар соғады: бұл гидравликалық соққы. Ішінде ауа жастығы бар шағын камера соққыны жұмсартады: гидравликалық соққы сөндіргіш.
+
+Ол редуктордан төмен тағы бір үштіктің бүйір саңылауында тұрады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="69"/>
+        <source>The manifold</source>
+        <translation>Коллектор</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="70"/>
+        <source>A row of outlets shares the water among the fixtures: the manifold. Each outlet feeds one fixture through a pipe of its own and has its own small valve, so one fixture can be shut off alone.
+
+The cold line feeds six fixtures, so it gets two sections of three outlets. The free end of the last section is closed with a cap.</source>
+        <translation>Шығыстар қатары суды құралдарға бөледі: бұл коллектор. Әр шығыс бір құралды өз құбыры арқылы сумен қамтиды және өз шағын краны бар, сондықтан бір құралды бөлек жабуға болады.
+
+Суық желі алты құралды сумен қамтиды, сондықтан оның үш шығыстан екі секциясы бар. Соңғы секцияның бос ұшы тығынмен жабылады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="76"/>
+        <source>The joints</source>
+        <translation>Қосылыстар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="77"/>
+        <source>Wherever two parts screw together, the joint needs a seal. Threads are wound with flax and paste; a union nut presses a flat gasket instead.
+
+A joint with a nut that comes undone lets the part beside it come out without turning the whole line: a union. The joints above and below the meter and the reducer get one. Keep the seals the app chooses: they are right.</source>
+        <translation>Екі бөлшек бұралып жалғанатын жерде қосылысқа тығыздағыш керек. Бұрандаға паста жағылған зығыр оралады, ал бұрандалы гайканың астына жалпақ тығыздама салынады.
+
+Бұралып ашылатын гайкасы бар қосылыс бүкіл желіні бұрамай-ақ көршілес бөлшекті шешіп алуға мүмкіндік береді: бұл американка. Американкалар есептегіш пен редуктордың жоғарғы және төменгі жағына қойылады. Тығыздағыштарды бағдарлама таңдағандай қалдырыңыз: олар дұрыс.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="84"/>
+        <source>The hot line</source>
+        <translation>Ыстық желі</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="85"/>
+        <source>The hot line is the same chain for hot water, from the ball valve down to the arrestor&apos;s tee, with the same unions. Its manifold has one section of three outlets, for the three mixers.
+
+The tutorial has built it for you.</source>
+        <translation>Ыстық желі — ыстық суға арналған дәл сол тізбек: шарлы краннан сөндіргіші бар үштікке дейін, дәл сондай американкалармен. Оның коллекторында үш шығысы бар бір секция бар — үш араластырғышқа.
+
+Оны біз сіз үшін құрастырып қойдық.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="90"/>
+        <source>The kitchen mixer</source>
+        <translation>Ас үй араластырғышы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="91"/>
+        <source>Anything that uses water, such as a mixer, a toilet cistern or a washing machine, is a fixture. Each gets a pipe of its own from a manifold outlet, and a mixer gets two, cold and hot.
+
+You set up the kitchen mixer and its two pipes, welded plastic pipes called PPR 20. Then the tutorial adds the other five fixtures with their pipes.</source>
+        <translation>Суды пайдаланатынның бәрі — араластырғыш, унитаз бакы, кір жуғыш машина — сантехникалық құрал. Әрқайсысына коллектор шығысынан өз құбыры барады, ал араластырғышқа екеуі — суық және ыстық.
+
+Сіз ас үй араластырғышын қойып, оған екі құбыр тартасыз — дәнекерленетін PPR 20 пластик құбырлары. Қалған бес құралды құбырларымен біз қосамыз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="97"/>
+        <source>The pressure test</source>
+        <translation>Қысыммен сынау</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="98"/>
+        <source>Before the water goes on, a plumber tests the unit: it is shut off from the risers, pumped up by hand above its working pressure and watched. If the needle holds, nothing leaks. This is the pressure test.
+
+The test mode shows a checklist of what must be ready before pumping. For now it lists both lines; you will test the hot one.</source>
+        <translation>Суды жібермес бұрын сантехник торапты тексереді: оны тік құбырлардан бөліп, қол сорғымен жұмыс қысымынан жоғары айдайды да, тілге қарайды. Тіл тұрса, ештеңе ақпайды. Бұл — қысыммен сынау.
+
+Сынау режимінде айдау алдында не дайын болуы керектігінің тізімі көрінеді. Әзірге онда екі желі де бар; сіз ыстық желіні сынайсыз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="104"/>
+        <source>The hand pump</source>
+        <translation>Қол сорғысы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="105"/>
+        <source>The hand pump screws into a free port and has a gauge of its own. Here it goes on the hot line&apos;s gauge tee, before the reducer: that gauge comes off, and the pump takes its place.
+
+Once the pump is on the hot line, the checklist covers that line only.</source>
+        <translation>Қол сорғысы бос саңылауға бұралып қосылады, оның өз манометрі бар. Мұнда ол ыстық желінің редуктор алдындағы манометрлі үштігіне қойылады: манометрді алып, орнына сорғыны қояды.
+
+Сорғы ыстық желіде тұрғанда тізім тек сол желіні қамтиды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="110"/>
+        <source>Meter out, spacer in</source>
+        <translation>Есептегіштің орнына ендірме</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="111"/>
+        <source>The meter comes out for the test, so the test pressure can&apos;t harm it. A straight insert of the same length takes its place: a meter spacer.
+
+The unions above and below the meter let it come out without turning the rest of the line.</source>
+        <translation>Сынау кезінде қысым зиян келтірмеуі үшін есептегішті шешіп алады. Оның орнына ұзындығы дәл сондай түзу ендірме қойылады — есептегіш орнына ендірме.
+
+Есептегіштің жоғарғы және төменгі жағындағы американкалар желінің қалғанын бұрамай-ақ оны шешуге мүмкіндік береді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="116"/>
+        <source>Plugs instead of gauges</source>
+        <translation>Аспаптардың орнына тығындар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="117"/>
+        <source>Only the pipes and joints are tested, and the pressure is read on the pump&apos;s gauge. So the reducer&apos;s gauge and the arrestor come off: the arrestor&apos;s air cushion would swallow the pump&apos;s water and hide a leak.
+
+The open ports are closed with plugs: a ¼″ one on the reducer and a ½″ one on the tee.</source>
+        <translation>Тек құбырлар мен қосылыстар сыналады, ал қысым сорғының манометрі бойынша оқылады. Сондықтан редуктордың манометрі мен сөндіргіш алынады: сөндіргіштің ауа жастығы сорғының суын сіңіріп, ағуды жасырып қалар еді.
+
+Ашық саңылаулар тығындармен жабылады: редукторда ¼″, үштікте ½″.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="123"/>
+        <source>Shut in and plugged</source>
+        <translation>Бәрі жабық және бітелген</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="124"/>
+        <source>The pump&apos;s water must stay in the line. The hot ball valve at the top is shut, and it must stay shut: open, it would let the riser&apos;s water in, and the needle would show the riser, not your joints.
+
+You open the hot manifold&apos;s three outlet valves, so the pipes to the mixers are tested too. Then you plug the outlets: in a real flat the hoses come off the mixers and the pipe ends are capped.</source>
+        <translation>Сорғының суы желіде қалуы керек. Жоғарыдағы ыстық шарлы кран жабық және жабық тұруы керек: ашық болса, ол тік құбырдың суын кіргізеді де, тіл сіздің қосылыстарыңызды емес, тік құбырды көрсетеді.
+
+Араластырғыштарға баратын құбырлар да сыналуы үшін сіз ыстық коллектордың үш шығыс кранын ашасыз. Содан кейін құбырларды бітейсіз: нағыз пәтерде шлангтарды араластырғыштардан шешіп, құбыр ұштарын тығындайды.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="131"/>
+        <source>Pump to 9 bar</source>
+        <translation>9 барға дейін айдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="132"/>
+        <source>The test pressure is one and a half times the working pressure of 6 bar: 9 bar. Pump stroke by stroke until the needle reads 9.0. A sound unit then holds it for half an hour; here that time passes in a moment.
+
+If a joint leaks, the needle falls, the status bar names the joint and water drips under it. That is how the test finds a leak.</source>
+        <translation>Сынау қысымы 6 бар жұмыс қысымынан бір жарым есе жоғары, яғни 9 бар. Тіл 9,0 көрсеткенше сорғымен бір-бірлеп айдаңыз. Ақаусыз торап оны жарты сағат ұстайды; мұнда бұл уақыт бір сәтте өтеді.
+
+Қосылыс ағып тұрса, тіл түседі, күй жолағы қосылысты атайды, ал оның астына су тамады. Қысыммен сынау ағуды осылай табады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="138"/>
+        <source>Failed: the needle fell to 0. The joint below the hot reducer leaks; it is outlined in red.</source>
+        <translation>Өтпеді: тіл 0-ге дейін түсті. Ыстық редуктордың астындағы қосылыс ағып тұр, ол қызылмен белгіленген.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="141"/>
+        <source>Fix the joint, test again</source>
+        <translation>Түзетіп, қайта сынаңыз</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="142"/>
+        <source>The leaking joint is a union nut sealed with flax. A nut presses its seal flat, and flax under it lets water by: a union nut needs a gasket. Change the joint&apos;s seal to a gasket, then mop up the water.
+
+Then the test runs again: 9 bar for half an hour, then down to 6 bar, the working pressure, for another half hour.</source>
+        <translation>Зығырмен тығыздалған американка ағып тұр. Гайка тығыздағышты жалпақ қысады, ал оның астындағы зығыр суды өткізіп жібереді: бұрандалы гайканың астына тығыздама керек. Бұл қосылыстың тығыздағышын тығыздамаға ауыстырып, содан кейін суды сүртіңіз.
+
+Содан кейін сынау қайта жүреді: 9 бар жарты сағат, содан кейін 6 бар жұмыс қысымына дейін түсіріп, тағы жарты сағат.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="148"/>
+        <source>Passed. The parts above the check valve are listed as untested: the check valve lets no water back toward the riser, so the pump&apos;s pressure never reached them.</source>
+        <translation>Өтті. Кері клапаннан жоғары бөлшектер сыналмаған деп көрсетілген: клапан суды тік құбырға қарай кері өткізбейді, сондықтан сорғының қысымы оларға жетпеді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="152"/>
+        <source>Put everything back</source>
+        <translation>Бәрін орнына қайтарыңыз</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="153"/>
+        <source>The test is over. The pressure goes down to 0 and the pump comes off. Then everything goes back where it was: the gauge on the tee, the meter instead of the spacer, the reducer&apos;s gauge and the arrestor instead of the plugs. Leaving the test mode connects the fixtures again.
+
+In a real flat, the cold line gets the same test.</source>
+        <translation>Сынау аяқталды. Қысымды 0-ге дейін түсіріп, сорғыны алады. Содан кейін бәрі орнына қайтады: манометр үштікке, ендірменің орнына есептегіш, тығындардың орнына редуктордың манометрі мен сөндіргіш. Сынау режимінен шыққанда құралдар қайта қосылады.
+
+Нағыз пәтерде суық желі де дәл осылай сыналады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="159"/>
+        <source>Water on</source>
+        <translation>Суды жіберу</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="160"/>
+        <source>Now that the unit is tested, the water can come in. Open the ball valve at the top of each line: it has kept the water out all along.
+
+Then look at the gauges.</source>
+        <translation>Торап сыналды, енді суды жіберуге болады. Әр желінің басындағы шарлы кранды ашыңыз: осы уақыт бойы ол суды кіргізбей тұрды.
+
+Содан кейін манометрлерге қараңыз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="164"/>
+        <source>The gauges before the reducers show the riser&apos;s 4 bar, and those after them 3 bar: the reducers hold the flat&apos;s pressure.</source>
+        <translation>Редукторлардың алдындағы манометрлер тік құбырдың 4 барын, ал олардан кейінгілері 3 бар көрсетеді: редукторлар пәтердің қысымын ұстап тұр.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="167"/>
+        <source>Running water</source>
+        <translation>Су ақты</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="168"/>
+        <source>Open the kitchen mixer&apos;s cold outlet valve on the manifold; its hot one has been open since the test. Turn the mixer on: the tutorial lets a minute pass, and the meters count the water.
+
+The tutorial then opens the other outlets. Turn on two more mixers and watch the kitchen mixer&apos;s flow drop: they share the same pipes. Then turn all three off.</source>
+        <translation>Коллектордағы ас үй араластырғышының суық шығыс кранын ашыңыз; ыстығы сынаудан бері ашық. Араластырғышты қосыңыз: бір минут өтеді, ал есептегіштер суды санайды.
+
+Содан кейін біз қалған шығыстарды ашамыз. Тағы екі араластырғышты қосып, ас үйдегі ағынның қалай азайғанын көріңіз: олардың құбырлары ортақ. Содан кейін үшеуін де өшіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="174"/>
+        <source>Your water unit is ready</source>
+        <translation>Су торабыңыз дайын</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="175"/>
+        <source>You have built a flat&apos;s water unit: on each line a ball valve, a motorized valve, a strainer, a meter, a check valve, a reducer between two gauges and a water-hammer arrestor, then the manifolds and six fixtures. You tested the hot line, found the badly sealed joint, fixed it and turned the water on.
+
+Save your unit to keep it. Go on to see what can go wrong, or finish the tutorial here.</source>
+        <translation>Сіз пәтердің су торабын құрастырдыңыз: әр желіде шарлы кран, электр жетекті кран, сүзгі, есептегіш, кері клапан, екі манометрдің арасындағы редуктор және гидравликалық соққы сөндіргіш, ал олардан кейін коллекторлар мен алты құрал. Сіз ыстық желіні сынап, нашар тығыздалған қосылысты тауып, оны түзетіп, суды жібердіңіз.
+
+Торапты сақтап қалғыңыз келсе, оны сақтаңыз. Әрі қарай не дұрыс болмай қалуы мүмкін екенін көруге болады немесе оқулықты осы жерде аяқтауға болады.</translation>
     </message>
 </context>
 </TS>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/tutorial.h"
 
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -241,9 +242,14 @@ TutorialAction parseAction(const QJsonObject &o, const Catalog &catalog, const Q
         checkPort(a.target, catalog, where, errors);
     } else if (kind == u"detachPump") {
         a.kind = Kind::DetachPump;
-    } else if (kind == u"stroke" || kind == u"release") {
-        a.kind = kind == u"stroke" ? Kind::Stroke : Kind::Release;
+    } else if (kind == u"stroke") {
+        a.kind = Kind::Stroke;
         a.value = positiveValue(o, where, errors);
+    } else if (kind == u"release") {
+        a.kind = Kind::Release;
+        a.value = o.value("value").toDouble(-1); // 0 lets all the pressure out
+        if (!(a.value >= 0))
+            errors << u"%1: needs a value of 0 or more"_s.arg(where);
     } else if (kind == u"wait") {
         a.kind = Kind::Wait;
         const QString until = o.value("until").toString();
@@ -307,6 +313,20 @@ TutorialLoad loadTutorial(const QByteArray &json, const Catalog &catalog)
     if (!load.steps.isEmpty() && !load.steps.last().ending)
         load.errors << u"step %1: last step must be ending"_s.arg(load.steps.size());
     return load;
+}
+
+const QList<TutorialStep> &embeddedTutorial()
+{
+    static const QList<TutorialStep> steps = [] {
+        QFile file(u":/tutorial/apartment.json"_s);
+        if (!file.open(QIODevice::ReadOnly))
+            qFatal("missing embedded tutorial");
+        const TutorialLoad load = loadTutorial(file.readAll(), embeddedCatalog());
+        if (!load.errors.isEmpty())
+            qFatal("broken embedded tutorial:\n%s", qPrintable(load.errors.join(u'\n')));
+        return load.steps;
+    }();
+    return steps;
 }
 
 Tutorial::Tutorial(QList<TutorialStep> steps, Project &project, Simulation &simulation,

@@ -78,6 +78,8 @@ struct TutorialLoad
 };
 
 [[nodiscard]] TutorialLoad loadTutorial(const QByteArray &json, const Catalog &catalog);
+// :/tutorial/apartment.json, loaded once; a broken script is fatal, with every error listed
+[[nodiscard]] const QList<TutorialStep> &embeddedTutorial();
 
 // What the filter says about an action: None lets it through.
 struct Refusal
