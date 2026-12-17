@@ -31,7 +31,6 @@ places: drag and drop, the Edit menu, shortcuts and the properties panel.
   point, a set point on a part without one, a flip of a part with no arrow)
   stops before the gate is asked: it pushes no command and says nothing.
 - The tutorial (F13) brings the gate that holds the user to the current step.
-  [ADR 0029](0029-tutorial.md) adds `Speed` and the AddPipe system.
 
 ## Rejected alternatives
 

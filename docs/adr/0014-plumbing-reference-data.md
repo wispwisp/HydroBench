@@ -116,8 +116,6 @@ Pipes. Outer diameter and wall in mm; rated pressure at 20 degrees C in bar.
 
 ### The tutorial unit
 
-Amended by [0030](0030-the-tutorial-unit.md).
-
 Both lines (cold and hot) have, in order: ball valve, motorized valve,
 Y-strainer, meter with nut connectors, check valve, reducer with a 0-10 gauge,
 and a tee with the arrestor, then a 3/4" elbow into the manifold. The cold line

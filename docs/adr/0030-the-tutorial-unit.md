@@ -102,8 +102,8 @@ places the rest.
 - The tutorial's pressure test needs ADR 0028's checks to follow the
   pump's line, since the cold meter, gauges and arrestor stay on while the
   hot line is tested.
-- `tst_tutorial` pins the readings: 4 and 3 bar on the gauges with water
-  on, a failed test naming the planted joint, a passed test at 9.0 and 3.0
-  bar, and no leak or puddle before the first stroke.
+- `tst_tutorialscript` pins the readings: 4 and 3 bar on the gauges with
+  water on, a failed test naming the planted joint, a passed test at 9.0
+  and 3.0 bar, and no leak or puddle before the first stroke.
 - The failed run costs about 930 solves, one per 0.01 bar of the falling
   needle (ADR 0028), and every replay past it repeats them.
