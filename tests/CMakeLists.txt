@@ -60,6 +60,8 @@ add_gui_test(tst_tutorialapp gui/tst_tutorialapp.cpp gui/editorhelpers.cpp gui/t
 add_gui_test(tst_tutoriallaunch gui/tst_tutoriallaunch.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_tutorialrings gui/tst_tutorialrings.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
 add_gui_test(tst_tutorialwalk gui/tst_tutorialwalk.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
+# The whole walk is one test function of about 190 s in Debug, near Qt Test's 300 s watchdog.
+set_property(TEST tst_tutorialwalk APPEND PROPERTY ENVIRONMENT QTEST_FUNCTION_TIMEOUT=900000)
 add_gui_test(tst_files gui/tst_files.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 target_include_directories(tst_files PRIVATE core) # designcompare.h
 target_compile_definitions(tst_files PRIVATE
