@@ -532,7 +532,8 @@ private slots:
         QVERIFY(tutorial.goTo(1));
         const QString key = tutorial.jointKey(u"cold:reducer"_s, u"cold:tee"_s);
         const std::optional<Joint> joint = project.joint(key);
-        QVERIFY(joint);
+        if (!joint)
+            QFAIL("no joint between the reducer and the tee");
         QCOMPARE(joint->way, FittingWay::Union);
         QCOMPARE(joint->seals.at(1).sealing, u"flax-paste"_s);
         QCOMPARE(project.pipes().size(), 1);
@@ -823,10 +824,10 @@ private slots:
         QTest::addColumn<QString>("item");
         QTest::addColumn<UserMaker>("right");
         QTest::addColumn<UserMaker>("wrong"); // empty: nothing to get wrong
-        const auto row
-                = [](const char *name, const QString &item, UserMaker right, UserMaker wrong = {}) {
-                      QTest::newRow(name) << item << right << wrong;
-                  };
+        const auto row = [](const char *name, const QString &item, const UserMaker &right,
+                            const UserMaker &wrong = {}) {
+            QTest::newRow(name) << item << right << wrong;
+        };
         row(
                 "placeOnLine", u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:reducer\""_s,
                 [](const FilterUnit &) {
