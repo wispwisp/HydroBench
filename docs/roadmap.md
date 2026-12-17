@@ -46,7 +46,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F10 | Project files | ☑ |
 | F11 | Riser pressure events, water hammer, strainer clogging | ☑ |
 | F12 | Pressure test | ☑ |
-| F13 | Tutorial: the apartment water unit | ☐ |
+| F13 | Tutorial: the apartment water unit | ☑ |
 | F14 | Engineering values | ☐ |
 | F15 | Reading the results | ☐ |
 | F16 | Parts list | ☐ |
@@ -498,6 +498,8 @@ Screenshots.
 
 ## F13. Tutorial: the apartment water unit
 
+Design: [docs/superpowers/specs/2026-12-16-f13-tutorial-design.md](superpowers/specs/2026-12-16-f13-tutorial-design.md). Plan: [docs/superpowers/plans/2026-12-16-f13-tutorial.md](superpowers/plans/2026-12-16-f13-tutorial.md).
+
 **Goal:** first run opens the language chooser, then the tutorial. It walks
 a beginner through the apartment unit step by step and gives the feel for
 building their own.
@@ -546,9 +548,9 @@ the tutorial starts then.
   `tutorialcontroller.*`, `tutorialpanel.*`, `tutorialtext.*`,
   `resources/tutorial/`, `tst_tutorial` (core and GUI).
 
-**Scenario test:** walk the whole tutorial by real clicks and drags,
-asserting each step's completion. A screenshot of every step in Russian, and
-spot checks in Kazakh and English.
+**Scenario test** (`tst_tutorialwalk`): walk the whole tutorial by real
+clicks and drags on its rings, asserting each step's completion. A
+screenshot of every step in Russian, and spot checks in Kazakh and English.
 
 ## F14. Engineering values
 
