@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The embedded script, resources/tutorial/apartment.json, run on the real model. Its replays run
 // the pressure test's simulated hours, so it is slower than tst_tutorial and labelled "script".
+#include "core/board.h"
 #include "core/catalog.h"
 #include "core/project.h"
 #include "core/simulation.h"
@@ -136,6 +137,62 @@ void checkTutorialUnit(const Tutorial &t, const Project &project, const Simulati
     QCOMPARE(nuts, QStringList{ u"gasket"_s });
     QVERIFY(!simulation.isTestMode());
     QVERIFY(!simulation.pump());
+}
+
+// What an optional page must leave as it found it, by type and board order, since a part taken out
+// and put back gets a new id: the parts with their valves, the joints' ways, the fixtures and the
+// events. The leak controller and its sensor are left out: burst-hose places them for good.
+QStringList snapshot(const Project &project, const Simulation &simulation)
+{
+    const auto typeOf = [&](const QString &id) {
+        const PlacedPart *part = project.part(id);
+        return part ? part->type : id; // a riser is no part
+    };
+    const auto valve = [&](const QString &id, int outlet) {
+        return simulation.isOpen(id, outlet) ? u" open"_s : u" shut"_s;
+    };
+    QStringList state;
+    for (const QString &id : project.partIds()) {
+        const QString type = typeOf(id);
+        const Mount mount = project.catalog().part(type)->mount;
+        if (mount == Mount::Board || mount == Mount::Floor)
+            continue;
+        QString entry = type;
+        if (simulation.hasValve(id))
+            entry += valve(id, 0);
+        for (int outlet = 1; simulation.hasValve(id, outlet); ++outlet)
+            entry += valve(id, outlet);
+        state << entry;
+    }
+    for (const Joint &joint : project.joints())
+        state << u"%1|%2 way %3"_s.arg(typeOf(joint.a), typeOf(joint.b)).arg(int(joint.way));
+    for (const PlacedFixture &fixture : project.fixtures())
+        state << u"%1 %2 fault %3"_s
+                         .arg(fixture.type, simulation.isOn(fixture.id) ? u"on"_s : u"off"_s)
+                         .arg(int(simulation.fault(fixture.id)));
+    state << u"night %1 drop %2 test %3"_s.arg(int(simulation.isNightPressure()))
+                     .arg(int(simulation.isPressureDrop()))
+                     .arg(int(simulation.isTestMode()));
+    return state;
+}
+
+// The cold line's peak in the latest knock; 0 if it didn't knock.
+double coldPeak(const Simulation &simulation)
+{
+    for (const LineKnock &hit : simulation.lastKnock().lines) {
+        if (hit.line == Line::Cold)
+            return hit.peak;
+    }
+    return 0;
+}
+
+// Lets the tutorial do the rest of the page from the script, which replay chains on, and checks
+// that it leaves the unit as the page found it.
+void finishAsItBegan(Run &run, const QStringList &before)
+{
+    QVERIFY(run.tutorial.finishStep());
+    QVERIFY(run.tutorial.isStepDone());
+    QCOMPARE(snapshot(run.project, run.simulation), before);
 }
 
 } // namespace
@@ -319,6 +376,136 @@ private slots:
         QVERIFY(s.setOn(t.objectId(u"fixture:bath-mixer"_s), true));
         QVERIFY2(s.fixtureFlow(kitchen) < alone,
                  qPrintable(u"%1 then %2"_s.arg(alone).arg(s.fixtureFlow(kitchen))));
+    }
+
+    // Each optional page below is one replay: the learner's items up to its readings, then the
+    // rest of the page from the script.
+    void nightPressureReducerHolds()
+    {
+        const int page = pageOf(u"night-pressure"_s);
+        QVERIFY(page > 0);
+        Run run;
+        Tutorial &t = run.tutorial;
+        Simulation &s = run.simulation;
+        QVERIFY(t.goTo(page));
+        const QStringList before = snapshot(run.project, s);
+        QVERIFY(s.setNightPressure(true));
+        const double riser = s.gaugeReading(t.objectId(u"cold:tee#1/side"_s));
+        const double flat = s.gaugeReading(t.objectId(u"cold:reducer/side"_s));
+        QVERIFY2(near(riser, 7.5), qPrintable(QString::number(riser)));
+        QVERIFY2(near(flat, 3.0), qPrintable(QString::number(flat)));
+        finishAsItBegan(run, before);
+    }
+
+    void hammerWithoutTheArrestorKnocksHarder()
+    {
+        const int hammer = pageOf(u"water-hammer"_s);
+        const int bare = pageOf(u"no-arrestor"_s);
+        QVERIFY(hammer > 0 && bare > 0);
+        Run run;
+        Tutorial &t = run.tutorial;
+        Simulation &s = run.simulation;
+        Project &p = run.project;
+        const auto machine = [&] { return t.objectId(u"fixture:washing-machine"_s); };
+
+        QVERIFY(t.goTo(hammer));
+        QStringList before = snapshot(p, s);
+        QVERIFY(s.setOn(machine(), true));
+        QVERIFY(s.setOn(machine(), false));
+        const double p1 = coldPeak(s);
+        QVERIFY(p1 > 0);
+        finishAsItBegan(run, before);
+        if (QTest::currentTestFailed())
+            return;
+
+        QVERIFY(t.goTo(bare));
+        before = snapshot(p, s);
+        const QString inlet = t.objectId(u"cold:ball-valve"_s);
+        const PartType *plug = p.catalog().part(u"plug-1-2"_s);
+        QVERIFY(plug);
+        QVERIFY(s.setOpen(inlet, 0, false));
+        QVERIFY(p.removePart(t.objectId(u"cold:tee#2/side"_s)));
+        QVERIFY(!p.addPart(partFromType(*plug), { .host = t.objectId(u"cold:tee#2"_s) }).isEmpty());
+        QVERIFY(s.setOpen(inlet, 0, true));
+        QVERIFY(s.setOn(machine(), true));
+        QVERIFY(s.setOn(machine(), false));
+        const double p2 = coldPeak(s);
+        QVERIFY2(p2 > p1, qPrintable(u"%1 then %2"_s.arg(p1).arg(p2)));
+        for (const QString &id : p.partIds()) {
+            QVERIFY2(s.damagePressure(id) == 0,
+                     qPrintable(p.designation(id) + u": "_s
+                                + QString::number(s.damagePressure(id))));
+        }
+        finishAsItBegan(run, before);
+    }
+
+    void burstHoseShutsTheController()
+    {
+        const int page = pageOf(u"burst-hose"_s);
+        QVERIFY(page > 0);
+        Run run;
+        Tutorial &t = run.tutorial;
+        Simulation &s = run.simulation;
+        QVERIFY(t.goTo(page));
+        const QStringList before = snapshot(run.project, s);
+        const QString machine = t.objectId(u"fixture:washing-machine"_s);
+        const QStringList motorized
+                = { t.objectId(u"cold:motorized-valve"_s), t.objectId(u"hot:motorized-valve"_s) };
+        QVERIFY(s.setFault(machine, FixtureFault::BurstHose));
+        QVERIFY(t.isWaiting());
+        QVERIFY(t.runWait(TutorialMaxWait));
+        QVERIFY(!t.isWaiting());
+        QCOMPARE(s.alarmState(), AlarmState::Shut);
+        for (const QString &valve : motorized)
+            QVERIFY(!s.isOpen(valve));
+        finishAsItBegan(run, before);
+        if (QTest::currentTestFailed())
+            return;
+        QCOMPARE(s.alarmState(), AlarmState::Watching);
+        for (const QString &valve : motorized)
+            QVERIFY(s.isOpen(valve));
+        QVERIFY(s.puddles().isEmpty());
+        QCOMPARE(s.fault(machine), FixtureFault::None);
+    }
+
+    void pressureDropCountsTheMeterDown()
+    {
+        const int page = pageOf(u"pressure-drop"_s);
+        QVERIFY(page > 0);
+        Run run;
+        Tutorial &t = run.tutorial;
+        Simulation &s = run.simulation;
+        QVERIFY(t.goTo(page));
+        const QStringList before = snapshot(run.project, s);
+        const QString inlet = t.objectId(u"cold:ball-valve"_s);
+        const QString meter = t.objectId(u"cold:meter"_s);
+        QVERIFY(s.setOpen(inlet, 0, false));
+        QVERIFY(run.project.removePart(t.objectId(u"cold:check-valve"_s)));
+        QVERIFY(s.setOpen(inlet, 0, true));
+        QVERIFY(s.setPressureDrop(true));
+        QVERIFY(s.setOn(t.objectId(u"fixture:kitchen-mixer"_s), true));
+        const double counted = s.meterLitres(meter);
+        QVERIFY(t.isWaiting());
+        QVERIFY(t.runWait(60));
+        QVERIFY(!t.isWaiting());
+        QVERIFY2(s.meterLitres(meter) < counted,
+                 qPrintable(u"%1 then %2"_s.arg(counted).arg(s.meterLitres(meter))));
+        finishAsItBegan(run, before);
+    }
+
+    void finishingEveryPageBuildsTheUnit()
+    {
+        const int end = pageOf(u"end"_s);
+        QCOMPARE(end, int(embeddedTutorial().size()) - 1);
+        Run run;
+        QVERIFY(run.tutorial.goTo(end));
+        checkTutorialUnit(run.tutorial, run.project, run.simulation);
+        if (QTest::currentTestFailed())
+            return;
+        const PlacedPart *controller = run.project.controller();
+        QVERIFY(controller);
+        QCOMPARE(controller->type, u"leak-controller"_s);
+        QCOMPARE(types(run.project.sensors()), QStringList{ u"floor-sensor"_s });
     }
 };
 

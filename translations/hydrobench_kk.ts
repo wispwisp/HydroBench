@@ -2408,5 +2408,106 @@ Save your unit to keep it. Go on to see what can go wrong, or finish the tutoria
 
 Торапты сақтап қалғыңыз келсе, оны сақтаңыз. Әрі қарай не дұрыс болмай қалуы мүмкін екенін көруге болады немесе оқулықты осы жерде аяқтауға болады.</translation>
     </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="182"/>
+        <source>Pressure at night</source>
+        <translation>Түнгі қысым</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="183"/>
+        <source>At night the building uses little water, so the pressure in the risers rises, here to 7.5 bar: night pressure. Without the reducers, the taps, the hoses and the appliances would get all of it.
+
+Turn the night pressure on and look at the two gauges on the cold line. Then turn it off.</source>
+        <translation>Түнде үйде су аз жұмсалады, сондықтан тік құбырлардағы қысым көтеріледі, мұнда 7,5 барға дейін: бұл түнгі қысым. Редукторлар болмаса, оның бәрі крандарға, шлангтарға және техникаға тиер еді.
+
+Түнгі қысымды қосып, суық желідегі екі манометрге қараңыз. Содан кейін оны өшіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="189"/>
+        <source>The gauge before the reducer shows 7.5 bar, and the one after it still 3 bar: the reducer holds.</source>
+        <translation>Редуктордың алдындағы манометр 7,5 бар, ал одан кейінгісі бұрынғыдай 3 бар көрсетеді: редуктор қысымды ұстап тұр.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="193"/>
+        <source>Water hammer</source>
+        <translation>Гидравликалық соққы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="194"/>
+        <source>A washing machine takes its water through a valve that shuts in an instant. The moving water stops all at once, and the pressure in the pipes jumps for a moment: water hammer. On the cold line, the arrestor takes most of the jump.
+
+Turn the washing machine on, then off. The gauge after the cold reducer jumps, and the status bar says how high the pressure went.</source>
+        <translation>Кір жуғыш машина суды лезде жабылатын клапан арқылы алады. Ағып келе жатқан су бірден тоқтайды да, құбырлардағы қысым бір сәтке секіреді: бұл гидравликалық соққы. Суық желіде секірудің көп бөлігін сөндіргіш басады.
+
+Кір жуғыш машинаны қосып, содан кейін өшіріңіз. Суық редуктордан кейінгі манометр секіреді, ал күй жолағы қысымның қаншаға дейін көтерілгенін көрсетеді.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="201"/>
+        <source>Without the arrestor</source>
+        <translation>Сөндіргішсіз</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="202"/>
+        <source>Now the same knock without the arrestor. A part comes off a line only with its water shut off, or the open port would pour. So shut the cold ball valve, take the arrestor off its tee, close the port with a ½″ plug and open the valve again.
+
+Run the washing machine again: the knock is much bigger, nearly the 10 bar the manifolds are made for. Nothing breaks this time.
+
+Then shut the valve, put the arrestor back in place of the plug, and open the valve.</source>
+        <translation>Енді сол соққы, бірақ сөндіргішсіз. Бөлшекті желіден оның суын жапқаннан кейін ғана алады, әйтпесе ашық саңылаудан су ағады. Сондықтан суық шарлы кранды жабыңыз, сөндіргішті үштіктен алыңыз, саңылауды ½″ тығынмен жабыңыз да, кранды қайта ашыңыз.
+
+Кір жуғыш машинаны қайта қосып, өшіріңіз: соққы әлдеқайда күшті, коллекторлар есептелген 10 барға жуық. Бұл жолы ештеңе сынбайды.
+
+Содан кейін кранды жабыңыз, тығынның орнына сөндіргішті қайта қойыңыз да, кранды ашыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="210"/>
+        <source>A burst hose</source>
+        <translation>Шлангтың жарылуы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="211"/>
+        <source>A washing machine&apos;s hose can burst while nobody is home. The tutorial has laid a sensor on the floor beside the machine and put a box on the wall that shuts the motorized valves when the sensor gets wet: the leak controller.
+
+Burst the hose and watch: the water spreads, the sensor gets wet, and seconds later both motorized valves are shut.
+
+Then fix the hose, mop the floor and reset the controller: the valves open again. A reset with the hose still burst would only shut them again.</source>
+        <translation>Кір жуғыш машинаның шлангы үйде ешкім жоқта жарылуы мүмкін. Біз машинаның жанына, еденге датчик қойдық, ал қабырғаға датчик суланғанда электр жетекті крандарды жабатын құрылғы ілдік: ағудан қорғау контроллері.
+
+Шлангты жарып, қараңыз: су жайылады, датчик суланады, бірнеше секундтан кейін электр жетекті екі кран да жабылады.
+
+Содан кейін шлангты жөндеп, еденді сүртіңіз де, контроллерді қалпына келтіріңіз: крандар қайта ашылады. Шланг жарылған күйінде қалпына келтірсеңіз, ол оларды қайта жаба салады.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="220"/>
+        <source>Without the check valve</source>
+        <translation>Кері клапансыз</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="221"/>
+        <source>Sometimes the cold riser&apos;s pressure falls, during repairs in the building for example: a pressure drop. Hot water can then push through a running mixer into the cold pipes and back into the riser. The check valve stops that.
+
+Shut the cold ball valve, take the cold check valve out and open the valve again. Turn on the pressure drop and the kitchen mixer: the tutorial lets a minute pass, and the cold meter counts down.
+
+Then turn the mixer off, shut the valve, put the check valve back, open the valve and turn the drop off.</source>
+        <translation>Кейде суық су тік құбырындағы қысым түседі, мысалы, үйде жөндеу жүргенде: бұл қысымның төмендеуі. Сонда ыстық су ашық араластырғыш арқылы суық құбырларға өтіп, тік құбырға кері кетуі мүмкін. Кері клапан бұған жол бермейді.
+
+Суық шарлы кранды жабыңыз, суық кері клапанды алып, кранды қайта ашыңыз. Қысымның төмендеуін және ас үй араластырғышын қосыңыз: бір минут өтеді, ал суық су есептегіші кері санайды.
+
+Содан кейін араластырғышты өшіріп, кранды жабыңыз, кері клапанды орнына қойып, кранды ашыңыз да, қысымның төмендеуін өшіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="230"/>
+        <source>The end</source>
+        <translation>Оқулықтың соңы</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="231"/>
+        <source>That is the end of the tutorial. You have seen the reducer hold at night, the arrestor soften water hammer, the leak controller stop a burst hose and the check valve keep water from running back.
+
+Save your unit to keep it, then finish the tutorial and go on building on your own.</source>
+        <translation>Оқулық осымен аяқталды. Сіз редуктордың түнде қысымды қалай ұстайтынын, сөндіргіштің гидравликалық соққыны қалай жұмсартатынын, ағудан қорғау контроллерінің жарылған шлангтан ағатын суды қалай тоқтататынын және кері клапанның суды кері жібермейтінін көрдіңіз.
+
+Торапты сақтап қалғыңыз келсе, оны сақтаңыз, содан кейін оқулықты аяқтап, өзіңіз құрастыруды жалғастырыңыз.</translation>
+    </message>
 </context>
 </TS>

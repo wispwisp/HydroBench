@@ -179,6 +179,61 @@ QStringList tutorialTranslationSources()
                           "fixtures. You tested the hot line, found the badly sealed joint, fixed "
                           "it and turned the water on.\n\nSave your unit to keep it. Go on to see "
                           "what can go wrong, or finish the tutorial here."),
+        QT_TRANSLATE_NOOP("Tutorial", "Pressure at night"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "At night the building uses little water, so the pressure in the risers rises, "
+                "here to 7.5 bar: night pressure. Without the reducers, the taps, the hoses and "
+                "the appliances would get all of it.\n\nTurn the night pressure on and look at "
+                "the two gauges on the cold line. Then turn it off."),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "The gauge before the reducer shows 7.5 bar, and the one after it still 3 bar: "
+                "the reducer holds."),
+        QT_TRANSLATE_NOOP("Tutorial", "Water hammer"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "A washing machine takes its water through a valve that shuts in an instant. "
+                "The moving water stops all at once, and the pressure in the pipes jumps for a "
+                "moment: water hammer. On the cold line, the arrestor takes most of the "
+                "jump.\n\nTurn the washing machine on, then off. The gauge after the cold "
+                "reducer jumps, and the status bar says how high the pressure went."),
+        QT_TRANSLATE_NOOP("Tutorial", "Without the arrestor"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "Now the same knock without the arrestor. A part comes off a line only with its "
+                "water shut off, or the open port would pour. So shut the cold ball valve, take "
+                "the arrestor off its tee, close the port with a ½″ plug and open the valve "
+                "again.\n\nRun the washing machine again: the knock is much bigger, nearly the "
+                "10 bar the manifolds are made for. Nothing breaks this time.\n\nThen shut the "
+                "valve, put the arrestor back in place of the plug, and open the valve."),
+        QT_TRANSLATE_NOOP("Tutorial", "A burst hose"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "A washing machine's hose can burst while nobody is home. The tutorial has laid "
+                "a sensor on the floor beside the machine and put a box on the wall that shuts "
+                "the motorized valves when the sensor gets wet: the leak controller.\n\nBurst "
+                "the hose and watch: the water spreads, the sensor gets wet, and seconds later "
+                "both motorized valves are shut.\n\nThen fix the hose, mop the floor and reset "
+                "the controller: the valves open again. A reset with the hose still burst would "
+                "only shut them again."),
+        QT_TRANSLATE_NOOP("Tutorial", "Without the check valve"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "Sometimes the cold riser's pressure falls, during repairs in the building for "
+                "example: a pressure drop. Hot water can then push through a running mixer into "
+                "the cold pipes and back into the riser. The check valve stops that.\n\nShut "
+                "the cold ball valve, take the cold check valve out and open the valve again. "
+                "Turn on the pressure drop and the kitchen mixer: the tutorial lets a minute "
+                "pass, and the cold meter counts down.\n\nThen turn the mixer off, shut the "
+                "valve, put the check valve back, open the valve and turn the drop off."),
+        QT_TRANSLATE_NOOP("Tutorial", "The end"),
+        QT_TRANSLATE_NOOP(
+                "Tutorial",
+                "That is the end of the tutorial. You have seen the reducer hold at night, the "
+                "arrestor soften water hammer, the leak controller stop a burst hose and the "
+                "check valve keep water from running back.\n\nSave your unit to keep it, then "
+                "finish the tutorial and go on building on your own."),
         // NOLINTEND(bugprone-suspicious-missing-comma)
     };
 }

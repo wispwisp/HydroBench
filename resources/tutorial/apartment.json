@@ -269,6 +269,82 @@
       "text": "You have built a flat's water unit: on each line a ball valve, a motorized valve, a strainer, a meter, a check valve, a reducer between two gauges and a water-hammer arrestor, then the manifolds and six fixtures. You tested the hot line, found the badly sealed joint, fixed it and turned the water on.\n\nSave your unit to keep it. Go on to see what can go wrong, or finish the tutorial here.",
       "ending": true,
       "actions": []
+    },
+    {
+      "id": "night-pressure",
+      "title": "Pressure at night",
+      "text": "At night the building uses little water, so the pressure in the risers rises, here to 7.5 bar: night pressure. Without the reducers, the taps, the hoses and the appliances would get all of it.\n\nTurn the night pressure on and look at the two gauges on the cold line. Then turn it off.",
+      "result": "The gauge before the reducer shows 7.5 bar, and the one after it still 3 bar: the reducer holds.",
+      "actions": [
+        {"do": "nightPressure", "on": true},
+        {"do": "nightPressure", "on": false}
+      ]
+    },
+    {
+      "id": "water-hammer",
+      "title": "Water hammer",
+      "text": "A washing machine takes its water through a valve that shuts in an instant. The moving water stops all at once, and the pressure in the pipes jumps for a moment: water hammer. On the cold line, the arrestor takes most of the jump.\n\nTurn the washing machine on, then off. The gauge after the cold reducer jumps, and the status bar says how high the pressure went.",
+      "actions": [
+        {"do": "switch", "target": "fixture:washing-machine", "on": true},
+        {"do": "switch", "target": "fixture:washing-machine", "on": false}
+      ]
+    },
+    {
+      "id": "no-arrestor",
+      "title": "Without the arrestor",
+      "text": "Now the same knock without the arrestor. A part comes off a line only with its water shut off, or the open port would pour. So shut the cold ball valve, take the arrestor off its tee, close the port with a ½″ plug and open the valve again.\n\nRun the washing machine again: the knock is much bigger, nearly the 10 bar the manifolds are made for. Nothing breaks this time.\n\nThen shut the valve, put the arrestor back in place of the plug, and open the valve.",
+      "actions": [
+        {"do": "valve", "target": "cold:ball-valve", "on": false},
+        {"do": "remove", "target": "cold:tee#2/side"},
+        {"do": "place", "part": "plug-1-2", "host": "cold:tee#2"},
+        {"do": "valve", "target": "cold:ball-valve", "on": true},
+        {"do": "switch", "target": "fixture:washing-machine", "on": true},
+        {"do": "switch", "target": "fixture:washing-machine", "on": false},
+        {"do": "valve", "target": "cold:ball-valve", "on": false},
+        {"do": "remove", "target": "cold:tee#2/side"},
+        {"do": "place", "part": "arrestor", "host": "cold:tee#2"},
+        {"do": "valve", "target": "cold:ball-valve", "on": true}
+      ]
+    },
+    {
+      "id": "burst-hose",
+      "title": "A burst hose",
+      "text": "A washing machine's hose can burst while nobody is home. The tutorial has laid a sensor on the floor beside the machine and put a box on the wall that shuts the motorized valves when the sensor gets wet: the leak controller.\n\nBurst the hose and watch: the water spreads, the sensor gets wet, and seconds later both motorized valves are shut.\n\nThen fix the hose, mop the floor and reset the controller: the valves open again. A reset with the hose still burst would only shut them again.",
+      "actions": [
+        {"do": "place", "auto": true, "part": "leak-controller"},
+        {"do": "place", "auto": true, "part": "floor-sensor", "x": 510},
+        {"do": "fault", "target": "fixture:washing-machine", "fault": "burstHose"},
+        {"do": "wait", "until": "controllerShut"},
+        {"do": "fault", "target": "fixture:washing-machine", "fault": "none"},
+        {"do": "mop"},
+        {"do": "reset"}
+      ]
+    },
+    {
+      "id": "pressure-drop",
+      "title": "Without the check valve",
+      "text": "Sometimes the cold riser's pressure falls, during repairs in the building for example: a pressure drop. Hot water can then push through a running mixer into the cold pipes and back into the riser. The check valve stops that.\n\nShut the cold ball valve, take the cold check valve out and open the valve again. Turn on the pressure drop and the kitchen mixer: the tutorial lets a minute pass, and the cold meter counts down.\n\nThen turn the mixer off, shut the valve, put the check valve back, open the valve and turn the drop off.",
+      "actions": [
+        {"do": "valve", "target": "cold:ball-valve", "on": false},
+        {"do": "remove", "target": "cold:check-valve"},
+        {"do": "valve", "target": "cold:ball-valve", "on": true},
+        {"do": "pressureDrop", "on": true},
+        {"do": "switch", "target": "fixture:kitchen-mixer", "on": true},
+        {"do": "wait", "until": "seconds", "value": 60},
+        {"do": "switch", "target": "fixture:kitchen-mixer", "on": false},
+        {"do": "valve", "target": "cold:ball-valve", "on": false},
+        {"do": "place", "part": "check-valve", "after": "cold:meter"},
+        {"do": "joint", "auto": true, "from": "cold:meter", "to": "cold:check-valve", "way": "union"},
+        {"do": "valve", "target": "cold:ball-valve", "on": true},
+        {"do": "pressureDrop", "on": false}
+      ]
+    },
+    {
+      "id": "end",
+      "title": "The end",
+      "text": "That is the end of the tutorial. You have seen the reducer hold at night, the arrestor soften water hammer, the leak controller stop a burst hose and the check valve keep water from running back.\n\nSave your unit to keep it, then finish the tutorial and go on building on your own.",
+      "ending": true,
+      "actions": []
     }
   ]
 }

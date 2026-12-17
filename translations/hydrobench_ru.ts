@@ -2408,5 +2408,106 @@ Save your unit to keep it. Go on to see what can go wrong, or finish the tutoria
 
 Сохраните узел, если хотите оставить его себе. Дальше можно посмотреть, что может пойти не так, или закончить обучение здесь.</translation>
     </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="182"/>
+        <source>Pressure at night</source>
+        <translation>Давление ночью</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="183"/>
+        <source>At night the building uses little water, so the pressure in the risers rises, here to 7.5 bar: night pressure. Without the reducers, the taps, the hoses and the appliances would get all of it.
+
+Turn the night pressure on and look at the two gauges on the cold line. Then turn it off.</source>
+        <translation>Ночью дом почти не расходует воду, и давление в стояках растёт — здесь до 7,5 бар: это ночное давление. Без редукторов всё оно досталось бы кранам, шлангам и технике.
+
+Включите ночное давление и посмотрите на два манометра холодной линии. Затем выключите его.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="189"/>
+        <source>The gauge before the reducer shows 7.5 bar, and the one after it still 3 bar: the reducer holds.</source>
+        <translation>Манометр до редуктора показывает 7,5 бар, а после него — по-прежнему 3 бар: редуктор держит давление.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="193"/>
+        <source>Water hammer</source>
+        <translation>Гидроудар</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="194"/>
+        <source>A washing machine takes its water through a valve that shuts in an instant. The moving water stops all at once, and the pressure in the pipes jumps for a moment: water hammer. On the cold line, the arrestor takes most of the jump.
+
+Turn the washing machine on, then off. The gauge after the cold reducer jumps, and the status bar says how high the pressure went.</source>
+        <translation>Стиральная машина набирает воду через клапан, который закрывается мгновенно. Бегущая вода разом останавливается, и давление в трубах на миг подскакивает: это гидроудар. На холодной линии большую часть скачка забирает гаситель.
+
+Включите стиральную машину, затем выключите её. Манометр после холодного редуктора дёрнется, а строка состояния покажет, до скольких поднялось давление.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="201"/>
+        <source>Without the arrestor</source>
+        <translation>Без гасителя</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="202"/>
+        <source>Now the same knock without the arrestor. A part comes off a line only with its water shut off, or the open port would pour. So shut the cold ball valve, take the arrestor off its tee, close the port with a ½″ plug and open the valve again.
+
+Run the washing machine again: the knock is much bigger, nearly the 10 bar the manifolds are made for. Nothing breaks this time.
+
+Then shut the valve, put the arrestor back in place of the plug, and open the valve.</source>
+        <translation>Теперь тот же удар без гасителя. Деталь снимают с линии, только перекрыв на ней воду, иначе из открытого отвода польётся. Поэтому закройте холодный шаровой кран, снимите гаситель с тройника, закройте отвод пробкой ½″ и снова откройте кран.
+
+Снова включите и выключите стиральную машину: удар гораздо сильнее, почти 10 бар, на которые рассчитаны коллекторы. На этот раз ничего не сломается.
+
+Затем закройте кран, поставьте гаситель обратно вместо пробки и откройте кран.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="210"/>
+        <source>A burst hose</source>
+        <translation>Разрыв шланга</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="211"/>
+        <source>A washing machine&apos;s hose can burst while nobody is home. The tutorial has laid a sensor on the floor beside the machine and put a box on the wall that shuts the motorized valves when the sensor gets wet: the leak controller.
+
+Burst the hose and watch: the water spreads, the sensor gets wet, and seconds later both motorized valves are shut.
+
+Then fix the hose, mop the floor and reset the controller: the valves open again. A reset with the hose still burst would only shut them again.</source>
+        <translation>Шланг стиральной машины может лопнуть, когда дома никого нет. Мы положили на пол рядом с машиной датчик, а на стену повесили прибор, который закрывает краны с электроприводом, когда датчик намокает: контроллер защиты от протечек.
+
+Сделайте разрыв шланга и смотрите: вода растекается, датчик намокает, и через несколько секунд оба крана с электроприводом закрыты.
+
+Затем почините шланг, вытрите пол и сбросьте контроллер: краны снова откроются. Если сбросить его, пока шланг разорван, он просто закроет их снова.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="220"/>
+        <source>Without the check valve</source>
+        <translation>Без обратного клапана</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="221"/>
+        <source>Sometimes the cold riser&apos;s pressure falls, during repairs in the building for example: a pressure drop. Hot water can then push through a running mixer into the cold pipes and back into the riser. The check valve stops that.
+
+Shut the cold ball valve, take the cold check valve out and open the valve again. Turn on the pressure drop and the kitchen mixer: the tutorial lets a minute pass, and the cold meter counts down.
+
+Then turn the mixer off, shut the valve, put the check valve back, open the valve and turn the drop off.</source>
+        <translation>Иногда давление в холодном стояке падает, например во время ремонта в доме: это падение давления. Тогда горячая вода может пройти через открытый смеситель в холодные трубы и уйти обратно в стояк. Обратный клапан этого не допускает.
+
+Закройте холодный шаровой кран, выньте холодный обратный клапан и снова откройте кран. Включите падение давления и кухонный смеситель: пройдёт минута, и счётчик холодной воды пойдёт назад.
+
+Затем выключите смеситель, закройте кран, поставьте обратный клапан на место, откройте кран и выключите падение давления.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="230"/>
+        <source>The end</source>
+        <translation>Конец обучения</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="231"/>
+        <source>That is the end of the tutorial. You have seen the reducer hold at night, the arrestor soften water hammer, the leak controller stop a burst hose and the check valve keep water from running back.
+
+Save your unit to keep it, then finish the tutorial and go on building on your own.</source>
+        <translation>На этом обучение закончено. Вы увидели, как редуктор держит давление ночью, гаситель смягчает гидроудар, контроллер защиты от протечек останавливает воду из лопнувшего шланга, а обратный клапан не пускает воду назад.
+
+Сохраните узел, если хотите оставить его себе, затем завершите обучение и продолжайте собирать сами.</translation>
+    </message>
 </context>
 </TS>
