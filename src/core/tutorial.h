@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "core/catalog.h"
+#include "core/joints.h"
+#include "core/leaks.h"
+#include "core/project.h"
+#include "core/simulation.h"
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+#include <cstdint>
+#include <optional>
+
+inline constexpr double TutorialWaitStep = 10;      // simulated s between checks of a wait
+inline constexpr double TutorialMaxWait = 7200;     // simulated s; a wait still running gives up
+inline constexpr double TutorialFixtureMargin = 60; // mm either side of a fixture's scripted x
+inline constexpr int TutorialMaxRepeats = 30;       // strokes or releases one item may take
+
+struct TutorialAction
+{
+    enum class Kind : std::uint8_t {
+        Place,
+        Remove,
+        PlaceFixture,
+        Pipe,
+        Joint,
+        Valve,
+        Switch,
+        Fault,
+        Mop,
+        Reset,
+        NightPressure,
+        PressureDrop,
+        TestMode,
+        Plug,
+        AttachPump,
+        DetachPump,
+        Stroke,
+        Release,
+        Wait
+    };
+    enum class Until : std::uint8_t { None, Seconds, FirstHoldOver, TestDone, ControllerShut };
+    Kind kind = Kind::Wait;
+    bool automatic = false;        // the tutorial does it when reached; a Wait always is
+    QString part;                  // Place: part id; PlaceFixture: fixture id
+    std::optional<Line> line;      // Place: top of a line, first section, an end
+    QString after;                 // Place: the part or section right above / left of it
+    QString host;                  // Place: a side part's host
+    double x = 0;                  // PlaceFixture; Place of a floor part
+    QString target;                // Remove, Valve, Switch, Fault: object; AttachPump: port
+    QString from, to;              // Pipe: outlet and inlet ports; Joint: its two objects
+    QString system;                // Pipe: pipe id
+    std::optional<FittingWay> way; // Joint
+    QString nutSealing;            // Joint: sealing id for every nut seal; "" keeps them
+    int outlet = 0;                // Valve: 0 the part's own, n a section's outlet-n
+    bool on = true;                // Valve (open), Switch, NightPressure, PressureDrop, TestMode
+    FixtureFault fault = FixtureFault::None; // Fault
+    Until until = Until::None;               // Wait
+    double value = 0; // Wait Seconds: s; Stroke: bar, at least; Release: bar, at most
+};
+
+struct TutorialStep
+{
+    QString id, title, text, result; // English, translated in context "Tutorial"; result may be ""
+    bool ending = false;
+    QList<TutorialAction> actions;
+};
+
+struct TutorialLoad
+{
+    QList<TutorialStep> steps;
+    QStringList errors;
+};
+
+[[nodiscard]] TutorialLoad loadTutorial(const QByteArray &json, const Catalog &catalog);
+
+// Runs a tutorial script on a project and its simulation (ADR 0007, ported from Electricity).
+class Tutorial : public QObject
+{
+    Q_OBJECT
+public:
+    Tutorial(QList<TutorialStep> steps, Project &project, Simulation &simulation,
+             QObject *parent = nullptr);
+    [[nodiscard]] const QList<TutorialStep> &steps() const;
+    // "cold:tee#2" → its part id; "cold:tee#1/side" → the side part on it;
+    // "fixture:kitchen-mixer" → the fixture's id; "controller"; "" if there is none
+    [[nodiscard]] QString objectId(const QString &reference) const;
+    // "cold:manifold-3#1.outlet-2" → {section id, "outlet-2"}; "fixture:kitchen-mixer.hot"
+    [[nodiscard]] std::optional<PortRef> portRef(const QString &reference) const;
+    // the key of the joint between two objects, in either order; "" if they don't meet
+    [[nodiscard]] QString jointKey(const QString &from, const QString &to) const;
+    // a Place action's spot; nullopt for another kind or when a reference doesn't resolve
+    [[nodiscard]] std::optional<Spot> spot(const TutorialAction &action) const;
+
+private:
+    QList<TutorialStep> m_steps;
+    Project &m_project;
+    Simulation &m_simulation;
+};

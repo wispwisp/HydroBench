@@ -33,6 +33,7 @@ add_core_test(tst_protection core/tst_protection.cpp)
 add_core_test(tst_events core/tst_events.cpp)
 add_core_test(tst_pressuretest core/tst_pressuretest.cpp)
 add_core_test(tst_projectfile core/tst_projectfile.cpp)
+add_core_test(tst_tutorial core/tst_tutorial.cpp)
 target_compile_definitions(tst_projectfile PRIVATE
     TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 add_gui_test(tst_mainwindow gui/tst_mainwindow.cpp gui/testsettings.cpp)
