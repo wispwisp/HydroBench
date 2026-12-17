@@ -116,6 +116,7 @@ private:
     bool tickOff();
     [[nodiscard]] bool happened(const TutorialAction &action) const;
     bool perform(const TutorialAction &action);
+    bool waitFor(const TutorialAction &wait, double seconds);
     void noteWait(); // a Wait that has just become next starts counting from now
     [[nodiscard]] bool placed(const TutorialAction &action) const;
     bool performJoint(const TutorialAction &action);

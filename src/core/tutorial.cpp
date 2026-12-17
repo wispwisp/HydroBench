@@ -482,10 +482,16 @@ bool Tutorial::runWait(double seconds)
     const TutorialAction *wait = nextAction();
     if (!wait || wait->kind != TutorialAction::Kind::Wait)
         return true;
+    return waitFor(*wait, seconds);
+}
+
+bool Tutorial::waitFor(const TutorialAction &wait, double seconds)
+{
     bool ok = true;
     double spent = 0;
-    // Ticking may move on past the wait (and start the next one) while it runs.
-    while (nextAction() == wait && !happened(*wait)) {
+    // Ticking may move on past the wait (and start the next one) while it runs; while the
+    // tutorial edits the model itself (replay, finishStep) it is muted and the wait is not next.
+    while ((m_busy || nextAction() == &wait) && !happened(wait)) {
         const double left = TutorialMaxWait - (m_simulation.elapsed() - m_waitStart);
         if (left <= 1e-9) {
             ok = false;
@@ -639,7 +645,7 @@ bool Tutorial::perform(const TutorialAction &action)
 {
     using Kind = TutorialAction::Kind;
     if (action.kind == Kind::Wait)
-        return runWait(TutorialMaxWait);
+        return waitFor(action, TutorialMaxWait);
     if (happened(action))
         return true;
     switch (action.kind) {

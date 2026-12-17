@@ -453,6 +453,69 @@ private slots:
         QVERIFY(!tutorial.goTo(2));
     }
 
+    void goToRunsEarlierWaits()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString wait = u"\"do\":\"wait\",\"until\":\"seconds\",\"value\":60"_s;
+        const QString steps = step(action(placeBall) + u","_s + action(wait), u"a"_s,
+                                   u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(placeMotor), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(tutorial.goTo(1));
+        QCOMPARE(simulation.elapsed(), 60.0);
+        QCOMPARE(project.lineParts(Line::Cold).size(), 1);
+    }
+
+    void goToReplaysValvesJointsAndPipes()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QStringList items = {
+            placeBall,
+            u"\"do\":\"place\",\"part\":\"reducer\",\"after\":\"cold:ball-valve\""_s,
+            u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:reducer\""_s,
+            u"\"do\":\"joint\",\"from\":\"cold:reducer\",\"to\":\"cold:tee\","_s
+                    + u"\"way\":\"union\",\"nutSealing\":\"flax-paste\""_s,
+            u"\"do\":\"place\",\"part\":\"manifold-2\",\"line\":\"cold\""_s,
+            u"\"do\":\"place\",\"part\":\"manifold-cap\",\"line\":\"cold\""_s,
+            u"\"do\":\"fixture\",\"part\":\"kitchen-mixer\",\"x\":300"_s,
+            u"\"do\":\"pipe\",\"from\":\"cold:manifold-2.outlet-1\","_s
+                    + u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"ppr-20\""_s,
+            u"\"do\":\"valve\",\"target\":\"cold:ball-valve\",\"on\":true"_s,
+            u"\"do\":\"valve\",\"target\":\"cold:manifold-2\",\"outlet\":1,\"on\":true"_s,
+        };
+        QStringList bodies;
+        for (const QString &body : items)
+            bodies << action(body);
+        const QString steps
+                = step(bodies.join(u','), u"a"_s, u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(u"\"do\":\"mop\""_s), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(tutorial.goTo(1));
+        const QString key = tutorial.jointKey(u"cold:reducer"_s, u"cold:tee"_s);
+        const std::optional<Joint> joint = project.joint(key);
+        QVERIFY(joint);
+        QCOMPARE(joint->way, FittingWay::Union);
+        QCOMPARE(joint->seals.at(1).sealing, u"flax-paste"_s);
+        QCOMPARE(project.pipes().size(), 1);
+        QVERIFY(simulation.isOpen(tutorial.objectId(u"cold:ball-valve"_s), 0));
+        QVERIFY(simulation.isOpen(tutorial.objectId(u"cold:manifold-2"_s), 1));
+    }
+
+    void goToReportsAFailedAction()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString bad = u"\"do\":\"place\",\"part\":\"tee\",\"after\":\"cold:ball-valve\""_s;
+        const QString steps
+                = step(action(bad), u"a"_s, u"\"title\": \"T\", \"text\": \"X\","_s, false) + u","_s
+                + step(action(placeBall), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(!tutorial.goTo(1));
+        QCOMPARE(tutorial.step(), 1);
+    }
+
     void goToStartsFromScratch()
     {
         Project project(embeddedCatalog());
