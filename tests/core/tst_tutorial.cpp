@@ -54,10 +54,10 @@ private slots:
             u"\"do\":\"place\",\"auto\":true,\"part\":\"leak-controller\""_s,
             u"\"do\":\"remove\",\"target\":\"hot:tee#1/side\""_s,
             u"\"do\":\"fixture\",\"part\":\"kitchen-mixer\",\"x\":-250"_s,
-            u"\"do\":\"pipe\",\"from\":\"cold:manifold-3#1.outlet-1\","
-            u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"ppr-20\""_s,
-            u"\"do\":\"joint\",\"from\":\"hot:reducer\",\"to\":\"hot:tee#2\","
-            u"\"way\":\"union\",\"nutSealing\":\"flax-paste\""_s,
+            u"\"do\":\"pipe\",\"from\":\"cold:manifold-3#1.outlet-1\","_s
+                    + u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"ppr-20\""_s,
+            u"\"do\":\"joint\",\"from\":\"hot:reducer\",\"to\":\"hot:tee#2\","_s
+                    + u"\"way\":\"union\",\"nutSealing\":\"flax-paste\""_s,
             u"\"do\":\"valve\",\"target\":\"hot:manifold-3\",\"outlet\":1,\"on\":true"_s,
             u"\"do\":\"switch\",\"target\":\"fixture:kitchen-mixer\",\"on\":true"_s,
             u"\"do\":\"fault\",\"target\":\"fixture:washing-machine\",\"fault\":\"burstHose\""_s,
@@ -173,24 +173,24 @@ private slots:
                 << one(u"\"do\":\"remove\",\"target\":\"cold:widget\""_s)
                 << u"unknown type in reference"_s;
         QTest::newRow("pipe without to")
-                << one(u"\"do\":\"pipe\",\"from\":\"cold:manifold-3.outlet-1\","
-                       u"\"system\":\"ppr-20\""_s)
+                << one(u"\"do\":\"pipe\",\"from\":\"cold:manifold-3.outlet-1\","_s
+                       + u"\"system\":\"ppr-20\""_s)
                 << u"needs from and to"_s;
         QTest::newRow("unknown system")
-                << one(u"\"do\":\"pipe\",\"from\":\"cold:manifold-3.outlet-1\","
-                       u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"steel\""_s)
+                << one(u"\"do\":\"pipe\",\"from\":\"cold:manifold-3.outlet-1\","_s
+                       + u"\"to\":\"fixture:kitchen-mixer.cold\",\"system\":\"steel\""_s)
                 << u"unknown system"_s;
         QTest::newRow("unknown way")
-                << one(u"\"do\":\"joint\",\"from\":\"cold:tee\",\"to\":\"cold:reducer\","
-                       u"\"way\":\"glue\""_s)
+                << one(u"\"do\":\"joint\",\"from\":\"cold:tee\",\"to\":\"cold:reducer\","_s
+                       + u"\"way\":\"glue\""_s)
                 << u"unknown way"_s;
         QTest::newRow("unknown sealing")
-                << one(u"\"do\":\"joint\",\"from\":\"cold:tee\",\"to\":\"cold:reducer\","
-                       u"\"way\":\"union\",\"nutSealing\":\"spit\""_s)
+                << one(u"\"do\":\"joint\",\"from\":\"cold:tee\",\"to\":\"cold:reducer\","_s
+                       + u"\"way\":\"union\",\"nutSealing\":\"spit\""_s)
                 << u"unknown sealing"_s;
         QTest::newRow("unknown fault")
-                << one(u"\"do\":\"fault\",\"target\":\"fixture:washing-machine\","
-                       u"\"fault\":\"melt\""_s)
+                << one(u"\"do\":\"fault\",\"target\":\"fixture:washing-machine\","_s
+                       + u"\"fault\":\"melt\""_s)
                 << u"unknown fault"_s;
         QTest::newRow("unknown until")
                 << one(u"\"do\":\"wait\",\"until\":\"later\""_s) << u"unknown wait"_s;
