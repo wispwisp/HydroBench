@@ -152,7 +152,19 @@ void TestTutorialWalk::checkAfter(const QString &id)
         QVERIFY(!simulation.puddles().isEmpty()); // the drip under it
     } else if (id == u"test-fix") {
         QCOMPARE(simulation.testStage(), TestStage::Done);
-        QVERIFY(simulation.testResult().passed());
+        const TestResult result = simulation.testResult();
+        QVERIFY(result.passed());
+        // 9.0 bar below the check valve, where the pump is, and 3.0 below the reducer.
+        const QList<std::pair<QString, double>> held
+                = { { u"hot:check-valve"_s, 9.0 }, { u"hot:reducer"_s, 3.0 } };
+        for (const auto &[above, bar] : held) {
+            double highest = -1.0;
+            for (const TestSection &section : result.sections) {
+                if (section.above == t.objectId(above))
+                    highest = section.highest;
+            }
+            QVERIFY2(near(highest, bar), qPrintable(above + u": "_s + QString::number(highest)));
+        }
     } else if (id == u"water-on") {
         const QList<std::pair<QString, double>> gauges = { { u"cold:tee#1/side"_s, 4.0 },
                                                            { u"hot:tee#1/side"_s, 4.0 },
