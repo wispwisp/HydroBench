@@ -93,7 +93,9 @@ bool RingOverlay::eventFilter(QObject *watched, QEvent *event)
         relayout();
         break;
     case QEvent::ZOrderChange:
-        raise(); // a raised dock would cover the rings of the widgets in it
+        // A raised dock would cover the rings of the widgets in it. Raised after the dock's own
+        // handling: a tabbed dock comes to the front of its tabs only as the window's last child.
+        QMetaObject::invokeMethod(this, &QWidget::raise, Qt::QueuedConnection);
         break;
     case QEvent::ChildAdded: {
         // A widget added to the window later would cover the rings. A dialog is a window of its

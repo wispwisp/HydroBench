@@ -21,6 +21,7 @@
 #include <QImage>
 #include <QLabel>
 #include <QSignalSpy>
+#include <QTabBar>
 #include <QTest>
 
 #include <cmath>
@@ -96,6 +97,9 @@ private:
     void checkWidgetRingsShow();
     // Drags the separator under the tutorial's dock by dy, as the learner would.
     void dragTutorialSplit(int dy);
+    // On test-fix with the ring on Pump and Properties picked: Back brings the test's dock to the
+    // front with the ring on Pump; then Next twice back to test-fix's start.
+    void backFromPumpRing();
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -359,6 +363,58 @@ void TestTutorialWalk::dragTutorialSplit(int dy)
     QTest::mouseRelease(window.get(), Qt::LeftButton, {}, from + QPoint(0, dy));
 }
 
+void TestTutorialWalk::backFromPumpRing()
+{
+    const int page = tutorial().step();
+    act(shotName(u"ru"_s), 2); // the seal, the mop
+    if (QTest::currentTestFailed())
+        return;
+    const TutorialController *controller = window->findChild<TutorialController *>();
+    auto *pump = window->findChild<QAbstractButton *>(u"pumpButton"_s);
+    const auto *testDock = window->findChild<QDockWidget *>(u"pressureTestDock"_s);
+    const auto *propertiesDock = window->findChild<QDockWidget *>(u"propertiesDock"_s);
+    QVERIFY(pump && testDock && propertiesDock);
+    QCOMPARE(controller->ringTargets().widgets, QList<QWidget *>{ pump });
+    // The tabs the test's dock is in, and the title on the front one.
+    const auto tabs = [this, testDock]() -> QTabBar * {
+        for (QTabBar *bar : window->findChildren<QTabBar *>(Qt::FindDirectChildrenOnly)) {
+            for (int i = 0; bar->isVisible() && i < bar->count(); ++i) {
+                if (bar->tabText(i) == testDock->windowTitle())
+                    return bar;
+            }
+        }
+        return nullptr;
+    };
+    const auto front = [&tabs] {
+        const QTabBar *bar = tabs();
+        return bar ? bar->tabText(bar->currentIndex()) : QString();
+    };
+    // The learner looks at the joint in Properties, then goes back a page.
+    QTabBar *bar = tabs();
+    QVERIFY(bar);
+    for (int i = 0; i < bar->count(); ++i) {
+        if (bar->tabText(i) == propertiesDock->windowTitle())
+            QTest::mouseClick(bar, Qt::LeftButton, {}, bar->tabRect(i).center());
+    }
+    QCOMPARE(front(), propertiesDock->windowTitle());
+    QTest::mouseClick(window->findChild<QAbstractButton *>(u"tutorialBackButton"_s),
+                      Qt::LeftButton);
+    QCOMPARE(tutorial().step(), page - 1);
+    QCOMPARE(controller->ringTargets().widgets, QList<QWidget *>{ pump });
+    QCoreApplication::processEvents();
+    screenshot(shotName(u"ru"_s) + u"-back"_s);
+    // The replay hid the test's dock and showed it again: it is in front, ring and all.
+    QCOMPARE(front(), testDock->windowTitle());
+    checkWidgetRingsShow();
+    if (QTest::currentTestFailed())
+        return;
+    // Next does the rest of the page, Next again goes on to test-fix's start.
+    QTest::mouseClick(window->findChild<QAbstractButton *>(u"tutorialNextButton"_s),
+                      Qt::LeftButton);
+    QVERIFY(tutorial().isStepDone());
+    goOn(*window, page - 1);
+}
+
 // walk-<language>-<page number>-<page id>
 QString TestTutorialWalk::shotName(const QString &language) const
 {
@@ -417,6 +473,11 @@ void TestTutorialWalk::walkTheWholeTutorial()
                 return;
             checkNightPressure();
             screenshot(name + u"-on"_s);
+        }
+        if (id == u"test-fix") {
+            backFromPumpRing();
+            if (QTest::currentTestFailed())
+                return;
         }
         // A split the learner drags stays while the page's drop solves the unit again.
         const auto *tutorialDock = window->findChild<QDockWidget *>(u"tutorialDock"_s);
