@@ -18,6 +18,7 @@
 #include <QMainWindow>
 #include <QPen>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTimer>
 #include <QToolBar>
 #include <QUndoStack>
@@ -352,7 +353,8 @@ void TutorialController::refresh()
 }
 
 // New targets on the board come into view, and a ringed widget's dock comes to the front of the
-// docks tabbed with it; the same targets again leave the learner's view and tabs alone.
+// docks tabbed with it and its panel scrolls to it; the same targets again leave the learner's
+// view, tabs and scrolling alone.
 void TutorialController::layRings()
 {
     const RingTargets targets = ringTargets();
@@ -383,9 +385,20 @@ void TutorialController::layRings()
             if (dock
                 && !m_parts.window.tabifiedDockWidgets(static_cast<QDockWidget *>(dock)).isEmpty())
                 dock->raise();
+            scrollTo(widget);
         }
     }
     m_overlay->setRings(targets.widgets, &m_parts.palette, targets.paletteId);
+}
+
+void TutorialController::scrollTo(QWidget *widget)
+{
+    for (QWidget *parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
+        if (auto *scroll = qobject_cast<QScrollArea *>(parent)) {
+            scroll->ensureWidgetVisible(widget);
+            return;
+        }
+    }
 }
 
 void TutorialController::keepInView(const QRectF &area)

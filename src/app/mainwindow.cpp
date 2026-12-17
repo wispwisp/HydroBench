@@ -36,6 +36,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolBar>
@@ -54,6 +56,34 @@ constexpr int kIconSize = 20; // the toolbar's, small enough to keep the default
 constexpr int kTutorialWidth = 300;
 constexpr int kTutorialHeight = 420;
 constexpr int kTutorialPropertiesHeight = 200;
+
+// A panel's dock scrolls it up and down when the dock is too short for it, rather than squeezing
+// its rows over each other. The dock is never narrower than the panel and its scroll bar.
+class PanelScroll : public QScrollArea
+{
+public:
+    explicit PanelScroll(QWidget *panel)
+    {
+        setFrameShape(QFrame::NoFrame);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setWidgetResizable(true);
+        setWidget(panel);
+    }
+    [[nodiscard]] QSize minimumSizeHint() const override
+    {
+        return { widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(),
+                 QScrollArea::minimumSizeHint().height() };
+    }
+
+protected:
+    // The panel's texts change its minimum width.
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == widget() && event->type() == QEvent::LayoutRequest)
+            updateGeometry();
+        return QScrollArea::eventFilter(watched, event);
+    }
+};
 } // namespace
 
 bool startsMaximized(const QSize &availableScreenSize)
@@ -90,7 +120,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_properties = new QDockWidget(this);
     m_properties->setObjectName(QStringLiteral("propertiesDock"));
     m_properties->setFeatures(QDockWidget::DockWidgetMovable);
-    m_properties->setWidget(m_panel);
+    m_properties->setWidget(new PanelScroll(m_panel));
     addDockWidget(Qt::RightDockWidgetArea, m_properties);
     resizeDocks({ m_properties }, { kPropertiesWidth }, Qt::Horizontal);
     connect(m_scene, &EditorScene::selectionChangedTo, m_panel, &PropertiesPanel::showPart);
@@ -101,7 +131,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_testDock->setObjectName(QStringLiteral("pressureTestDock"));
     m_testDock->setFeatures(QDockWidget::DockWidgetMovable);
     auto *testPanel = new PressureTestPanel(*m_project, *m_simulation, *m_editor);
-    m_testDock->setWidget(testPanel);
+    m_testDock->setWidget(new PanelScroll(testPanel));
     connect(testPanel, &PressureTestPanel::attachPumpPressed, m_scene, &EditorScene::startPumpPick);
     addDockWidget(Qt::RightDockWidgetArea, m_testDock);
     tabifyDockWidget(m_properties, m_testDock);

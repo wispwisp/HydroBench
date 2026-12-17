@@ -80,6 +80,7 @@ private:
     void refresh();  // the panel's texts and the rings, after a language change too
     void layRings(); // replaces the rings with those of ringTargets()
     void keepInView(const QRectF &area); // CanvasView::keepInView on the scene's views
+    void scrollTo(QWidget *widget);      // in the scroll area it sits in, if any
     [[nodiscard]] QWidget *toolButton(const QString &action) const; // nullptr if none
     void dropGestures();
     void next();

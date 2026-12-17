@@ -15,6 +15,8 @@
 #include "testsettings.h"
 #include "tutorialhelpers.h"
 
+#include <QAbstractButton>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QLabel>
 #include <QTest>
@@ -83,6 +85,9 @@ private:
     void checkNightPressure();
     // The bold line that says what to do now is seen whole, in the window.
     void checkInstructionInView();
+    // In the Properties and the pressure test's panels, whichever show, no two texts, boxes,
+    // buttons or drop-downs overlap, and none is cut short of the height it needs.
+    void checkPanelsReadWhole();
     [[nodiscard]] QString shotName(const QString &language) const;
     void screenshot(const QString &step);
 
@@ -128,12 +133,18 @@ void TestTutorialWalk::walkPage(const QString &language)
     checkInstructionInView();
     if (QTest::currentTestFailed())
         return;
+    checkPanelsReadWhole();
+    if (QTest::currentTestFailed())
+        return;
     act(name);
     if (QTest::currentTestFailed())
         return;
     QVERIFY(tutorial().isStepDone());
     screenshot(name);
     checkInstructionInView();
+    if (QTest::currentTestFailed())
+        return;
+    checkPanelsReadWhole();
 }
 
 void TestTutorialWalk::checkAfter(const QString &id)
@@ -235,6 +246,52 @@ void TestTutorialWalk::checkInstructionInView()
     QVERIFY2(label->height() >= label->heightForWidth(label->width()), qPrintable(page));
     const QRect inWindow(label->mapTo(window.get(), QPoint()), label->size());
     QVERIFY2(window->rect().contains(inWindow), qPrintable(page));
+}
+
+void TestTutorialWalk::checkPanelsReadWhole()
+{
+    QCoreApplication::processEvents();
+    const QString page = tutorial().steps().at(tutorial().step()).id;
+    for (const QString &name : { u"propertiesPanel"_s, u"pressureTestPanel"_s }) {
+        auto *panel = window->findChild<QWidget *>(name);
+        QVERIFY2(panel, qPrintable(name));
+        if (!panel->isVisible())
+            continue;
+        QList<const QWidget *> shown;
+        for (const QWidget *widget : panel->findChildren<QWidget *>()) {
+            if (widget->isVisible()
+                && (qobject_cast<const QLabel *>(widget)
+                    || qobject_cast<const QAbstractButton *>(widget)
+                    || qobject_cast<const QComboBox *>(widget)))
+                shown << widget;
+        }
+        const auto inPanel = [panel](const QWidget *widget) {
+            return QRect(widget->mapTo(panel, QPoint()), widget->size());
+        };
+        // Its name, or a nameless label's text.
+        const auto said = [](const QWidget *widget) {
+            const auto *label = qobject_cast<const QLabel *>(widget);
+            return widget->objectName().isEmpty() && label ? label->text() : widget->objectName();
+        };
+        // A label squeezed below its wrapped text's height cuts its lines, which read as text
+        // over text.
+        for (const QWidget *widget : std::as_const(shown)) {
+            const int needed = qobject_cast<const QLabel *>(widget)
+                    ? widget->heightForWidth(widget->width())
+                    : widget->minimumSizeHint().height();
+            QVERIFY2(widget->height() >= needed,
+                     qPrintable(u"%1, %2: %3 is %4 px of %5"_s.arg(page, name, said(widget))
+                                        .arg(widget->height())
+                                        .arg(needed)));
+        }
+        for (qsizetype i = 0; i < shown.size(); ++i) {
+            for (qsizetype j = i + 1; j < shown.size(); ++j) {
+                QVERIFY2(!inPanel(shown.at(i)).intersects(inPanel(shown.at(j))),
+                         qPrintable(u"%1, %2: %3 / %4"_s.arg(page, name, said(shown.at(i)),
+                                                             said(shown.at(j)))));
+            }
+        }
+    }
 }
 
 // walk-<language>-<page number>-<page id>
