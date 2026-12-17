@@ -16,6 +16,14 @@
 #include <QFontDatabase>
 #include <QLocale>
 
+namespace {
+// The file named at launch; "" if none, as an empty argument names none.
+QString launchFile(const QStringList &arguments)
+{
+    return arguments.size() > 1 ? arguments.at(1) : QString();
+}
+} // namespace
+
 void applySavedPreferences()
 {
     Theme::apply(Settings::savedTheme());
@@ -50,13 +58,13 @@ void askLanguageOnFirstLaunch()
 void openFileOnLaunch(MainWindow &window, const QStringList &arguments)
 {
     // Absolute, so that the file path, Save and Open Recent don't depend on the working directory.
-    if (arguments.size() > 1 && !arguments.at(1).isEmpty())
-        window.openFile(QFileInfo(arguments.at(1)).absoluteFilePath());
+    if (const QString file = launchFile(arguments); !file.isEmpty())
+        window.openFile(QFileInfo(file).absoluteFilePath());
 }
 
 void startTutorialOnLaunch(MainWindow &window, const QStringList &arguments)
 {
-    if (arguments.size() > 1 || Settings::savedTutorialEnded())
+    if (!launchFile(arguments).isEmpty() || Settings::savedTutorialEnded())
         return;
     const int pages = static_cast<int>(embeddedTutorial().size());
     const int step = Settings::savedTutorialStep().value_or(0);

@@ -89,6 +89,7 @@ private slots:
     void launchStartsWhenNeverEnded();
     void launchDoesNothingWhenEnded();
     void launchWithAFileWaits();
+    void anEmptyArgumentIsNoFile();
     void firstLaunchOpensTheTutorial();
     void helpTutorialClearsEnded();
     void quitKeepsThePage();
@@ -228,6 +229,17 @@ void TestTutorialLaunch::launchWithAFileWaits()
     QCOMPARE(Settings::savedTutorialStep(), std::optional<int>(3));
     QVERIFY(!Settings::savedTutorialEnded());
     screenshot(u"file"_s);
+}
+
+// As a plain launch: nothing to open, so the tutorial starts.
+void TestTutorialLaunch::anEmptyArgumentIsNoFile()
+{
+    makeWindow();
+    const QStringList arguments = launchArguments() << QString();
+    openFileOnLaunch(*window, arguments);
+    startTutorialOnLaunch(*window, arguments);
+    QVERIFY(window->tutorialRunning());
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
 }
 
 void TestTutorialLaunch::firstLaunchOpensTheTutorial()
