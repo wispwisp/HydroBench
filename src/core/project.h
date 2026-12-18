@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/catalog.h"
+#include "core/engineering.h"
 #include "core/joints.h"
 
 #include <QHash>
@@ -35,6 +36,7 @@ struct PlacedPart
     QString type;         // catalog part id
     bool flipped = false; // fitted against the flow; arrowed parts only
     double setPoint = 0;  // bar; a part type with a set point, else 0
+    EngineeringValues values{};
     friend bool operator==(const PlacedPart &, const PlacedPart &) = default;
 };
 [[nodiscard]] PlacedPart partFromType(const PartType &type); // not flipped, the type's set point
@@ -60,6 +62,7 @@ struct PlacedFixture
     QString id;   // stable "f<n>"; empty until added
     QString type; // catalog fixture id
     double x = 0; // the picture's left edge; it stands on the floor
+    EngineeringValues values{};
     friend bool operator==(const PlacedFixture &, const PlacedFixture &) = default;
 };
 
@@ -80,6 +83,7 @@ struct Pipe
     PortRef inlet;     // a fixture's inlet
     QString system;    // catalog pipe id
     double length = 0; // m, MinPipeLength..MaxPipeLength
+    EngineeringValues values{};
     friend bool operator==(const Pipe &, const Pipe &) = default;
 };
 
@@ -104,17 +108,19 @@ struct Joint
     QList<Seal> seals;             // from a to b, with their sealings
     bool comesApart = false;
     bool fittingComesApart = false; // a fitting in it has a separable end: drawn as a hex nut
-    double ratedPressure = 0;       // bar, the lowest rating of its fittings; 0 without fittings
+    double ratedPressure = 0;       // bar, its own, else the lowest of its fittings'; 0 without any
 };
 
 struct JointChoice
 {
     FittingWay way = FittingWay::Plain;
     QStringList sealings; // one sealing id per seal of that way, from a to b; empty: the defaults
+    EngineeringValues values{};
     friend bool operator==(const JointChoice &, const JointChoice &) = default;
 };
 
 [[nodiscard]] QString riserId(Line line); // "cold-riser" or "hot-riser"
+[[nodiscard]] QString pressureTestId();   // "pressure-test"
 
 class Project : public QObject
 {
@@ -186,8 +192,9 @@ public:
     [[nodiscard]] bool canMakePipeId() const { return m_nextPipeId <= MaxIdNumber; }
     QString addPipe(Pipe pipe); // keeps a non-empty id; "" unless pipeCheck is Fits
     bool removePipe(QStringView id);
-    // Replaces system and length; false if the pipe is unknown, its ends differ, or pipeCheck of
-    // the result isn't Fits apart from its own ports. One changed() if anything differs.
+    // Replaces system, length and values; false if the pipe is unknown, its ends differ, or
+    // pipeCheck of the result isn't Fits apart from its own ports. One changed() if anything
+    // differs.
     bool updatePipe(const Pipe &update);
     [[nodiscard]] QList<PortRef> outlets() const; // board order: cold sections, then hot, 1..n
     [[nodiscard]] QList<PortRef> inlets() const;  // fixtures in the order placed, catalog ports
@@ -206,13 +213,28 @@ public:
     [[nodiscard]] bool canComeOutForService(QStringView id) const;
     // The choices of the joints the user changed, by key.
     [[nodiscard]] const QHash<QString, JointChoice> &jointChoices() const;
-    // False if the joint is unknown, the way isn't offered, or the sealings aren't one known
-    // sealing id per seal of that way (empty means the defaults). A choice equal to the plain
-    // defaults is not stored; a stored one always lists every sealing. One changed() if anything
+    // False if the joint is unknown, the way isn't offered, the sealings aren't one known sealing
+    // id per seal of that way (empty means the defaults), or setOwnValues() would refuse the values
+    // for that way's fittings. A choice equal to the plain defaults is not stored; a stored one
+    // always lists every sealing, and no value equal to its default. One changed() if anything
     // differs.
     bool setJointChoice(const QString &key, const JointChoice &choice);
     // Puts back the stored choices as they were, for undo; one changed() if anything differs.
     void restoreJointChoices(const QHash<QString, JointChoice> &choices);
+    // The engineering values (ADR 0033) of an object: a part's, pipe's or fixture's id, a joint's
+    // key, a riser's id or pressureTestId(). Those it has, in row order.
+    [[nodiscard]] QList<EngineeringValue> valuesOf(const QString &object) const;
+    [[nodiscard]] double value(const QString &object, EngineeringValue value) const; // in use
+    // 0 for a value the object doesn't have.
+    [[nodiscard]] double defaultValue(const QString &object, EngineeringValue value) const;
+    [[nodiscard]] EngineeringValues ownValues(const QString &object) const;
+    // Replaces all of the object's own values; one equal to its default is not kept. False,
+    // changing nothing, for an unknown object, a value the object doesn't have, one out of range
+    // (NaN too), or a working pressure above the test pressure. One changed() if anything differs.
+    // Only this and setJointChoice() check values: the add functions and updatePipe() take them as
+    // they are, for undo.
+    bool setOwnValues(const QString &object, const EngineeringValues &values);
+    bool setValue(const QString &object, EngineeringValue value, double x); // the others stay
     // Takes the other project's design and id counters, as they are; it must use the same
     // catalog. One changed().
     void replace(const Project &other);
@@ -263,6 +285,7 @@ private:
     bool m_changedInBatch = false;
     // By joint key; never the plain defaults.
     QHash<QString, JointChoice> m_jointChoices;
+    QHash<QString, EngineeringValues> m_unitValues; // the risers' and the pressure test's, by id
 };
 
 // Holds back Project::changed() until the outermost batch on the project ends, then emits it once

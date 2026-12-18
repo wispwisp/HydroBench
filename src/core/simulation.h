@@ -21,16 +21,11 @@
 #include <optional>
 #include <utility>
 
-inline constexpr double RiserPressure = 4;          // bar, by day, each riser (ADR 0014)
-inline constexpr double NightRiserPressure = 7.5;   // bar, both risers at night
-inline constexpr double DroppedRiserPressure = 1.5; // bar, the cold riser in a pressure drop
-inline constexpr double MinShownFlow = 0.05;        // L/min: a smaller flow shows as none
-inline constexpr double WaveSpeed = 480;            // m/s, a knock's wave in the unit's pipes
-inline constexpr double ArrestorShare = 0.25;       // what an arrestor leaves of a line's spike
-inline constexpr double MeshStepLitres = 300;       // L whose dirt closes a mesh by one step
-inline constexpr double MeshStepShare = 0.1;        // the open share one step takes away
-inline constexpr double MinOpenShare = 0.1;         // a mesh never closes further (after 2,700 L)
-inline constexpr double CloggedShare = 0.5;         // from this open share down, a mesh is clogged
+inline constexpr double MinShownFlow = 0.05; // L/min: a smaller flow shows as none
+inline constexpr double WaveSpeed = 480;     // m/s, a knock's wave in the unit's pipes
+inline constexpr double MeshStepShare = 0.1; // the open share one step takes away
+inline constexpr double MinOpenShare = 0.1;  // a mesh never closes further (after 2,700 L)
+inline constexpr double CloggedShare = 0.5;  // from this open share down, a mesh is clogged
 
 // bar: Joukowsky's ρ·a·Δv, Δv the flow drop in L/min over the area of a bore of innerMm.
 [[nodiscard]] double knockSpike(double flowDrop, double innerMm);

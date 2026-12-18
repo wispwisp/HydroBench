@@ -9,9 +9,6 @@
 
 #include <cstdint>
 
-inline constexpr double TestPressure = 9;     // bar, 1.5 x the working pressure (ADR 0014)
-inline constexpr double WorkingPressure = 6;  // bar (ADR 0014)
-inline constexpr double HoldSeconds = 1800;   // s, each stage (SP 40-102-2000 cl. 8.5)
 inline constexpr double StrokeLitres = 0.045; // L a stroke pumps; the unit takes this much per bar
 inline constexpr double StretchShare = 0.1; // needle bars the pipes in reach hold per bar of theirs
 inline constexpr double StretchSeconds = 120; // s, the stretch's time constant

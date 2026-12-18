@@ -6,7 +6,8 @@
 #include <QTest>
 
 // QCOMPAREs every list a file holds: both lines' parts, manifolds and ends, the side part of every
-// part id, the controller, the sensors and their spots, the fixtures, the pipes, the joint choices.
+// part id, the controller, the sensors and their spots, the fixtures, the pipes, the joint choices,
+// the risers' and the pressure test's own values.
 inline void compareDesigns(const Project &actual, const Project &expected)
 {
     for (const Line line : { Line::Cold, Line::Hot }) {
@@ -35,4 +36,6 @@ inline void compareDesigns(const Project &actual, const Project &expected)
     QCOMPARE(actual.fixtures(), expected.fixtures());
     QCOMPARE(actual.pipes(), expected.pipes());
     QCOMPARE(actual.jointChoices(), expected.jointChoices());
+    for (const QString &object : { riserId(Line::Cold), riserId(Line::Hot), pressureTestId() })
+        QCOMPARE(actual.ownValues(object), expected.ownValues(object));
 }

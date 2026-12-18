@@ -2,6 +2,7 @@
 #include "core/project.h"
 
 #include "core/board.h"
+#include "core/hydraulics.h"
 #include "core/piperouter.h"
 
 #include <QLineF>
@@ -552,6 +553,7 @@ void Project::copyStateFrom(const Project &other)
     m_pipes = other.m_pipes;
     m_nextPipeId = other.m_nextPipeId;
     m_jointChoices = other.m_jointChoices;
+    m_unitValues = other.m_unitValues;
 }
 
 void Project::replace(const Project &other)
@@ -724,8 +726,19 @@ QPointF jointEnd(const Project &project, Line line, const QString &id, const QSt
                           : project.portPosition(id, port);
 }
 
-// The joint at the place, made the chosen way if that way is offered and the sealings, when
-// given, are one per seal; otherwise plain with the default sealings.
+double weakestRating(const Catalog &catalog, const QList<LinkedFitting> &fittings) // 0: no fittings
+{
+    double weakest = 0;
+    for (const LinkedFitting &linked : fittings) {
+        const double rated = std::ranges::find(catalog.fittings, linked.fitting, &FittingType::id)
+                                     ->ratedPressure;
+        weakest = weakest == 0 ? rated : std::min(weakest, rated);
+    }
+    return weakest;
+}
+
+// The joint at the place, made the chosen way with its rating if that way is offered and the
+// sealings, when given, are one per seal; otherwise plain with the default sealings and rating.
 Joint makeJoint(const Project &project, const JointPlace &place, const JointChoice &choice)
 {
     const Catalog &catalog = project.catalog();
@@ -765,19 +778,99 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
         for (qsizetype i = 0; i < choice.sealings.size(); ++i)
             seals[i].sealing = choice.sealings[i];
         joint.seals = seals;
+        joint.ratedPressure = choice.values.value(EngineeringValue::RatedPressure,
+                                                  weakestRating(catalog, joint.fittings));
     } else {
         joint.fittings = chains[0].value_or(QList<LinkedFitting>());
         joint.seals = sealsOf(catalog, a, b, joint.fittings);
-    }
-    for (const LinkedFitting &linked : joint.fittings) {
-        const double rated = std::ranges::find(catalog.fittings, linked.fitting, &FittingType::id)
-                                     ->ratedPressure;
-        joint.ratedPressure
-                = joint.ratedPressure == 0 ? rated : std::min(joint.ratedPressure, rated);
+        joint.ratedPressure = weakestRating(catalog, joint.fittings);
     }
     joint.comesApart = comesApart(catalog, a, b, joint.fittings);
     joint.fittingComesApart = fittingsComeApart(catalog, joint.fittings);
     return joint;
+}
+
+using Defaults = QMap<EngineeringValue, double>; // every value an object has
+
+Defaults jointDefaults(const Catalog &catalog, const QList<LinkedFitting> &fittings)
+{
+    if (fittings.isEmpty())
+        return {};
+    return { { EngineeringValue::RatedPressure, weakestRating(catalog, fittings) } };
+}
+
+Defaults partDefaults(const PartType &type)
+{
+    Defaults defaults;
+    if (type.ratedPressure)
+        defaults[EngineeringValue::RatedPressure] = *type.ratedPressure;
+    if (type.loss > 0)
+        defaults[EngineeringValue::Loss] = type.loss;
+    if (type.outletLoss > 0)
+        defaults[EngineeringValue::OutletLoss] = type.outletLoss;
+    if (type.mesh != Mesh::None)
+        defaults[EngineeringValue::ClogLitres] = MeshStepLitres;
+    if (type.softensKnock)
+        defaults[EngineeringValue::KnockShare] = 100 * ArrestorShare;
+    if (type.driveTime > 0)
+        defaults[EngineeringValue::DriveTime] = type.driveTime;
+    return defaults;
+}
+
+Defaults fixtureDefaults(const FixtureType &type)
+{
+    Defaults defaults{ { EngineeringValue::Flow, type.flow },
+                       { EngineeringValue::MinPressure, type.minPressure } };
+    if (type.fastClosing)
+        defaults[EngineeringValue::ClosingTime] = 0;
+    return defaults;
+}
+
+Defaults pipeDefaults(const PipeType &system)
+{
+    return { { EngineeringValue::RatedPressure, system.ratedPressure },
+             { EngineeringValue::InnerDiameter, system.outerDiameter - 2 * system.wall },
+             { EngineeringValue::Friction, PipeFriction } };
+}
+
+std::optional<Defaults> defaultsOf(const Project &project, const QString &object) // none: unknown
+{
+    const Catalog &catalog = project.catalog();
+    if (object == riserId(Line::Cold))
+        return Defaults{ { EngineeringValue::DayPressure, RiserPressure },
+                         { EngineeringValue::NightPressure, NightRiserPressure },
+                         { EngineeringValue::DropPressure, DroppedRiserPressure } };
+    if (object == riserId(Line::Hot))
+        return Defaults{ { EngineeringValue::DayPressure, RiserPressure },
+                         { EngineeringValue::NightPressure, NightRiserPressure } };
+    if (object == pressureTestId())
+        return Defaults{ { EngineeringValue::TestPressure, TestPressure },
+                         { EngineeringValue::WorkingPressure, WorkingPressure },
+                         { EngineeringValue::HoldMinutes, HoldSeconds / 60 } };
+    if (const PlacedPart *part = project.part(object))
+        return partDefaults(*catalog.part(part->type));
+    if (const PlacedFixture *fixture = project.fixture(object))
+        return fixtureDefaults(*catalog.fixture(fixture->type));
+    if (const Pipe *pipe = project.pipe(object))
+        return pipeDefaults(*std::ranges::find(catalog.pipes, pipe->system, &PipeType::id));
+    if (const std::optional<Joint> joint = project.joint(object))
+        return jointDefaults(catalog, joint->fittings);
+    return std::nullopt;
+}
+
+// The values without those equal to their default; none if one has no default or is out of range.
+std::optional<EngineeringValues> checked(const EngineeringValues &values, const Defaults &defaults)
+{
+    EngineeringValues own;
+    for (const auto &[value, number] : values.asKeyValueRange()) {
+        const ValueSpec &spec = valueSpec(value);
+        const bool inRange = number >= spec.min && number <= spec.max; // false for NaN
+        if (!defaults.contains(value) || !inRange)
+            return std::nullopt;
+        if (number != defaults[value])
+            own[value] = number;
+    }
+    return own;
 }
 
 } // namespace
@@ -785,6 +878,11 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
 QString riserId(Line line)
 {
     return line == Line::Cold ? u"cold-riser"_s : u"hot-riser"_s;
+}
+
+QString pressureTestId()
+{
+    return u"pressure-test"_s;
 }
 
 QList<Joint> Project::joints() const
@@ -842,13 +940,15 @@ bool Project::setJointChoice(const QString &key, const JointChoice &choice)
         return std::ranges::find(m_catalog.sealings, id, &SealingType::id)
                 != m_catalog.sealings.end();
     };
-    if (sealings.size() != defaults.size() || !std::ranges::all_of(sealings, known))
+    const std::optional<EngineeringValues> values
+            = checked(choice.values, jointDefaults(m_catalog, made.fittings));
+    if (sealings.size() != defaults.size() || !std::ranges::all_of(sealings, known) || !values)
         return false;
     QHash<QString, JointChoice> choices = m_jointChoices;
-    if (choice.way == FittingWay::Plain && sealings == defaults)
+    if (choice.way == FittingWay::Plain && sealings == defaults && values->isEmpty())
         choices.remove(key);
     else
-        choices.insert(key, { choice.way, sealings });
+        choices.insert(key, { choice.way, sealings, *values });
     restoreJointChoices(choices);
     return true;
 }
@@ -870,6 +970,83 @@ void Project::dropEndedChoices()
         keys.insert(place.key());
     m_jointChoices.removeIf(
             [&](QHash<QString, JointChoice>::iterator it) { return !keys.contains(it.key()); });
+}
+
+QList<EngineeringValue> Project::valuesOf(const QString &object) const
+{
+    return defaultsOf(*this, object).value_or(Defaults{}).keys();
+}
+
+double Project::value(const QString &object, EngineeringValue value) const
+{
+    return ownValues(object).value(value, defaultValue(object, value));
+}
+
+double Project::defaultValue(const QString &object, EngineeringValue value) const
+{
+    return defaultsOf(*this, object).value_or(Defaults{}).value(value);
+}
+
+EngineeringValues Project::ownValues(const QString &object) const
+{
+    if (const PlacedPart *found = part(object))
+        return found->values;
+    if (const PlacedFixture *found = fixture(object))
+        return found->values;
+    if (const Pipe *found = pipe(object))
+        return found->values;
+    if (const std::optional<Joint> found = joint(object)) {
+        // Not from the stored choice, which may be one that can't be used.
+        if (found->ratedPressure != weakestRating(m_catalog, found->fittings))
+            return { { EngineeringValue::RatedPressure, found->ratedPressure } };
+        return {};
+    }
+    return m_unitValues.value(object);
+}
+
+bool Project::setOwnValues(const QString &object, const EngineeringValues &values)
+{
+    const std::optional<Defaults> defaults = defaultsOf(*this, object);
+    const std::optional<EngineeringValues> own
+            = defaults ? checked(values, *defaults) : std::nullopt;
+    if (!own)
+        return false;
+    if (object == pressureTestId()
+        && own->value(EngineeringValue::WorkingPressure, WorkingPressure)
+                > own->value(EngineeringValue::TestPressure, TestPressure))
+        return false;
+    if (*own == ownValues(object))
+        return true;
+    // part(), fixture() and pipe() only find what we own, but after replace() the other project may
+    // share the lists.
+    for (Parts *parts : { &m_lines[0], &m_lines[1], &m_manifolds[0], &m_manifolds[1], &m_sensors })
+        parts->detach();
+    m_sides.detach();
+    m_fixtures.detach();
+    m_pipes.detach();
+    if (const PlacedPart *foundPart = part(object)) {
+        const_cast<PlacedPart *>(foundPart)->values = *own;
+    } else if (const PlacedFixture *foundFixture = fixture(object)) {
+        const_cast<PlacedFixture *>(foundFixture)->values = *own;
+    } else if (const Pipe *foundPipe = pipe(object)) {
+        const_cast<Pipe *>(foundPipe)->values = *own;
+    } else if (const std::optional<Joint> foundJoint = joint(object)) {
+        JointChoice choice{ foundJoint->way, {}, *own };
+        for (const Seal &seal : foundJoint->seals)
+            choice.sealings << seal.sealing;
+        return setJointChoice(object, choice);
+    } else {
+        m_unitValues[object] = *own;
+    }
+    notifyChanged();
+    return true;
+}
+
+bool Project::setValue(const QString &object, EngineeringValue value, double x)
+{
+    EngineeringValues values = ownValues(object);
+    values[value] = x;
+    return setOwnValues(object, values);
 }
 
 const QList<PlacedFixture> &Project::fixtures() const

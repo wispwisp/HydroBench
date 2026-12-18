@@ -5,7 +5,7 @@ add_library(hydrocore STATIC version.cpp version.h catalog.cpp catalog.h board.h
                              hydraulics.cpp hydraulics.h simulation.cpp simulation.h pressuretest.h
                              leakcontroller.cpp leakcontroller.h leaks.cpp leaks.h
                              projectfile.cpp projectfile.h tutorial.cpp tutorial.h
-                             tutorialstrings.cpp tutorialstrings.h)
+                             tutorialstrings.cpp tutorialstrings.h engineering.cpp engineering.h)
 target_link_libraries(hydrocore PUBLIC Qt6::Core)
 target_include_directories(hydrocore PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_definitions(hydrocore PRIVATE HYDROBENCH_VERSION="${PROJECT_VERSION}")

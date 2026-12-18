@@ -1,0 +1,100 @@
+# 0033. Engineering values
+
+- **Status:** Accepted
+- **Date:** 2026-12-18
+
+## Context
+
+Until F14 the simulation answers for a typical flat: risers at 4 bar, the
+catalog's losses and ratings, a 9 bar test. A professional knows the real
+numbers of a real flat. F14
+([design](../superpowers/specs/2026-12-18-f14-engineering-values-design.md))
+lets them put those in, in the same window, without a beginner seeing
+anything new. There are seventeen such numbers on six kinds of object, and
+each has to be checked, undone, saved and shown.
+
+[ADR 0024](0024-live-state-beside-the-design.md),
+[ADR 0026](0026-project-files.md),
+[ADR 0027](0027-riser-events-water-hammer-and-clogging.md) and
+[ADR 0028](0028-pressure-test.md) treat these numbers as constants of the
+simulation, and the risers' day pressure as live state that a reset puts
+back. ADR 0001 says accepted ADRs are never rewritten, so this ADR amends
+them; they stay as written.
+
+## Decision
+
+**One setting,** Settings → Show engineering details, off by default and
+remembered, shows the values where their objects are already edited. It
+changes what is shown and nothing else.
+
+**What belongs: does the value change what the simulation computes?** If
+not, it isn't an engineering value.
+
+**One mechanism for every value** (`core/engineering.h`):
+- `EngineeringValue` names each value. One table, `ValueSpec`, gives its key
+  in files, its range, its field's step and its decimals. The enum's order is
+  the order of the rows.
+- An object keeps only its own values, those that differ from their default,
+  in an `EngineeringValues` map: on the placed part, the fixture, the pipe and
+  the joint's stored choice. A value equal to its default is not kept.
+- The defaults stay where they were: the catalog, the norm, or a constant
+  (`RiserPressure`, `TestPressure` and the others moved to `engineering.h`,
+  names and numbers unchanged).
+- `Project` addresses every object by one string: a part's, pipe's or
+  fixture's id, a joint's key, a riser's id or `pressureTestId()`.
+  `valuesOf()` says which values it has, `value()` gives the one in use.
+- `setOwnValues()` takes all of an object's values at once and is the one
+  check for the panels, the file and undo: the object has the value, it is in
+  range, and the working pressure is not above the test pressure.
+
+**A joint has one rating,** its own or its weakest fitting's. It is kept with
+the joint's choice, so it follows the choice's rules
+([ADR 0021](0021-joints.md)): it ends with the joint, undo brings it back,
+and a choice that can't be used gives no rating either. A plain joint with
+the default sealings is stored once it has a rating.
+
+**The values are in effect while hidden.** A unit behaves the same for
+everyone who opens it, and nothing marks a changed value in the basic view.
+
+**The risers' and the pressure test's values belong to the unit,** so they
+are in `Project`: undoable, saved, and not touched by `Simulation::reset()`.
+Night pressure, the pressure drop, the pump and the running test stay live.
+
+**`Project::replaced()` comes before `changed()`** when `replace()` puts
+another unit in. Until F14, New and Open reset the water first and swapped
+the unit after. With the pressures in the unit, that reset would solve the
+old unit once more at its own 12 bar, and the damage, kept by id, would pass
+to the new unit's parts. At `replaced()` the simulation forgets everything
+live without a solve; the solve at `changed()` is the new unit's first.
+
+**What this amends:**
+- ADR 0024: the risers' pressures are design, not live state.
+- ADR 0026: the file holds the values, and New and Open forget the water at
+  `replaced()` instead of a reset before it.
+- ADR 0027: the day, night and drop pressures, the arrestor's share and the
+  litres of a clogging step are the defaults of the object's value.
+- ADR 0028: the test pressure, the working pressure and the hold time are the
+  defaults of the unit's.
+
+## Rejected alternatives
+
+- **A field per value on each struct** — the range check, the undo command,
+  the file and the row would be written seventeen times.
+- **Writing every value into every object** — bigger files, and a version 1
+  file would change on its first save.
+- **A separate table window, or unit-wide defaults** — the owner chose the
+  panels that already edit each object (the design's approaches B and C).
+- **The risers' pressures in `Simulation`, saved from there** — undo covers
+  the design only.
+
+## Consequences
+
+- A new value is one enum entry, one table row, its default, and its use in
+  the simulation.
+- The keys are part of the file format: never renamed without an upgrade
+  step.
+- A value at its default is not in the file, so a later change of a catalog
+  default changes the units that never set it.
+- The add functions and `updatePipe()` take the values they are given
+  unchecked, so undo puts an object back as it was. Whoever makes a new
+  object's values goes through `setOwnValues()`.
