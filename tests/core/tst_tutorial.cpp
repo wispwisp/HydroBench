@@ -833,6 +833,18 @@ private slots:
         QCOMPARE(tutorial.check({ .kind = UserKind::Stroke }).reason, Reason::NotNow);
     }
 
+    void replaceIsNeverExpected()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        addPart(project, u"reducer"_s, { .line = Line::Cold, .index = 0 });
+        addPart(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+        const QString joint = u"\"do\":\"joint\",\"from\":\"cold:reducer\",\"to\":\"cold:tee\","_s
+                + u"\"way\":\"union\",\"nutSealing\":\"gasket\""_s;
+        Tutorial tutorial(loadSteps(step(action(joint))), project, simulation);
+        QCOMPARE(tutorial.check({ .kind = UserKind::Replace }).reason, Reason::NotNow);
+    }
+
     void eachKindMatchesItsTarget_data()
     {
         QTest::addColumn<QString>("item");

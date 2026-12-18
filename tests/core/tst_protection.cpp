@@ -664,6 +664,158 @@ private slots:
                                u"damage:"_s + line.below }));
     }
 
+    void replacingMakesItWhole()
+    {
+        {
+            // A cold ball valve, a check valve (rated 10) and a closed ball valve, over 12 bar.
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+            const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
+            QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
+            simulation.setRiserPressure(Line::Cold, 12);
+            QVERIFY(simulation.setOpen(first, 0, true));
+            simulation.step(30);
+            const double puddled = simulation.puddles().first().litres;
+            QVERIFY(puddled > 0);
+            simulation.setRiserPressure(Line::Cold, 4);
+            QVERIFY(simulation.breakOf(check));
+            QVERIFY(simulation.replaceBroken(check));
+            QVERIFY(!simulation.breakOf(check));
+            QVERIFY(simulation.broken().isEmpty());
+            QVERIFY(simulation.leaks().isEmpty());
+            QVERIFY(!simulation.replaceBroken(check));
+            QVERIFY(simulation.isOpen(first)); // valves stay as they were
+            QCOMPARE(simulation.puddles().first().litres, puddled);
+        }
+        {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            const MeterLine line = meterLine(project);
+            simulation.setRiserPressure(Line::Cold, 12);
+            QVERIFY(simulation.setOpen(line.first, 0, true));
+            simulation.setRiserPressure(Line::Cold, 4);
+            QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
+            QVERIFY(simulation.replaceBroken(line.above));
+            QVERIFY(!simulation.breakOf(line.above));
+            QCOMPARE(keys(simulation.leaks()), QStringList{ u"damage:"_s + line.below });
+            QVERIFY(!simulation.replaceBroken(line.above));
+            QVERIFY(simulation.replaceBroken(line.below));
+            QVERIFY(simulation.leaks().isEmpty());
+        }
+        {
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            const SectionLine line = sectionLine(project, Line::Cold);
+            const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+            const QString pipe
+                    = addPipe(project, line.section, 1, machine, u"cold"_s, 8, u"mp-16"_s);
+            QVERIFY(simulation.setOpen(line.valve, 0, true));
+            QVERIFY(simulation.setOpen(line.section, 1, true));
+            simulation.setRiserPressure(Line::Cold, 12);
+            simulation.setRiserPressure(Line::Cold, 4);
+            QVERIFY(simulation.breakOf(pipe));
+            QVERIFY(simulation.replaceBroken(pipe));
+            QVERIFY(!simulation.breakOf(pipe));
+            QCOMPARE(simulation.broken(), QStringList{ line.section });
+            QVERIFY(!simulation.replaceBroken(pipe));
+        }
+        {
+            // A meter rated 8 breaks at 12 bar; a new one starts at 0 with a clean mesh.
+            Catalog weak = embeddedCatalog();
+            for (PartType &type : weak.parts) {
+                if (type.id == u"meter")
+                    type.ratedPressure = 8;
+            }
+            Project project(weak);
+            Simulation simulation(project);
+            const QString valve = add(project, u"ball-valve"_s, Line::Cold, 0);
+            const QString meter = add(project, u"meter"_s, Line::Cold, 1);
+            const QString section
+                    = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+            addAt(project, u"manifold-cap"_s, { .line = Line::Cold });
+            const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+            addPipe(project, section, 1, machine, u"cold"_s);
+            QVERIFY(simulation.setOpen(valve, 0, true));
+            QVERIFY(simulation.setOpen(section, 1, true));
+            QVERIFY(simulation.setOn(machine, true));
+            simulation.step(60);
+            QVERIFY(simulation.meterLitres(meter) > 0);
+            QVERIFY(simulation.caught(meter) > 0);
+            simulation.setRiserPressure(Line::Cold, 12);
+            QVERIFY(simulation.breakOf(meter));
+            simulation.setRiserPressure(Line::Cold, 4);
+            QVERIFY(simulation.replaceBroken(meter));
+            QCOMPARE(simulation.meterLitres(meter), 0.0);
+            QCOMPARE(simulation.caught(meter), 0.0);
+            QVERIFY(simulation.isOpen(valve));
+        }
+    }
+
+    void replacingAtTheSamePressureBreaksItAgain()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+        const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
+        QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
+        simulation.setRiserPressure(Line::Cold, 12);
+        QVERIFY(simulation.setOpen(first, 0, true));
+        QVERIFY(simulation.replaceBroken(check));
+        VERIFY_NEAR(simulation.breakOf(check).value_or(Break{}).at, 12);
+        QVERIFY(!simulation.leaks().isEmpty());
+    }
+
+    void replaceAllTakesOnlyTheUnitsOwn()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+        const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
+        QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
+        simulation.setRiserPressure(Line::Cold, 12);
+        QVERIFY(simulation.setOpen(first, 0, true));
+        simulation.setRiserPressure(Line::Cold, 4);
+        const PlacedPart part = *project.part(check);
+        const std::optional<Spot> spot = project.spot(check);
+        if (!spot)
+            QFAIL("no spot for the check valve");
+        QVERIFY(project.removePart(check));
+        QVERIFY(!simulation.replaceAllBroken()); // nothing of the unit's own is broken
+        QCOMPARE(project.addPart(part, *spot), check);
+        VERIFY_NEAR(simulation.breakOf(check).value_or(Break{}).at, 12);
+        QVERIFY(simulation.replaceAllBroken());
+        QVERIFY(simulation.broken().isEmpty());
+        QVERIFY(!simulation.replaceAllBroken());
+    }
+
+    void replacingDropsTheTest()
+    {
+        // A ball valve, a check valve rated 8 and the pump at the last port: pumped to 9 bar, the
+        // check valve breaks and the test fails.
+        Catalog weak = embeddedCatalog();
+        for (PartType &type : weak.parts) {
+            if (type.id == u"check-valve")
+                type.ratedPressure = 8;
+        }
+        Project project(weak);
+        Simulation simulation(project);
+        QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 0).isEmpty());
+        const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
+        QVERIFY(simulation.setTestMode(true));
+        QVERIFY(simulation.attachPump({ check, u"out"_s }));
+        for (int stroke = 0; stroke < 9; ++stroke)
+            QVERIFY(simulation.stroke());
+        simulation.step(1800);
+        while (simulation.release()) { }
+        simulation.step(1800);
+        QCOMPARE(simulation.testStage(), TestStage::Done);
+        VERIFY_NEAR(simulation.needle(), 0);
+        QVERIFY(simulation.breakOf(check));
+        QVERIFY(simulation.replaceBroken(check));
+        QCOMPARE(simulation.testStage(), TestStage::None);
+    }
+
     void faultAndDamageSurviveRemoveAndUndo()
     {
         Project project(embeddedCatalog());

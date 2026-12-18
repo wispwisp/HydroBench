@@ -61,6 +61,7 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
     case Kind::Undo:
     case Kind::Redo:
     case Kind::DetachPump:
+    case Kind::Replace:
         return simulation.holdsPressure()
                 ? QCoreApplication::translate("PressureTest", "Release the pressure first")
                 : QString();

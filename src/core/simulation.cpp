@@ -911,6 +911,40 @@ bool Simulation::cleanStrainer(const QString &id)
     return true;
 }
 
+bool Simulation::replaceBroken(const QString &object)
+{
+    const auto item = std::ranges::find(m_built.breakables, object, &Built::Breakable::object);
+    if (item == m_built.breakables.end() || !m_damage.contains(item->made))
+        return false;
+    makeNew(*item);
+    dropTest();
+    solve();
+    return true;
+}
+
+bool Simulation::replaceAllBroken()
+{
+    bool any = false;
+    for (const Built::Breakable &item : m_built.breakables) {
+        if (!m_damage.contains(item.made))
+            continue;
+        makeNew(item);
+        any = true;
+    }
+    if (!any)
+        return false;
+    dropTest();
+    solve();
+    return true;
+}
+
+void Simulation::makeNew(const Built::Breakable &item)
+{
+    m_damage.remove(item.made);
+    m_litres.remove(item.object);
+    m_caught.remove(item.object);
+}
+
 double Simulation::elapsed() const
 {
     return m_elapsed;

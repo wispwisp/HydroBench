@@ -293,3 +293,19 @@ QString knockText(const Project &project, const Knock &knock)
     return QCoreApplication::translate("Conditions", "%1 shut off: water hammer, %2")
             .arg(fixtureName(project, knock.fixture), lines.join(u"; "_s));
 }
+
+QString brokeAgainText(const Project &project, const Simulation &simulation,
+                       const QStringList &objects)
+{
+    QStringList names;
+    for (const QString &object : objects)
+        names << objectName(project, object);
+    if (objects.size() == 1) {
+        const std::optional<Break> broke = simulation.breakOf(objects.first());
+        return QCoreApplication::translate("Conditions",
+                                           "%1 broke again at %2: lower the pressure first")
+                .arg(names.first(), pressureText(broke ? broke->at : 0));
+    }
+    return QCoreApplication::translate("Conditions", "%1 broke again: lower the pressure first")
+            .arg(names.join(u", "_s));
+}

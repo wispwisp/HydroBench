@@ -174,6 +174,26 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
         if (m_editor.allowed({ .kind = UserAction::Kind::CleanStrainer, .id = m_selectedId }))
             m_simulation.cleanStrainer(m_selectedId);
     });
+    m_replaceAction = new QAction(this);
+    m_replaceAction->setObjectName(u"replaceAction"_s);
+    connect(m_replaceAction, &QAction::triggered, this, [this] {
+        const QString object = brokenSelection();
+        if (object.isEmpty()
+            || !m_editor.allowed({ .kind = UserAction::Kind::Replace, .id = object }))
+            return;
+        m_simulation.replaceBroken(object);
+        if (m_simulation.breakOf(object))
+            emit hint(brokeAgainText(m_project, m_simulation, { object }));
+    });
+    m_replaceAllAction = new QAction(this);
+    m_replaceAllAction->setObjectName(u"replaceAllAction"_s);
+    connect(m_replaceAllAction, &QAction::triggered, this, [this] {
+        if (!m_editor.allowed({ .kind = UserAction::Kind::Replace }))
+            return;
+        m_simulation.replaceAllBroken();
+        if (const QStringList again = m_simulation.broken(); !again.isEmpty())
+            emit hint(brokeAgainText(m_project, m_simulation, again));
+    });
     m_gaugeJumpTimer = new QTimer(this);
     m_gaugeJumpTimer->setObjectName(u"gaugeJumpTimer"_s);
     m_gaugeJumpTimer->setSingleShot(true);
@@ -428,6 +448,8 @@ void EditorScene::retranslate()
     if (m_faultMenu)
         m_faultMenu->setTitle(tr("Fault"));
     m_cleanStrainerAction->setText(tr("Clean strainer"));
+    m_replaceAction->setText(tr("Replace with a new one"));
+    m_replaceAllAction->setText(tr("Replace everything broken"));
     showWater();
 }
 
@@ -750,10 +772,12 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         event->accept();
         return;
     }
-    // A joint has no menu and doesn't move.
+    // A joint doesn't move, and has a menu only while it is broken.
     if ((rightAlone || event->button() == Qt::LeftButton) && !joint.isEmpty()) {
         cancelMove(); // one still running lost its release
         selectJoint(joint);
+        if (rightAlone && m_simulation.breakOf(joint))
+            showContextMenu(event);
         event->accept();
         return;
     }
@@ -953,7 +977,8 @@ void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
         m_faultMenu->addActions(m_faultActions->actions());
     }
     m_contextMenu->clear(); // deletes only its own separator
-    m_contextMenu->addActions(m_contextActions);
+    if (m_selectedJoint.isEmpty())
+        m_contextMenu->addActions(m_contextActions);
     const PlacedPart *part = m_project.part(m_selectedId);
     const PartType *type = part ? m_project.catalog().part(part->type) : nullptr;
     if (type && type->mesh == Mesh::Cleanable) {
@@ -966,7 +991,23 @@ void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
         m_contextMenu->addMenu(m_faultMenu);
         m_faultActions->actions().at(int(m_simulation.fault(m_selectedId)))->setChecked(true);
     }
+    if (!brokenSelection().isEmpty()) {
+        if (!m_contextMenu->isEmpty())
+            m_contextMenu->addSeparator();
+        m_contextMenu->addAction(m_replaceAction);
+        if (m_simulation.broken().size() > 1)
+            m_contextMenu->addAction(m_replaceAllAction);
+    }
     m_contextMenu->popup(event->screenPos());
+}
+
+QString EditorScene::brokenSelection() const
+{
+    for (const QString &object : { m_selectedId, m_selectedPipe, m_selectedJoint }) {
+        if (m_simulation.breakOf(object))
+            return object;
+    }
+    return {};
 }
 
 void EditorScene::liftTo(QPointF centre)

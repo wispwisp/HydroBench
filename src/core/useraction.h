@@ -35,6 +35,7 @@ struct UserAction
         NightPressure,   // on: to turn it on
         PressureDrop,    // on: to turn it on
         CleanStrainer,   // id: the strainer
+        Replace,         // id: the broken object; "" for everything broken
         PressureTest,    // on: to turn the mode on
         PlugOutlets,
         AttachPump, // outlet: the port
@@ -52,7 +53,7 @@ struct UserAction
     QString type{};  // PlacePart, PlaceFixture: the catalog id; AddPipe: the pipe's system
     QString id{};    // MovePart, DeletePart, FlipPart, EditPart, MoveFixture, DeleteFixture,
                      // DeletePipe, EditPipe, SetValve, SwitchFixture, SetFault, Mop,
-                     // ResetController, CleanStrainer
+                     // ResetController, CleanStrainer, Replace
     Spot spot{};     // PlacePart, MovePart; PlaceFixture, MoveFixture and Mop use spot.x
     QString joint{}; // EditJoint: the joint's key
     PortRef outlet{}, inlet{}; // AddPipe; AttachPump: outlet is the port

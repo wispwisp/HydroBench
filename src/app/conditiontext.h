@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 class Catalog;
 class Project;
@@ -33,5 +34,8 @@ struct Leak;
                                const QString &valveId);
 // A click on the controller while the sensor is wet.
 [[nodiscard]] QString stillWetText(const Project &project, const QString &sensorId);
+// What the status bar says when replacing left these broken again: one at its pressure, or a list.
+[[nodiscard]] QString brokeAgainText(const Project &project, const Simulation &simulation,
+                                     const QStringList &objects);
 // A fast closer's knock, for the status bar; "" when no line knocked.
 [[nodiscard]] QString knockText(const Project &project, const Knock &knock);

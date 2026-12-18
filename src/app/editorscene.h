@@ -136,6 +136,7 @@ private:
     [[nodiscard]] QString pipeAt(QPointF scenePos) const;  // the pipe there; "" if none
     [[nodiscard]] bool puddleAt(QPointF scenePos) const;   // a puddle's click area is there
     void showContextMenu(QGraphicsSceneMouseEvent *event);
+    [[nodiscard]] QString brokenSelection() const; // the selected part, pipe or joint if broken
     // Shows the part being moved, with its side part, where a release with the part centred at the
     // point would put it, and the other parts making room; tinted where it can't go, with the
     // others where the model has them; where it has no place, under the cursor. A fixture shows on
@@ -197,6 +198,8 @@ private:
     QPointer<QMenu> m_faultMenu;    // a fixture's Fault submenu, made with the context menu
     QActionGroup *m_faultActions;   // None, Burst hose, Drip: in FixtureFault's order
     QAction *m_cleanStrainerAction; // in a strainer's menu, enabled while its mesh holds dirt
+    QAction *m_replaceAction;       // in the menu of what is broken
+    QAction *m_replaceAllAction;    // there too, when two or more things are broken
     QString m_movingId;             // pressed with the left button, until the release
     bool m_lifted = false;          // dragged past the start distance
     QString m_switchId;     // the part or fixture whose handle or button the press is on, until the

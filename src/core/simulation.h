@@ -170,6 +170,10 @@ public:
     [[nodiscard]] double openShare(QStringView partId) const;
     // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
     bool cleanStrainer(const QString &id);
+    // A new one is whole: a mesh clean, a meter at 0; valves stay. Drops the test, solves. False
+    // unless the object is in broken().
+    bool replaceBroken(const QString &object);
+    bool replaceAllBroken(); // false if nothing is broken
     // The pressure test's mode (ADR 0028); false if unchanged. Turning it off takes the pump off
     // with its water, reconnects the fixtures (all off) and drops the test. Solves.
     bool setTestMode(bool on);
@@ -281,7 +285,8 @@ private:
     // reached and moves the stages on. True when it has just reached Done. Time alone unticks no
     // check (in a step the controller only shuts valves), so a timed solve skips the checks.
     bool testWatch(bool timed);
-    void dropTest(); // stage None, the record cleared
+    void dropTest();                            // stage None, the record cleared
+    void makeNew(const Built::Breakable &item); // forgets its damage, its litres and its dirt
     // Drops the test and takes the pump off if its port is gone, then solves.
     void onProjectChanged();
     // The parts a knock on the line reaches, from the manifold up, each with the port it comes in

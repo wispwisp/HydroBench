@@ -467,6 +467,11 @@ private slots:
     void brokenPipeAndJointAreNamedInRussianAndKazakh_data();
     void brokenPipeAndJointAreNamedInRussianAndKazakh();
     void brokenPipeDripsFromItsMiddle();
+    void brokenPartHasReplace();
+    void brokenJointHasOnlyReplace();
+    void replacingAboveTheRatingHints();
+    void replacingHintsFollowLanguage();
+    void replaceAsksTheGateAndTheTest();
     void hintStaysUntilItsTimeout();
     void conditionsFollowLanguage();
     void scenarioFlaxOnAUnion();
@@ -493,6 +498,8 @@ private:
     // Chooses the action, by object name, in the fixture's Fault menu; false if it isn't there.
     bool chooseFault(const QString &fixture, const QString &action);
     void closeMenus(); // the part menu and its submenu
+    // Right-clicks the scene point as a user's pointer does; the context menu if it opened.
+    QMenu *openMenuAt(QPointF scenePos);
     [[nodiscard]] QAction *action(const QString &name) const;
     [[nodiscard]] QString message() const; // the status bar's
     // The scenario's unit, built through the editor and the Pipe tool: a cold line of a ball
@@ -619,6 +626,14 @@ void TestProtecting::closeMenus()
         if (menu && menu->isVisible())
             QTest::keyClick(menu, Qt::Key_Escape);
     }
+}
+
+QMenu *TestProtecting::openMenuAt(QPointF scenePos)
+{
+    QTest::mouseMove(canvas()->viewport(), at(scenePos));
+    QTest::mouseClick(canvas()->viewport(), Qt::RightButton, {}, at(scenePos));
+    auto *menu = window->findChild<QMenu *>(u"partContextMenu"_s);
+    return menu && menu->isVisible() ? menu : nullptr;
 }
 
 QAction *TestProtecting::action(const QString &name) const
@@ -1986,6 +2001,179 @@ void TestProtecting::brokenPipeAndJointAreNamedInRussianAndKazakh()
                                         &Leak::kind);
     QVERIFY(leak != leaks.end());
     QCOMPARE(leakText(project, simulation, *leak), expected);
+}
+
+namespace {
+// A cold ball valve, a check valve (rated 10) for each id wanted, and a closed ball valve, the
+// first open at 12 bar and then at 4: the check valves broke at 12 and still leak. Returns the
+// check valves.
+QStringList brokenChecks(Project &project, Simulation &simulation, int count)
+{
+    const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+    QStringList checks;
+    for (int index = 1; index <= count; ++index)
+        checks << add(project, u"check-valve"_s, Line::Cold, index);
+    add(project, u"ball-valve"_s, Line::Cold, count + 1);
+    simulation.setRiserPressure(Line::Cold, 12);
+    simulation.setOpen(first, 0, true);
+    simulation.setRiserPressure(Line::Cold, 4);
+    return checks;
+}
+} // namespace
+
+void TestProtecting::brokenPartHasReplace()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString whole = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QStringList checks = brokenChecks(project, simulation, 1);
+    QCOMPARE(simulation.broken(), checks);
+
+    QMenu *menu = openMenuAt(project.partRect(whole).center());
+    QVERIFY(menu);
+    QVERIFY(!menu->actions().contains(action(u"replaceAction"_s)));
+    QVERIFY(!menu->actions().contains(action(u"replaceAllAction"_s)));
+    closeMenus();
+
+    menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    QCOMPARE(menu->actions().last(), action(u"replaceAction"_s));
+    QCOMPARE(action(u"replaceAction"_s)->text(), u"Replace with a new one"_s);
+    QVERIFY(!menu->actions().contains(action(u"replaceAllAction"_s)));
+    closeMenus();
+}
+
+void TestProtecting::brokenJointHasOnlyReplace()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+    const QString meter = add(project, u"meter"_s, Line::Cold, 1);
+    add(project, u"ball-valve"_s, Line::Cold, 2);
+    const Joint joint = project.joint(first + u'|' + meter).value_or(Joint{});
+    QVERIFY(!joint.key.isEmpty());
+    const QPointF middle = (joint.from + joint.to) / 2;
+
+    // Whole: selected, no menu.
+    QVERIFY(!openMenuAt(middle));
+    QCOMPARE(editorScene()->selectedJointKey(), joint.key);
+
+    simulation.setRiserPressure(Line::Cold, 12);
+    simulation.setOpen(first, 0, true);
+    QCOMPARE(simulation.broken().size(), 2);
+    QMenu *menu = openMenuAt(middle);
+    QVERIFY(menu);
+    QCOMPARE(menu->actions(),
+             (QList<QAction *>{ action(u"replaceAction"_s), action(u"replaceAllAction"_s) }));
+    QVERIFY(saveScreenshot(*menu, u"f14"_s, u"replace-menu"_s));
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"replace-window"_s));
+    closeMenus();
+}
+
+void TestProtecting::replacingAboveTheRatingHints()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QStringList checks = brokenChecks(project, simulation, 1);
+    simulation.setRiserPressure(Line::Cold, 12);
+    const int edits = window->undoStack().count();
+    QMenu *menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAction"_s));
+    QCOMPARE(message(), u"CV1 broke again at 12.0 bar: lower the pressure first"_s);
+    VERIFY_NEAR(simulation.breakOf(checks.first()).value_or(Break{}).at, 12);
+
+    // Lowered, it is replaced for good, and nothing says so.
+    simulation.setRiserPressure(Line::Cold, 4);
+    window->statusBar()->clearMessage();
+    menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAction"_s));
+    QVERIFY(!simulation.breakOf(checks.first()));
+    QCOMPARE(message(), u"Ready"_s);
+    QCOMPARE(window->undoStack().count(), edits);
+    QVERIFY(!window->isWindowModified());
+}
+
+void TestProtecting::replacingHintsFollowLanguage()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QStringList checks = brokenChecks(project, simulation, 2);
+    simulation.setRiserPressure(Line::Cold, 12);
+    QVERIFY(simulation.broken().size() >= 2);
+    const auto replace = [&](const QString &id, const QString &which) {
+        QMenu *menu = openMenuAt(project.partRect(id).center());
+        QVERIFY(menu);
+        clickMenuItem(menu, action(which));
+    };
+    QCOMPARE(action(u"replaceAllAction"_s)->text(), u"Replace everything broken"_s);
+    replace(checks.first(), u"replaceAllAction"_s);
+    const QStringList again = simulation.broken();
+    QCOMPARE(message(),
+             ::objectName(project, again.first()) + u", "_s + ::objectName(project, again.last())
+                     + u" broke again: lower the pressure first"_s);
+    chooseLanguage(*window, u"ru"_s);
+    replace(checks.first(), u"replaceAction"_s);
+    QCOMPARE(message(),
+             u"%1: снова поломка при 12,0 бар, сначала снизьте давление"_s.arg(
+                     ::objectName(project, checks.first())));
+    replace(checks.first(), u"replaceAllAction"_s);
+    QCOMPARE(message(),
+             ::objectName(project, again.first()) + u", "_s + ::objectName(project, again.last())
+                     + u": снова поломка, сначала снизьте давление"_s);
+    chooseLanguage(*window, u"kk"_s);
+    replace(checks.first(), u"replaceAction"_s);
+    QCOMPARE(message(),
+             u"%1 12,0 бар кезінде қайтадан бұзылды: алдымен қысымды төмендетіңіз"_s.arg(
+                     ::objectName(project, checks.first())));
+    replace(checks.first(), u"replaceAllAction"_s);
+    QCOMPARE(message(),
+             ::objectName(project, again.first()) + u", "_s + ::objectName(project, again.last())
+                     + u" қайтадан бұзылды: алдымен қысымды төмендетіңіз"_s);
+}
+
+void TestProtecting::replaceAsksTheGateAndTheTest()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QStringList checks = brokenChecks(project, simulation, 1);
+    const std::optional<Break> broke = simulation.breakOf(checks.first());
+    QVERIFY(broke);
+    const int edits = window->undoStack().count();
+
+    KindGate gate;
+    gate.refused = { UserAction::Kind::Replace };
+    window->setActionGate(&gate);
+    QMenu *menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAction"_s));
+    QVERIFY(simulation.breakOf(checks.first()));
+    QCOMPARE(message(), u"Not now."_s);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::Replace);
+    QCOMPARE(gate.asked[0].id, checks.first());
+    window->setActionGate(nullptr);
+
+    // The pump holds water: the real gate refuses.
+    const QString last = project.partIds().last();
+    simulation.setOpen(project.partIds().first(), 0, false);
+    QVERIFY(simulation.setTestMode(true));
+    QVERIFY(simulation.plugOutlets());
+    QVERIFY(simulation.attachPump({ last, u"out"_s }));
+    QVERIFY(simulation.stroke());
+    QVERIFY(simulation.holdsPressure());
+    menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAction"_s));
+    QCOMPARE(message(), u"Release the pressure first"_s);
+    QVERIFY(simulation.breakOf(checks.first()));
+    QCOMPARE(window->undoStack().count(), edits);
 }
 
 void TestProtecting::brokenPipeDripsFromItsMiddle()
