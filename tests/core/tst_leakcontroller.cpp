@@ -84,6 +84,21 @@ private slots:
         QCOMPARE(controller.timeLeft(), 6.0);
     }
 
+    void driveTimeCanChange()
+    {
+        LeakController controller = closing();
+        QCOMPARE(controller.driven(), 0.0);
+        controller.advance(4);
+        QCOMPARE(controller.driven(), 4.0);
+        controller.setDriveTime(20);
+        QCOMPARE(controller.timeLeft(), 16.0);
+        controller.setDriveTime(3); // already past
+        QCOMPARE(controller.timeLeft(), 0.0);
+        QCOMPARE(controller.state(), AlarmState::Closing);
+        QCOMPARE(controller.advance(0), AlarmChange::Shut);
+        QCOMPARE(controller.driven(), 0.0);
+    }
+
     void resetNeedsDrySensors()
     {
         LeakController controller = shut();

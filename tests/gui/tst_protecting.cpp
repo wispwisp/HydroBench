@@ -455,6 +455,7 @@ private slots:
     void dragOffTheControllerDoesNotReset();
     void dragOffAPuddleDoesNotMop();
     void resetDuringTheDriveClaimsNothingOpened();
+    void resetDuringTheDriveNamesOnlyWhatItOpened();
     void escCancelsAPressOnTheController();
     void escCancelsAPressOnAPuddle();
     void controllerDeletedDuringThePressDoesNothing();
@@ -1691,6 +1692,35 @@ void TestProtecting::resetDuringTheDriveClaimsNothingOpened()
     click(project.partRect(controller).center());
     QCOMPARE(simulation.alarmState(), AlarmState::Watching);
     QVERIFY(!message().contains(u"opened"_s));
+}
+
+// With unequal drive times a reset during the drive opens the valves that have already shut.
+void TestProtecting::resetDuringTheDriveNamesOnlyWhatItOpened()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    guardedUnit(project);
+    const QString controller = project.controller()->id;
+    const QString sensor = project.sensors().first().id;
+    const QString coldMotor = project.lineParts(Line::Cold)[1].id;
+    const QString hotMotor = project.lineParts(Line::Hot)[1].id;
+    QVERIFY(project.setValue(coldMotor, EngineeringValue::DriveTime, 5));
+    QVERIFY(project.setValue(hotMotor, EngineeringValue::DriveTime, 20));
+    simulation.step(7);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(!simulation.isOpen(coldMotor));
+    QVERIFY(simulation.isOpen(hotMotor));
+    click(project.partRect(sensor).center());
+    QVERIFY(simulation.wetSensors().isEmpty());
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"drive-first-valve-shut"_s));
+
+    click(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(simulation.isOpen(coldMotor));
+    QVERIFY(simulation.isOpen(hotMotor));
+    QCOMPARE(message(), u"LC1 opened MV1"_s);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"reset-during-drive"_s));
 }
 
 // Esc cancels a press on the controller as it does one on a handle.

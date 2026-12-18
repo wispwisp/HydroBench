@@ -1125,13 +1125,12 @@ void EditorScene::controllerPressed(const QString &id)
         emit hint(stillWetText(m_project, wet.first()));
         return;
     }
-    // A reset during the drive only cancels it: nothing was opened.
-    const bool wasShut = m_simulation.alarmState() == AlarmState::Shut;
+    const QStringList valves = m_simulation.valvesToReopen();
     if (!m_editor.allowed({ .kind = UserAction::Kind::ResetController, .id = id })
         || !m_simulation.resetController())
         return;
-    // Empty when there is no motorized valve: nothing was opened.
-    if (const QString text = reopenedText(m_project, m_simulation, id); wasShut && !text.isEmpty())
+    // Empty without a motorized valve, or before the drive has shut one: nothing was opened.
+    if (const QString text = reopenedText(m_project, valves, id); !text.isEmpty())
         emit hint(text);
 }
 

@@ -148,12 +148,17 @@ public:
     // true.
     bool mop(double left, double right);
     [[nodiscard]] AlarmState alarmState() const; // Watching without a controller
-    [[nodiscard]] double driveTimeLeft() const;  // s until the valves shut; infinity unless closing
-    [[nodiscard]] bool holdsValves() const;      // a controller is placed and not watching
+    // s until the last motorized valve has shut, each in its own time from the alarm; without one,
+    // until the catalog's drive time has passed. Infinity unless closing.
+    [[nodiscard]] double driveTimeLeft() const;
+    [[nodiscard]] bool holdsValves() const;               // a controller is placed and not watching
     [[nodiscard]] bool isMotorized(QStringView id) const; // a part whose type has a driveTime
-    // Goes back to watching and solves. If the alarm was Shut, opens every placed motorized valve;
-    // a reset during the drive cancels it and leaves the valves as they are. false without a
-    // controller, while watching, or with a sensor wet.
+    [[nodiscard]] QStringList motorizedValves() const;    // in partIds() order
+    // The motorized valves a reset would open now: every one once the alarm is Shut, those it has
+    // already shut during the drive, none while watching.
+    [[nodiscard]] QStringList valvesToReopen() const;
+    // Goes back to watching, opens valvesToReopen() and solves. A reset during the drive cancels
+    // it. false without a controller, while watching, or with a sensor wet.
     bool resetController();
     // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
     // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves
@@ -308,7 +313,11 @@ private:
     LeakController *placedController();
     // The placed controller's alarm; a watching one without a controller.
     [[nodiscard]] LeakController alarm() const;
-    void setMotorizedOpen(bool open); // every placed motorized valve, straight in m_open
+    // s from the alarm until the last motorized valve has shut; the catalog's without one.
+    [[nodiscard]] double driveTime() const;
+    // Runs the placed controller's drive on by that many s, by the valves and their times as they
+    // are now, and shuts those whose time has passed. True if one shut or the drive ended.
+    bool drive(double seconds);
     // The placed controller sees whether any sensor is wet; then the conditions are worked out.
     void watch();
 
@@ -328,6 +337,7 @@ private:
     QList<Puddle> m_puddles;         // kept for the session; only a mop takes them
     // The alarms, by controller id.
     QHash<QString, LeakController> m_controllers;
+    QSet<QString> m_shutByAlarm;   // the motorized valves the latest alarm's drive has shut
     QList<Condition> m_conditions; // going, oldest first
     Knock m_knock;
     bool m_testMode = false;

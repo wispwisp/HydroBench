@@ -26,7 +26,10 @@ struct Leak;
 // What the status bar says, in the current language.
 [[nodiscard]] QString conditionText(const Project &project, const Simulation &simulation,
                                     const Condition &condition);
-// A reset's moment: "LC1 opened MV1, MV2", every motorized valve of the project; "" without one.
+// A reset's moment: "LC1 opened MV1, MV2", the valves it opened; "" without one.
+[[nodiscard]] QString reopenedText(const Project &project, const QStringList &valves,
+                                   const QString &controllerId);
+// The same with every motorized valve of the project.
 [[nodiscard]] QString reopenedText(const Project &project, const Simulation &simulation,
                                    const QString &controllerId);
 // A click on a motorized valve the controller holds.

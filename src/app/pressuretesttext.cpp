@@ -30,14 +30,12 @@ QString notReady(const TestChecks &checks)
             .arg(items.join(u"; "_s));
 }
 
-// Whether a motorized valve that guards the test is shut, so that a reset would open it.
-bool resetWouldOpenAGuard(const Project &project, const Simulation &simulation)
+// Whether a motorized valve that guards the test is shut and a reset would open it.
+bool resetWouldOpenAGuard(const Simulation &simulation)
 {
-    if (simulation.alarmState() != AlarmState::Shut)
-        return false;
-    const QStringList ids = project.partIds();
+    const QStringList ids = simulation.valvesToReopen();
     return std::any_of(ids.begin(), ids.end(), [&](const QString &id) {
-        return simulation.isMotorized(id) && !simulation.isOpen(id) && simulation.guardsTest(id);
+        return !simulation.isOpen(id) && simulation.guardsTest(id);
     });
 }
 } // namespace
@@ -71,7 +69,7 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
                 ? QCoreApplication::translate("PressureTest", "Release the pressure first")
                 : QString();
     case Kind::ResetController:
-        return simulation.holdsPressure() && resetWouldOpenAGuard(project, simulation)
+        return simulation.holdsPressure() && resetWouldOpenAGuard(simulation)
                 ? QCoreApplication::translate("PressureTest", "Release the pressure first")
                 : QString();
     case Kind::Stroke: {

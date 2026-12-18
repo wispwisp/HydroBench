@@ -135,15 +135,13 @@ QString alarmText(const Project &project, const QString &controllerId)
             .arg(project.designation(controllerId));
 }
 
-// Every motorized valve's designation in board order, joined by ", "; "" if there is none.
-QString motorizedValves(const Project &project, const Simulation &simulation)
+// The valves' designations joined by ", ".
+QString valveNames(const Project &project, const QStringList &valves)
 {
-    QStringList valves;
-    for (const QString &id : project.partIds()) {
-        if (simulation.isMotorized(id))
-            valves << project.designation(id);
-    }
-    return valves.join(u", "_s);
+    QStringList names;
+    for (const QString &id : valves)
+        names << project.designation(id);
+    return names.join(u", "_s);
 }
 } // namespace
 
@@ -210,11 +208,11 @@ QString conditionText(const Project &project, const Simulation &simulation,
         return alarmText(project, condition.key);
     case Condition::Kind::ValvesShut: {
         // Without a motorized valve nothing was shut: the alarm is all there is to say.
-        const QString valves = motorizedValves(project, simulation);
+        const QStringList valves = simulation.motorizedValves();
         if (valves.isEmpty())
             return alarmText(project, condition.key);
         return QCoreApplication::translate("Conditions", "%1 has shut %2")
-                .arg(project.designation(condition.key), valves);
+                .arg(project.designation(condition.key), valveNames(project, valves));
     }
     case Condition::Kind::NightPressure:
         return QCoreApplication::translate("Conditions", "Night pressure: the risers are at %1")
@@ -252,14 +250,18 @@ QString conditionText(const Project &project, const Simulation &simulation,
     return {};
 }
 
-QString reopenedText(const Project &project, const Simulation &simulation,
-                     const QString &controllerId)
+QString reopenedText(const Project &project, const QStringList &valves, const QString &controllerId)
 {
-    const QString valves = motorizedValves(project, simulation);
     if (valves.isEmpty())
         return {};
     return QCoreApplication::translate("Conditions", "%1 opened %2")
-            .arg(project.designation(controllerId), valves);
+            .arg(project.designation(controllerId), valveNames(project, valves));
+}
+
+QString reopenedText(const Project &project, const Simulation &simulation,
+                     const QString &controllerId)
+{
+    return reopenedText(project, simulation.motorizedValves(), controllerId);
 }
 
 QString holdText(const Project &project, const QString &controllerId, const QString &valveId)

@@ -81,6 +81,12 @@ live without a solve; the solve at `changed()` is the new unit's first.
   `FlowTolerance`, because a still element's rounding can exceed the latter: at
   16 bar and above even with catalog losses.
 - ADR 0024: the risers' pressures are design, not live state.
+- ADR 0025: a motorized valve shuts its own drive time after the alarm, so one
+  drive can shut some valves before others. It ends when the last has shut;
+  without a motorized valve it takes the catalog's 10 s. A time changed during
+  the drive counts from the alarm. A reset during the drive opens the valves
+  that alarm has already shut, and no other, so the pressure test refuses it
+  too when one of them guards the pump's water.
 - ADR 0026: the file holds the values, and New and Open forget the water at
   `replaced()` instead of a reset before it.
 - ADR 0027: the day, night and drop pressures, the arrestor's share and the

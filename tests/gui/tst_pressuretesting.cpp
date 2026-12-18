@@ -359,6 +359,7 @@ private slots:
     void inletsAndBareOutletsLockUnderPressure();
     void aLowerValveWithAFreeOutLocksUnderPressure();
     void resetOpeningTheInletIsRefusedUnderPressure();
+    void resetDuringTheDriveOpeningTheInletIsRefusedUnderPressure();
     void disconnectedFixtureClickShowsTheHint();
     void undoNeverUndoesAStroke();
     void resultTextsNameTheSectionsAndPipes();
@@ -796,6 +797,41 @@ void TestPressureTesting::resetOpeningTheInletIsRefusedUnderPressure()
     QVERIFY(strokes(simulation, 9));
     QVERIFY(!editor.allowed({ .kind = UserAction::Kind::ResetController, .id = controller }));
     QCOMPARE(hint.last().first().toString(), Under);
+}
+
+// The cold inlet has shut while the hot line's slower valve still drives: a reset would open it.
+void TestPressureTesting::resetDuringTheDriveOpeningTheInletIsRefusedUnderPressure()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    QUndoStack stack;
+    Editor editor(project, stack);
+    editor.setSimulation(&simulation);
+    QSignalSpy hint(&editor, &Editor::hint);
+    const QString inlet = add(project, u"motorized-valve"_s, Line::Cold, 0);
+    const QString tee = add(project, u"tee"_s, Line::Cold, 1);
+    const QString slow = add(project, u"motorized-valve"_s, Line::Hot, 0);
+    QVERIFY(project.setValue(inlet, EngineeringValue::DriveTime, 5));
+    QVERIFY(project.setValue(slow, EngineeringValue::DriveTime, 120));
+    const QString controller = addAt(project, u"leak-controller"_s, {});
+    addAt(project, u"floor-sensor"_s, { .x = project.partRect(tee).center().x() - 35 });
+
+    // The tee's free ports pour until the sensor is wet and the drive shuts the inlet.
+    for (int second = 0; second < 30 && simulation.isOpen(inlet); ++second)
+        simulation.step(1);
+    QVERIFY(!simulation.isOpen(inlet));
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(simulation.mop(-1e6, 1e6));
+
+    QVERIFY(simulation.setTestMode(true));
+    addAt(project, u"plug-1-2"_s, { .host = tee });
+    QVERIFY(simulation.attachPump({ tee, u"out"_s }));
+    QVERIFY(strokes(simulation, 9));
+    const UserAction reset{ .kind = UserAction::Kind::ResetController, .id = controller };
+    QVERIFY(!editor.allowed(reset));
+    QCOMPARE(hint.last().first().toString(), Under);
+    QVERIFY(releaseAll(simulation));
+    QVERIFY(editor.allowed(reset));
 }
 
 void TestPressureTesting::disconnectedFixtureClickShowsTheHint()

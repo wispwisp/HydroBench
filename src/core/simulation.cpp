@@ -185,6 +185,7 @@ void Simulation::forget()
     m_caught.clear();
     m_puddles.clear();
     m_controllers.clear();
+    m_shutByAlarm.clear();
     m_conditions.clear();
     m_knock = {};
     m_testMode = false;
@@ -628,6 +629,7 @@ void Simulation::onProjectChanged()
         m_needle = 0;
         m_stretch = 0;
     }
+    drive(0); // a valve whose time has passed by now shuts at once
     solve();
 }
 
@@ -867,16 +869,33 @@ bool Simulation::isMotorized(QStringView id) const
     return type && type->driveTime > 0;
 }
 
+QStringList Simulation::motorizedValves() const
+{
+    QStringList valves = m_project.partIds();
+    valves.removeIf([this](const QString &id) { return !isMotorized(id); });
+    return valves;
+}
+
+QStringList Simulation::valvesToReopen() const
+{
+    if (!holdsValves())
+        return {};
+    QStringList valves = motorizedValves();
+    if (alarmState() == AlarmState::Closing)
+        valves.removeIf([this](const QString &id) { return !m_shutByAlarm.contains(id); });
+    return valves;
+}
+
 bool Simulation::resetController()
 {
     LeakController *controller = placedController();
     if (!controller)
         return false;
-    const bool shut = controller->state() == AlarmState::Shut;
+    const QStringList valves = valvesToReopen();
     if (controller->reset(!wetSensors().isEmpty()) != AlarmChange::Cleared)
         return false;
-    if (shut) // a reset during the drive leaves the valves as they are
-        setMotorizedOpen(true);
+    for (const QString &id : valves)
+        m_open.insert(valveKey(id, 0), true);
     solve();
     return true;
 }
@@ -1030,8 +1049,15 @@ void Simulation::step(double seconds)
                 moment = std::min(moment, (next - caught(id)) / flow * 60);
             }
         }
-        // And where the controller's drive ends, as the motorized valves shut there.
+        // And where the controller's drive ends or the next motorized valve shuts.
         moment = std::min(moment, driveTimeLeft());
+        if (alarmState() == AlarmState::Closing) {
+            for (const QString &id : motorizedValves()) {
+                const double time = m_project.value(id, EngineeringValue::DriveTime);
+                if (isOpen(id))
+                    moment = std::min(moment, time - alarm().driven());
+            }
+        }
         // And where the needle has moved by NeedleStep, as the pump's pressure changes there.
         const double needleLeft = m_needleUntil - m_elapsed;
         moment = std::min(moment, needleLeft);
@@ -1086,10 +1112,7 @@ void Simulation::step(double seconds)
         }
         m_elapsed += moment;
         seconds -= moment;
-        LeakController *controller = placedController();
-        const bool shut = controller && controller->advance(moment) == AlarmChange::Shut;
-        if (shut)
-            setMotorizedOpen(false);
+        const bool shut = drive(moment);
         if (full || shut || stepped || moved || staged) {
             solve(true);
             solvedAny = true;
@@ -1482,13 +1505,7 @@ double Simulation::elementFlow(QStringView object) const
 LeakController *Simulation::placedController()
 {
     const PlacedPart *placed = m_project.controller();
-    if (!placed)
-        return nullptr;
-    auto controller = m_controllers.find(placed->id);
-    if (controller == m_controllers.end())
-        controller = m_controllers.insert(placed->id,
-                                          LeakController(largestDriveTime(m_project.catalog())));
-    return &*controller;
+    return placed ? &m_controllers[placed->id] : nullptr;
 }
 
 LeakController Simulation::alarm() const
@@ -1497,19 +1514,48 @@ LeakController Simulation::alarm() const
     return placed ? m_controllers.value(placed->id) : LeakController();
 }
 
-void Simulation::setMotorizedOpen(bool open)
+double Simulation::driveTime() const
 {
-    for (const QString &id : m_project.partIds()) {
-        if (isMotorized(id))
-            m_open.insert(valveKey(id, 0), open);
+    const QStringList valves = motorizedValves();
+    if (valves.isEmpty())
+        return largestDriveTime(m_project.catalog());
+    double longest = 0;
+    for (const QString &id : valves) {
+        // One this alarm has shut is not waited for, even with a longer time since.
+        if (!m_shutByAlarm.contains(id))
+            longest = std::max(longest, m_project.value(id, EngineeringValue::DriveTime));
     }
+    return longest;
+}
+
+bool Simulation::drive(double seconds)
+{
+    LeakController *controller = placedController();
+    if (!controller || controller->state() != AlarmState::Closing)
+        return false;
+    controller->setDriveTime(driveTime());
+    const bool ended = controller->advance(seconds) == AlarmChange::Shut;
+    bool changed = ended;
+    for (const QString &id : motorizedValves()) {
+        const double left = m_project.value(id, EngineeringValue::DriveTime) - controller->driven();
+        // The 1e-9 lets a moment cut at a valve's time count.
+        if (!isOpen(id) || (!ended && left > 1e-9))
+            continue;
+        m_open.insert(valveKey(id, 0), false);
+        m_shutByAlarm.insert(id);
+        changed = true;
+    }
+    return changed;
 }
 
 void Simulation::watch()
 {
     const QStringList wet = wetSensors();
-    if (LeakController *controller = placedController())
-        controller->see(!wet.isEmpty());
+    LeakController *controller = placedController();
+    if (controller && controller->see(!wet.isEmpty()) == AlarmChange::Raised) {
+        m_shutByAlarm.clear();
+        controller->setDriveTime(driveTime());
+    }
 
     QList<Condition> going;
     for (const Leak &leak : leaks()) {

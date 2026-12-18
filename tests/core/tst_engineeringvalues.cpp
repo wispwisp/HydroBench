@@ -167,6 +167,35 @@ LineKnock onlyKnock(const Simulation &simulation)
     return lines.size() == 1 ? lines.first() : LineKnock{};
 }
 
+// A cold line of a ball valve and two motorized valves, the first with 5 s and the second with 20
+// s.
+struct DrivenLine
+{
+    QString first, second, sensor;
+};
+
+// The line, its riser joint seeping onto a sensor that is already wet: a controller placed now
+// raises its alarm at once.
+DrivenLine drivenLine(Project &project, Simulation &simulation)
+{
+    const QString valve = addAt(project, u"ball-valve"_s, { .line = Cold, .index = 0 });
+    DrivenLine line;
+    line.first = addAt(project, u"motorized-valve"_s, { .line = Cold, .index = 1 });
+    line.second = addAt(project, u"motorized-valve"_s, { .line = Cold, .index = 2 });
+    project.setValue(line.first, Value::DriveTime, 5);
+    project.setValue(line.second, Value::DriveTime, 20);
+    project.setJointChoice(riserId(Cold) + u'|' + valve, { FittingWay::Plain, { u"gasket"_s } });
+    line.sensor = addAt(project, u"floor-sensor"_s, { .x = 95 }); // around the line's water
+    simulation.step(1);
+    return line;
+}
+
+bool mopAround(const Project &project, Simulation &simulation, const QString &sensor)
+{
+    const QRectF picture = project.partRect(sensor);
+    return simulation.mop(picture.left(), picture.right());
+}
+
 } // namespace
 
 class TstEngineeringValues : public QObject
@@ -203,6 +232,12 @@ private slots:
     void theBestArrestorCounts();
     void aSlowerCloseKnocksSofter();
     void aSlowerMixerKnocksEachLineByItsPipe();
+    void valvesShutAtTheirOwnTimes();
+    void valvesShutAtTheSameMomentsAtEveryTick_data();
+    void valvesShutAtTheSameMomentsAtEveryTick();
+    void resetDuringTheDriveReopensWhatItShut();
+    void aTimeChangedDuringTheDriveCountsFromTheAlarm();
+    void aControllerWithoutAValveKeepsTenSeconds();
     void extremeValuesStillSettle_data();
     void extremeValuesStillSettle();
 };
@@ -1018,6 +1053,163 @@ void TstEngineeringValues::aSlowerMixerKnocksEachLineByItsPipe()
     QCOMPARE(lines.size(), 2);
     VERIFY_NEAR(lines[0].spike, 0.25 * spike(std::sqrt(lost / coldR), 14.4));
     VERIFY_NEAR(lines[1].spike, 0.5 * spike(std::sqrt(lost / hotR), 14.4)); // 12 / 480 / 0.05
+}
+
+void TstEngineeringValues::valvesShutAtTheirOwnTimes()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QCOMPARE(simulation.driveTimeLeft(), 20.0);
+
+    simulation.step(4.9);
+    QVERIFY(simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
+    simulation.step(0.2);
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(!simulation.setOpen(line.first, 0, true)); // held until the reset
+
+    simulation.step(14.8);
+    QVERIFY(simulation.isOpen(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    simulation.step(0.2);
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(!simulation.isOpen(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(std::isinf(simulation.driveTimeLeft()));
+}
+
+void TstEngineeringValues::valvesShutAtTheSameMomentsAtEveryTick_data()
+{
+    QTest::addColumn<double>("tick"); // s
+    QTest::newRow("one step of 60") << 60.0;
+    QTest::newRow("sixty steps of 1") << 1.0;
+    QTest::newRow("steps that miss both times") << 0.7;
+}
+
+void TstEngineeringValues::valvesShutAtTheSameMomentsAtEveryTick()
+{
+    QFETCH(const double, tick);
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    const double alarm = simulation.elapsed();
+    QList<std::pair<QString, double>> moments; // each valve that shut, and s from the alarm
+    connect(&simulation, &Simulation::solved, this, [&] {
+        for (const QString &id : { line.first, line.second }) {
+            const auto listed = [&id](const auto &moment) { return moment.first == id; };
+            if (!simulation.isOpen(id) && std::ranges::none_of(moments, listed))
+                moments.append({ id, simulation.elapsed() - alarm });
+        }
+    });
+    while (simulation.elapsed() < alarm + 60 - 1e-6)
+        simulation.step(tick);
+    QCOMPARE(moments.size(), 2);
+    QCOMPARE(moments[0].first, line.first);
+    QVERIFY2(isNear(moments[0].second, 5), qPrintable(QString::number(moments[0].second)));
+    QCOMPARE(moments[1].first, line.second);
+    QVERIFY2(isNear(moments[1].second, 20), qPrintable(QString::number(moments[1].second)));
+}
+
+void TstEngineeringValues::resetDuringTheDriveReopensWhatItShut()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    const QString byHand = addAt(project, u"motorized-valve"_s, { .line = Cold, .index = 3 });
+    QVERIFY(project.setValue(byHand, Value::DriveTime, 5));
+    QVERIFY(simulation.setOpen(byHand, 0, false));
+    QVERIFY(simulation.valvesToReopen().isEmpty());
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    QVERIFY(simulation.valvesToReopen().isEmpty());
+
+    simulation.step(7);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QCOMPARE(simulation.valvesToReopen(), QStringList{ line.first });
+    QVERIFY(!simulation.resetController()); // the sensor is wet
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(mopAround(project, simulation, line.sensor));
+    QVERIFY(simulation.resetController());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    QVERIFY(simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
+    QVERIFY(!simulation.isOpen(byHand));
+    QVERIFY(simulation.valvesToReopen().isEmpty());
+
+    // What the last alarm shut is forgotten at the next.
+    QVERIFY(simulation.setOpen(line.first, 0, false));
+    simulation.step(7);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(simulation.valvesToReopen().isEmpty());
+    QVERIFY(mopAround(project, simulation, line.sensor));
+    QVERIFY(simulation.resetController());
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
+
+    // Once the alarm is Shut, every one opens.
+    simulation.step(30);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QCOMPARE(simulation.valvesToReopen(), (QStringList{ line.first, line.second, byHand }));
+    QVERIFY(mopAround(project, simulation, line.sensor));
+    QVERIFY(simulation.resetController());
+    for (const QString &id : { line.first, line.second, byHand })
+        QVERIFY(simulation.isOpen(id));
+}
+
+void TstEngineeringValues::aTimeChangedDuringTheDriveCountsFromTheAlarm()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    simulation.step(3);
+    QVERIFY(project.setValue(line.first, Value::DriveTime, 2)); // the second still drives
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(isNear(simulation.driveTimeLeft(), 17));
+
+    simulation.step(4);
+    QVERIFY(project.setValue(line.first, Value::DriveTime, 60)); // it has shut: nothing to wait for
+    QVERIFY(!simulation.isOpen(line.first));
+    QVERIFY(isNear(simulation.driveTimeLeft(), 13));
+    QVERIFY(project.setValue(line.second, Value::DriveTime, 30));
+    QVERIFY(isNear(simulation.driveTimeLeft(), 23));
+
+    QSignalSpy solved(&simulation, &Simulation::solved);
+    QVERIFY(project.setValue(line.second, Value::DriveTime, 3));
+    QVERIFY(!simulation.isOpen(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QCOMPARE(solved.count(), 1);
+}
+
+void TstEngineeringValues::aControllerWithoutAValveKeepsTenSeconds()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    QCOMPARE(simulation.driveTimeLeft(), 20.0);
+    simulation.step(4);
+    QVERIFY(project.removePart(line.first));
+    QVERIFY(project.removePart(line.second));
+    QVERIFY(isNear(simulation.driveTimeLeft(), 6));
+    simulation.step(5.9);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    simulation.step(0.2);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QVERIFY(simulation.valvesToReopen().isEmpty());
+
+    QVERIFY(mopAround(project, simulation, line.sensor));
+    QVERIFY(simulation.resetController());
+    simulation.step(1);
+    QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+    QVERIFY(simulation.driveTimeLeft() <= 10 && simulation.driveTimeLeft() > 9);
 }
 
 void TstEngineeringValues::extremeValuesStillSettle_data()
