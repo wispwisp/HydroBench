@@ -14,13 +14,17 @@ inline constexpr double MaxPuddleWidth = 600; // mm
 inline constexpr double WettingLitres = 1e-6; // L: the least water that wets what it touches
 
 enum class FixtureFault : std::uint8_t { None, BurstHose, Drip };
-enum class LeakKind : std::uint8_t { Pour, Joint, Fault, Damage };
+enum class LeakKind : std::uint8_t { Pour, Joint, Fault, JointDamage, PipeDamage, Damage };
 
 struct Leak
 {
     LeakKind kind = LeakKind::Pour;
-    QString key;     // "pour:<id>/<port>", "joint:<joint key>", "fault:<fixture id>", "damage:<id>"
-    QString id;      // Pour, Damage: the part; Joint: the joint's key; Fault: the fixture
+    // "pour:<id>/<port>", "joint:<joint key>", "fault:<fixture id>"; "damage:<id>" for all three
+    // kinds of damage
+    QString key;
+    // Pour, Damage: the part; Joint, JointDamage: the joint's key; Fault: the fixture; PipeDamage:
+    // the pipe
+    QString id;
     QString port;    // Pour: its open port; else ""
     double flow = 0; // L/min out
     QPointF point;   // mm, where it leaks; its water lands on the floor at point.x()

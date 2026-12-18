@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/catalog.h"
 #include "core/joints.h"
+#include "core/project.h"
 
 #include <QtTest>
 
@@ -203,6 +204,34 @@ private slots:
         QCOMPARE(pipeFitting(c, u"pex-16"_s, f12), u"pex-16-male"_s);
         QVERIFY(pipeFitting(c, u"ppr-20"_s, m34).isEmpty());
         QVERIFY(pipeFitting(c, u"nope"_s, m12).isEmpty());
+    }
+
+    // A cold line of a ball valve, a meter and a ball valve.
+    void ratedPressureIsTheWeakestFittings()
+    {
+        Project project(embeddedCatalog());
+        QStringList ids;
+        for (const QString &type : { u"ball-valve"_s, u"meter"_s, u"ball-valve"_s })
+            ids << project.addPart(partFromType(*project.catalog().part(type)),
+                                   { .line = Line::Cold, .index = int(ids.size()) });
+        const auto rated = [&](const QString &a, const QString &b) {
+            return project.joint(a + u'|' + b).value_or(Joint{}).ratedPressure;
+        };
+        QCOMPARE(rated(ids[0], ids[1]), 10.0); // a coupling, 16, and a nut connector, 10
+        QCOMPARE(rated(ids[1], ids[2]), 10.0);
+        const Joint riser = project.joint(riserId(Line::Cold) + u'|' + ids[0]).value_or(Joint{});
+        QVERIFY(riser.fits);
+        QCOMPARE(riser.ratedPressure, 0.0); // no fittings
+
+        // A nipple, an adapter and an elbow, 16 each; with a union, 10.
+        project.addPart(partFromType(*project.catalog().part(u"manifold-2"_s)),
+                        { .line = Line::Hot, .index = 0 });
+        const QString tee = project.addPart(partFromType(*project.catalog().part(u"tee"_s)),
+                                            { .line = Line::Hot, .index = 0 });
+        const QString section = project.manifold(Line::Hot)[0].id;
+        QCOMPARE(rated(tee, section), 16.0);
+        QVERIFY(project.setJointChoice(tee + u'|' + section, { FittingWay::Union, {} }));
+        QCOMPARE(rated(tee, section), 10.0);
     }
 
     void riserEndIsHalfInchMale() { QCOMPARE(riserEnd(), (EndSpec{ u"1/2"_s, Gender::Male })); }

@@ -217,6 +217,7 @@ private slots:
     void stretchPumpedAtTheManifold();
     void tenthStrokeDamagesNothingEleventhDamagesTheCheckValve();
     void overpumpedBelowTheReducerDamagesTheManifold();
+    void overpumpingBreaksAMetalPlasticPipe();
     void pumpOnAnOpenLineReadsTheRiser();
     void needleMovesTheSameAtEveryTick();
     void pumpFeedsOnlyOncePlugged();
@@ -789,6 +790,27 @@ void tst_pressuretest::overpumpedBelowTheReducerDamagesTheManifold()
     QCOMPARE(simulation.damagePressure(unit.cv), 0.0); // the reducer shut against the pump
 }
 
+void tst_pressuretest::overpumpingBreaksAMetalPlasticPipe()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    Pipe pipe = *project.pipe(unit.pipe);
+    pipe.system = u"mp-16"_s;
+    QVERIFY(project.updatePipe(pipe));
+    prepareAtTheManifold(project, simulation, unit);
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QVERIFY(simulation.setOpen(unit.m1, 1, true));
+    QVERIFY(strokes(simulation, 10));
+    QCOMPARE(simulation.broken(), QStringList{}); // both rated 10 bar
+    QVERIFY(simulation.stroke());
+    QCOMPARE(simulation.broken(), (QStringList{ unit.pipe, unit.m1 }));
+    const TestResult result = simulation.testResult();
+    QCOMPARE(leakKeys(result.leaks),
+             (QStringList{ u"damage:"_s + unit.pipe, u"damage:"_s + unit.m1 }));
+    QVERIFY(!result.passed());
+}
+
 void tst_pressuretest::pumpOnAnOpenLineReadsTheRiser()
 {
     Project project(embeddedCatalog());
@@ -1126,7 +1148,8 @@ void tst_pressuretest::ratedBelowNamesThePartsTheTestWouldDamage()
         prepare(simulation, unit);
         QVERIFY(simulation.ratedBelow(9.0).isEmpty());
         QVERIFY(simulation.ratedBelow(10.0).isEmpty()); // rated 10 bar: damage is strictly above
-        QCOMPARE(simulation.ratedBelow(11.0), QStringList{ unit.cv });
+        QCOMPARE(simulation.ratedBelow(11.0),
+                 (QStringList{ unit.f1 + u'|' + unit.sp1, unit.sp1 + u'|' + unit.cv, unit.cv }));
         QCOMPARE(simulation.damagePressure(unit.cv), 0.0);
         QVERIFY(simulation.leaks().isEmpty());
     }

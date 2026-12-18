@@ -769,6 +769,12 @@ Joint makeJoint(const Project &project, const JointPlace &place, const JointChoi
         joint.fittings = chains[0].value_or(QList<LinkedFitting>());
         joint.seals = sealsOf(catalog, a, b, joint.fittings);
     }
+    for (const LinkedFitting &linked : joint.fittings) {
+        const double rated = std::ranges::find(catalog.fittings, linked.fitting, &FittingType::id)
+                                     ->ratedPressure;
+        joint.ratedPressure
+                = joint.ratedPressure == 0 ? rated : std::min(joint.ratedPressure, rated);
+    }
     joint.comesApart = comesApart(catalog, a, b, joint.fittings);
     joint.fittingComesApart = fittingsComeApart(catalog, joint.fittings);
     return joint;

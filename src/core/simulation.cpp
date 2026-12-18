@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/simulation.h"
 
+#include <QLineF>
 #include <QSet>
 #include <QtLogging>
 
@@ -56,6 +57,28 @@ QSet<int> linkedTo(const Network &network, const Solution &solution, int node)
     }
     linked.removeIf([&](int linkedNode) { return solution.pressures[linkedNode] <= 1e-9; });
     return linked;
+}
+
+// Whether something rated that many bar breaks at the pressure: strictly above its rating. The 1e-9
+// keeps the solve's rounding from taking something held at its rating above it.
+bool breaksAt(double bar, double rated)
+{
+    return bar > rated + 1e-9;
+}
+
+// The point half of the route's length along it.
+QPointF halfway(const QList<QPointF> &route)
+{
+    double left = 0;
+    for (qsizetype i = 1; i < route.size(); ++i)
+        left += QLineF(route[i - 1], route[i]).length() / 2;
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QLineF leg(route[i - 1], route[i]);
+        if (left < leg.length())
+            return leg.pointAt(left / leg.length());
+        left -= leg.length();
+    }
+    return route.value(0);
 }
 
 double largestDriveTime(const Catalog &catalog)
@@ -372,26 +395,21 @@ TestResult Simulation::testResult() const
 
 QStringList Simulation::ratedBelow(double bar) const
 {
-    QStringList parts;
+    QStringList pressed;
     if (!feeds())
-        return parts;
+        return pressed;
     Built built = build();
     built.network.sources.insert(built.pumpNode, bar);
     const Solution solution = solveNetwork(built.network);
     const QSet<int> reach = linkedTo(built.network, solution, built.pumpNode);
-    for (const QString &id : m_project.partIds()) {
-        const PartType &type = *partType(id);
-        if (!type.ratedPressure)
-            continue;
-        // The 1e-9 is settle()'s: a part held at its rating is not above it.
-        const auto above = [&](const PortSpec &port) {
-            const int node = built.nodes.value(portKey(id, port.name), -1);
-            return reach.contains(node) && solution.pressures[node] > *type.ratedPressure + 1e-9;
+    for (const Built::Breakable &item : built.breakables) {
+        const auto above = [&](int node) {
+            return reach.contains(node) && breaksAt(solution.pressures[node], item.rated);
         };
-        if (std::ranges::any_of(type.ports, above))
-            parts << id;
+        if (std::ranges::any_of(item.nodes, above))
+            pressed << item.object;
     }
-    return parts;
+    return pressed;
 }
 
 TestChecks Simulation::testChecks() const
@@ -595,6 +613,7 @@ void Simulation::dropTest()
 void Simulation::onProjectChanged()
 {
     dropTest();
+    m_routes.clear();
     if (m_pump && !pumpPorts().contains(*m_pump)) {
         m_pump.reset();
         m_needle = 0;
@@ -722,9 +741,27 @@ FixtureFault Simulation::fault(QStringView fixtureId) const
     return m_faults.value(fixtureId, FixtureFault::None);
 }
 
+std::optional<Break> Simulation::breakOf(const QString &object) const
+{
+    const auto item = std::ranges::find(m_built.breakables, object, &Built::Breakable::object);
+    if (item == m_built.breakables.end() || !m_damage.contains(item->made))
+        return std::nullopt;
+    return m_damage.value(item->made);
+}
+
+QStringList Simulation::broken() const
+{
+    QStringList objects;
+    for (const Built::Breakable &item : m_built.breakables) {
+        if (m_damage.contains(item.made))
+            objects << item.object;
+    }
+    return objects;
+}
+
 double Simulation::damagePressure(QStringView partId) const
 {
-    return m_damage.value(partId);
+    return breakOf(partId.toString()).value_or(Break{}).at;
 }
 
 QList<Leak> Simulation::leaks() const
@@ -1159,7 +1196,7 @@ Simulation::Built Simulation::build() const
     }
 
     // The leaks: a joint sealed wrong seeps from its node (on the riser joint, the riser's), a
-    // fixture's faulty cold hose pours or drips, a damaged part seeps from its first port.
+    // fixture's faulty cold hose pours or drips, and whatever is broken seeps from its first node.
     const auto wrong = [](const Seal &seal) { return sealingFault(seal) != SealingFault::None; };
     for (const Joint &joint : joints) {
         if (joint.fits && std::ranges::any_of(joint.seals, wrong))
@@ -1179,11 +1216,49 @@ Simulation::Built Simulation::build() const
                    hoseFault == FixtureFault::BurstHose ? pourResistance(cold.end.thread)
                                                         : SeepResistance);
     }
+    const auto addBreakable = [&](const Built::Breakable &item, const auto &leakPoint) {
+        built.breakables.append(item);
+        if (m_damage.contains(item.made))
+            addOpening({ item.kind, u"damage:"_s + item.object, item.object, QString(), 0,
+                         leakPoint() },
+                       item.nodes.first(), SeepResistance);
+    };
+    for (const Joint &joint : joints) {
+        if (joint.fittings.isEmpty())
+            continue;
+        QStringList fittings;
+        for (const LinkedFitting &linked : joint.fittings)
+            fittings << linked.fitting;
+        addBreakable({ LeakKind::JointDamage,
+                       joint.key,
+                       joint.key + u'/' + fittings.join(u'+'),
+                       joint.ratedPressure,
+                       { node(joint.b, joint.bPort) } },
+                     [&] { return (joint.from + joint.to) / 2; });
+    }
+    for (const Pipe &pipe : m_project.pipes()) {
+        const PipeType &system = *std::ranges::find(catalog.pipes, pipe.system, &PipeType::id);
+        addBreakable({ LeakKind::PipeDamage,
+                       pipe.id,
+                       pipe.id + u'/' + pipe.system,
+                       system.ratedPressure,
+                       { node(pipe.outlet.id, pipe.outlet.port),
+                         node(pipe.inlet.id, pipe.inlet.port) } },
+                     [&] {
+                         if (m_routes.isEmpty())
+                             m_routes = m_project.pipeRoutes();
+                         return halfway(m_routes.value(pipe.id));
+                     });
+    }
     for (const QString &id : partIds) {
-        if (m_damage.contains(id))
-            addOpening({ LeakKind::Damage, u"damage:"_s + id, id, QString(), 0,
-                         m_project.partRect(id).center() },
-                       node(id, partType(id)->ports.first().name), SeepResistance);
+        const PartType &type = *partType(id);
+        if (!type.ratedPressure)
+            continue;
+        QList<int> nodes;
+        for (const PortSpec &port : type.ports)
+            nodes << node(id, port.name);
+        addBreakable({ LeakKind::Damage, id, id, *type.ratedPressure, nodes },
+                     [&] { return m_project.partRect(id).center(); });
     }
     return built;
 }
@@ -1204,27 +1279,15 @@ void Simulation::settle()
         m_needle = 0;
         m_stretch = 0;
     }
-    // A part that goes above its rating is damaged and leaks from the next round on; damage only
-    // grows, so the rounds end within one per part.
+    // What goes above its rating breaks and leaks from the next round on; damage only grows, so the
+    // rounds end within one per thing that can break.
     bool damaged = true;
     while (damaged) {
         m_built = build();
         m_solution = solveNetwork(m_built.network);
         damaged = false;
-        for (const QString &id : m_project.partIds()) {
-            const PartType &type = *partType(id);
-            if (!type.ratedPressure || m_damage.contains(id))
-                continue;
-            const double rated = *type.ratedPressure;
-            double highest = 0;
-            for (const PortSpec &port : type.ports)
-                highest = std::max(highest, pressure(id, port.name));
-            // The 1e-9 keeps the solve's rounding from taking a part held at its rating above it.
-            if (highest > rated + 1e-9) {
-                m_damage.insert(id, highest);
-                damaged = true;
-            }
-        }
+        for (const Built::Breakable &item : m_built.breakables)
+            damaged = press(item, highestPressure(item)) || damaged;
     }
 
     // The needle's moment: the water leaving the pump's node, and the stretch moving toward its
@@ -1242,6 +1305,22 @@ void Simulation::settle()
             + std::abs(m_stretchTarget - m_stretch) / StretchSeconds; // bar/s
     m_needleUntil
             = rate > 0 ? m_elapsed + NeedleStep / rate : std::numeric_limits<double>::infinity();
+}
+
+double Simulation::highestPressure(const Built::Breakable &item) const
+{
+    double highest = 0;
+    for (const int node : item.nodes)
+        highest = std::max(highest, m_solution.pressures[node]);
+    return highest;
+}
+
+bool Simulation::press(const Built::Breakable &item, double bar)
+{
+    if (m_damage.contains(item.made) || !breaksAt(bar, item.rated))
+        return false;
+    m_damage.insert(item.made, { bar, item.rated });
+    return true;
 }
 
 void Simulation::announce()
@@ -1269,6 +1348,17 @@ QList<std::pair<QString, QString>> Simulation::knockReach(Line line) const
             break;
     }
     return reach;
+}
+
+bool Simulation::knockReaches(const Built::Breakable &item, const LineKnock &hit) const
+{
+    if (item.kind == LeakKind::JointDamage) {
+        const std::optional<Joint> joint = m_project.joint(item.object);
+        return joint && hit.felt.contains(joint->a) && hit.felt.contains(joint->b);
+    }
+    const PortRef outlet = m_project.pipe(item.object)->outlet;
+    return m_project.pipeLine(item.object) == hit.line
+            && isOpen(outlet.id, outlet.port.mid(7).toInt()); // "outlet-<n>"
 }
 
 void Simulation::knock(const QString &fixtureId, const QHash<QString, double> &before)
@@ -1303,11 +1393,12 @@ void Simulation::knock(const QString &fixtureId, const QHash<QString, double> &b
             const double felt = pressure(id, port) + hit.spike;
             hit.felt.insert(id, felt);
             hit.peak = std::max(hit.peak, felt);
-            const std::optional<double> rated = partType(id)->ratedPressure;
-            if (rated && felt > *rated && !m_damage.contains(id)) {
-                m_damage.insert(id, felt);
-                damaged = true;
-            }
+        }
+        for (const Built::Breakable &item : m_built.breakables) {
+            if (item.kind == LeakKind::Damage)
+                damaged = press(item, hit.felt.value(item.object)) || damaged;
+            else if (knockReaches(item, hit))
+                damaged = press(item, highestPressure(item) + hit.spike) || damaged;
         }
         m_knock.lines.append(hit);
     }

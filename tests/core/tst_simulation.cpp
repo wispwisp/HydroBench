@@ -615,20 +615,26 @@ private slots:
         VERIFY_NEAR(simulation.damagePressure(cold.meter), 0);          // under 16
         VERIFY_NEAR(simulation.damagePressure(hot.section), hotFelt);   // over 10
         VERIFY_NEAR(simulation.damagePressure(hot.meter), hotFelt);     // over 16
-        // Damaged parts seep from their "in" (S = 300); a section's own flow goes on to the cap.
+        // What broke seeps (S = 300), a part from its "in"; a section's own flow goes on to the
+        // cap. The meter's joints are rated 10, so both broke on each line. At the meter's inlet,
+        // at pressure i, the joint seeps on cold, the joint and the meter on hot: a seeps. Behind
+        // it the other joint and the section do, together S/4. All of it passes the valve, so
+        // P − i = bv·i·(a/√S + 1/√(S/4 + meterR))².
         constexpr double S = 300;
         const double bv = zeta15(0.3), meterR = zeta15(9);
-        const double coldSeep = std::sqrt(1.5 / (bv + meterR + S));
-        VERIFY_NEAR(simulation.partFlow(cold.valve), coldSeep);
-        VERIFY_NEAR(simulation.partFlow(cold.meter), coldSeep);
+        const auto inlet = [&](double riser, double seeps) {
+            return riser
+                    / (1 + bv * std::pow(seeps / std::sqrt(S) + 1 / std::sqrt(S / 4 + meterR), 2));
+        };
+        const double coldInlet = inlet(1.5, 1);
+        const double coldBehind = std::sqrt(coldInlet / (S / 4 + meterR));
+        VERIFY_NEAR(simulation.partFlow(cold.valve), coldBehind + std::sqrt(coldInlet / S));
+        VERIFY_NEAR(simulation.partFlow(cold.meter), coldBehind);
         VERIFY_NEAR(simulation.partFlow(cold.section), 0);
-        // On hot the meter seeps at its inlet, at pressure i, and the section behind it; both pass
-        // the valve, so 4 − i = bv·i·(1/√S + 1/√(S + meterR))².
-        const double hotInlet
-                = 4 / (1 + bv * std::pow(1 / std::sqrt(S) + 1 / std::sqrt(S + meterR), 2));
-        const double hotSectionSeep = std::sqrt(hotInlet / (S + meterR));
-        VERIFY_NEAR(simulation.partFlow(hot.valve), std::sqrt(hotInlet / S) + hotSectionSeep);
-        VERIFY_NEAR(simulation.partFlow(hot.meter), hotSectionSeep);
+        const double hotInlet = inlet(4, 2);
+        const double hotBehind = std::sqrt(hotInlet / (S / 4 + meterR));
+        VERIFY_NEAR(simulation.partFlow(hot.valve), hotBehind + 2 * std::sqrt(hotInlet / S));
+        VERIFY_NEAR(simulation.partFlow(hot.meter), hotBehind);
         VERIFY_NEAR(simulation.partFlow(hot.section), 0);
         VERIFY_NEAR(simulation.pipeFlow(coldPipe), 0);
         VERIFY_NEAR(simulation.pipeFlow(hotPipe), 0);

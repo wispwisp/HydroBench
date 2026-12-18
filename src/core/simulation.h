@@ -62,6 +62,13 @@ struct Condition // something still going that the status bar names
     friend bool operator==(const Condition &, const Condition &) = default;
 };
 
+struct Break // what broke something
+{
+    double at = 0;    // bar it broke at
+    double rated = 0; // bar, its rating then
+    friend bool operator==(const Break &, const Break &) = default;
+};
+
 struct LineKnock // what one line felt when a fast closer shut
 {
     Line line = Line::Cold;
@@ -79,11 +86,12 @@ struct Knock
     friend bool operator==(const Knock &, const Knock &) = default;
 };
 
-// The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, part
-// damage, the controllers' alarms, cistern tanks, meter counts and each mesh's dirt by object id,
-// kept after the object is removed so that an undo brings them back, the latest solve, and the
-// puddles on the floor. Solves after every Project::changed() and every setting that changes;
-// meters, tanks, dirt and puddles grow only with step(), and only mop() takes puddles away.
+// The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, what
+// broke above its rating, the controllers' alarms, cistern tanks, meter counts and each mesh's dirt
+// by object id, kept after the object is removed so that an undo brings them back, the latest
+// solve, and the puddles on the floor. Solves after every Project::changed() and every setting that
+// changes; meters, tanks, dirt and puddles grow only with step(), and only mop() takes puddles
+// away.
 class Simulation : public QObject
 {
     Q_OBJECT
@@ -123,10 +131,15 @@ public:
     // On a fixture of the project; false if not one or unchanged. Solves.
     bool setFault(const QString &fixtureId, FixtureFault fault);
     [[nodiscard]] FixtureFault fault(QStringView fixtureId) const; // None if never set
+    // What broke the object (a part's or pipe's id, a joint's key) as it is made now; none: whole.
+    [[nodiscard]] std::optional<Break> breakOf(const QString &object) const;
+    // The unit's broken objects, flowing or not: joints in joints()' order, then pipes in pipes()'
+    // order, then parts in partIds()' order.
+    [[nodiscard]] QStringList broken() const;
     [[nodiscard]] double
     damagePressure(QStringView partId) const; // bar it was damaged at; 0: whole
-    // Every leak with at least LeakingFlow: pours in pours()' order, then joints in joints()'
-    // order, fixture faults in fixtures()' order, damaged parts in partIds()' order.
+    // Every leak with at least LeakingFlow: pours in pours()' order, then joints sealed wrong in
+    // joints()' order, fixture faults in fixtures()' order, what is broken in broken()'s order.
     [[nodiscard]] QList<Leak> leaks() const;
     [[nodiscard]] const QList<Puddle> &puddles() const;   // in the order they formed
     [[nodiscard]] QList<Stretch> floor() const;           // stretches(puddles())
@@ -193,8 +206,9 @@ public:
     // What the running or finished test recorded on the pump's line; before a stroke every section
     // holds 0 and every part and pipe is untested. A default one without a pump.
     [[nodiscard]] TestResult testResult() const;
-    // The parts in reach that the pump at that many bar would press strictly above their rating,
-    // partIds() order, from a separate solve that damages nothing. Empty unless the pump feeds.
+    // What the pump at that many bar would press strictly above its rating, joint keys, pipe ids
+    // and part ids in broken()'s order, from a separate solve that damages nothing. Empty unless
+    // the pump feeds.
     [[nodiscard]] QStringList ratedBelow(double bar) const;
     // With a pump attached the checks cover only its line (the plugged outlets stay global).
     [[nodiscard]] TestChecks testChecks() const;
@@ -225,10 +239,19 @@ private:
             Leak leak;       // its flow is the solution's
             int element = 0; // its element to the open air
         };
+        struct Breakable // a joint with fittings, a pipe, or a part with a rating
+        {
+            LeakKind kind = LeakKind::Damage; // of its leak once it is broken
+            QString object;                   // the joint's key, the pipe's or part's id
+            QString made;                     // how the object is made now: its key in m_damage
+            double rated = 0;                 // bar
+            QList<int> nodes; // where water presses it; broken, it leaks at the first
+        };
         Network network;
         QHash<QString, int> nodes;               // by "<id>/<port>"
         QHash<QString, int> elements;            // by part, pipe or fixture id
         QList<Opening> openings;                 // in leaks()' order
+        QList<Breakable> breakables;             // in broken()'s order
         std::array<int, 2> riserNodes{ -1, -1 }; // each riser's source node, by Line; -1: none
         int pumpNode = -1; // the pump's source node while it feeds; -1 otherwise
     };
@@ -236,7 +259,7 @@ private:
     // settle(), testWatch() and announce(), then testDone() if the test has just ended. Timed: at a
     // step's moment.
     void solve(bool timed = false);
-    void settle();   // builds and solves until no part goes above its rating undamaged
+    void settle();   // builds and solves until nothing whole goes above its rating
     void announce(); // warns if the latest solve didn't settle, watch() and emits solved()
     // The first valve from the riser of a line's parts; "" if none.
     [[nodiscard]] QString firstValve(Line line) const;
@@ -264,6 +287,13 @@ private:
     // The parts a knock on the line reaches, from the manifold up, each with the port it comes in
     // by.
     [[nodiscard]] QList<std::pair<QString, QString>> knockReach(Line line) const;
+    // bar, the latest solve's, at the item's most pressed node.
+    [[nodiscard]] double highestPressure(const Built::Breakable &item) const;
+    // Breaks the item if it is whole and that pressure is above its rating; true if it broke.
+    bool press(const Built::Breakable &item, double bar);
+    // Whether the knock reaches a joint (between two parts that felt it) or a pipe (of its line,
+    // its outlet open).
+    [[nodiscard]] bool knockReaches(const Built::Breakable &item, const LineKnock &hit) const;
     // Works out lastKnock() of the fast closer just shut from its pipes' flows before the shut, by
     // pipe id, and the latest solve's; damages what it breaks and settles again if any.
     void knock(const QString &fixtureId, const QHash<QString, double> &before);
@@ -285,11 +315,13 @@ private:
     QHash<QString, bool> m_open;           // by "<id>#<outlet>"
     QHash<QString, bool> m_on;             // by fixture id
     QHash<QString, FixtureFault> m_faults; // by fixture id
-    QHash<QString, double> m_damage;       // bar it was damaged at, by part id
-    QHash<QString, double> m_level;        // L, by cistern id
-    QHash<QString, double> m_litres;       // by meter id
-    QHash<QString, double> m_caught;       // L whose dirt each mesh holds, by part id
-    QList<Puddle> m_puddles;               // kept for the session; only a mop takes them
+    // What broke, by how it is made: a part's id, "<pipe id>/<system>" or "<joint key>/<fitting ids
+    // joined by +>". Made another way, the object is whole.
+    QHash<QString, Break> m_damage;
+    QHash<QString, double> m_level;  // L, by cistern id
+    QHash<QString, double> m_litres; // by meter id
+    QHash<QString, double> m_caught; // L whose dirt each mesh holds, by part id
+    QList<Puddle> m_puddles;         // kept for the session; only a mop takes them
     // The alarms, by controller id.
     QHash<QString, LeakController> m_controllers;
     QList<Condition> m_conditions; // going, oldest first
@@ -312,6 +344,9 @@ private:
     QHash<QString, double> m_held;
     QHash<QString, Leak> m_testLeaks;
     double m_elapsed = 0;
+    // The pipes' routes, asked for once a pipe is broken and kept until the project changes: they
+    // cost more than the solve they are needed in.
+    mutable QHash<QString, QList<QPointF>> m_routes;
     Built m_built; // the latest solve's network
     Solution m_solution;
 };

@@ -4,6 +4,7 @@
 #include "core/project.h"
 #include "core/simulation.h"
 
+#include <QLineF>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -123,6 +124,47 @@ QList<LeakKind> kinds(const QList<Leak> &leaks)
     for (const Leak &leak : leaks)
         listed << leak.kind;
     return listed;
+}
+
+// The keys of the leaks, in order.
+QStringList keys(const QList<Leak> &leaks)
+{
+    QStringList listed;
+    for (const Leak &leak : leaks)
+        listed << leak.key;
+    return listed;
+}
+
+struct MeterLine
+{
+    QString first, meter, last;
+    QString above, below; // the keys of the meter's joints, whose nut connectors are rated 10
+};
+
+// A cold line of a ball valve, a meter (rated 16) and a ball valve, both valves shut.
+MeterLine meterLine(Project &project)
+{
+    MeterLine line;
+    line.first = add(project, u"ball-valve"_s, Line::Cold, 0);
+    line.meter = add(project, u"meter"_s, Line::Cold, 1);
+    line.last = add(project, u"ball-valve"_s, Line::Cold, 2);
+    line.above = line.first + u'|' + line.meter;
+    line.below = line.meter + u'|' + line.last;
+    return line;
+}
+
+// How far along the route the point lies, mm; -1 if it isn't on it.
+double distanceAlong(const QList<QPointF> &route, QPointF point)
+{
+    double along = 0;
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const double leg = QLineF(route[i - 1], route[i]).length();
+        const double before = QLineF(route[i - 1], point).length();
+        if (std::abs(before + QLineF(point, route[i]).length() - leg) <= 1e-6)
+            return along + before;
+        along += leg;
+    }
+    return -1;
 }
 
 constexpr double ColdX = 130; // mm, the cold axis: where the cold riser joint's water lands
@@ -442,6 +484,184 @@ private slots:
         VERIFY_NEAR(simulation.damagePressure(gauge), 0);
         VERIFY_NEAR(simulation.damagePressure(tee), 0);
         QVERIFY(simulation.leaks().isEmpty());
+    }
+
+    void jointAboveItsRatingBreaks()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MeterLine line = meterLine(project);
+        simulation.setRiserPressure(Line::Cold, 12);
+        QVERIFY(simulation.broken().isEmpty());
+        QVERIFY(simulation.setOpen(line.first, 0, true));
+        QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
+        for (const QString &key : { line.above, line.below }) {
+            const Break broke = simulation.breakOf(key).value_or(Break{});
+            VERIFY_NEAR(broke.at, 12);
+            VERIFY_NEAR(broke.rated, 10);
+        }
+        QVERIFY(!simulation.breakOf(line.meter));
+        {
+            // The joints seep at the meter's inlet and behind it; both pass the valve.
+            const double inlet
+                    = 12 / (1 + bv * std::pow(1 / std::sqrt(S) + 1 / std::sqrt(S + zeta15(9)), 2));
+            const QList<Leak> leaks = simulation.leaks();
+            QCOMPARE(kinds(leaks),
+                     (QList<LeakKind>{ LeakKind::JointDamage, LeakKind::JointDamage }));
+            QCOMPARE(leaks[0].key, u"damage:"_s + line.above);
+            QCOMPARE(leaks[0].id, line.above);
+            const Joint joint = project.joint(line.above).value_or(Joint{});
+            QCOMPARE(leaks[0].point, (joint.from + joint.to) / 2);
+            VERIFY_NEAR(leaks[0].flow, std::sqrt(inlet / S));
+            QCOMPARE(leaks[1].key, u"damage:"_s + line.below);
+            VERIFY_NEAR(leaks[1].flow, std::sqrt(inlet / (S + zeta15(9))));
+        }
+
+        simulation.setRiserPressure(Line::Cold, 4);
+        QCOMPARE(keys(simulation.leaks()),
+                 (QStringList{ u"damage:"_s + line.above, u"damage:"_s + line.below }));
+        VERIFY_NEAR(simulation.breakOf(line.above).value_or(Break{}).at, 12);
+    }
+
+    void jointAtItsRatingHolds()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MeterLine line = meterLine(project);
+        simulation.setRiserPressure(Line::Cold, 10);
+        QVERIFY(simulation.setOpen(line.first, 0, true));
+        VERIFY_NEAR(simulation.pressure(line.meter, u"out"_s), 10);
+        QVERIFY(simulation.broken().isEmpty());
+        QVERIFY(simulation.leaks().isEmpty());
+        simulation.setRiserPressure(Line::Cold, 10.01);
+        QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
+    }
+
+    void pipeAboveItsRatingBreaks_data()
+    {
+        QTest::addColumn<QString>("system");
+        QTest::addColumn<bool>("open"); // the pipe's outlet
+        QTest::addColumn<bool>("breaks");
+        QTest::newRow("mp-16, rated 10") << u"mp-16"_s << true << true;
+        QTest::newRow("mp-16 behind a shut outlet") << u"mp-16"_s << false << false;
+        QTest::newRow("pex-16, rated 16") << u"pex-16"_s << true << false;
+        QTest::newRow("ppr-20, rated 20") << u"ppr-20"_s << true << false;
+    }
+
+    // A cold sectionLine (the manifold rated 10) with a union (10) between its valve and its
+    // manifold, and a washing machine piped from outlet 1, at 12 bar.
+    void pipeAboveItsRatingBreaks()
+    {
+        QFETCH(QString, system);
+        QFETCH(bool, open);
+        QFETCH(bool, breaks);
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const SectionLine line = sectionLine(project, Line::Cold);
+        const QString joint = line.valve + u'|' + line.section;
+        QVERIFY(project.setJointChoice(joint, { FittingWay::Union, {} }));
+        const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+        const QString pipe = addPipe(project, line.section, 1, machine, u"cold"_s, 8, system);
+        QVERIFY(!pipe.isEmpty());
+        if (open)
+            QVERIFY(simulation.setOpen(line.section, 1, true));
+        simulation.setRiserPressure(Line::Cold, 12);
+        QVERIFY(simulation.setOpen(line.valve, 0, true));
+        if (!breaks) {
+            QCOMPARE(simulation.broken(), (QStringList{ joint, line.section }));
+            QVERIFY(!simulation.breakOf(pipe));
+            return;
+        }
+        QCOMPARE(simulation.broken(), (QStringList{ joint, pipe, line.section }));
+        const Break broke = simulation.breakOf(pipe).value_or(Break{});
+        VERIFY_NEAR(broke.at, 12);
+        VERIFY_NEAR(broke.rated, 10);
+
+        // The joint and the manifold seep at the manifold's inlet, the pipe behind its outlet.
+        const double inlet
+                = 12 / (1 + bv * std::pow(2 / std::sqrt(S) + 1 / std::sqrt(S + outletR), 2));
+        const QList<Leak> leaks = simulation.leaks();
+        QCOMPARE(
+                kinds(leaks),
+                (QList<LeakKind>{ LeakKind::JointDamage, LeakKind::PipeDamage, LeakKind::Damage }));
+        QCOMPARE(leaks[1].key, u"damage:"_s + pipe);
+        QCOMPARE(leaks[1].id, pipe);
+        VERIFY_NEAR(leaks[1].flow, std::sqrt(inlet / (S + outletR)));
+        const QList<QPointF> route = project.pipeRoutes().value(pipe);
+        QVERIFY(route.size() >= 2);
+        VERIFY_NEAR(distanceAlong(route, leaks[1].point), distanceAlong(route, route.last()) / 2);
+
+        simulation.step(60);
+        QCOMPARE(sources(simulation.puddles()), keys(leaks));
+        QCOMPARE(simulation.puddles()[1].x, leaks[1].point.x());
+        VERIFY_LITRES(simulation.puddles()[1].litres, leaks[1].flow * 60 / 60);
+
+        // Moving the machine moves the pipe's middle.
+        QVERIFY(project.moveFixture(machine, 800));
+        const QList<QPointF> moved = project.pipeRoutes().value(pipe);
+        QVERIFY(moved != route);
+        VERIFY_NEAR(distanceAlong(moved, simulation.leaks()[1].point),
+                    distanceAlong(moved, moved.last()) / 2);
+    }
+
+    void brokenIsKeptByHowItIsMade()
+    {
+        {
+            // A cold sectionLine with a washing machine on a metal-plastic pipe.
+            Project project(embeddedCatalog());
+            Simulation simulation(project);
+            const SectionLine line = sectionLine(project, Line::Cold);
+            const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+            const QString id = addPipe(project, line.section, 1, machine, u"cold"_s, 8, u"mp-16"_s);
+            QVERIFY(simulation.setOpen(line.valve, 0, true));
+            QVERIFY(simulation.setOpen(line.section, 1, true));
+            simulation.setRiserPressure(Line::Cold, 12);
+            simulation.setRiserPressure(Line::Cold, 4);
+            const Pipe metalPlastic = *project.pipe(id);
+            QCOMPARE(simulation.broken(), (QStringList{ id, line.section }));
+
+            Pipe welded = metalPlastic;
+            welded.system = u"ppr-20"_s;
+            QVERIFY(project.updatePipe(welded));
+            QVERIFY(!simulation.breakOf(id));
+            QCOMPARE(simulation.broken(), QStringList{ line.section });
+            QVERIFY(project.updatePipe(metalPlastic));
+            VERIFY_NEAR(simulation.breakOf(id).value_or(Break{}).at, 12);
+
+            QVERIFY(project.removePipe(id));
+            QCOMPARE(simulation.broken(), QStringList{ line.section });
+            QCOMPARE(project.addPipe(metalPlastic), id);
+            VERIFY_NEAR(simulation.breakOf(id).value_or(Break{}).at, 12);
+        }
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MeterLine line = meterLine(project);
+        QVERIFY(simulation.setOpen(line.first, 0, true));
+        simulation.setRiserPressure(Line::Cold, 12);
+        simulation.setRiserPressure(Line::Cold, 4);
+        QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
+        const QHash<QString, JointChoice> plain = project.jointChoices();
+        QVERIFY(project.setJointChoice(line.above, { FittingWay::Union, {} }));
+        QVERIFY(!simulation.breakOf(line.above));
+        QCOMPARE(keys(simulation.leaks()), QStringList{ u"damage:"_s + line.below });
+        project.restoreJointChoices(plain);
+        VERIFY_NEAR(simulation.breakOf(line.above).value_or(Break{}).at, 12);
+        QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
+    }
+
+    void jointSealedWrongAndBrokenHasBothLeaks()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MeterLine line = meterLine(project);
+        const qsizetype seals = project.joint(line.above).value_or(Joint{}).seals.size();
+        QVERIFY(project.setJointChoice(line.above,
+                                       { FittingWay::Plain, QStringList(seals, u"gasket"_s) }));
+        simulation.setRiserPressure(Line::Cold, 12);
+        QVERIFY(simulation.setOpen(line.first, 0, true));
+        QCOMPARE(keys(simulation.leaks()),
+                 (QStringList{ u"joint:"_s + line.above, u"damage:"_s + line.above,
+                               u"damage:"_s + line.below }));
     }
 
     void faultAndDamageSurviveRemoveAndUndo()

@@ -104,6 +104,7 @@ struct Joint
     QList<Seal> seals;             // from a to b, with their sealings
     bool comesApart = false;
     bool fittingComesApart = false; // a fitting in it has a separable end: drawn as a hex nut
+    double ratedPressure = 0;       // bar, the lowest rating of its fittings; 0 without fittings
 };
 
 struct JointChoice

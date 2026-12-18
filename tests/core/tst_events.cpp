@@ -474,6 +474,66 @@ private slots:
             QCOMPARE(simulation.damagePressure(id), 0.0);
     }
 
+    void knockBreaksPipesAndJoints()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = machineLine(project, simulation, { u"ball-valve"_s, u"meter"_s }, u"mp-16"_s);
+        const QString valve = line.parts[0], meter = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow = std::sqrt(
+                4 / (bv + zeta15(9) + outletR + pipeR(8, 12.0) + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(simulation.broken().isEmpty());
+        QVERIFY(simulation.setOn(line.machine, false));
+        const double felt = 4 + spike(flow, 12.0);
+        // The meter is rated 16, the riser's joint and the cap's have no fittings.
+        const QStringList broken{ valve + u'|' + meter, meter + u'|' + line.section, line.pipe,
+                                  line.section };
+        QCOMPARE(simulation.broken(), broken);
+        for (const QString &object : broken) {
+            const Break broke = simulation.breakOf(object).value_or(Break{});
+            VERIFY_NEAR(broke.at, felt);
+            VERIFY_NEAR(broke.rated, 10);
+            QVERIFY2(hasLeak(simulation, u"damage:"_s + object), qPrintable(object));
+        }
+        QCOMPARE(simulation.lastKnock().lines.size(), 1);
+        const LineKnock &cold = simulation.lastKnock().lines[0];
+        QCOMPARE(reach(cold), sorted({ valve, meter, line.section, line.cap }));
+        VERIFY_NEAR(cold.peak, felt);
+    }
+
+    void knockSparesWhatItDoesNotReach_data()
+    {
+        QTest::addColumn<bool>("open"); // the idle pipe's outlet
+        QTest::newRow("shut outlet") << false;
+        QTest::newRow("open outlet") << true;
+    }
+
+    // The knock stops at the check valve, below the meter; a second washing machine, off, on
+    // outlet 2.
+    void knockSparesWhatItDoesNotReach()
+    {
+        QFETCH(bool, open);
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(
+                project, simulation, { u"ball-valve"_s, u"meter"_s, u"check-valve"_s }, u"mp-16"_s);
+        const QString idle = project.addFixture({ {}, u"washing-machine"_s, 750 });
+        const QString idlePipe = addPipe(project, line.section, 2, idle, u"cold"_s, 8, u"mp-16"_s);
+        QVERIFY(!idlePipe.isEmpty());
+        if (open)
+            QVERIFY(simulation.setOpen(line.section, 2, true));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.setOn(line.machine, false));
+        QStringList broken{ line.pipe };
+        if (open)
+            broken << idlePipe;
+        broken << line.parts[2] << line.section;
+        QCOMPARE(simulation.broken(), broken);
+    }
+
     void aGaugeInReachFeelsTheKnock()
     {
         Project project(embeddedCatalog());

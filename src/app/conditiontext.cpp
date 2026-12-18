@@ -122,6 +122,9 @@ QString leakText(const Project &project, const Simulation &simulation, const Lea
         return jointText(project, leak.id);
     case LeakKind::Fault:
         return faultText(project, simulation, leak.id);
+    case LeakKind::JointDamage:
+    case LeakKind::PipeDamage:
+        return {};
     case LeakKind::Damage:
         return damageText(project, simulation, leak.id);
     }
