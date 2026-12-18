@@ -468,6 +468,7 @@ private slots:
     void brokenPipeAndJointAreNamedInRussianAndKazakh();
     void brokenPipeDripsFromItsMiddle();
     void brokenPartHasReplace();
+    void brokenPipeHasReplace();
     void brokenJointHasOnlyReplace();
     void replacingAboveTheRatingHints();
     void replacingHintsFollowLanguage();
@@ -2044,6 +2045,43 @@ void TestProtecting::brokenPartHasReplace()
     closeMenus();
 }
 
+void TestProtecting::brokenPipeHasReplace()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString pipe = brokenPipe(project, simulation);
+    // The pipe and the manifold section are broken; the ball valve above them is whole.
+    QCOMPARE(simulation.broken().size(), 2);
+    const QString valve = project.partIds().first();
+    QVERIFY(!simulation.breakOf(valve));
+    const QList<Leak> leaks = simulation.leaks();
+    const auto leak = std::ranges::find(leaks, LeakKind::PipeDamage, &Leak::kind);
+    QVERIFY(leak != leaks.end());
+
+    QMenu *menu = openMenuAt(project.partRect(valve).center());
+    QVERIFY(menu);
+    QVERIFY(!menu->actions().contains(action(u"replaceAction"_s)));
+    QVERIFY(!menu->actions().contains(action(u"replaceAllAction"_s)));
+    closeMenus();
+
+    menu = openMenuAt(leak->point);
+    QVERIFY(menu);
+    QCOMPARE(editorScene()->selectedPipeId(), pipe);
+    QCOMPARE(menu->actions().last(), action(u"replaceAllAction"_s));
+    QVERIFY(menu->actions().contains(action(u"replaceAction"_s)));
+    closeMenus();
+
+    simulation.setRiserPressure(Line::Cold, 4);
+    menu = openMenuAt(leak->point);
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAction"_s));
+    QVERIFY(!simulation.breakOf(pipe));
+    const QList<Leak> after = simulation.leaks();
+    QVERIFY(std::ranges::find(after, LeakKind::PipeDamage, &Leak::kind) == after.end());
+    QCOMPARE(simulation.broken().size(), 1);
+}
+
 void TestProtecting::brokenJointHasOnlyReplace()
 {
     QVERIFY(pause(*window));
@@ -2142,7 +2180,7 @@ void TestProtecting::replaceAsksTheGateAndTheTest()
     QVERIFY(pause(*window));
     Project &project = window->project();
     Simulation &simulation = window->simulation();
-    const QStringList checks = brokenChecks(project, simulation, 1);
+    const QStringList checks = brokenChecks(project, simulation, 2);
     const std::optional<Break> broke = simulation.breakOf(checks.first());
     QVERIFY(broke);
     const int edits = window->undoStack().count();
@@ -2158,6 +2196,15 @@ void TestProtecting::replaceAsksTheGateAndTheTest()
     QCOMPARE(gate.asked.size(), 1);
     QCOMPARE(gate.asked[0].kind, UserAction::Kind::Replace);
     QCOMPARE(gate.asked[0].id, checks.first());
+    window->statusBar()->clearMessage();
+    menu = openMenuAt(project.partRect(checks.first()).center());
+    QVERIFY(menu);
+    clickMenuItem(menu, action(u"replaceAllAction"_s));
+    QCOMPARE(simulation.broken().size(), 2);
+    QCOMPARE(message(), u"Not now."_s);
+    QCOMPARE(gate.asked.size(), 2);
+    QCOMPARE(gate.asked[1].kind, UserAction::Kind::Replace);
+    QCOMPARE(gate.asked[1].id, QString());
     window->setActionGate(nullptr);
 
     // The pump holds water: the real gate refuses.
