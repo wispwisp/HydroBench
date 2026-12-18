@@ -1182,7 +1182,6 @@ void TestEditCommands::deletingAndUndoingKeepsValues()
     QVERIFY(project.pipes().isEmpty());
     stack.undo();
     compareDesigns(project, untouched);
-    // Undo adds a pipe at the end of the list, so take the last one.
     QVERIFY(editor.removePipe(unit[u"hot-pipe"_s]));
     stack.undo();
     compareDesigns(project, untouched);
