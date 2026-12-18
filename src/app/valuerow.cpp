@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 
 #include <algorithm>
 
@@ -83,12 +84,20 @@ bool ValueRow::eventFilter(QObject *watched, QEvent *event)
         if (key->matches(QKeySequence::Undo) || key->matches(QKeySequence::Redo))
             return true; // not accepted, so the shortcut goes ahead
     }
-    // Dot and comma both type the language's decimal point: the field would drop the other one and
-    // read 1.5 as 15.
     if (event->type() == QEvent::KeyPress) {
         const auto *key = static_cast<QKeyEvent *>(event);
+        // A step of the arrows leaves the text no history to undo: back to the number in use.
+        if (key->matches(QKeySequence::Undo)
+            && !m_spin->findChild<QLineEdit *>()->isUndoAvailable()) {
+            m_spin->setValue(m_spin->valueFromText(m_shownText));
+            return true;
+        }
+        // Dot and comma both type the language's decimal point: the field would drop the other one
+        // and read 1.5 as 15. But where thousands fit, the other one separates them, and an English
+        // 12,000 must not become 12: there the field reads both itself.
         const QString point = m_spin->locale().decimalPoint();
-        if (key->text() != point && (key->text() == u"."_s || key->text() == u","_s)) {
+        if (valueSpec(m_value).max <= 1000 && key->text() != point
+            && (key->text() == u"."_s || key->text() == u","_s)) {
             QKeyEvent pointKey(QEvent::KeyPress, key->key(), key->modifiers(), point);
             QCoreApplication::sendEvent(m_spin, &pointKey);
             return true;

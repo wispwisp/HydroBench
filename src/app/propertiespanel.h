@@ -17,7 +17,8 @@ class ValueRow;
 // The selected pipe: its ends, system, length and end fittings. The selected fixture's picture,
 // name and what feeds each inlet. The selected part's picture, name, designation, ratings, for a
 // reducer its set point and, for a line part, whether it comes out for service. Or the selected
-// joint: its fittings, the way it is made and the sealing of each seal.
+// joint: its fittings, the way it is made and the sealing of each seal. Under any of them, while
+// the engineering details are shown, a row for each of its engineering values.
 class PropertiesPanel : public QWidget
 {
     Q_OBJECT

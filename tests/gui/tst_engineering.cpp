@@ -25,6 +25,7 @@
 #include <QDoubleSpinBox>
 #include <QGraphicsItem>
 #include <QLabel>
+#include <QLocale>
 #include <QMenu>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -36,6 +37,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using Value = EngineeringValue;
@@ -74,9 +76,14 @@ private slots:
     void theRatingLineShowsTheValueInUse();
     void typingEditsAndUndoes();
     void undoInAFieldTakesBackTheTypingFirst();
+    void undoInAFieldTakesBackAStep();
     void focusAloneEditsNothing();
     void decimalCommaIsRead_data();
     void decimalCommaIsRead();
+    void thousandsSeparatorIsRead_data();
+    void thousandsSeparatorIsRead();
+    void wholeNumberIsNeverTenTimesMore_data();
+    void wholeNumberIsNeverTenTimesMore();
     void typedValueNeverLandsOnAnotherObject();
     void typedValueGoesNowhereElse_data();
     void typedValueGoesNowhereElse();
@@ -523,6 +530,40 @@ void TestEngineering::undoInAFieldTakesBackTheTypingFirst()
     QCOMPARE(project.value(unit.pipe, Value::InnerDiameter), 12.0);
 }
 
+// An arrow key's or button's step is not an edit yet, so the undo stays in the field.
+void TestEngineering::undoInAFieldTakesBackAStep()
+{
+    const Project &project = window->project();
+    toggleDetails();
+    clickPart(unit.strainer);
+    QDoubleSpinBox *spin = spinOf(Value::RatedPressure);
+    typeInto(spin, u"18"_s);
+    if (QTest::currentTestFailed())
+        return;
+    QTest::keyClick(spin, Qt::Key_Return);
+    QTest::keyClick(spin, Qt::Key_Up);
+    QCOMPARE(spin->text(), u"19.0 bar"_s);
+    QTest::keyClick(spin, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(spin->text(), u"18.0 bar"_s);
+    QCOMPARE(project.value(unit.strainer, Value::RatedPressure), 18.0);
+
+    // The up button, and a number typed over the step: that goes first.
+    QTest::mouseClick(spin, Qt::LeftButton, {}, { spin->width() - 5, spin->height() / 4 });
+    QCOMPARE(spin->text(), u"19.0 bar"_s);
+    QTest::keyClick(spin, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClicks(spin, u"7"_s);
+    QTest::keyClick(spin, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(spin->text(), u"19.0 bar"_s);
+    QTest::keyClick(spin, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(spin->text(), u"18.0 bar"_s);
+    QCOMPARE(window->undoStack().count(), 1);
+
+    // Nothing left in the field: the window's turn.
+    QTest::keyClick(spin, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(project.value(unit.strainer, Value::RatedPressure), 20.0);
+    QCOMPARE(spin->text(), u"20.0 bar"_s);
+}
+
 void TestEngineering::focusAloneEditsNothing()
 {
     toggleDetails();
@@ -584,6 +625,71 @@ void TestEngineering::decimalCommaIsRead()
     typeInto(spin, u"2,5"_s);
     QTest::keyClick(spin, Qt::Key_Return);
     QCOMPARE(window->project().value(unit.strainer, Value::RatedPressure), 2.5);
+}
+
+void TestEngineering::thousandsSeparatorIsRead_data()
+{
+    QTest::addColumn<QString>("language");
+    QTest::addColumn<QString>("typed");
+    QTest::addColumn<double>("litres");
+    QTest::newRow("en 100,000") << u"en"_s << u"100,000"_s << 100000.0;
+    QTest::newRow("en 1,500") << u"en"_s << u"1,500"_s << 1500.0;
+    QTest::newRow("en 12 000") << u"en"_s << u"12 000"_s << 12000.0;
+    for (const Language language : { Language::Russian, Language::Kazakh }) {
+        const QString code = languageCode(language);
+        const QString grouped = u"12"_s + languageLocale(language).groupSeparator() + u"000"_s;
+        QTest::newRow(qPrintable(code + u" 12.000"_s)) << code << u"12.000"_s << 12000.0;
+        QTest::newRow(qPrintable(code + u" 12 000"_s)) << code << u"12 000"_s << 12000.0;
+        QTest::newRow(qPrintable(code + u" grouped"_s)) << code << grouped << 12000.0;
+    }
+}
+
+void TestEngineering::thousandsSeparatorIsRead()
+{
+    QFETCH(QString, language);
+    QFETCH(QString, typed);
+    QFETCH(double, litres);
+    toggleDetails();
+    if (language != u"en"_s)
+        chooseLanguage(language);
+    clickPart(unit.strainer);
+    QDoubleSpinBox *spin = spinOf(Value::ClogLitres);
+    typeInto(spin, typed);
+    if (QTest::currentTestFailed())
+        return;
+    QTest::keyClick(spin, Qt::Key_Return);
+    QCOMPARE(window->project().value(unit.strainer, Value::ClogLitres), litres);
+}
+
+void TestEngineering::wholeNumberIsNeverTenTimesMore_data()
+{
+    QTest::addColumn<QString>("language");
+    for (const QString &code : { u"en"_s, u"ru"_s, u"kk"_s })
+        QTest::newRow(qPrintable(code)) << code;
+}
+
+// The fields without decimals that hold no thousands: 1.5 is cut to 1, not read as 15.
+void TestEngineering::wholeNumberIsNeverTenTimesMore()
+{
+    QFETCH(QString, language);
+    const Project &project = window->project();
+    toggleDetails();
+    if (language != u"en"_s)
+        chooseLanguage(language);
+    for (const auto &[part, value] : { std::pair{ unit.arrestor, Value::KnockShare },
+                                       std::pair{ unit.motorized, Value::DriveTime } }) {
+        scene->select(part);
+        for (const QString &typed : { u"1.5"_s, u"1,5"_s }) {
+            typeInto(spinOf(value), u"30"_s);
+            if (QTest::currentTestFailed())
+                return;
+            QTest::keyClick(spinOf(value), Qt::Key_Return);
+            QCOMPARE(project.value(part, value), 30.0);
+            typeInto(spinOf(value), typed);
+            QTest::keyClick(spinOf(value), Qt::Key_Return);
+            QCOMPARE(project.value(part, value), 1.0);
+        }
+    }
 }
 
 void TestEngineering::typedValueNeverLandsOnAnotherObject()
