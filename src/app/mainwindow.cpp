@@ -280,6 +280,15 @@ MainWindow::MainWindow(QWidget *parent)
     };
     m_darkAction = addThemeAction(QStringLiteral("dark"), Theme::Mode::Dark);
     m_lightAction = addThemeAction(QStringLiteral("light"), Theme::Mode::Light);
+    m_engineeringDetailsAction = m_settingsMenu->addAction(QString());
+    m_engineeringDetailsAction->setObjectName(QStringLiteral("engineeringDetailsAction"));
+    m_engineeringDetailsAction->setCheckable(true);
+    m_engineeringDetailsAction->setChecked(Settings::savedEngineeringDetails());
+    m_panel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
+    connect(m_engineeringDetailsAction, &QAction::toggled, this, [this](bool shown) {
+        m_panel->setEngineeringDetails(shown);
+        Settings::saveEngineeringDetails(shown);
+    });
 
     m_languageMenu = menuBar()->addMenu(QString());
     m_languageMenu->setObjectName(QStringLiteral("languageMenu"));
@@ -607,6 +616,7 @@ void MainWindow::retranslateUi()
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
     m_lightAction->setText(tr("Light"));
+    m_engineeringDetailsAction->setText(tr("Show engineering details"));
     m_languageMenu->setTitle(tr("Language"));
     m_helpMenu->setTitle(tr("Help"));
     m_tutorialAction->setText(tr("Tutorial"));

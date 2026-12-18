@@ -49,6 +49,16 @@ void saveFlowArrows(bool shown)
     open().setValue(QStringLiteral("flowArrows"), shown);
 }
 
+bool savedEngineeringDetails()
+{
+    return open().value(QStringLiteral("engineeringDetails"), false).toBool();
+}
+
+void saveEngineeringDetails(bool shown)
+{
+    open().setValue(QStringLiteral("engineeringDetails"), shown);
+}
+
 std::optional<int> savedTutorialStep()
 {
     bool ok = false;

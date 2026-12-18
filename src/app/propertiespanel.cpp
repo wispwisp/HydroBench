@@ -3,7 +3,9 @@
 
 #include "app/conditiontext.h"
 #include "app/editor.h"
+#include "app/language.h"
 #include "app/svgpixmap.h"
+#include "app/valuerow.h"
 #include "core/catalog.h"
 #include "core/project.h"
 
@@ -13,6 +15,7 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -150,6 +153,16 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     layout->addWidget(m_pipeSystem);
     layout->addLayout(lengthRow);
     layout->addWidget(m_pipeFittings);
+    m_engineeringHeading = makeLabel("engineeringHeading", this);
+    m_engineeringHeading->setFont(bold);
+    layout->addWidget(m_engineeringHeading);
+    // Up to the pressure test's values, the enum's last.
+    for (int i = 0; i < static_cast<int>(EngineeringValue::TestPressure); ++i) {
+        auto *row = new ValueRow(static_cast<EngineeringValue>(i), this);
+        layout->addWidget(row);
+        connect(row, &ValueRow::committed, this, [this, row] { commitValue(row); });
+        m_valueRows << row;
+    }
     layout->addWidget(m_empty);
     layout->addStretch();
 
@@ -194,8 +207,20 @@ void PropertiesPanel::commitPipeLength()
     refresh();
 }
 
+void PropertiesPanel::commitValue(ValueRow *row)
+{
+    m_editor.setValue(m_valuesObject, row->value(), row->typed());
+    refresh();
+}
+
 void PropertiesPanel::sendTypedValues()
 {
+    // Read before anything is sent: sending one value fills every field again from the model.
+    EngineeringValues typed;
+    for (ValueRow *row : std::as_const(m_valueRows)) {
+        if (row->isVisibleTo(this))
+            typed[row->value()] = row->typed();
+    }
     if (m_setPoint->isVisibleTo(this)) {
         m_setPoint->interpretText();
         commitSetPoint();
@@ -204,6 +229,16 @@ void PropertiesPanel::sendTypedValues()
         m_pipeLength->interpretText();
         commitPipeLength();
     }
+    for (const auto &[value, x] : typed.asKeyValueRange())
+        m_editor.setValue(m_valuesObject, value, x);
+    refresh();
+}
+
+void PropertiesPanel::setEngineeringDetails(bool shown)
+{
+    sendTypedValues();
+    m_engineeringDetails = shown;
+    refresh();
 }
 
 void PropertiesPanel::showPipe(const QString &id)
@@ -235,6 +270,7 @@ void PropertiesPanel::refresh()
     refreshFixture();
     refreshJoint();
     refreshPipe();
+    refreshValues();
     m_empty->setText(tr("Select a part or a joint to see its properties."));
     m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty() && m_pipeId.isEmpty());
     // Showing a widget lays the panel out at once, with the texts it had then, while hiding one or
@@ -256,7 +292,7 @@ void PropertiesPanel::refreshPart()
     for (QWidget *widget : std::initializer_list<QWidget *>{ m_picture, m_name })
         widget->setVisible(type || isFixture);
     m_designation->setVisible(type);
-    m_rating->setVisible(type && type->ratedPressure);
+    m_rating->setVisible(type && type->ratedPressure && !m_engineeringDetails); // a row then
     m_scale->setVisible(type && type->scale);
     m_direction->setVisible(type && type->directional);
     m_setPointLabel->setVisible(type && type->setPoint);
@@ -271,7 +307,10 @@ void PropertiesPanel::refreshPart()
     m_designation->setText(m_project.designation(m_id));
 
     if (type->ratedPressure)
-        m_rating->setText(tr("Rated pressure: %1 bar").arg(*type->ratedPressure));
+        m_rating->setText(tr("Rated pressure: %1 bar")
+                                  .arg(languageLocale(currentLanguage())
+                                               .toString(m_project.value(
+                                                       m_id, EngineeringValue::RatedPressure))));
     if (type->scale)
         m_scale->setText(tr("Scale: 0–%1 bar").arg(*type->scale));
     if (type->directional)
@@ -343,6 +382,25 @@ void PropertiesPanel::refreshPipe()
         m_pipeFittings->setText(tr("End fittings: %1, %2")
                                         .arg(fittingName(m_project.catalog(), ends[0]),
                                              fittingName(m_project.catalog(), ends[1])));
+}
+
+void PropertiesPanel::refreshValues()
+{
+    // Hiding the focused field finishes its edit. So first the rows turn to the new object and take
+    // its numbers, and only then is each shown or hidden, once: a number typed for the last object
+    // is gone by then, or is for a value the new one doesn't have, which the editor refuses.
+    m_valuesObject = m_engineeringDetails ? m_id + m_jointKey + m_pipeId // at most one is set
+                                          : QString();
+    const QList<EngineeringValue> values = m_project.valuesOf(m_valuesObject);
+    for (ValueRow *row : std::as_const(m_valueRows)) {
+        if (values.contains(row->value()))
+            row->showValue(m_project.value(m_valuesObject, row->value()),
+                           m_project.defaultValue(m_valuesObject, row->value()));
+    }
+    m_engineeringHeading->setText(tr("Engineering"));
+    m_engineeringHeading->setVisible(!values.isEmpty());
+    for (ValueRow *row : std::as_const(m_valueRows))
+        row->setVisible(values.contains(row->value()));
 }
 
 void PropertiesPanel::refreshJoint()
@@ -420,6 +478,8 @@ void PropertiesPanel::addSealRow()
     row.combo->setObjectName(QStringLiteral("sealCombo_%1").arg(seal));
     m_sealLayout->addWidget(row.label);
     m_sealLayout->addWidget(row.combo);
+    // Tab goes down the panel, though the engineering rows below were made before.
+    setTabOrder(m_sealRows.isEmpty() ? m_jointWay : m_sealRows.last().combo, row.combo);
     connect(row.combo, &QComboBox::activated, this, [this, seal, combo = row.combo](int index) {
         m_editor.setSealing(m_jointKey, seal, combo->itemData(index).toString());
         refresh();

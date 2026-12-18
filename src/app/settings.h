@@ -19,6 +19,8 @@ Theme::Mode savedTheme();
 void saveTheme(Theme::Mode mode);
 bool savedFlowArrows(); // true when unset
 void saveFlowArrows(bool shown);
+bool savedEngineeringDetails(); // false when unset
+void saveEngineeringDetails(bool shown);
 // The last folder a file was opened from or saved to, if it still exists; else Documents, else
 // the home folder.
 QString savedFileFolder();

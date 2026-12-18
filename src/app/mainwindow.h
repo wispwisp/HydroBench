@@ -101,6 +101,7 @@ private:
     QAction *m_fitAction = nullptr;
     QMenu *m_settingsMenu = nullptr;
     QMenu *m_themeMenu = nullptr;
+    QAction *m_engineeringDetailsAction = nullptr;
     QMenu *m_languageMenu = nullptr;
     QMenu *m_helpMenu = nullptr;
     QAction *m_tutorialAction = nullptr;
