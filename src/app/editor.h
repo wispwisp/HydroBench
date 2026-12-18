@@ -37,6 +37,9 @@ public:
     // These two return false without asking the gate when they would change nothing.
     bool setPipeSystem(const QString &id, const QString &system);
     bool setPipeLength(const QString &id, double metres);
+    // Typing the default puts the object back on it. False, without asking the gate, when a field
+    // would show the same number, or the project would refuse the value.
+    bool setValue(const QString &object, EngineeringValue value, double x);
     bool undo();
     bool redo();
     void refuse(Placement reason); // emits hint(placementHint(reason))

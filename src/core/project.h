@@ -234,6 +234,9 @@ public:
     // Only this and setJointChoice() check values: the add functions and updatePipe() take them as
     // they are, for undo.
     bool setOwnValues(const QString &object, const EngineeringValues &values);
+    // Whether setOwnValues() would accept them, changing nothing.
+    [[nodiscard]] bool canSetOwnValues(const QString &object,
+                                       const EngineeringValues &values) const;
     bool setValue(const QString &object, EngineeringValue value, double x); // the others stay
     // Takes the other project's design and id counters, as they are; it must use the same
     // catalog. One replaced(), then one changed().

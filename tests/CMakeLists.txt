@@ -45,6 +45,7 @@ add_gui_test(tst_preferences gui/tst_preferences.cpp gui/testsettings.cpp gui/me
 add_gui_test(tst_catalogart gui/tst_catalogart.cpp gui/testsettings.cpp)
 add_gui_test(tst_palette gui/tst_palette.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_editcommands gui/tst_editcommands.cpp gui/testsettings.cpp)
+target_include_directories(tst_editcommands PRIVATE core) # designcompare.h
 add_gui_test(tst_canvas gui/tst_canvas.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_placing gui/tst_placing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_editing gui/tst_editing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)

@@ -1005,16 +1005,31 @@ EngineeringValues Project::ownValues(const QString &object) const
     return m_unitValues.value(object);
 }
 
-bool Project::setOwnValues(const QString &object, const EngineeringValues &values)
+namespace {
+// The values to keep, or none if setOwnValues() would refuse them.
+std::optional<EngineeringValues> acceptedValues(const Project &project, const QString &object,
+                                                const EngineeringValues &values)
 {
-    const std::optional<Defaults> defaults = defaultsOf(*this, object);
+    const std::optional<Defaults> defaults = defaultsOf(project, object);
     const std::optional<EngineeringValues> own
             = defaults ? checked(values, *defaults) : std::nullopt;
-    if (!own)
-        return false;
-    if (object == pressureTestId()
+    if (own && object == pressureTestId()
         && own->value(EngineeringValue::WorkingPressure, WorkingPressure)
                 > own->value(EngineeringValue::TestPressure, TestPressure))
+        return std::nullopt;
+    return own;
+}
+} // namespace
+
+bool Project::canSetOwnValues(const QString &object, const EngineeringValues &values) const
+{
+    return acceptedValues(*this, object, values).has_value();
+}
+
+bool Project::setOwnValues(const QString &object, const EngineeringValues &values)
+{
+    const std::optional<EngineeringValues> own = acceptedValues(*this, object, values);
+    if (!own)
         return false;
     if (*own == ownValues(object))
         return true;

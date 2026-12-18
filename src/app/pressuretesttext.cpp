@@ -56,6 +56,7 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
     case Kind::AddPipe:
     case Kind::DeletePipe:
     case Kind::EditPipe:
+    case Kind::EditValue:
     case Kind::Undo:
     case Kind::Redo:
     case Kind::DetachPump:

@@ -3,12 +3,17 @@
 #include "app/editcommands.h"
 #include "app/editor.h"
 #include "core/catalog.h"
+#include "core/engineering.h"
 #include "core/joints.h"
 #include "core/project.h"
+#include "core/simulation.h"
+#include "designcompare.h"
 
 #include <QSignalSpy>
 #include <QUndoStack>
 #include <QtTest>
+
+#include <limits>
 
 using namespace Qt::StringLiterals;
 
@@ -146,6 +151,17 @@ private slots:
     void removingASectionTakesItsPipes();
     void pipeEditsUndoAndRedo();
     void refusedPipesPushNothing();
+    void setValueIsOneUndoStep_data();
+    void setValueIsOneUndoStep();
+    void sameNumberIsNoEdit();
+    void typingTheDefaultClearsIt();
+    void refusedValuesAskNothing();
+    void anotherSystemStartsFromItsDefaults();
+    void anotherWayStartsFromItsDefaults();
+    void anotherSealKeepsTheRating();
+    void lengthKeepsThePipesValues();
+    void deletingAndUndoingKeepsValues();
+    void pumpedWaterRefusesAValue();
 };
 
 void TestEditCommands::addUndoRedo()
@@ -924,6 +940,276 @@ void TestEditCommands::refusedPipesPushNothing()
     QCOMPARE(stack.count(), count);
     QCOMPARE(Editor::pipeHint(PipeCheck::Fits), QString());
     QCOMPARE(Editor::pipeHint(PipeCheck::Invalid), QString());
+}
+
+namespace {
+using Value = EngineeringValue;
+
+// coldUnit with a kitchen mixer piped from the first cold section. Gives the objects by name: the
+// part "strainer", the nipple "joint" below the motorized valve above it, the "pipe", the
+// "fixture", "cold-riser" and "test".
+QHash<QString, QString> valueUnit(Project &project)
+{
+    coldUnit(project);
+    QHash<QString, QString> unit{ { u"cold-riser"_s, riserId(Line::Cold) },
+                                  { u"test"_s, pressureTestId() } };
+    QString valve;
+    for (const QString &id : project.partIds()) {
+        if (project.part(id)->type == u"y-strainer"_s)
+            unit[u"strainer"_s] = id;
+        if (project.part(id)->type == u"motorized-valve"_s)
+            valve = id;
+    }
+    unit[u"joint"_s] = valve + u'|' + unit[u"strainer"_s];
+    unit[u"fixture"_s] = project.addFixture({ {}, u"kitchen-mixer"_s, 100 });
+    unit[u"pipe"_s] = project.addPipe({ {},
+                                        { project.manifold(Line::Cold).first().id, u"outlet-1"_s },
+                                        { unit[u"fixture"_s], u"cold"_s },
+                                        u"ppr-20"_s,
+                                        8 });
+    return unit;
+}
+} // namespace
+
+void TestEditCommands::setValueIsOneUndoStep_data()
+{
+    QTest::addColumn<QString>("object");
+    QTest::addColumn<int>("value");
+    QTest::addColumn<double>("x");
+    QTest::newRow("part") << u"strainer"_s << int(Value::Loss) << 77.5;
+    QTest::newRow("joint") << u"joint"_s << int(Value::RatedPressure) << 7.0;
+    QTest::newRow("pipe") << u"pipe"_s << int(Value::InnerDiameter) << 12.5;
+    QTest::newRow("fixture") << u"fixture"_s << int(Value::Flow) << 9.9;
+    QTest::newRow("riser") << u"cold-riser"_s << int(Value::DayPressure) << 5.5;
+    QTest::newRow("test") << u"test"_s << int(Value::TestPressure) << 12.0;
+}
+
+void TestEditCommands::setValueIsOneUndoStep()
+{
+    QFETCH(QString, object);
+    QFETCH(int, value);
+    QFETCH(double, x);
+    const auto which = static_cast<Value>(value);
+    Project project(embeddedCatalog());
+    Project untouched(embeddedCatalog());
+    Project edited(embeddedCatalog());
+    const QString id = valueUnit(project).value(object);
+    valueUnit(untouched);
+    QVERIFY(edited.setValue(valueUnit(edited).value(object), which, x));
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    editor.setActionGate(&gate);
+    QVERIFY(!showsTheSame(which, project.value(id, which), x));
+
+    QVERIFY(editor.setValue(id, which, x));
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked.first().kind, UserAction::Kind::EditValue);
+    QCOMPARE(gate.asked.first().id, id);
+    QCOMPARE(stack.count(), 1);
+    QCOMPARE(project.value(id, which), x);
+    compareDesigns(project, edited);
+    stack.undo();
+    compareDesigns(project, untouched);
+    QVERIFY(project.ownValues(id).isEmpty());
+    stack.redo();
+    compareDesigns(project, edited);
+    QCOMPARE(project.value(id, which), x);
+}
+
+void TestEditCommands::sameNumberIsNoEdit()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    editor.setActionGate(&gate);
+    const QString pipe = valueUnit(project).value(u"pipe"_s);
+
+    QVERIFY(!editor.setValue(pipe, Value::InnerDiameter, 14.4)); // the default is 14.399...
+    QVERIFY(project.ownValues(pipe).isEmpty());
+
+    QVERIFY(project.setValue(pipe, Value::InnerDiameter, 12.04));
+    QVERIFY(!editor.setValue(pipe, Value::InnerDiameter, 12.0)); // the field shows 12.0
+    QCOMPARE(project.ownValues(pipe).value(Value::InnerDiameter), 12.04);
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(stack.count(), 0);
+}
+
+void TestEditCommands::typingTheDefaultClearsIt()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString pipe = valueUnit(project).value(u"pipe"_s);
+
+    QVERIFY(editor.setValue(pipe, Value::InnerDiameter, 12.0));
+    QVERIFY(editor.setValue(pipe, Value::InnerDiameter, 14.4));
+    QVERIFY(project.ownValues(pipe).isEmpty());
+    QCOMPARE(project.value(pipe, Value::InnerDiameter),
+             project.defaultValue(pipe, Value::InnerDiameter));
+    QCOMPARE(stack.count(), 2);
+    stack.undo();
+    QCOMPARE(project.ownValues(pipe).value(Value::InnerDiameter), 12.0);
+}
+
+void TestEditCommands::refusedValuesAskNothing()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    RecordingGate gate;
+    editor.setActionGate(&gate);
+    const QHash<QString, QString> unit = valueUnit(project);
+    QSignalSpy hints(&editor, &Editor::hint);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    QVERIFY(!editor.setValue(unit[u"pipe"_s], Value::RatedPressure, 500)); // out of range
+    QVERIFY(!editor.setValue(unit[u"pipe"_s], Value::InnerDiameter, nan));
+    QVERIFY(!editor.setValue(unit[u"pipe"_s], Value::Loss, 5)); // a pipe has no loss
+    QVERIFY(!editor.setValue(u"nope"_s, Value::Loss, 5));
+    // The working pressure may not pass the test pressure.
+    QVERIFY(!editor.setValue(unit[u"test"_s], Value::WorkingPressure, 12));
+    QVERIFY(gate.asked.isEmpty());
+    QCOMPARE(hints.count(), 0);
+    QCOMPARE(stack.count(), 0);
+    QVERIFY(project.ownValues(unit[u"pipe"_s]).isEmpty());
+    QVERIFY(project.ownValues(unit[u"test"_s]).isEmpty());
+}
+
+void TestEditCommands::anotherSystemStartsFromItsDefaults()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString pipe = valueUnit(project).value(u"pipe"_s);
+    const EngineeringValues own{ { Value::InnerDiameter, 12.5 },
+                                 { Value::Friction, 0.05 },
+                                 { Value::RatedPressure, 30 } };
+    QVERIFY(project.setOwnValues(pipe, own));
+
+    QVERIFY(editor.setPipeSystem(pipe, u"pex-16"_s));
+    QVERIFY(project.ownValues(pipe).isEmpty());
+    QCOMPARE(stack.count(), 1);
+    stack.undo();
+    QCOMPARE(project.pipe(pipe)->system, u"ppr-20"_s);
+    QCOMPARE(project.ownValues(pipe), own);
+    stack.redo();
+    QVERIFY(project.ownValues(pipe).isEmpty());
+}
+
+void TestEditCommands::anotherWayStartsFromItsDefaults()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    QVERIFY(editor.setJointWay(key, FittingWay::Union));
+    QVERIFY(editor.setValue(key, Value::RatedPressure, 7));
+    QCOMPARE(project.ownValues(key).value(Value::RatedPressure), 7.0);
+
+    QVERIFY(editor.setJointWay(key, FittingWay::Plain));
+    QVERIFY(project.ownValues(key).isEmpty());
+    stack.undo();
+    QCOMPARE(jointOf(project, key).way, FittingWay::Union);
+    QCOMPARE(project.ownValues(key).value(Value::RatedPressure), 7.0);
+}
+
+void TestEditCommands::anotherSealKeepsTheRating()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    coldUnit(project);
+    const QString key = keyOf(project, u"PRV1"_s, u"T1"_s);
+    QVERIFY(editor.setJointWay(key, FittingWay::Union));
+    QVERIFY(editor.setValue(key, Value::RatedPressure, 7));
+    const QString old = jointOf(project, key).seals.first().sealing;
+    const QString other = old == u"flax-paste"_s ? u"gasket"_s : u"flax-paste"_s;
+
+    QVERIFY(editor.setSealing(key, 0, other));
+    QCOMPARE(jointOf(project, key).seals.first().sealing, other);
+    QCOMPARE(project.ownValues(key).value(Value::RatedPressure), 7.0);
+    stack.undo();
+    QCOMPARE(jointOf(project, key).seals.first().sealing, old);
+    QCOMPARE(project.ownValues(key).value(Value::RatedPressure), 7.0);
+}
+
+void TestEditCommands::lengthKeepsThePipesValues()
+{
+    Project project(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QString pipe = valueUnit(project).value(u"pipe"_s);
+    QVERIFY(editor.setValue(pipe, Value::InnerDiameter, 12.5));
+
+    QVERIFY(editor.setPipeLength(pipe, 12));
+    QCOMPARE(project.ownValues(pipe).value(Value::InnerDiameter), 12.5);
+    stack.undo();
+    QCOMPARE(project.ownValues(pipe).value(Value::InnerDiameter), 12.5);
+}
+
+void TestEditCommands::deletingAndUndoingKeepsValues()
+{
+    // The same unit twice: one is edited and restored, the other never touched.
+    const auto build = [](Project &project) {
+        QHash<QString, QString> unit = valueUnit(project);
+        addAt(project, u"manifold-3"_s, { Line::Hot, 0 });
+        unit[u"hot-pipe"_s]
+                = project.addPipe({ {},
+                                    { project.manifold(Line::Hot).first().id, u"outlet-1"_s },
+                                    { unit[u"fixture"_s], u"hot"_s },
+                                    u"pex-16"_s,
+                                    5 });
+        project.setValue(unit[u"strainer"_s], Value::Loss, 77.5);
+        project.setValue(unit[u"fixture"_s], Value::Flow, 9.9);
+        project.setValue(unit[u"pipe"_s], Value::InnerDiameter, 12.5);
+        project.setValue(unit[u"hot-pipe"_s], Value::Friction, 0.05);
+        return unit;
+    };
+    Project project(embeddedCatalog());
+    Project untouched(embeddedCatalog());
+    QUndoStack stack;
+    Editor editor(project, stack);
+    const QHash<QString, QString> unit = build(project);
+    build(untouched);
+
+    QVERIFY(editor.remove(unit[u"strainer"_s]));
+    stack.undo();
+    compareDesigns(project, untouched);
+    QVERIFY(editor.removeFixture(unit[u"fixture"_s]));
+    QVERIFY(project.pipes().isEmpty());
+    stack.undo();
+    compareDesigns(project, untouched);
+    // Undo adds a pipe at the end of the list, so take the last one.
+    QVERIFY(editor.removePipe(unit[u"hot-pipe"_s]));
+    stack.undo();
+    compareDesigns(project, untouched);
+}
+
+void TestEditCommands::pumpedWaterRefusesAValue()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    QUndoStack stack;
+    Editor editor(project, stack);
+    editor.setSimulation(&simulation);
+    QSignalSpy hints(&editor, &Editor::hint);
+    addAt(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString tee = addAt(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+    addAt(project, u"ball-valve"_s, { .line = Line::Cold, .index = 2 });
+    QVERIFY(simulation.setTestMode(true));
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QVERIFY(simulation.stroke());
+    QVERIFY(simulation.holdsPressure());
+
+    QVERIFY(!editor.setValue(riserId(Line::Cold), Value::DayPressure, 5.5));
+    QCOMPARE(hints.count(), 1);
+    QCOMPARE(hints.first().at(0).toString(), u"Release the pressure first"_s);
+    QCOMPARE(stack.count(), 0);
+    QVERIFY(project.ownValues(riserId(Line::Cold)).isEmpty());
 }
 
 QTEST_MAIN(TestEditCommands)

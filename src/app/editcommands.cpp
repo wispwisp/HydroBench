@@ -311,3 +311,25 @@ void UpdatePipeCommand::redo()
     [[maybe_unused]] const bool updated = m_project.updatePipe(m_after);
     Q_ASSERT(updated);
 }
+
+OwnValuesCommand::OwnValuesCommand(Project &project, QString object, EngineeringValues after)
+    : m_project(project)
+    , m_object(std::move(object))
+    , m_before(project.ownValues(m_object))
+    , m_after(std::move(after))
+{
+}
+
+void OwnValuesCommand::undo()
+{
+    const ChangeBatch batch(m_project);
+    [[maybe_unused]] const bool set = m_project.setOwnValues(m_object, m_before);
+    Q_ASSERT(set);
+}
+
+void OwnValuesCommand::redo()
+{
+    const ChangeBatch batch(m_project);
+    [[maybe_unused]] const bool set = m_project.setOwnValues(m_object, m_after);
+    Q_ASSERT(set);
+}

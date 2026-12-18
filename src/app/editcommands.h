@@ -162,3 +162,17 @@ private:
     Pipe m_before;
     Pipe m_after;
 };
+
+class OwnValuesCommand : public QUndoCommand
+{
+public:
+    OwnValuesCommand(Project &project, QString object, EngineeringValues after);
+    void undo() override;
+    void redo() override;
+
+private:
+    Project &m_project;
+    QString m_object;
+    EngineeringValues m_before;
+    EngineeringValues m_after;
+};

@@ -129,7 +129,7 @@ bool Editor::setSealing(const QString &key, int seal, const QString &sealing)
         return false;
     if (!allowed({ .kind = UserAction::Kind::EditJoint, .joint = key }))
         return false;
-    JointChoice after{ joint->way, {} };
+    JointChoice after{ joint->way, {}, m_project.ownValues(key) };
     for (const Seal &s : joint->seals)
         after.sealings << s.sealing;
     after.sealings[seal] = sealing;
@@ -220,6 +220,7 @@ bool Editor::setPipeSystem(const QString &id, const QString &system)
         return false;
     Pipe after = *pipe;
     after.system = system;
+    after.values = {}; // the new system's defaults
     m_undoStack.push(new UpdatePipeCommand(m_project, after));
     return true;
 }
@@ -235,6 +236,24 @@ bool Editor::setPipeLength(const QString &id, double metres)
     Pipe after = *pipe;
     after.length = metres;
     m_undoStack.push(new UpdatePipeCommand(m_project, after));
+    return true;
+}
+
+bool Editor::setValue(const QString &object, EngineeringValue value, double x)
+{
+    if (!m_project.valuesOf(object).contains(value)
+        || showsTheSame(value, m_project.value(object, value), x))
+        return false;
+    EngineeringValues own = m_project.ownValues(object);
+    if (showsTheSame(value, m_project.defaultValue(object, value), x))
+        own.remove(value);
+    else
+        own[value] = x;
+    if (!m_project.canSetOwnValues(object, own))
+        return false;
+    if (!allowed({ .kind = UserAction::Kind::EditValue, .id = object }))
+        return false;
+    m_undoStack.push(new OwnValuesCommand(m_project, object, own));
     return true;
 }
 

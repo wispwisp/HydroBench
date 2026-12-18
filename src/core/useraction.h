@@ -25,6 +25,7 @@ struct UserAction
         AddPipe,
         DeletePipe,
         EditPipe,
+        EditValue, // id: the object, as Project::value() names it
         SetValve,
         SwitchFixture,
         SetFault,        // id: the fixture; fault
