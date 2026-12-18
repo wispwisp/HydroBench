@@ -364,6 +364,7 @@ private slots:
     void resultTextsNameTheSectionsAndPipes();
     void resultLeakIsNamedFromTheLeak();
     void ratedBelowShowsOnlyBeforeTheStages();
+    void overpumpedPipeIsFlaggedAndListed();
     void toolbarHoldsTheModeButton();
     void modeButtonShowsAndHidesThePanel();
     void checksTickAsTheUnitChanges();
@@ -909,6 +910,80 @@ void TestPressureTesting::ratedBelowShowsOnlyBeforeTheStages()
     QVERIFY(simulation.stroke());
     QCOMPARE(simulation.testStage(), TestStage::Holding);
     QVERIFY(!label->isVisible());
+}
+
+// A pipe of metal-plastic, rated 10 bar, pumped from the manifold to 11: the result lists it and
+// its outline is red, its neighbours' not. Before the pumping, a pipe rated 8 is in the warning.
+void TestPressureTesting::overpumpedPipeIsFlaggedAndListed()
+{
+    {
+        Catalog catalog = embeddedCatalog();
+        const auto system = std::ranges::find(catalog.pipes, u"mp-16"_s, &PipeType::id);
+        QVERIFY(system != catalog.pipes.end());
+        system->ratedPressure = 8;
+        Project project(catalog);
+        Simulation simulation(project);
+        QUndoStack stack;
+        Editor editor(project, stack);
+        editor.setSimulation(&simulation);
+        PressureTestPanel panel(project, simulation, editor);
+        panel.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&panel));
+        const Unit unit = buildUnit(project);
+        Pipe pipe = project.pipes().first();
+        pipe.system = u"mp-16"_s;
+        QVERIFY(project.updatePipe(pipe));
+        addAt(project, u"plug-1-2"_s, { .host = unit.t1 });
+        simulation.setTestMode(true);
+        simulation.plugOutlets();
+        // Below the reducer, which holds the pressure from the top at 3 bar.
+        simulation.attachPump({ unit.m1, u"outlet-2"_s });
+        QVERIFY(simulation.setOpen(unit.m1, 2, true));
+        QVERIFY(simulation.setOpen(unit.m1, 1, true));
+        const auto *label = panel.findChild<QLabel *>(u"ratedBelowLabel"_s);
+        QVERIFY(label);
+        QVERIFY(label->isVisible());
+        QVERIFY2(label->text().contains(u"pipe to Washing machine"_s), qPrintable(label->text()));
+    }
+
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const Unit unit = buildUnit(project);
+    Pipe pipe = project.pipes().first();
+    pipe.system = u"mp-16"_s;
+    QVERIFY(project.updatePipe(pipe));
+    addAt(project, u"plug-1-2"_s, { .host = unit.t1 }); // the pump is on the manifold
+    const QString other = project.addFixture({ {}, u"kitchen-mixer"_s, 900 });
+    const QString second = addAt(project, u"manifold-2"_s, { .line = Line::Cold, .index = 1 });
+    project.addPipe({ {}, { second, u"outlet-1"_s }, { other, u"cold"_s }, u"ppr-20"_s, 8 });
+    const QString otherPipe = project.pipes().last().id;
+    simulation.setTestMode(true);
+    simulation.plugOutlets();
+    QVERIFY(simulation.attachPump({ unit.m1, u"outlet-2"_s }));
+    QVERIFY(simulation.setOpen(unit.m1, 2, true));
+    QVERIFY(simulation.setOpen(unit.m1, 1, true));
+    QVERIFY(simulation.setOpen(second, 1, true));
+    QVERIFY(strokes(simulation, 11));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    simulation.step(HoldSeconds);
+    for (int click = 0; click < 12 && simulation.testStage() == TestStage::Lowering; ++click)
+        QVERIFY(simulation.release());
+    simulation.step(HoldSeconds);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    QVERIFY(!simulation.testResult().passed());
+    const QString text = labelText(u"resultLabel"_s);
+    QVERIFY2(text.contains(u"Pipe to Washing machine, cold leaks: damaged at 11.0 bar, rated "
+                           u"10.0 bar"_s),
+             qPrintable(text));
+    const auto *flagged
+            = static_cast<const PipeItem *>(sceneItem(canvasOf(*window)->scene(), pipe.id));
+    const auto *neighbour
+            = static_cast<const PipeItem *>(sceneItem(canvasOf(*window)->scene(), otherPipe));
+    QVERIFY(flagged && neighbour);
+    QVERIFY(flagged->isFlagged());
+    QVERIFY(!neighbour->isFlagged());
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-broken-pipe"_s));
 }
 
 void TestPressureTesting::toolbarHoldsTheModeButton()

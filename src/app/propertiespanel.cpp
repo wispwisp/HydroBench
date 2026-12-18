@@ -63,12 +63,6 @@ QString wayName(FittingWay way)
     return {};
 }
 
-QString fittingName(const Catalog &catalog, const QString &id)
-{
-    const auto it = std::ranges::find(catalog.fittings, id, &FittingType::id);
-    return it == catalog.fittings.end() ? id : catalogText(it->name);
-}
-
 QString pipeName(const Catalog &catalog, const QString &id)
 {
     const auto it = std::ranges::find(catalog.pipes, id, &PipeType::id);

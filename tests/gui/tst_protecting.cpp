@@ -462,6 +462,9 @@ private slots:
     void menuAndHintsFollowLanguage();
     void statusBarShowsTheNewestCondition();
     void poursAreNotConditions();
+    void brokenPipeAndJointAreNamed_data();
+    void brokenPipeAndJointAreNamed();
+    void brokenPipeDripsFromItsMiddle();
     void hintStaysUntilItsTimeout();
     void conditionsFollowLanguage();
     void scenarioFlaxOnAUnion();
@@ -1873,6 +1876,88 @@ void TestProtecting::statusBarShowsTheNewestCondition()
     QVERIFY(simulation.conditions().isEmpty());
     QCOMPARE(message(), u"Ready"_s);
     QVERIFY(saveScreenshot(*window, u"f09"_s, u"status-ready"_s));
+}
+
+namespace {
+// A cold ball valve, a meter and a closed ball valve, the first open at 12 bar: the meter's two
+// joints, rated 10 bar, break, the one below it last.
+void brokenJoint(Project &project, Simulation &simulation)
+{
+    const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
+    add(project, u"meter"_s, Line::Cold, 1);
+    add(project, u"ball-valve"_s, Line::Cold, 2);
+    simulation.setRiserPressure(Line::Cold, 12);
+    simulation.setOpen(first, 0, true);
+}
+
+// The washing machine's pipe in metal-plastic, rated 10 bar, at 12 bar: the manifold breaks as the
+// riser rises, the pipe when its outlet opens, so that the pipe is the newest. Returns the pipe.
+QString brokenPipe(Project &project, Simulation &simulation)
+{
+    machineUnit(project, simulation);
+    const QString section = project.manifold(Line::Cold).first().id;
+    simulation.setOpen(section, 1, false);
+    Pipe pipe = project.pipes().first();
+    pipe.system = u"mp-16"_s;
+    project.updatePipe(pipe);
+    simulation.setRiserPressure(Line::Cold, 12);
+    simulation.setOpen(section, 1, true);
+    return pipe.id;
+}
+} // namespace
+
+void TestProtecting::brokenPipeAndJointAreNamed_data()
+{
+    QTest::addColumn<bool>("pipe");
+    QTest::addColumn<QString>("expected");
+    QTest::addColumn<QString>("newest");
+    QTest::newRow("pipe") << true
+                          << u"Pipe to Washing machine, cold leaks: damaged at 12.0 bar, rated "
+                             u"10.0 bar"_s
+                          << u"Pipe to Washing machine, cold leaks: damaged at 12.0 bar, rated "
+                             u"10.0 bar"_s;
+    QTest::newRow("joint") << false
+                           << u"Joint BV1 \u2013 WM1 leaks: Meter nut connector damaged at 12.0 "
+                              u"bar, rated 10.0 bar"_s
+                           << u"Joint WM1 \u2013 BV2 leaks: Meter nut connector damaged at 12.0 "
+                              u"bar, rated 10.0 bar"_s;
+}
+
+void TestProtecting::brokenPipeAndJointAreNamed()
+{
+    QVERIFY(pause(*window));
+    QFETCH(bool, pipe);
+    QFETCH(QString, expected);
+    QFETCH(QString, newest);
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    if (pipe)
+        brokenPipe(project, simulation);
+    else
+        brokenJoint(project, simulation);
+    const QList<Leak> leaks = simulation.leaks();
+    const auto leak = std::ranges::find(leaks, pipe ? LeakKind::PipeDamage : LeakKind::JointDamage,
+                                        &Leak::kind);
+    QVERIFY(leak != leaks.end());
+    QCOMPARE(leakText(project, simulation, *leak), expected);
+    QCOMPARE(message(), newest);
+}
+
+void TestProtecting::brokenPipeDripsFromItsMiddle()
+{
+    QVERIFY(pause(*window));
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const QString id = brokenPipe(project, simulation);
+    const QList<Leak> leaks = simulation.leaks();
+    const auto leak = std::ranges::find(leaks, LeakKind::PipeDamage, &Leak::kind);
+    QVERIFY(leak != leaks.end());
+    QCOMPARE(leak->id, id);
+    const auto *drops = static_cast<DropsItem *>(sceneItem(scene(), u"drops:damage:"_s + id));
+    QVERIFY(drops);
+    QVERIFY(drops->isVisible());
+    QCOMPARE(drops->point(), leak->point);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"broken-pipe"_s));
 }
 
 void TestProtecting::poursAreNotConditions()

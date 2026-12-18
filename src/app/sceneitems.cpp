@@ -758,6 +758,19 @@ QRectF PipeItem::boundingRect() const
     return m_shape.boundingRect();
 }
 
+void PipeItem::setFlagged(bool flagged)
+{
+    if (flagged == m_flagged)
+        return;
+    m_flagged = flagged;
+    update();
+}
+
+bool PipeItem::isFlagged() const
+{
+    return m_flagged;
+}
+
 QPainterPath PipeItem::shape() const
 {
     return m_shape;
@@ -770,7 +783,7 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     const QColor water = m_line == Line::Cold ? Theme::coldWaterColor() : Theme::hotWaterColor();
     const int points = static_cast<int>(m_route.size());
     painter->setBrush(Qt::NoBrush);
-    if (!m_selected) {
+    if (!m_selected && !m_flagged) {
         painter->setPen(QPen(water, Width, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         painter->drawPolyline(m_route.constData(), points);
         paintArrows(painter);
@@ -779,10 +792,19 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     }
     // The text colour stands out from both water colours and the board in either theme, which the
     // highlight, close to the cold blue, doesn't. Round joins keep the bends' outer corners within
-    // half the casing's width of the route.
-    painter->setPen(QPen(QApplication::palette().color(QPalette::Text), kSelectedPipeWidth,
-                         Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
-    painter->drawPolyline(m_route.constData(), points);
+    // half the casing's width of the route. A flag's red edge shows around a selected pipe's
+    // casing.
+    if (m_flagged) {
+        painter->setPen(
+                QPen(kNoFitColor, kSelectedPipeWidth, Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
+        painter->drawPolyline(m_route.constData(), points);
+    }
+    if (m_selected) {
+        painter->setPen(QPen(QApplication::palette().color(QPalette::Text),
+                             m_flagged ? kSelectedPipeWidth - 3 : kSelectedPipeWidth, Qt::SolidLine,
+                             Qt::FlatCap, Qt::RoundJoin));
+        painter->drawPolyline(m_route.constData(), points);
+    }
     painter->setPen(QPen(water, kSelectedPipeCoreWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
     painter->drawPolyline(m_route.constData(), points);
     paintArrows(painter);

@@ -38,7 +38,7 @@ private:
     void refreshPump();
     void refreshStage();
     [[nodiscard]] QString resultText() const;
-    // The designations, each once, joined by ", ".
+    // The objects' names (a part's designation), each once, joined by ", ".
     [[nodiscard]] QString designations(const QStringList &ids) const;
 
     Project &m_project;

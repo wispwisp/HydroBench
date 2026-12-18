@@ -3,6 +3,7 @@
 
 #include <QString>
 
+class Catalog;
 class Project;
 class Simulation;
 struct Condition;
@@ -12,6 +13,11 @@ struct Leak;
 // The fixture's translated type name, with its number when it has one, as the properties panel
 // names it.
 [[nodiscard]] QString fixtureName(const Project &project, const QString &id);
+// The fitting's translated name; the id if the catalog has none.
+[[nodiscard]] QString fittingName(const Catalog &catalog, const QString &id);
+// "M1", "joint WM1 – CV1" or "pipe to Kitchen mixer, cold", for a list or a hint; "" if the
+// object is gone.
+[[nodiscard]] QString objectName(const Project &project, const QString &object);
 // What the status bar says of the leak, named from the leak itself (it may have stopped); "" for a
 // pour.
 [[nodiscard]] QString leakText(const Project &project, const Simulation &simulation,

@@ -75,17 +75,46 @@ QString faultText(const Project &project, const Simulation &simulation, const QS
     return {};
 }
 
-QString damageText(const Project &project, const Simulation &simulation, const QString &partId)
+QString capitalized(QString text)
 {
-    const PlacedPart *part = project.part(partId);
-    const PartType *type = part ? project.catalog().part(part->type) : nullptr;
-    if (!type || !type->ratedPressure)
-        return {};
-    return QCoreApplication::translate("Conditions", "%1 leaks: damaged at %2, rated %3")
-            .arg(project.designation(partId), pressureText(simulation.damagePressure(partId)),
-                 pressureText(*type->ratedPressure));
+    if (!text.isEmpty())
+        text[0] = text[0].toUpper();
+    return text;
 }
 
+// A part or a pipe, named as at the start of a sentence; both numbers are what it broke at.
+QString damageText(const Project &project, const Simulation &simulation, const QString &object)
+{
+    const std::optional<Break> broke = simulation.breakOf(object);
+    if (!broke)
+        return {};
+    const QString name
+            = project.pipe(object) ? objectName(project, object) : project.designation(object);
+    return QCoreApplication::translate("Conditions", "%1 leaks: damaged at %2, rated %3")
+            .arg(capitalized(name), pressureText(broke->at), pressureText(broke->rated));
+}
+
+// Names the joint's weakest fitting, the first if they are equal.
+QString jointDamageText(const Project &project, const Simulation &simulation, const QString &key)
+{
+    const std::optional<Joint> joint = project.joint(key);
+    const std::optional<Break> broke = simulation.breakOf(key);
+    if (!joint || !broke)
+        return {};
+    const auto rating = [&](const LinkedFitting &linked) {
+        const auto type
+                = std::ranges::find(project.catalog().fittings, linked.fitting, &FittingType::id);
+        return type == project.catalog().fittings.end() ? 0.0 : type->ratedPressure;
+    };
+    const auto weakest = std::ranges::min_element(joint->fittings, {}, rating);
+    return QCoreApplication::translate("Conditions",
+                                       "Joint %1 – %2 leaks: %3 damaged at %4, rated %5")
+            .arg(sideName(project, joint->a), sideName(project, joint->b),
+                 weakest == joint->fittings.end()
+                         ? QString()
+                         : fittingName(project.catalog(), weakest->fitting),
+                 pressureText(broke->at), pressureText(broke->rated));
+}
 QString leakText(const Project &project, const Simulation &simulation, const QString &key)
 {
     const QList<Leak> leaks = simulation.leaks();
@@ -123,12 +152,33 @@ QString leakText(const Project &project, const Simulation &simulation, const Lea
     case LeakKind::Fault:
         return faultText(project, simulation, leak.id);
     case LeakKind::JointDamage:
+        return jointDamageText(project, simulation, leak.id);
     case LeakKind::PipeDamage:
-        return {};
     case LeakKind::Damage:
         return damageText(project, simulation, leak.id);
     }
     return {};
+}
+
+QString fittingName(const Catalog &catalog, const QString &id)
+{
+    const auto it = std::ranges::find(catalog.fittings, id, &FittingType::id);
+    return it == catalog.fittings.end() ? id : catalogText(it->name);
+}
+
+QString objectName(const Project &project, const QString &object)
+{
+    if (const std::optional<Joint> joint = project.joint(object)) {
+        return QCoreApplication::translate("Conditions", "joint %1 – %2")
+                .arg(sideName(project, joint->a), sideName(project, joint->b));
+    }
+    if (const Pipe *pipe = project.pipe(object)) {
+        const QString fixture = fixtureName(project, pipe->inlet.id);
+        return project.pipeLine(object) == Line::Cold
+                ? QCoreApplication::translate("Conditions", "pipe to %1, cold").arg(fixture)
+                : QCoreApplication::translate("Conditions", "pipe to %1, hot").arg(fixture);
+    }
+    return project.designation(object);
 }
 
 QString fixtureName(const Project &project, const QString &id)

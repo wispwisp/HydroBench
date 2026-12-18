@@ -444,7 +444,7 @@ bool EditorScene::flowArrowsShown() const
 
 void EditorScene::showWater()
 {
-    // A failed test's leaks: joints by key, parts and fixtures by id.
+    // A failed test's leaks: joints by key, pipes, parts and fixtures by id.
     QSet<QString> flagged;
     if (m_simulation.testStage() == TestStage::Done) {
         for (const Leak &leak : m_simulation.testResult().leaks)
@@ -484,6 +484,7 @@ void EditorScene::showWater()
         item->setFlow(m_simulation.pipeFlow(item->data(PartItem::IdKey).toString()));
         item->setArrowsShown(m_arrowsShown);
         item->setCapped(plugged);
+        item->setFlagged(flagged.contains(item->data(PartItem::IdKey).toString()));
     }
 
     QHash<QString, TextItem *> previous = std::exchange(m_leakLabels, {});

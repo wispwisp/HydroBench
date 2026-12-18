@@ -195,6 +195,8 @@ public:
     // A cap across the route's last point, the fixture end, in the text colour.
     void setCapped(bool capped);
     [[nodiscard]] bool isCapped() const;
+    void setFlagged(bool flagged); // in the no-fit red: it leaked in a failed test
+    [[nodiscard]] bool isFlagged() const;
     [[nodiscard]] int arrowCount() const; // drawn now: 0 if hidden or under MinShownFlow
     [[nodiscard]] QList<QPointF> route() const;
     [[nodiscard]] Line line() const;
@@ -213,6 +215,7 @@ private:
     bool m_arrows = true;
     bool m_selected = false;
     bool m_capped = false;
+    bool m_flagged = false;
     QPainterPath m_shape;
 };
 

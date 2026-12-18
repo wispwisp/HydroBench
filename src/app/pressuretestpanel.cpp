@@ -211,7 +211,7 @@ void PressureTestPanel::refreshPump()
     const QStringList rated = stage == TestStage::None || stage == TestStage::Pumping
             ? m_simulation.ratedBelow(TestPressure) // empty without a pump
             : QStringList();
-    m_ratedBelow->setText(tr("At %1 these parts would be above their rating: %2")
+    m_ratedBelow->setText(tr("At %1 these would be above their rating: %2")
                                   .arg(pressureText(TestPressure), designations(rated)));
     m_ratedBelow->setVisible(!rated.isEmpty());
     m_attachPump->setText(tr("Attach the pump"));
@@ -283,7 +283,7 @@ QString PressureTestPanel::designations(const QStringList &ids) const
 {
     QStringList names;
     for (const QString &id : ids) {
-        const QString name = m_project.designation(id);
+        const QString name = ::objectName(m_project, id);
         if (!names.contains(name))
             names << name;
     }
