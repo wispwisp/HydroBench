@@ -76,6 +76,16 @@ public:
     }
 
 protected:
+    // When the panel fits again, QScrollArea gives it the bar's width at once but hides the bar
+    // only back in the event loop. Until then the bar would lie over the panel's right edge, so
+    // hide it now: setting the policy, even the same one, lays out the bar and the viewport.
+    bool event(QEvent *event) override
+    {
+        const bool handled = QScrollArea::event(event);
+        if (verticalScrollBar()->isVisible() && verticalScrollBar()->maximum() == 0)
+            setVerticalScrollBarPolicy(verticalScrollBarPolicy());
+        return handled;
+    }
     // The panel's texts change its minimum width.
     bool eventFilter(QObject *watched, QEvent *event) override
     {

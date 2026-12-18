@@ -22,7 +22,10 @@
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QMenu>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTest>
+#include <QToolBar>
 #include <QUndoStack>
 
 #include <algorithm>
@@ -187,6 +190,8 @@ private slots:
     void showsAFixture();
     void pipePanelFollowsLanguage();
     void panelClearsWhenItsPipeGoes();
+    void aScrollingDockShowsItsWholeWidth_data();
+    void aScrollingDockShowsItsWholeWidth();
 
 private:
     template<typename T>
@@ -660,6 +665,64 @@ void TestProperties::panelClearsWhenItsPipeGoes()
     QCOMPARE(shown(u"propertiesEmpty"_s), u"Select a part or a joint to see its properties."_s);
     QCOMPARE(shown(u"pipeTitle"_s), QString());
     QVERIFY(!named<QWidget>(u"pipeSystemCombo"_s)->isVisible());
+}
+
+void TestProperties::aScrollingDockShowsItsWholeWidth_data()
+{
+    QTest::addColumn<QString>("language");
+    QTest::newRow("en") << u"en"_s;
+    QTest::newRow("ru") << u"ru"_s;
+    QTest::newRow("kk") << u"kk"_s;
+}
+
+void TestProperties::aScrollingDockShowsItsWholeWidth()
+{
+    QFETCH(QString, language);
+    Project &project = window->project();
+    ordinaryUnit(project);
+    const QString reducer = idOf(project, u"PRV1"_s);
+    chooseLanguage(*window, language);
+    const auto scrollOf = [this](const QString &dock) {
+        return qobject_cast<QScrollArea *>(named<QDockWidget>(dock)->widget());
+    };
+    QScrollArea *properties = scrollOf(u"propertiesDock"_s);
+    QScrollArea *test = scrollOf(u"pressureTestDock"_s);
+    QVERIFY(properties && test);
+    const auto scrolls = [](const QScrollArea *scroll) {
+        const QScrollBar *bar = scroll->verticalScrollBar();
+        return bar->isVisible() && bar->maximum() > 0;
+    };
+    // How much of the panel's right side lies outside what the dock shows, px.
+    const auto cutOff = [](const QScrollArea *scroll) {
+        const QWidget *panel = scroll->widget();
+        return std::max(panel->width(), panel->minimumSizeHint().width())
+                - scroll->viewport()->width();
+    };
+
+    // A window too low for either panel: each dock makes room for its bar.
+    window->resize(1280, 330);
+    auto *bar = named<QToolBar>(u"pressureTestToolBar"_s);
+    QWidget *button = bar->widgetForAction(named<QAction>(u"pressureTestAction"_s));
+    QTest::mouseClick(button, Qt::LeftButton);
+    QTRY_VERIFY(scrolls(test));
+    QTRY_VERIFY2(cutOff(test) <= 0, qPrintable(QString::number(cutOff(test))));
+    QTest::mouseClick(button, Qt::LeftButton);
+    QTRY_VERIFY(!test->isVisible());
+    scene->select(reducer);
+    QTRY_VERIFY(scrolls(properties));
+    QTRY_VERIFY2(cutOff(properties) <= 0, qPrintable(QString::number(cutOff(properties))));
+
+    // A bar with nothing left to scroll goes at once. It must not lie over the panel's edge until
+    // the event loop runs again.
+    scene->select({});
+    QTest::mouseClick(button, Qt::LeftButton);
+    QCOMPARE_LE(cutOff(properties), 0);
+    QTest::mouseClick(button, Qt::LeftButton);
+    window->resize(1280, 800);
+    QTRY_VERIFY(!test->isVisible() && properties->height() > 600);
+    QTest::mouseClick(button, Qt::LeftButton);
+    QVERIFY(test->isVisible());
+    QCOMPARE_LE(cutOff(test), 0);
 }
 
 QTEST_MAIN(TestProperties)
