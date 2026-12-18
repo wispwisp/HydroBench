@@ -43,9 +43,10 @@ not, it isn't an engineering value.
 - `Project` addresses every object by one string: a part's, pipe's or
   fixture's id, a joint's key, a riser's id or `pressureTestId()`.
   `valuesOf()` says which values it has, `value()` gives the one in use.
-- `setOwnValues()` takes all of an object's values at once and is the one
-  check for the panels, the file and undo: the object has the value, it is in
-  range, and the working pressure is not above the test pressure.
+- `setOwnValues()` takes all of an object's values at once and is the check
+  for edits of values: the object has the value, it is in range, and the
+  working pressure is not above the test pressure. `setJointChoice()` checks
+  the rating in a joint's choice the same way.
 
 **A joint has one rating,** its own or its weakest fitting's. It is kept with
 the joint's choice, so it follows the choice's rules
@@ -68,6 +69,10 @@ to the new unit's parts. At `replaced()` the simulation forgets everything
 live without a solve; the solve at `changed()` is the new unit's first.
 
 **What this amends:**
+- ADR 0016: a placed part stores its own values too, beside its type,
+  `flipped` and `setPoint`.
+- ADR 0021: a plain choice with the default sealings is still removed, unless
+  it has a rating.
 - ADR 0024: the risers' pressures are design, not live state.
 - ADR 0026: the file holds the values, and New and Open forget the water at
   `replaced()` instead of a reset before it.

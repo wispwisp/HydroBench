@@ -221,7 +221,8 @@ void TstEngineeringValues::rangesAreChecked()
 
     Project project(embeddedCatalog());
     const QString id = buildUnit(project)[object];
-    // The test and the working pressure go together, so that only the range decides.
+    // The test and the working pressure go together, so that only the range decides, except for a
+    // test pressure below its minimum: that is below the lowest working pressure too.
     const auto with = [value](double x) {
         EngineeringValues values{ { value, x } };
         if (value == Value::TestPressure)
