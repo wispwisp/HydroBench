@@ -130,7 +130,7 @@ Select a part.
 |---|---|---|---|---|
 | Rated pressure | every type with one | the catalog's | 1-100 bar | 1.0 |
 | Loss coefficient ζ | every type water passes through | the catalog's | 0.01-1000 | 0.1 |
-| Outlet loss coefficient ζ | manifold sections, for each outlet | 11 | 0.01-1000 | 0.1 |
+| Outlet loss coefficient ζ | manifold sections: one value for all the section's outlets | 11 | 0.01-1000 | 0.1 |
 | Litres to clog by 10% | parts with a mesh: the strainer and the meter | 300 L | 10-100,000 L | 10 |
 | Knock let through | arrestor | 25% | 0-100% | 5 |
 | Closing time | motorized valve | 10 s | 1-120 s | 1 |
@@ -216,6 +216,10 @@ In the pressure test panel, while the test mode is on and details are on.
 - The working pressure can't be above the test pressure. The two fields limit
   each other.
 - One hold time serves both stages, as the norm gives both 0.5 h.
+- **A stroke still adds 1 bar,** so from 0 a test at 8.5 bar is pumped to 9.0.
+  The needle only has to reach the test pressure, as now. The "above their
+  rating" list is worked out at the pressure whole strokes from 0 reach, and
+  names that pressure, so it lists what pumping straight up would break.
 - They belong to the unit: saved, undoable. Changing one is a design change,
   so it drops a running test, as any edit does. While the pump holds water it
   is refused with "Release the pressure first", as any edit is.
@@ -257,8 +261,9 @@ rows, which keep their place:
 - **The texts that name these pressures** follow the unit: the two Risers
   buttons' tooltips, the night and drop lines in the status bar, the pressure
   test button's tooltip, the test panel's stages and its "above their rating"
-  line, and the "rated ..." in a leak's text. When the two risers' night
-  pressures differ, the night texts name both.
+  line. A leak's text is the exception: it names the rating the thing had when
+  it broke, so it stays true after the rating is edited. When the two risers'
+  night pressures differ, the night texts name both.
 
 ## Breaking
 
@@ -280,7 +285,8 @@ rows, which keep their place:
   order, then pipes, then parts, so the status bar still names a part.
 - **The pressure test** fails on them, lists them and outlines them in red.
   "At 9.0 bar these would be above their rating" lists them too.
-- **Raising the rating of something broken doesn't mend it.**
+- **Raising the rating of something broken doesn't mend it,** and its text
+  keeps the rating it broke at.
 - **State by object, as for parts:** deleting a broken pipe and undoing
   brings it back broken. Another system for the pipe, or another fitting way
   for the joint, is a new, whole one; going back to the broken kind brings the
@@ -317,6 +323,11 @@ rows, which keep their place:
 - A build before F14 says a version 2 file is from a newer version, as it
   already does.
 - Damage is still not saved.
+- **New, Open and the tutorial start with nothing broken by the unit before.**
+  Today they reset the water first and swap the unit after. With the pressures
+  in the unit, that reset would solve the old unit at its own 12 bar, and the
+  damage, kept by id, would pass to the new unit's parts. A test covers it.
+  What a newly opened unit's own pressure breaks, it breaks.
 
 ## The tutorial
 
@@ -368,7 +379,8 @@ this design approves these and no others:
    - `tst_pressuretest::ratedBelowNamesThePartsTheTestWouldDamage` expects
      only the part at 11 bar.
 
-If the build finds another test of kind 3, it is listed with its reason and
+The builder check read the other tests and found no more. If the build still
+finds another test of kind 3, it is listed with its reason and
 brought to the owner before it is changed.
 
 ## Constraints
@@ -434,6 +446,12 @@ on, and asserts that the rings land on their fields.
 7. Motorized valves with different times shut one after another.
 8. The hold time is one number for both stages.
 9. A broken pipe leaks in the middle of its route.
+10. A manifold section has one loss value for all its outlets (after the
+    builder check).
+11. A leak's text names the rating at the moment of breaking (after the
+    builder check).
+12. The test pressure goes in half bars while a stroke stays 1 bar, so pumping
+    can end up to 1 bar above it (after the builder check).
 
 ## Left to the builder
 
