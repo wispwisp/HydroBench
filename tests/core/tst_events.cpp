@@ -504,6 +504,26 @@ private slots:
         VERIFY_NEAR(cold.peak, felt);
     }
 
+    // The line of knockBreaksPipesAndJoints with an arrestor on a tee.
+    void anArrestorSparesPipesAndJoints()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"meter"_s, u"tee"_s }, u"mp-16"_s);
+        const QString arrestor = addAt(project, u"arrestor"_s, { .host = line.parts[2] });
+        QVERIFY(!arrestor.isEmpty());
+        QVERIFY(simulation.setOn(line.machine, true));
+        const double flow = std::sqrt(4
+                                      / (bv + zeta15(9) + zeta15(0.5) + outletR + pipeR(8, 12.0)
+                                         + orificeR(MachineFlow)));
+        VERIFY_NEAR(simulation.pipeFlow(line.pipe), flow);
+        QVERIFY(4 + spike(flow, 12.0) > 10); // what would break the pipe and the meter's joints
+        QVERIFY(simulation.setOn(line.machine, false));
+        QCOMPARE(simulation.broken(), QStringList());
+        QVERIFY(!hasLeak(simulation, u"damage:"_s + line.pipe));
+    }
+
     void knockSparesWhatItDoesNotReach_data()
     {
         QTest::addColumn<bool>("open"); // the idle pipe's outlet

@@ -462,6 +462,51 @@ private slots:
             VERIFY_NEAR(flow, 0);
         QVERIFY(solution.settled);
     }
+
+    void lowLossesSettleAtRest_data()
+    {
+        QTest::addColumn<int>("outlets"); // on the second section; the first has one
+        QTest::addColumn<bool>("reducer");
+        QTest::addColumn<double>("length"); // m, of every pipe
+        for (const int outlets : { 1, 2, 3 }) {
+            for (const bool reducer : { false, true }) {
+                for (const double length : { 0.5, 50.0 })
+                    QTest::addRow("%d, %s, %g m", outlets, reducer ? "reducer" : "check valve",
+                                  length)
+                            << outlets << reducer << length;
+            }
+        }
+    }
+
+    // A riser at 16 bar, a check valve or a reducer, two manifold sections and pipes with every tap
+    // shut, all at the lowest losses a unit can have: the rounding of the pressures is no flow.
+    void lowLossesSettleAtRest()
+    {
+        QFETCH(const int, outlets);
+        QFETCH(const bool, reducer);
+        QFETCH(const double, length);
+        const double part = lossResistance(0.01, PartBore);
+        const double pipe = pipeResistance(length, 50, 0.005);
+        Network network{ .nodes = 4, .sources = { { 0, 16 } }, .elements = {} };
+        network.elements
+                = { { reducer ? ElementKind::Reducer : ElementKind::OneWay, 0, 1, part, 3 },
+                    { ElementKind::Loss, 1, 2, part },
+                    { ElementKind::Loss, 2, 3, part } };
+        const auto addPipe = [&](int section) {
+            const int outlet = network.nodes++, inlet = network.nodes++;
+            network.elements.append({ ElementKind::Loss, section, outlet, part });
+            network.elements.append({ ElementKind::Loss, outlet, inlet, pipe });
+        };
+        addPipe(1);
+        for (int outlet = 0; outlet < outlets; ++outlet)
+            addPipe(2);
+        const Solution solution = solveNetwork(network);
+        QVERIFY(solution.settled);
+        for (int node = 1; node < network.nodes; ++node)
+            VERIFY_NEAR(solution.pressures[node], reducer ? 3 : 16);
+        for (const double flow : solution.flows)
+            QVERIFY2(std::abs(flow) < 1e-4, qPrintable(QString::number(flow)));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestHydraulics)

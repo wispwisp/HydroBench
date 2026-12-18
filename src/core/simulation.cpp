@@ -34,11 +34,11 @@ double pourResistance(QStringView thread) // an open port of that thread
     return lossResistance(1 / (PourDischarge * PourDischarge), threadBore(thread));
 }
 
-// The steps a mesh has closed by with the dirt of that many litres, past its floor too. The 1e-9
-// lets a step cut at its exact moment count, as a cistern's does.
-double meshSteps(double litres)
+// The steps of stepLitres a mesh has closed by with the dirt of that many litres, past its floor
+// too. The 1e-9 lets a step cut at its exact moment count, as a cistern's does.
+double meshSteps(double litres, double stepLitres)
 {
-    return std::floor((litres + 1e-9) / MeshStepLitres);
+    return std::floor((litres + 1e-9) / stepLitres);
 }
 
 // The nodes the network's elements link to that node (either way, any state) at above 1e-9 bar.
@@ -96,6 +96,12 @@ double knockSpike(double flowDrop, double innerMm)
     const double area = std::numbers::pi * (innerMm / 2000) * (innerMm / 2000); // m²
     const double speedDrop = flowDrop / 60000 / area;                           // m/s
     return 1000 * WaveSpeed * speedDrop / 100000; // ρ·a·Δv in Pa, as bar
+}
+
+double closingShare(double lengthM, double seconds)
+{
+    const double reflection = 2 * lengthM / WaveSpeed; // s, the wave's way there and back
+    return seconds <= reflection ? 1 : reflection / seconds;
 }
 
 Simulation::Simulation(const Project &project, QObject *parent)
@@ -901,7 +907,11 @@ double Simulation::caught(QStringView partId) const
 
 double Simulation::openShare(QStringView partId) const
 {
-    return std::max(MinOpenShare, 1 - MeshStepShare * meshSteps(caught(partId)));
+    const PartType *type = partType(partId);
+    if (!type || type->mesh == Mesh::None)
+        return 1;
+    const double stepLitres = m_project.value(partId.toString(), EngineeringValue::ClogLitres);
+    return std::max(MinOpenShare, 1 - MeshStepShare * meshSteps(caught(partId), stepLitres));
 }
 
 bool Simulation::cleanStrainer(const QString &id)
@@ -1015,7 +1025,8 @@ void Simulation::step(double seconds)
                 continue;
             catching.append({ id, flow });
             if (openShare(id) > MinOpenShare) {
-                const double next = (meshSteps(caught(id)) + 1) * MeshStepLitres;
+                const double stepLitres = m_project.value(id, EngineeringValue::ClogLitres);
+                const double next = (meshSteps(caught(id), stepLitres) + 1) * stepLitres;
                 moment = std::min(moment, (next - caught(id)) / flow * 60);
             }
         }
@@ -1174,38 +1185,44 @@ Simulation::Built Simulation::build() const
             const ElementKind kind = type.oneWay ? ElementKind::OneWay
                     : type.setPoint              ? ElementKind::Reducer
                                                  : ElementKind::Loss;
+            const double loss = m_project.value(part.id, EngineeringValue::Loss);
             const double share = openShare(part.id);
             addElement(part.id,
                        { kind, node(part.id, u"in"_s), node(part.id, u"out"_s),
-                         lossResistance(type.loss / (share * share), PartBore), part.setPoint });
+                         lossResistance(loss / (share * share), PartBore), part.setPoint });
         }
         for (const PlacedPart &section : m_project.manifold(line)) {
             const PartType &type = *partType(section.id);
+            const double loss = m_project.value(section.id, EngineeringValue::Loss);
+            const double outletLoss = m_project.value(section.id, EngineeringValue::OutletLoss);
             const int in = node(section.id, u"in"_s);
             addElement(section.id,
                        { ElementKind::Loss, in, node(section.id, u"out"_s),
-                         lossResistance(type.loss, PartBore) });
+                         lossResistance(loss, PartBore) });
             for (int outlet = 1; type.port(outletPort(outlet)); ++outlet) {
                 if (isOpen(section.id, outlet))
                     addElement({},
                                { ElementKind::Loss, in, node(section.id, outletPort(outlet)),
-                                 lossResistance(type.outletLoss, PartBore) });
+                                 lossResistance(outletLoss, PartBore) });
             }
         }
     }
     for (const Pipe &pipe : m_project.pipes()) {
-        const PipeType &system = *std::ranges::find(catalog.pipes, pipe.system, &PipeType::id);
         addElement(pipe.id,
                    { ElementKind::Loss, node(pipe.outlet.id, pipe.outlet.port),
                      node(pipe.inlet.id, pipe.inlet.port),
-                     pipeResistance(pipe.length, system.outerDiameter - 2 * system.wall) });
+                     pipeResistance(pipe.length,
+                                    m_project.value(pipe.id, EngineeringValue::InnerDiameter),
+                                    m_project.value(pipe.id, EngineeringValue::Friction)) });
     }
     for (const PlacedFixture &fixture : m_project.fixtures()) {
-        const FixtureType &type = *catalog.fixture(fixture.type);
-        if (isOn(fixture.id))
-            addElement(fixture.id,
-                       { ElementKind::Loss, node(fixture.id, type.ports.first().name), OpenAir,
-                         type.minPressure / (type.flow * type.flow) });
+        if (!isOn(fixture.id))
+            continue;
+        const QString inlet = catalog.fixture(fixture.type)->ports.first().name;
+        const double flow = m_project.value(fixture.id, EngineeringValue::Flow);
+        addElement(fixture.id,
+                   { ElementKind::Loss, node(fixture.id, inlet), OpenAir,
+                     m_project.value(fixture.id, EngineeringValue::MinPressure) / (flow * flow) });
     }
 
     // Every port of a part that nothing is screwed onto pours; one that no water reaches
@@ -1274,11 +1291,10 @@ Simulation::Built Simulation::build() const
                      [&] { return (joint.from + joint.to) / 2; });
     }
     for (const Pipe &pipe : m_project.pipes()) {
-        const PipeType &system = *std::ranges::find(catalog.pipes, pipe.system, &PipeType::id);
         addBreakable({ LeakKind::PipeDamage,
                        pipe.id,
                        pipe.id + u'/' + pipe.system,
-                       system.ratedPressure,
+                       m_project.value(pipe.id, EngineeringValue::RatedPressure),
                        { node(pipe.outlet.id, pipe.outlet.port),
                          node(pipe.inlet.id, pipe.inlet.port) } },
                      [&] {
@@ -1294,7 +1310,8 @@ Simulation::Built Simulation::build() const
         QList<int> nodes;
         for (const PortSpec &port : type.ports)
             nodes << node(id, port.name);
-        addBreakable({ LeakKind::Damage, id, id, *type.ratedPressure, nodes },
+        addBreakable({ LeakKind::Damage, id, id,
+                       m_project.value(id, EngineeringValue::RatedPressure), nodes },
                      [&] { return m_project.partRect(id).center(); });
     }
     return built;
@@ -1400,16 +1417,18 @@ bool Simulation::knockReaches(const Built::Breakable &item, const LineKnock &hit
 
 void Simulation::knock(const QString &fixtureId, const QHash<QString, double> &before)
 {
-    // Each pipe knocks its outlet's line by how much its flow dropped; a line takes the largest.
+    // Each pipe knocks its outlet's line by how much its flow dropped, softer the slower the close;
+    // a line takes the largest.
+    const double closing = m_project.value(fixtureId, EngineeringValue::ClosingTime); // s
     std::array<double, 2> spikes{}; // bar, by Line; 0: no knock
     for (const auto &[pipeId, flow] : before.asKeyValueRange()) {
         const double drop = std::abs(flow - pipeFlow(pipeId));
         if (drop < MinShownFlow)
             continue;
-        const PipeType &system = *std::ranges::find(m_project.catalog().pipes,
-                                                    m_project.pipe(pipeId)->system, &PipeType::id);
+        const double inner = m_project.value(pipeId, EngineeringValue::InnerDiameter);
+        const double share = closingShare(m_project.pipe(pipeId)->length, closing);
         double &spike = spikes[static_cast<std::size_t>(m_project.pipeLine(pipeId))];
-        spike = std::max(spike, knockSpike(drop, system.outerDiameter - 2 * system.wall));
+        spike = std::max(spike, share * knockSpike(drop, inner));
     }
     m_knock = { fixtureId, {} };
     bool damaged = false;
@@ -1420,12 +1439,17 @@ void Simulation::knock(const QString &fixtureId, const QHash<QString, double> &b
         if (hit.spike == 0)
             continue;
         const QList<std::pair<QString, QString>> reach = knockReach(line);
-        const auto arrestor = std::ranges::find_if(
-                reach, [this](const auto &part) { return partType(part.first)->softensKnock; });
-        if (arrestor != reach.end()) {
-            hit.arrestor = arrestor->first;
-            hit.spike *= ArrestorShare;
+        double through = 1; // the share the best arrestor lets through
+        for (const QString &id : std::views::keys(reach)) {
+            if (!partType(id)->softensKnock)
+                continue;
+            const double share = m_project.value(id, EngineeringValue::KnockShare) / 100;
+            if (hit.arrestor.isEmpty() || share < through) {
+                hit.arrestor = id;
+                through = share;
+            }
         }
+        hit.spike *= through;
         for (const auto &[id, port] : reach) {
             const double felt = pressure(id, port) + hit.spike;
             hit.felt.insert(id, felt);

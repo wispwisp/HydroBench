@@ -14,6 +14,12 @@ namespace {
 constexpr double MinFlow = 1e-3;       // L/min: keeps a still element's conductance finite
 constexpr double FlowTolerance = 1e-6; // L/min: a round that moves no flow more than this converged
 constexpr double PressureTolerance = 1e-6; // bar: a state switches on a pressure only past this
+constexpr double StillFlow = 1e-5;         // L/min: no state switches on a flow back below this
+// (L/min)/bar: above it the rounding of a still element's two pressures would read as a flow past
+// FlowTolerance, and the rounds would never converge. Only a resistance under 5e-6 gets there
+// (ζ 0.11, lower than any in the catalog), and the cap moves its pressure drop by less than 1e-8
+// bar.
+constexpr double MaxConductance = 1e8;
 
 // A shut OneWay or Reducer passes nothing; a holding Reducer feeds `to` from its set point.
 enum class State : std::uint8_t { Open, Holding, Shut };
@@ -35,7 +41,7 @@ double lawFlow(double drop, double resistance) // Δp = R·Q·|Q| solved for Q
 State nextState(const Element &element, State state, double flow, double pFrom, double pTo)
 {
     // Where no water runs, the flow is rounding noise of either sign: it must not switch a state.
-    const bool runsBack = flow < -FlowTolerance;
+    const bool runsBack = flow < -StillFlow;
     const double set = element.setPoint;
     switch (element.kind) {
     case ElementKind::Loss:
@@ -129,7 +135,8 @@ bool converge(const Network &network, const QList<State> &states, QList<double> 
             // Q ≈ g·(p_up − p_down) + c around the last flow: g between the ends, the current c
             // from up to down, and a known end's pressure through g into the other end. Two known
             // ends meet at the reference, where solveNodes ignores the branch.
-            g[i] = 1 / (2 * element.resistance * std::max(std::abs(flows[i]), MinFlow));
+            g[i] = std::min(1 / (2 * element.resistance * std::max(std::abs(flows[i]), MinFlow)),
+                            MaxConductance);
             const double c = flows[i] / 2;
             branches.append({ up.unknown, down.unknown, g[i] });
             if (up.unknown != ReferenceNode)
@@ -209,9 +216,9 @@ double lossResistance(double zeta, double boreMm)
     return zeta * 500 / (3.6e14 * area * area);
 }
 
-double pipeResistance(double lengthM, double innerMm)
+double pipeResistance(double lengthM, double innerMm, double friction)
 {
-    return PipeFriction * (lengthM / (innerMm / 1000)) * lossResistance(1, innerMm);
+    return friction * (lengthM / (innerMm / 1000)) * lossResistance(1, innerMm);
 }
 
 double threadBore(QStringView thread)

@@ -44,5 +44,5 @@ struct Solution
 
 [[nodiscard]] Solution solveNetwork(const Network &network);
 [[nodiscard]] double lossResistance(double zeta, double boreMm); // ζ·ρ/(2A²), bar per (L/min)²
-[[nodiscard]] double pipeResistance(double lengthM, double innerMm);
+[[nodiscard]] double pipeResistance(double lengthM, double innerMm, double friction = PipeFriction);
 [[nodiscard]] double threadBore(QStringView thread); // mm: "1/4" 8, "1/2" 15, "3/4" 20, else 15

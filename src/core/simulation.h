@@ -24,11 +24,14 @@
 inline constexpr double MinShownFlow = 0.05; // L/min: a smaller flow shows as none
 inline constexpr double WaveSpeed = 480;     // m/s, a knock's wave in the unit's pipes
 inline constexpr double MeshStepShare = 0.1; // the open share one step takes away
-inline constexpr double MinOpenShare = 0.1;  // a mesh never closes further (after 2,700 L)
+inline constexpr double MinOpenShare = 0.1;  // a mesh never closes further (after 9 steps)
 inline constexpr double CloggedShare = 0.5;  // from this open share down, a mesh is clogged
 
 // bar: Joukowsky's ρ·a·Δv, Δv the flow drop in L/min over the area of a bore of innerMm.
 [[nodiscard]] double knockSpike(double flowDrop, double innerMm);
+// What a close of that many s leaves of the spike in a pipe of that length: min(1, 2L/(a·t)),
+// Michaud's estimate (ADR 0014); 1 at 0 s.
+[[nodiscard]] double closingShare(double lengthM, double seconds);
 
 struct Pour
 {
@@ -67,8 +70,10 @@ struct Break // what broke something
 struct LineKnock // what one line felt when a fast closer shut
 {
     Line line = Line::Cold;
-    double spike = 0;            // bar, after the arrestor's share
-    QString arrestor;            // the first arrestor in reach from the manifold up; "" if none
+    double spike = 0; // bar, after the arrestor's share
+    // The arrestor in reach that lets the least through, of equals the first from the manifold up;
+    // "" if none.
+    QString arrestor;
     QHash<QString, double> felt; // bar, by every part in reach: its pressure after the shut + spike
     double peak = 0;             // bar, the highest felt
     friend bool operator==(const LineKnock &, const LineKnock &) = default;

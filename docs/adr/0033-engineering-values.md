@@ -73,11 +73,19 @@ live without a solve; the solve at `changed()` is the new unit's first.
   `flipped` and `setPoint`.
 - ADR 0021: a plain choice with the default sealings is still removed, unless
   it has a rating.
+- ADR 0023: the values reach losses far below any in the catalog (ζ 0.01, a
+  50 mm bore), where the rounding of a still element's pressures read as a
+  flow and the solve never settled. So an element's conductance stops at
+  `MaxConductance` 1·10⁸ (L/min)/bar, and a flow reads as backward only below
+  −`StillFlow` 1·10⁻⁵ L/min. No catalog loss reaches either.
 - ADR 0024: the risers' pressures are design, not live state.
 - ADR 0026: the file holds the values, and New and Open forget the water at
   `replaced()` instead of a reset before it.
 - ADR 0027: the day, night and drop pressures, the arrestor's share and the
-  litres of a clogging step are the defaults of the object's value.
+  litres of a clogging step are the defaults of the object's value. Of several
+  arrestors in reach, the one that lets the least through counts and is the
+  one named. A fast closer's closing time softens its spike (`closingShare`,
+  ADR 0014).
 - ADR 0028: the test pressure, the working pressure and the hold time are the
   defaults of the unit's.
 
