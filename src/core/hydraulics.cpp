@@ -14,7 +14,9 @@ namespace {
 constexpr double MinFlow = 1e-3;       // L/min: keeps a still element's conductance finite
 constexpr double FlowTolerance = 1e-6; // L/min: a round that moves no flow more than this converged
 constexpr double PressureTolerance = 1e-6; // bar: a state switches on a pressure only past this
-constexpr double StillFlow = 1e-5;         // L/min: no state switches on a flow back below this
+// L/min: no state switches on a flow back below this; looser than FlowTolerance, which a still
+// element's rounding can exceed at high pressure.
+constexpr double StillFlow = 1e-5;
 // (L/min)/bar: above it the rounding of a still element's two pressures would read as a flow past
 // FlowTolerance, and the rounds would never converge. Only a resistance under 5e-6 gets there
 // (ζ 0.11, lower than any in the catalog), and the cap moves its pressure drop by less than 1e-8

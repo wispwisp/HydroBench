@@ -76,8 +76,10 @@ live without a solve; the solve at `changed()` is the new unit's first.
 - ADR 0023: the values reach losses far below any in the catalog (ζ 0.01, a
   50 mm bore), where the rounding of a still element's pressures read as a
   flow and the solve never settled. So an element's conductance stops at
-  `MaxConductance` 1·10⁸ (L/min)/bar, and a flow reads as backward only below
-  −`StillFlow` 1·10⁻⁵ L/min. No catalog loss reaches either.
+  `MaxConductance` 1·10⁸ (L/min)/bar, which no catalog loss reaches, and a flow
+  reads as backward only below −`StillFlow` 1·10⁻⁵ L/min. That is ten times
+  `FlowTolerance`, because a still element's rounding can exceed the latter: at
+  16 bar and above even with catalog losses.
 - ADR 0024: the risers' pressures are design, not live state.
 - ADR 0026: the file holds the values, and New and Open forget the water at
   `replaced()` instead of a reset before it.
