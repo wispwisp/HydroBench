@@ -103,23 +103,17 @@ Simulation::Simulation(const Project &project, QObject *parent)
     , m_project(project)
 {
     connect(&m_project, &Project::changed, this, &Simulation::onProjectChanged);
+    connect(&m_project, &Project::replaced, this, &Simulation::forget);
     solve();
 }
 
 double Simulation::riserPressure(Line line) const
 {
+    const QString riser = riserId(line);
     if (line == Line::Cold && m_drop)
-        return DroppedRiserPressure;
-    return m_night ? NightRiserPressure : m_riserPressures[static_cast<std::size_t>(line)];
-}
-
-void Simulation::setRiserPressure(Line line, double bar)
-{
-    double &riser = m_riserPressures[static_cast<std::size_t>(line)];
-    if (riser == bar)
-        return;
-    riser = bar;
-    solve();
+        return m_project.value(riser, EngineeringValue::DropPressure);
+    return m_project.value(
+            riser, m_night ? EngineeringValue::NightPressure : EngineeringValue::DayPressure);
 }
 
 bool Simulation::setNightPressure(bool on)
@@ -168,7 +162,12 @@ double Simulation::riserFlow(Line line) const
 
 void Simulation::reset()
 {
-    m_riserPressures = { RiserPressure, RiserPressure };
+    forget();
+    solve();
+}
+
+void Simulation::forget()
+{
     m_night = false;
     m_drop = false;
     m_open.clear();
@@ -189,7 +188,6 @@ void Simulation::reset()
     m_stretch = 0;
     dropTest();
     m_elapsed = 0;
-    solve();
 }
 
 bool Simulation::setTestMode(bool on)
@@ -583,18 +581,23 @@ bool Simulation::testWatch(bool timed)
             m_testLeaks.insert(leak.key, leak);
     }
 
+    const auto testValue
+            = [this](EngineeringValue value) { return m_project.value(pressureTestId(), value); };
+    const double hold = 60 * testValue(EngineeringValue::HoldMinutes); // s
     // The stages, chained, so that a stage 1 that ends with the needle already down starts stage 2
     // at once. The 1e-9 lets a stroke that lands on a pressure, and a moment cut at a stage's end,
     // count.
-    if (m_stage == TestStage::Pumping && m_needle >= TestPressure - 1e-9) {
+    if (m_stage == TestStage::Pumping
+        && m_needle >= testValue(EngineeringValue::TestPressure) - 1e-9) {
         m_stage = TestStage::Holding;
-        m_stageEnd = m_elapsed + HoldSeconds;
+        m_stageEnd = m_elapsed + hold;
     }
     if (m_stage == TestStage::Holding && m_elapsed >= m_stageEnd - 1e-9)
         m_stage = TestStage::Lowering;
-    if (m_stage == TestStage::Lowering && m_needle <= WorkingPressure + 1e-9) {
+    if (m_stage == TestStage::Lowering
+        && m_needle <= testValue(EngineeringValue::WorkingPressure) + 1e-9) {
         m_stage = TestStage::Working;
-        m_stageEnd = m_elapsed + HoldSeconds;
+        m_stageEnd = m_elapsed + hold;
     }
     if (m_stage == TestStage::Working && m_elapsed >= m_stageEnd - 1e-9) {
         m_stage = TestStage::Done;

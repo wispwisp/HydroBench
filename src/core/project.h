@@ -236,10 +236,11 @@ public:
     bool setOwnValues(const QString &object, const EngineeringValues &values);
     bool setValue(const QString &object, EngineeringValue value, double x); // the others stay
     // Takes the other project's design and id counters, as they are; it must use the same
-    // catalog. One changed().
+    // catalog. One replaced(), then one changed().
     void replace(const Project &other);
 signals:
-    void changed(); // after every successful mutation
+    void changed();  // after every successful mutation
+    void replaced(); // in replace(), before its changed(): every object is another one now
 
 private:
     friend class ChangeBatch;

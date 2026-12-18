@@ -583,6 +583,30 @@ private slots:
         QVERIFY(tutorial.nextAction());
     }
 
+    // The check valve, rated 10, stands at the riser's pressure with every valve as it starts.
+    void startsWholeAfterAnOverpressuredUnit()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString lineup
+                = action(u"\"do\":\"place\",\"part\":\"y-strainer\",\"line\":\"cold\""_s) + u","_s
+                + action(u"\"do\":\"place\",\"part\":\"check-valve\",\"after\":\"cold:y-strainer\""_s)
+                + u","_s
+                + action(u"\"do\":\"place\",\"part\":\"ball-valve\",\"after\":\"cold:check-valve\""_s);
+        const QString steps = step(lineup, u"a"_s, u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(u"\"do\":\"mop\""_s), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(tutorial.goTo(1));
+        const QString check = tutorial.objectId(u"cold:check-valve"_s);
+        QVERIFY(project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12));
+        QVERIFY(simulation.broken().contains(check));
+
+        QVERIFY(tutorial.goTo(1));
+        QCOMPARE(tutorial.objectId(u"cold:check-valve"_s), check);
+        QCOMPARE(simulation.riserPressure(Line::Cold), RiserPressure);
+        QCOMPARE(simulation.broken(), QStringList());
+    }
+
     void waitRunsSimulatedTimeOnly()
     {
         Project project(embeddedCatalog());

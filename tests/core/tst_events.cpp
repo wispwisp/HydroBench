@@ -261,7 +261,7 @@ private slots:
     {
         Project project(embeddedCatalog());
         Simulation simulation(project);
-        simulation.setRiserPressure(Line::Cold, 3.2);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 3.2);
         VERIFY_NEAR(simulation.riserPressure(Line::Cold), 3.2);
         QVERIFY(simulation.setNightPressure(true));
         VERIFY_NEAR(simulation.riserPressure(Line::Cold), 7.5);

@@ -251,6 +251,7 @@ private slots:
     void quitCancelledKeepsTheWindow();
     void quitThenCancelledSaveAsKeepsTheWindow();
     void openStartsTheWaterFresh();
+    void newStartsWholeAfterAnOverpressuredUnit();
     void damagedOlderRecentFileFailsAndKeepsTheOrder();
     void cancelledPromptFromOpenRecentKeepsTheList();
     void recentMenuTitleFollowsTheLanguage();
@@ -1801,6 +1802,31 @@ void TestFiles::openStartsTheWaterFresh()
     QVERIFY(simulation.puddles().isEmpty());
     QVERIFY(named<QAction>("pauseAction")->isChecked());
     QVERIFY(saveScreenshot(*window, u"f10"_s, u"open-fresh-water"_s));
+}
+
+// The check valve, rated 10, stands at the riser's pressure with every valve as it starts.
+void TestFiles::newStartsWholeAfterAnOverpressuredUnit()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    const auto build = [&project] {
+        addPart(project, u"y-strainer"_s, { .line = Line::Cold, .index = 0 });
+        const QString check
+                = addPart(project, u"check-valve"_s, { .line = Line::Cold, .index = 1 });
+        addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 2 });
+        return check;
+    };
+    const QString check = build();
+    QVERIFY(project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12));
+    QVERIFY(simulation.broken().contains(check));
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"new-before"_s));
+
+    clickFileAction("newAction");
+    QVERIFY(project.partIds().isEmpty());
+    QCOMPARE(build(), check);
+    QCOMPARE(simulation.riserPressure(Line::Cold), RiserPressure);
+    QCOMPARE(simulation.broken(), QStringList());
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"new-whole"_s));
 }
 
 void TestFiles::damagedOlderRecentFileFailsAndKeepsTheOrder()

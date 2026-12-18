@@ -582,7 +582,7 @@ private slots:
         QVERIFY(!coldPipe.isEmpty());
         QVERIFY(!hotPipe.isEmpty());
         QVERIFY(allJointsFit(project));
-        simulation.setRiserPressure(Line::Cold, 1.5);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 1.5);
         QCOMPARE(simulation.riserPressure(Line::Cold), 1.5);
         for (const MeteredLine &line : { cold, hot }) {
             QVERIFY(simulation.setOpen(line.valve, 0, true));
@@ -641,7 +641,7 @@ private slots:
         VERIFY_NEAR(simulation.fixtureFlow(mixer), 0);
 
         Simulation undamaged(project);
-        undamaged.setRiserPressure(Line::Cold, 1.5);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 1.5);
         for (const MeteredLine &line : { cold, hot }) {
             QVERIFY(undamaged.setOpen(line.valve, 0, true));
             QVERIFY(undamaged.setOpen(line.section, 1, true));
@@ -944,8 +944,10 @@ private slots:
                 }
             }
             if (random.bounded(4) == 0) {
-                simulation.setRiserPressure(Line::Cold, 1 + random.bounded(50) / 10.0);
-                simulation.setRiserPressure(Line::Hot, 1 + random.bounded(50) / 10.0);
+                project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure,
+                                 1 + random.bounded(50) / 10.0);
+                project.setValue(riserId(Line::Hot), EngineeringValue::DayPressure,
+                                 1 + random.bounded(50) / 10.0);
             }
             openEverything(simulation, project);
             QList<std::pair<QString, int>> valves;

@@ -603,7 +603,6 @@ bool Tutorial::goTo(int step)
         return false;
     const bool wasBusy = std::exchange(m_busy, true);
     bool ok = true;
-    m_simulation.reset();
     m_project.replace(Project(m_project.catalog()));
     for (int i = 0; i < step; ++i) {
         for (const TutorialAction &action : m_steps.at(i).actions) {

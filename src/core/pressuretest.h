@@ -7,12 +7,19 @@
 #include <QList>
 #include <QStringList>
 
+#include <cmath>
 #include <cstdint>
 
 inline constexpr double StrokeLitres = 0.045; // L a stroke pumps; the unit takes this much per bar
 inline constexpr double StretchShare = 0.1; // needle bars the pipes in reach hold per bar of theirs
 inline constexpr double StretchSeconds = 120; // s, the stretch's time constant
 inline constexpr double NeedleStep = 0.01;    // bar, the most the needle moves in one moment
+
+// bar, where whole strokes from 0 first reach that test pressure: 9 for 9, and 9 for 8.5 too.
+[[nodiscard]] inline double pumpedTo(double testPressure)
+{
+    return std::ceil(testPressure - 1e-9);
+}
 
 // What the unit still needs before the pump can be used; each member is one check.
 struct TestChecks
@@ -31,9 +38,9 @@ struct TestChecks
 
 enum class TestStage : std::uint8_t {
     None,     // no stroke since the test was last dropped
-    Pumping,  // pumped, the needle not yet at TestPressure
+    Pumping,  // pumped, the needle not yet at the unit's test pressure
     Holding,  // stage 1
-    Lowering, // stage 1 over, the needle not yet down to WorkingPressure
+    Lowering, // stage 1 over, the needle not yet down to its working pressure
     Working,  // stage 2
     Done      // the result is in
 };

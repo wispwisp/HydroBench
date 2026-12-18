@@ -601,11 +601,11 @@ void TestSimulating::gaugeShowsItsReading()
     // A gauge stops at the end of its scale.
     const QString tee = addOnLine(project, u"tee"_s, Line::Cold, 0);
     const QString gauge6 = addPart(project, u"gauge-6"_s, { .host = tee });
-    simulation.setRiserPressure(Line::Cold, 7.5);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 7.5);
     QCOMPARE(partItem(gauge6)->needle(), 1.0);
     QCOMPARE(readingOf(partItem(gauge6)), u"6.0 bar"_s);
 
-    simulation.setRiserPressure(Line::Cold, 4);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
     chooseLanguage(*window, u"ru"_s);
     QCOMPARE(readingOf(reducerGauge), u"3,0 бар"_s);
     QVERIFY(saveScreenshot(*window, u"f08"_s, u"gauges-ru"_s));
@@ -705,7 +705,7 @@ void TestSimulating::arrowsTurnRoundInBackflow()
     const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
     const QString coldPipe = addPipe(project, sections[0], 1, mixer, u"cold"_s);
     const QString hotPipe = addPipe(project, sections[1], 1, mixer, u"hot"_s);
-    simulation.setRiserPressure(Line::Cold, 1.5);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 1.5);
     for (std::size_t i = 0; i < 2; ++i) {
         QVERIFY(simulation.setOpen(valves[i], 0, true));
         QVERIFY(simulation.setOpen(sections[i], 1, true));

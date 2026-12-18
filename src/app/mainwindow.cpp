@@ -881,12 +881,11 @@ bool MainWindow::tutorialRunning() const
     return m_tutorial != nullptr;
 }
 
-// The old water and the selection go first: the scene keeps items whose ids come back, and a pipe
-// started at a port whose id comes back.
+// The selection goes first: the scene keeps items whose ids come back, and a pipe started at a port
+// whose id comes back. The old water goes at Project::replaced().
 void MainWindow::takeOver(const Project &source, const QString &path)
 {
     m_scene->dropTransientState();
-    m_simulation->reset();
     m_project->replace(source);
     m_undoStack->clear();
     setFilePath(path);

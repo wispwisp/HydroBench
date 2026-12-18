@@ -447,7 +447,7 @@ private slots:
         const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
         const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
         const QString last = add(project, u"ball-valve"_s, Line::Cold, 2);
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(first, 0, true));
         VERIFY_NEAR(simulation.damagePressure(check), 12);
         VERIFY_NEAR(simulation.damagePressure(first), 0);
@@ -462,7 +462,7 @@ private slots:
             QCOMPARE(leaks[0].point, project.partRect(check).center());
         }
 
-        simulation.setRiserPressure(Line::Cold, 4);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
         const QList<Leak> leaks = simulation.leaks();
         QCOMPARE(leaks.size(), 1);
         VERIFY_NEAR(leaks[0].flow, std::sqrt(4 / (bv + S)));
@@ -478,7 +478,7 @@ private slots:
         const QString tee = add(project, u"tee"_s, Line::Cold, 1);
         const QString gauge = addAt(project, u"gauge-6"_s, { .host = tee });
         QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(first, 0, true));
         VERIFY_NEAR(simulation.pressure(gauge, u"in"_s), 12);
         VERIFY_NEAR(simulation.damagePressure(gauge), 0);
@@ -491,7 +491,7 @@ private slots:
         Project project(embeddedCatalog());
         Simulation simulation(project);
         const MeterLine line = meterLine(project);
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.broken().isEmpty());
         QVERIFY(simulation.setOpen(line.first, 0, true));
         QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
@@ -517,7 +517,7 @@ private slots:
             VERIFY_NEAR(leaks[1].flow, std::sqrt(inlet / (S + zeta15(9))));
         }
 
-        simulation.setRiserPressure(Line::Cold, 4);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
         QCOMPARE(keys(simulation.leaks()),
                  (QStringList{ u"damage:"_s + line.above, u"damage:"_s + line.below }));
         VERIFY_NEAR(simulation.breakOf(line.above).value_or(Break{}).at, 12);
@@ -528,12 +528,12 @@ private slots:
         Project project(embeddedCatalog());
         Simulation simulation(project);
         const MeterLine line = meterLine(project);
-        simulation.setRiserPressure(Line::Cold, 10);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 10);
         QVERIFY(simulation.setOpen(line.first, 0, true));
         VERIFY_NEAR(simulation.pressure(line.meter, u"out"_s), 10);
         QVERIFY(simulation.broken().isEmpty());
         QVERIFY(simulation.leaks().isEmpty());
-        simulation.setRiserPressure(Line::Cold, 10.01);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 10.01);
         QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
     }
 
@@ -565,7 +565,7 @@ private slots:
         QVERIFY(!pipe.isEmpty());
         if (open)
             QVERIFY(simulation.setOpen(line.section, 1, true));
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(line.valve, 0, true));
         if (!breaks) {
             QCOMPARE(simulation.broken(), (QStringList{ joint, line.section }));
@@ -615,8 +615,8 @@ private slots:
             const QString id = addPipe(project, line.section, 1, machine, u"cold"_s, 8, u"mp-16"_s);
             QVERIFY(simulation.setOpen(line.valve, 0, true));
             QVERIFY(simulation.setOpen(line.section, 1, true));
-            simulation.setRiserPressure(Line::Cold, 12);
-            simulation.setRiserPressure(Line::Cold, 4);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
             const Pipe metalPlastic = *project.pipe(id);
             QCOMPARE(simulation.broken(), (QStringList{ id, line.section }));
 
@@ -637,8 +637,8 @@ private slots:
         Simulation simulation(project);
         const MeterLine line = meterLine(project);
         QVERIFY(simulation.setOpen(line.first, 0, true));
-        simulation.setRiserPressure(Line::Cold, 12);
-        simulation.setRiserPressure(Line::Cold, 4);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
         QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
         const QHash<QString, JointChoice> plain = project.jointChoices();
         QVERIFY(project.setJointChoice(line.above, { FittingWay::Union, {} }));
@@ -657,7 +657,7 @@ private slots:
         const qsizetype seals = project.joint(line.above).value_or(Joint{}).seals.size();
         QVERIFY(project.setJointChoice(line.above,
                                        { FittingWay::Plain, QStringList(seals, u"gasket"_s) }));
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(line.first, 0, true));
         QCOMPARE(keys(simulation.leaks()),
                  (QStringList{ u"joint:"_s + line.above, u"damage:"_s + line.above,
@@ -673,12 +673,12 @@ private slots:
             const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
             const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
             QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
-            simulation.setRiserPressure(Line::Cold, 12);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
             QVERIFY(simulation.setOpen(first, 0, true));
             simulation.step(30);
             const double puddled = simulation.puddles().first().litres;
             QVERIFY(puddled > 0);
-            simulation.setRiserPressure(Line::Cold, 4);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
             QVERIFY(simulation.breakOf(check));
             QVERIFY(simulation.replaceBroken(check));
             QVERIFY(!simulation.breakOf(check));
@@ -692,9 +692,9 @@ private slots:
             Project project(embeddedCatalog());
             Simulation simulation(project);
             const MeterLine line = meterLine(project);
-            simulation.setRiserPressure(Line::Cold, 12);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
             QVERIFY(simulation.setOpen(line.first, 0, true));
-            simulation.setRiserPressure(Line::Cold, 4);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
             QCOMPARE(simulation.broken(), (QStringList{ line.above, line.below }));
             QVERIFY(simulation.replaceBroken(line.above));
             QVERIFY(!simulation.breakOf(line.above));
@@ -712,8 +712,8 @@ private slots:
                     = addPipe(project, line.section, 1, machine, u"cold"_s, 8, u"mp-16"_s);
             QVERIFY(simulation.setOpen(line.valve, 0, true));
             QVERIFY(simulation.setOpen(line.section, 1, true));
-            simulation.setRiserPressure(Line::Cold, 12);
-            simulation.setRiserPressure(Line::Cold, 4);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
             QVERIFY(simulation.breakOf(pipe));
             QVERIFY(simulation.replaceBroken(pipe));
             QVERIFY(!simulation.breakOf(pipe));
@@ -742,9 +742,9 @@ private slots:
             simulation.step(60);
             QVERIFY(simulation.meterLitres(meter) > 0);
             QVERIFY(simulation.caught(meter) > 0);
-            simulation.setRiserPressure(Line::Cold, 12);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
             QVERIFY(simulation.breakOf(meter));
-            simulation.setRiserPressure(Line::Cold, 4);
+            project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
             QVERIFY(simulation.replaceBroken(meter));
             QCOMPARE(simulation.meterLitres(meter), 0.0);
             QCOMPARE(simulation.caught(meter), 0.0);
@@ -759,7 +759,7 @@ private slots:
         const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
         const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
         QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(first, 0, true));
         QVERIFY(simulation.replaceBroken(check));
         VERIFY_NEAR(simulation.breakOf(check).value_or(Break{}).at, 12);
@@ -773,9 +773,9 @@ private slots:
         const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
         const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
         QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(first, 0, true));
-        simulation.setRiserPressure(Line::Cold, 4);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
         const PlacedPart part = *project.part(check);
         const std::optional<Spot> spot = project.spot(check);
         if (!spot)
@@ -824,7 +824,7 @@ private slots:
         const QString check = add(project, u"check-valve"_s, Line::Cold, 1);
         QVERIFY(!add(project, u"ball-valve"_s, Line::Cold, 2).isEmpty());
         const QString machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         QVERIFY(simulation.setOpen(first, 0, true));
         QVERIFY(simulation.setFault(machine, FixtureFault::Drip));
         VERIFY_NEAR(simulation.damagePressure(check), 12);
@@ -834,7 +834,7 @@ private slots:
         QCOMPARE(project.addFixture(fixture), machine);
         QCOMPARE(simulation.fault(machine), FixtureFault::Drip);
 
-        simulation.setRiserPressure(Line::Cold, 4);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
         const PlacedPart part = *project.part(check);
         const std::optional<Spot> spot = project.spot(check);
         if (!spot)
@@ -869,8 +869,8 @@ private slots:
         const bool cisternStart = simulation.isOn(cistern);
         const double tank = simulation.tankLevel(cistern);
 
-        simulation.setRiserPressure(Line::Cold, 12);
-        simulation.setRiserPressure(Line::Hot, 6);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
+        project.setValue(riserId(Line::Hot), EngineeringValue::DayPressure, 6);
         QVERIFY(simulation.setOpen(valve, 0, true));
         QVERIFY(simulation.setOpen(section, 1, true));
         QVERIFY(simulation.setOpen(section, 2, true));
@@ -902,8 +902,8 @@ private slots:
         QCOMPARE(simulation.alarmState(), AlarmState::Watching);
         QVERIFY(simulation.conditions().isEmpty());
         VERIFY_SECONDS(simulation.elapsed(), 0);
-        VERIFY_NEAR(simulation.riserPressure(Line::Cold), RiserPressure);
-        VERIFY_NEAR(simulation.riserPressure(Line::Hot), RiserPressure);
+        VERIFY_NEAR(simulation.riserPressure(Line::Cold), 12);
+        VERIFY_NEAR(simulation.riserPressure(Line::Hot), 6);
 
         QVERIFY(simulation.setOpen(valve, 0, true));
         QVERIFY(simulation.setOpen(section, 1, true));

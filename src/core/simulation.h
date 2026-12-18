@@ -86,19 +86,18 @@ struct Knock
 // by object id, kept after the object is removed so that an undo brings them back, the latest
 // solve, and the puddles on the floor. Solves after every Project::changed() and every setting that
 // changes; meters, tanks, dirt and puddles grow only with step(), and only mop() takes puddles
-// away.
+// away. At Project::replaced() all of it is forgotten, so that the new unit starts whole.
 class Simulation : public QObject
 {
     Q_OBJECT
 public:
     explicit Simulation(const Project &project, QObject *parent = nullptr);
-    // What the network uses: the pressure drop and the night override the day value.
+    // What the network uses, the unit's value: the drop's, else the night's, else the day's.
     [[nodiscard]] double riserPressure(Line line) const;
-    void setRiserPressure(Line line, double bar); // the day value; solves if it changes
-    // Both risers at NightRiserPressure; false if unchanged. Solves.
+    // Both risers at their night pressure; false if unchanged. Solves.
     bool setNightPressure(bool on);
     [[nodiscard]] bool isNightPressure() const;
-    // The cold riser at DroppedRiserPressure, even over the night; false if unchanged. Solves.
+    // The cold riser at its drop pressure, even over the night; false if unchanged. Solves.
     bool setPressureDrop(bool on);
     [[nodiscard]] bool isPressureDrop() const;
     // L/min from the riser into the unit; below 0 when water goes back into it; 0 without a part
@@ -217,7 +216,7 @@ public:
     [[nodiscard]] bool guardsTest(QStringView id, int outlet = 0) const;
     // Back to the starting state, as on launch (the test mode too): every valve, fixture, fault,
     // damage, tank, meter, mesh's dirt, puddle, controller alarm, condition and the last knock
-    // forgotten, both risers at RiserPressure and no event on, time 0. Solves.
+    // forgotten, no event on, time 0. The unit's own pressures stay. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -255,6 +254,7 @@ private:
         int pumpNode = -1; // the pump's source node while it feeds; -1 otherwise
     };
     [[nodiscard]] Built build() const;
+    void forget(); // everything live, as reset() says, without a solve
     // settle(), testWatch() and announce(), then testDone() if the test has just ended. Timed: at a
     // step's moment.
     void solve(bool timed = false);
@@ -308,7 +308,6 @@ private:
     void watch();
 
     const Project &m_project;
-    std::array<double, 2> m_riserPressures{ RiserPressure, RiserPressure }; // day, by Line
     bool m_night = false;
     bool m_drop = false;
     // What was set, by object; a missing entry is the starting state.

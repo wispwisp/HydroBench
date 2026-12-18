@@ -287,7 +287,7 @@ Condition::Kind build(Setup setup, Project &project, Simulation &simulation)
         const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
         add(project, u"check-valve"_s, Line::Cold, 1);
         add(project, u"ball-valve"_s, Line::Cold, 2);
-        simulation.setRiserPressure(Line::Cold, 12);
+        project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
         simulation.setOpen(first, 0, true);
         return Condition::Kind::Leak;
     }
@@ -1904,7 +1904,7 @@ void brokenJoint(Project &project, Simulation &simulation)
     const QString first = add(project, u"ball-valve"_s, Line::Cold, 0);
     add(project, u"meter"_s, Line::Cold, 1);
     add(project, u"ball-valve"_s, Line::Cold, 2);
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     simulation.setOpen(first, 0, true);
 }
 
@@ -1918,7 +1918,7 @@ QString brokenPipe(Project &project, Simulation &simulation)
     Pipe pipe = project.pipes().first();
     pipe.system = u"mp-16"_s;
     project.updatePipe(pipe);
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     simulation.setOpen(section, 1, true);
     return pipe.id;
 }
@@ -2015,9 +2015,9 @@ QStringList brokenChecks(Project &project, Simulation &simulation, int count)
     for (int index = 1; index <= count; ++index)
         checks << add(project, u"check-valve"_s, Line::Cold, index);
     add(project, u"ball-valve"_s, Line::Cold, count + 1);
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     simulation.setOpen(first, 0, true);
-    simulation.setRiserPressure(Line::Cold, 4);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
     return checks;
 }
 } // namespace
@@ -2072,7 +2072,7 @@ void TestProtecting::brokenPipeHasReplace()
     QVERIFY(menu->actions().contains(action(u"replaceAction"_s)));
     closeMenus();
 
-    simulation.setRiserPressure(Line::Cold, 4);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
     menu = openMenuAt(leak->point);
     QVERIFY(menu);
     clickMenuItem(menu, action(u"replaceAction"_s));
@@ -2098,7 +2098,7 @@ void TestProtecting::brokenJointHasOnlyReplace()
     QVERIFY(!openMenuAt(middle));
     QCOMPARE(editorScene()->selectedJointKey(), joint.key);
 
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     simulation.setOpen(first, 0, true);
     QCOMPARE(simulation.broken().size(), 2);
     QMenu *menu = openMenuAt(middle);
@@ -2116,7 +2116,7 @@ void TestProtecting::replacingAboveTheRatingHints()
     Project &project = window->project();
     Simulation &simulation = window->simulation();
     const QStringList checks = brokenChecks(project, simulation, 1);
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     const int edits = window->undoStack().count();
     QMenu *menu = openMenuAt(project.partRect(checks.first()).center());
     QVERIFY(menu);
@@ -2125,7 +2125,7 @@ void TestProtecting::replacingAboveTheRatingHints()
     VERIFY_NEAR(simulation.breakOf(checks.first()).value_or(Break{}).at, 12);
 
     // Lowered, it is replaced for good, and nothing says so.
-    simulation.setRiserPressure(Line::Cold, 4);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 4);
     window->statusBar()->clearMessage();
     menu = openMenuAt(project.partRect(checks.first()).center());
     QVERIFY(menu);
@@ -2142,7 +2142,7 @@ void TestProtecting::replacingHintsFollowLanguage()
     Project &project = window->project();
     Simulation &simulation = window->simulation();
     const QStringList checks = brokenChecks(project, simulation, 2);
-    simulation.setRiserPressure(Line::Cold, 12);
+    project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12);
     QVERIFY(simulation.broken().size() >= 2);
     const auto replace = [&](const QString &id, const QString &which) {
         QMenu *menu = openMenuAt(project.partRect(id).center());

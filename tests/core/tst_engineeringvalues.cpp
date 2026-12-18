@@ -2,12 +2,14 @@
 #include "core/catalog.h"
 #include "core/engineering.h"
 #include "core/project.h"
+#include "core/simulation.h"
 #include "designcompare.h"
 
 #include <QSignalSpy>
 #include <QtTest>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 using namespace Qt::StringLiterals;
@@ -63,6 +65,31 @@ QHash<QString, QString> buildUnit(Project &project)
     return unit;
 }
 
+// A bar or L/min figure of the solve: within its rounding of the number.
+bool isNear(double actual, double expected)
+{
+    return std::abs(actual - expected) <= 1e-6; // false for NaN
+}
+
+bool strokes(Simulation &simulation, int count)
+{
+    for (int stroke = 0; stroke < count; ++stroke) {
+        if (!simulation.stroke())
+            return false;
+    }
+    return true;
+}
+
+// A strainer, a check valve (rated 10) and a shut ball valve on the cold riser, which presses the
+// check valve with every valve as it starts. Returns the check valve.
+QString checkLine(Project &project)
+{
+    addAt(project, u"y-strainer"_s, { .line = Cold, .index = 0 });
+    const QString check = addAt(project, u"check-valve"_s, { .line = Cold, .index = 1 });
+    addAt(project, u"ball-valve"_s, { .line = Cold, .index = 2 });
+    return check;
+}
+
 Joint jointOf(const Project &project, const QString &key)
 {
     return project.joint(key).value_or(Joint{});
@@ -88,6 +115,11 @@ private slots:
     void jointChoicesCarryTheRating();
     void aChoiceThatCantBeUsedHasNoRating();
     void showsTheSameRounds();
+    void risersFollowTheUnit();
+    void aRiserAtZeroLeavesTheUnitDry();
+    void pumpedToIsInWholeStrokes();
+    void testFollowsTheUnit();
+    void replacedUnitStartsWhole();
 };
 
 // The other tests stand on this unit: everything in it was accepted.
@@ -488,6 +520,150 @@ void TstEngineeringValues::showsTheSameRounds()
     QVERIFY(!showsTheSame(Value::Friction, 0.030, 0.031));
     QVERIFY(showsTheSame(Value::Friction, 0.030, 0.0304));
     QVERIFY(showsTheSame(Value::ClogLitres, 300, 300.4));
+}
+
+void TstEngineeringValues::risersFollowTheUnit()
+{
+    Project project(embeddedCatalog());
+    const QString cold = buildUnit(project)[u"ball-valve"_s];
+    const QString hot = project.lineParts(Hot).first().id;
+    Simulation simulation(project);
+    QSignalSpy solved(&simulation, &Simulation::solved);
+    const auto risersAt = [&](double coldBar, double hotBar) {
+        return simulation.riserPressure(Cold) == coldBar && simulation.riserPressure(Hot) == hotBar
+                && isNear(simulation.pressure(cold, u"in"_s), coldBar)
+                && isNear(simulation.pressure(hot, u"in"_s), hotBar);
+    };
+    QVERIFY(project.setValue(riserId(Cold), Value::DayPressure, 5));
+    QVERIFY(project.setValue(riserId(Hot), Value::DayPressure, 3.5));
+    QVERIFY(risersAt(5, 3.5));
+    QCOMPARE(solved.count(), 2);
+    QVERIFY(project.setValue(riserId(Cold), Value::DayPressure, 5)); // nothing differs
+    QCOMPARE(solved.count(), 2);
+
+    QVERIFY(project.setValue(riserId(Cold), Value::NightPressure, 8));
+    QVERIFY(project.setValue(riserId(Hot), Value::NightPressure, 6));
+    QVERIFY(project.setValue(riserId(Cold), Value::DropPressure, 1));
+    QVERIFY(risersAt(5, 3.5)); // neither event is on
+    QCOMPARE(solved.count(), 5);
+    QVERIFY(simulation.setNightPressure(true));
+    QVERIFY(risersAt(8, 6));
+    QVERIFY(simulation.setPressureDrop(true));
+    QVERIFY(risersAt(1, 6));
+    QCOMPARE(solved.count(), 7);
+}
+
+void TstEngineeringValues::aRiserAtZeroLeavesTheUnitDry()
+{
+    QTest::failOnWarning(); // a solve that doesn't settle warns
+    Project project(embeddedCatalog());
+    const QHash<QString, QString> unit = buildUnit(project);
+    const QString cistern = unit[u"toilet-cistern"_s];
+    QVERIFY(project.removePart(project.lineParts(Hot).first().id)); // the cold line is all
+    Simulation simulation(project);
+    QVERIFY(simulation.setOpen(unit[u"ball-valve"_s], 0, true));
+    QVERIFY(simulation.setOpen(unit[u"manifold-3"_s], 2, true));
+    QVERIFY(simulation.setOn(cistern, true));
+    simulation.step(10);
+    const double level = simulation.tankLevel(cistern);
+    QVERIFY(level > 0);
+    QVERIFY(simulation.fixtureFlow(cistern) > MinShownFlow);
+
+    QVERIFY(project.setValue(riserId(Cold), Value::DayPressure, 0));
+    const auto isDry = [&] {
+        const auto isZero = [](double x) { return isNear(x, 0); };
+        return std::ranges::all_of(simulation.solution().pressures, isZero)
+                && std::ranges::all_of(simulation.solution().flows, isZero);
+    };
+    QVERIFY(isDry());
+    QVERIFY(simulation.isSettled());
+    simulation.step(60);
+    QVERIFY(isDry());
+    QVERIFY(simulation.isSettled());
+    QVERIFY(simulation.isOn(cistern)); // still waiting for water
+    QVERIFY(isNear(simulation.tankLevel(cistern), level));
+}
+
+void TstEngineeringValues::pumpedToIsInWholeStrokes()
+{
+    QCOMPARE(pumpedTo(9), 9.0);
+    QCOMPARE(pumpedTo(8.5), 9.0);
+}
+
+// On a tee between two shut ball valves, which nothing leaks from.
+void TstEngineeringValues::testFollowsTheUnit()
+{
+    Project project(embeddedCatalog());
+    addAt(project, u"ball-valve"_s, { .line = Cold, .index = 0 });
+    const QString tee = addAt(project, u"tee"_s, { .line = Cold, .index = 1 });
+    addAt(project, u"ball-valve"_s, { .line = Cold, .index = 2 });
+    const QString test = pressureTestId();
+    QVERIFY(project.setOwnValues(test,
+                                 { { Value::TestPressure, 8 },
+                                   { Value::WorkingPressure, 5 },
+                                   { Value::HoldMinutes, 10 } }));
+    Simulation simulation(project);
+    QSignalSpy done(&simulation, &Simulation::testDone);
+    QVERIFY(simulation.setTestMode(true));
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+
+    QVERIFY(strokes(simulation, 7));
+    QCOMPARE(simulation.testStage(), TestStage::Pumping);
+    QVERIFY(strokes(simulation, 1));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QCOMPARE(simulation.stageTimeLeft(), 600.0);
+    simulation.step(600);
+    QCOMPARE(simulation.testStage(), TestStage::Lowering);
+    QVERIFY(simulation.release() && simulation.release());
+    QCOMPARE(simulation.testStage(), TestStage::Lowering);
+    QVERIFY(simulation.release());
+    QCOMPARE(simulation.testStage(), TestStage::Working);
+    QCOMPARE(simulation.stageTimeLeft(), 600.0);
+    QCOMPARE(done.count(), 0);
+    simulation.step(600);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    QCOMPARE(done.count(), 1);
+
+    QVERIFY(project.setValue(test, Value::TestPressure, 8.5));
+    QCOMPARE(simulation.testStage(), TestStage::None);
+    while (simulation.holdsPressure())
+        simulation.release();
+    QVERIFY(strokes(simulation, 8));
+    QCOMPARE(simulation.testStage(), TestStage::Pumping);
+    QVERIFY(strokes(simulation, 1));
+    QCOMPARE(simulation.testStage(), TestStage::Holding);
+    QCOMPARE(simulation.needle(), pumpedTo(8.5));
+    QVERIFY(project.setValue(test, Value::HoldMinutes, 20));
+    QCOMPARE(simulation.testStage(), TestStage::None);
+}
+
+void TstEngineeringValues::replacedUnitStartsWhole()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const QString check = checkLine(project);
+    QCOMPARE(check, u"p2"_s);
+    QVERIFY(project.setValue(riserId(Cold), Value::DayPressure, 12));
+    simulation.step(30);
+    QVERIFY(simulation.setTestMode(true));
+    QVERIFY(simulation.broken().contains(check));
+    QVERIFY(!simulation.puddles().isEmpty());
+
+    Project other(embeddedCatalog());
+    QCOMPARE(checkLine(other), check);
+    QSignalSpy solved(&simulation, &Simulation::solved);
+    project.replace(other);
+    QCOMPARE(simulation.broken(), QStringList());
+    QCOMPARE(solved.count(), 1); // the old unit isn't solved again
+    QVERIFY(isNear(simulation.pressure(check, u"in"_s), 4));
+    QCOMPARE(simulation.elapsed(), 0.0);
+    QVERIFY(simulation.puddles().isEmpty());
+    QVERIFY(!simulation.isTestMode());
+
+    // What the new unit's own pressure breaks, it breaks.
+    QVERIFY(other.setValue(riserId(Cold), Value::DayPressure, 12));
+    project.replace(other);
+    QVERIFY(simulation.broken().contains(check));
 }
 
 QTEST_GUILESS_MAIN(TstEngineeringValues)

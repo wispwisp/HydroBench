@@ -559,6 +559,7 @@ void Project::copyStateFrom(const Project &other)
 void Project::replace(const Project &other)
 {
     copyStateFrom(other);
+    emit replaced();
     notifyChanged();
 }
 
