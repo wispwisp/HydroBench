@@ -75,23 +75,27 @@ QString faultText(const Project &project, const Simulation &simulation, const QS
     return {};
 }
 
-QString capitalized(QString text)
-{
-    if (!text.isEmpty())
-        text[0] = text[0].toUpper();
-    return text;
-}
-
-// A part or a pipe, named as at the start of a sentence; both numbers are what it broke at.
+// A part's or a pipe's; both numbers are what it broke at. A pipe has sentences of its own, so
+// that each language agrees its words with the pipe.
 QString damageText(const Project &project, const Simulation &simulation, const QString &object)
 {
     const std::optional<Break> broke = simulation.breakOf(object);
     if (!broke)
         return {};
-    const QString name
-            = project.pipe(object) ? objectName(project, object) : project.designation(object);
+    const QString at = pressureText(broke->at);
+    const QString rated = pressureText(broke->rated);
+    if (const Pipe *pipe = project.pipe(object)) {
+        const QString fixture = fixtureName(project, pipe->inlet.id);
+        return project.pipeLine(object) == Line::Cold
+                ? QCoreApplication::translate("Conditions",
+                                              "Pipe to %1, cold leaks: damaged at %2, rated %3")
+                          .arg(fixture, at, rated)
+                : QCoreApplication::translate("Conditions",
+                                              "Pipe to %1, hot leaks: damaged at %2, rated %3")
+                          .arg(fixture, at, rated);
+    }
     return QCoreApplication::translate("Conditions", "%1 leaks: damaged at %2, rated %3")
-            .arg(capitalized(name), pressureText(broke->at), pressureText(broke->rated));
+            .arg(project.designation(object), at, rated);
 }
 
 // Names the joint's weakest fitting, the first if they are equal.
@@ -115,6 +119,7 @@ QString jointDamageText(const Project &project, const Simulation &simulation, co
                          : fittingName(project.catalog(), weakest->fitting),
                  pressureText(broke->at), pressureText(broke->rated));
 }
+
 QString leakText(const Project &project, const Simulation &simulation, const QString &key)
 {
     const QList<Leak> leaks = simulation.leaks();

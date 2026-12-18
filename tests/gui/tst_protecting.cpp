@@ -464,6 +464,8 @@ private slots:
     void poursAreNotConditions();
     void brokenPipeAndJointAreNamed_data();
     void brokenPipeAndJointAreNamed();
+    void brokenPipeAndJointAreNamedInRussianAndKazakh_data();
+    void brokenPipeAndJointAreNamedInRussianAndKazakh();
     void brokenPipeDripsFromItsMiddle();
     void hintStaysUntilItsTimeout();
     void conditionsFollowLanguage();
@@ -1941,6 +1943,49 @@ void TestProtecting::brokenPipeAndJointAreNamed()
     QVERIFY(leak != leaks.end());
     QCOMPARE(leakText(project, simulation, *leak), expected);
     QCOMPARE(message(), newest);
+}
+
+void TestProtecting::brokenPipeAndJointAreNamedInRussianAndKazakh_data()
+{
+    QTest::addColumn<bool>("pipe");
+    QTest::addColumn<QString>("language");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("pipe, ru")
+            << true << u"ru"_s
+            << u"Подводка к прибору «Стиральная машина», холодная, течёт: повреждена при 12,0 бар, "
+               u"рассчитана на 10,0 бар"_s;
+    QTest::newRow("pipe, kk")
+            << true << u"kk"_s
+            << u"«Кір жуғыш машина» құбыры, суық су ағып тұр: 12,0 бар кезінде зақымданды, "
+               u"есептік қысымы 10,0 бар"_s;
+    QTest::newRow("joint, ru")
+            << false << u"ru"_s
+            << u"Соединение BV1 – WM1 течёт: Накидная гайка для счётчика, повреждено при 12,0 бар, "
+               u"рассчитано на 10,0 бар"_s;
+    QTest::newRow("joint, kk")
+            << false << u"kk"_s
+            << u"Қосылыс BV1 – WM1 ағып тұр: Есептегіш үшін айналмалы гайка 12,0 бар кезінде "
+               u"зақымданды, есептік қысымы 10,0 бар"_s;
+}
+
+void TestProtecting::brokenPipeAndJointAreNamedInRussianAndKazakh()
+{
+    QVERIFY(pause(*window));
+    QFETCH(bool, pipe);
+    QFETCH(QString, language);
+    QFETCH(QString, expected);
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    if (pipe)
+        brokenPipe(project, simulation);
+    else
+        brokenJoint(project, simulation);
+    chooseLanguage(*window, language);
+    const QList<Leak> leaks = simulation.leaks();
+    const auto leak = std::ranges::find(leaks, pipe ? LeakKind::PipeDamage : LeakKind::JointDamage,
+                                        &Leak::kind);
+    QVERIFY(leak != leaks.end());
+    QCOMPARE(leakText(project, simulation, *leak), expected);
 }
 
 void TestProtecting::brokenPipeDripsFromItsMiddle()

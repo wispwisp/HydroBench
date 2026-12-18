@@ -688,108 +688,118 @@
         <translation>%1: тамшылайды</translation>
     </message>
     <message>
+        <location filename="../src/app/conditiontext.cpp" line="90"/>
+        <source>Pipe to %1, cold leaks: damaged at %2, rated %3</source>
+        <translation>«%1» құбыры, суық су ағып тұр: %2 кезінде зақымданды, есептік қысымы %3</translation>
+    </message>
+    <message>
         <location filename="../src/app/conditiontext.cpp" line="93"/>
+        <source>Pipe to %1, hot leaks: damaged at %2, rated %3</source>
+        <translation>«%1» құбыры, ыстық су ағып тұр: %2 кезінде зақымданды, есептік қысымы %3</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="97"/>
         <source>%1 leaks: damaged at %2, rated %3</source>
         <translation>%1 ағып тұр: %2 кезінде зақымданды, есептік қысымы %3</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="110"/>
+        <location filename="../src/app/conditiontext.cpp" line="114"/>
         <source>Joint %1 – %2 leaks: %3 damaged at %4, rated %5</source>
         <translation>Қосылыс %1 – %2 ағып тұр: %3 %4 кезінде зақымданды, есептік қысымы %5</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="129"/>
+        <location filename="../src/app/conditiontext.cpp" line="134"/>
         <source>%1: leak alarm</source>
         <translation>%1: ағу дабылы</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="172"/>
+        <location filename="../src/app/conditiontext.cpp" line="177"/>
         <source>joint %1 – %2</source>
         <translation>қосылыс %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="178"/>
+        <location filename="../src/app/conditiontext.cpp" line="183"/>
         <source>pipe to %1, cold</source>
         <translation>«%1» құбыры, суық су</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="179"/>
+        <location filename="../src/app/conditiontext.cpp" line="184"/>
         <source>pipe to %1, hot</source>
         <translation>«%1» құбыры, ыстық су</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="202"/>
+        <location filename="../src/app/conditiontext.cpp" line="207"/>
         <source>%1 is wet</source>
         <translation>%1 су болды</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="211"/>
+        <location filename="../src/app/conditiontext.cpp" line="216"/>
         <source>%1 has shut %2</source>
         <translation>%1 %2 жапты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="215"/>
+        <location filename="../src/app/conditiontext.cpp" line="220"/>
         <source>Night pressure: the risers are at %1</source>
         <translation>Түнгі қысым: тік құбырларда %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="218"/>
+        <location filename="../src/app/conditiontext.cpp" line="223"/>
         <source>Pressure drop: the cold riser is at %1</source>
         <translation>Қысымның төмендеуі: суық су тік құбырында %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="222"/>
+        <location filename="../src/app/conditiontext.cpp" line="227"/>
         <source>Water flows back into the cold riser</source>
         <translation>Су суық су тік құбырына кері ағып жатыр</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="223"/>
+        <location filename="../src/app/conditiontext.cpp" line="228"/>
         <source>Water flows back into the hot riser</source>
         <translation>Су ыстық су тік құбырына кері ағып жатыр</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="231"/>
         <location filename="../src/app/conditiontext.cpp" line="236"/>
+        <location filename="../src/app/conditiontext.cpp" line="241"/>
         <source>%1 is clogged</source>
         <translation>%1 бітелді</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="238"/>
+        <location filename="../src/app/conditiontext.cpp" line="243"/>
         <source>%1 is clogged: no strainer above it catches the dirt</source>
         <translation>%1 бітелді: одан жоғары кірді ұстайтын сүзгі жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="256"/>
+        <location filename="../src/app/conditiontext.cpp" line="261"/>
         <source>%1 opened %2</source>
         <translation>%1 %2 ашты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="262"/>
+        <location filename="../src/app/conditiontext.cpp" line="267"/>
         <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
         <translation>%1 %2 кранын жабық ұстап тұр: сулы датчиктерді құрғатып, содан кейін %1 басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="269"/>
+        <location filename="../src/app/conditiontext.cpp" line="274"/>
         <source>%1 is still wet: click it to mop up.</source>
         <translation>%1 әлі сулы: суды сүрту үшін оны басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="281"/>
+        <location filename="../src/app/conditiontext.cpp" line="286"/>
         <source>cold line up to %1</source>
         <translation>суық желі %1 дейін</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="282"/>
+        <location filename="../src/app/conditiontext.cpp" line="287"/>
         <source>hot line up to %1</source>
         <translation>ыстық желі %1 дейін</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="284"/>
+        <location filename="../src/app/conditiontext.cpp" line="289"/>
         <source>%1, %2 softened it</source>
         <translation>%1, %2 оны жұмсартты</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="288"/>
+        <location filename="../src/app/conditiontext.cpp" line="293"/>
         <source>%1 shut off: water hammer, %2</source>
         <translation>%1: кенет жабылу, гидросоққы — %2</translation>
     </message>

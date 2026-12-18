@@ -70,6 +70,7 @@ constexpr qreal kPuddleClickBelow = 4;  // mm below it
 constexpr qreal kSelectedPipeWidth = 9;
 constexpr qreal kArrowWidth = 1.5;
 constexpr qreal kSelectedPipeCoreWidth = 3;
+constexpr qreal kFlagEdge = 1.5;   // mm of a flag's red showing on each side of a selected casing
 constexpr qreal kCapThickness = 4; // mm, a plugged pipe's cap along the route
 constexpr qreal kCapAcross = 12;   // mm, under PipeItem::ClickWidth
 
@@ -801,8 +802,8 @@ void PipeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
     }
     if (m_selected) {
         painter->setPen(QPen(QApplication::palette().color(QPalette::Text),
-                             m_flagged ? kSelectedPipeWidth - 3 : kSelectedPipeWidth, Qt::SolidLine,
-                             Qt::FlatCap, Qt::RoundJoin));
+                             m_flagged ? kSelectedPipeWidth - 2 * kFlagEdge : kSelectedPipeWidth,
+                             Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
         painter->drawPolyline(m_route.constData(), points);
     }
     painter->setPen(QPen(water, kSelectedPipeCoreWidth, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
