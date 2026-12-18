@@ -167,8 +167,8 @@ LineKnock onlyKnock(const Simulation &simulation)
     return lines.size() == 1 ? lines.first() : LineKnock{};
 }
 
-// A cold line of a ball valve and two motorized valves, the first with 5 s and the second with 20
-// s.
+// A cold line of a ball valve and two motorized valves: the first with 5 s, the second with
+// 20 s.
 struct DrivenLine
 {
     QString first, second, sensor;
@@ -236,6 +236,7 @@ private slots:
     void valvesShutAtTheSameMomentsAtEveryTick_data();
     void valvesShutAtTheSameMomentsAtEveryTick();
     void resetDuringTheDriveReopensWhatItShut();
+    void aValveDeletedDuringTheDrive();
     void aTimeChangedDuringTheDriveCountsFromTheAlarm();
     void aControllerWithoutAValveKeepsTenSeconds();
     void extremeValuesStillSettle_data();
@@ -1159,6 +1160,41 @@ void TstEngineeringValues::resetDuringTheDriveReopensWhatItShut()
     QVERIFY(simulation.resetController());
     for (const QString &id : { line.first, line.second, byHand })
         QVERIFY(simulation.isOpen(id));
+}
+
+void TstEngineeringValues::aValveDeletedDuringTheDrive()
+{
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const DrivenLine line = drivenLine(project, simulation);
+        QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+        simulation.step(7);
+        QVERIFY(!simulation.isOpen(line.first));
+        const PlacedPart first = *project.part(line.first);
+        QVERIFY(project.removePart(line.first));
+        QCOMPARE(project.addPart(first, { .line = Cold, .index = 1 }), line.first);
+        QVERIFY(!simulation.isOpen(line.first));
+        QCOMPARE(simulation.valvesToReopen(), QStringList{ line.first });
+        QCOMPARE(simulation.alarmState(), AlarmState::Closing);
+        simulation.step(14);
+        QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+        QVERIFY(!simulation.isOpen(line.second));
+    }
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const DrivenLine line = drivenLine(project, simulation);
+    QVERIFY(!addAt(project, u"leak-controller"_s, {}).isEmpty());
+    simulation.step(7);
+    const PlacedPart second = *project.part(line.second);
+    QVERIFY(project.removePart(line.second));
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    QCOMPARE(project.addPart(second, { .line = Cold, .index = 2 }), line.second);
+    QVERIFY(simulation.isOpen(line.second));
+    QVERIFY(mopAround(project, simulation, line.sensor));
+    QVERIFY(simulation.resetController());
+    QVERIFY(simulation.isOpen(line.first));
+    QVERIFY(simulation.isOpen(line.second));
 }
 
 void TstEngineeringValues::aTimeChangedDuringTheDriveCountsFromTheAlarm()

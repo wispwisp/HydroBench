@@ -86,7 +86,9 @@ live without a solve; the solve at `changed()` is the new unit's first.
   without a motorized valve it takes the catalog's 10 s. A time changed during
   the drive counts from the alarm. A reset during the drive opens the valves
   that alarm has already shut, and no other, so the pressure test refuses it
-  too when one of them guards the pump's water.
+  too when one of them guards the pump's water. Deleting the last valve that is
+  still shutting ends the drive, and bringing it back by undo leaves it open
+  until the reset, as ADR 0025 leaves a valve placed while the alarm is Shut.
 - ADR 0026: the file holds the values, and New and Open forget the water at
   `replaced()` instead of a reset before it.
 - ADR 0027: the day, night and drop pressures, the arrestor's share and the
