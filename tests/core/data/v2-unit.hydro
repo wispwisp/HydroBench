@@ -1,0 +1,239 @@
+{
+    "controller": {
+        "flipped": false,
+        "id": "p12",
+        "setPoint": 0,
+        "type": "leak-controller"
+    },
+    "fixtures": [
+        {
+            "id": "f1",
+            "type": "kitchen-mixer",
+            "values": {
+                "closingTime": 1.2,
+                "flow": 9,
+                "minPressure": 0.5
+            },
+            "x": 20
+        },
+        {
+            "id": "f2",
+            "type": "washing-machine",
+            "x": 610
+        }
+    ],
+    "format": "hydrobench-project",
+    "joints": [
+        {
+            "key": "cold-riser|p1",
+            "sealings": [
+                "sealing-thread"
+            ],
+            "way": "plain"
+        },
+        {
+            "key": "p3|p4",
+            "sealings": [
+                "sealing-thread",
+                "gasket",
+                "anaerobic-gel"
+            ],
+            "values": {
+                "ratedPressure": 12
+            },
+            "way": "union"
+        }
+    ],
+    "lines": {
+        "cold": {
+            "end": {
+                "flipped": false,
+                "id": "p8",
+                "setPoint": 0,
+                "type": "manifold-cap"
+            },
+            "manifold": [
+                {
+                    "flipped": false,
+                    "id": "p7",
+                    "setPoint": 0,
+                    "type": "manifold-3",
+                    "values": {
+                        "outletLoss": 12
+                    }
+                }
+            ],
+            "parts": [
+                {
+                    "flipped": false,
+                    "id": "p1",
+                    "setPoint": 0,
+                    "type": "ball-valve",
+                    "values": {
+                        "loss": 0.5,
+                        "ratedPressure": 25
+                    }
+                },
+                {
+                    "flipped": true,
+                    "id": "p2",
+                    "setPoint": 0,
+                    "type": "check-valve"
+                },
+                {
+                    "flipped": false,
+                    "id": "p3",
+                    "setPoint": 3.5,
+                    "type": "reducer"
+                },
+                {
+                    "flipped": false,
+                    "id": "p4",
+                    "setPoint": 0,
+                    "type": "tee"
+                },
+                {
+                    "flipped": false,
+                    "id": "p15",
+                    "setPoint": 0,
+                    "type": "motorized-valve",
+                    "values": {
+                        "driveTime": 30
+                    }
+                },
+                {
+                    "flipped": false,
+                    "id": "p16",
+                    "setPoint": 0,
+                    "type": "y-strainer",
+                    "values": {
+                        "clogLitres": 500
+                    }
+                }
+            ]
+        },
+        "hot": {
+            "end": {
+                "flipped": false,
+                "id": "p11",
+                "setPoint": 0,
+                "type": "air-vent"
+            },
+            "manifold": [
+                {
+                    "flipped": false,
+                    "id": "p10",
+                    "setPoint": 0,
+                    "type": "manifold-2"
+                }
+            ],
+            "parts": [
+                {
+                    "flipped": false,
+                    "id": "p9",
+                    "setPoint": 0,
+                    "type": "ball-valve"
+                }
+            ]
+        }
+    },
+    "pipes": [
+        {
+            "id": "pipe1",
+            "inlet": {
+                "id": "f1",
+                "port": "cold"
+            },
+            "length": 12.5,
+            "outlet": {
+                "id": "p7",
+                "port": "outlet-1"
+            },
+            "system": "ppr-20",
+            "values": {
+                "friction": 0.05,
+                "innerDiameter": 14.5,
+                "ratedPressure": 18
+            }
+        },
+        {
+            "id": "pipe2",
+            "inlet": {
+                "id": "f1",
+                "port": "hot"
+            },
+            "length": 9,
+            "outlet": {
+                "id": "p10",
+                "port": "outlet-1"
+            },
+            "system": "ppr-20"
+        },
+        {
+            "id": "pipe3",
+            "inlet": {
+                "id": "f2",
+                "port": "cold"
+            },
+            "length": 6,
+            "outlet": {
+                "id": "p7",
+                "port": "outlet-2"
+            },
+            "system": "mp-16"
+        }
+    ],
+    "sensors": [
+        {
+            "flipped": false,
+            "id": "p13",
+            "setPoint": 0,
+            "type": "floor-sensor",
+            "x": 900
+        },
+        {
+            "flipped": false,
+            "id": "p14",
+            "setPoint": 0,
+            "type": "floor-sensor",
+            "x": 1000
+        }
+    ],
+    "sides": [
+        {
+            "flipped": false,
+            "host": "p3",
+            "id": "p5",
+            "setPoint": 0,
+            "type": "gauge-6"
+        },
+        {
+            "flipped": false,
+            "host": "p4",
+            "id": "p6",
+            "setPoint": 0,
+            "type": "arrestor",
+            "values": {
+                "knockShare": 40,
+                "ratedPressure": 8
+            }
+        }
+    ],
+    "unit": {
+        "cold-riser": {
+            "dayPressure": 5,
+            "dropPressure": 2,
+            "nightPressure": 8
+        },
+        "hot-riser": {
+            "dayPressure": 3.5,
+            "nightPressure": 9
+        },
+        "pressure-test": {
+            "holdMinutes": 60,
+            "testPressure": 20,
+            "workingPressure": 16
+        }
+    },
+    "version": 2
+}

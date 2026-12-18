@@ -174,6 +174,10 @@ private slots:
     void saveFailureKeepsExistingFile();
     void openMissingFileIsNotProjectFile();
     void opensVersion1Fixture();
+    void valuesRoundTrip_data();
+    void valuesRoundTrip();
+    void unchangedUnitWritesNoValues();
+    void opensVersion2Fixture();
 };
 
 void TestProjectFile::roundTripKeepsTheDesign()
@@ -198,7 +202,7 @@ void TestProjectFile::writesTheFormatAndVersion()
     buildEveryKind(project);
     const QJsonObject root = QJsonDocument::fromJson(writeProject(project)).object();
     QCOMPARE(root[u"format"_s].toString(), u"hydrobench-project"_s);
-    QCOMPARE(root[u"version"_s].toInt(), 1);
+    QCOMPARE(root[u"version"_s].toInt(), 2);
 
     QList<QJsonObject> parts;
     const auto collect = [&](const QJsonValue &list) {
@@ -364,7 +368,65 @@ void TestProjectFile::refuses_data()
         "version");
     row("version as text", changed([](QJsonObject &o) { o[u"version"_s] = u"1"_s; }),
         S::NotProjectFile, "version");
-    row("newer", changed([](QJsonObject &o) { o[u"version"_s] = 2; }), S::NewerVersion, "version");
+    row("newer", changed([](QJsonObject &o) { o[u"version"_s] = 3; }), S::NewerVersion, "version");
+    const auto itemValues
+            = [](QJsonObject &o, const QStringList &path, int index, const QJsonValue &value) {
+                  setIn(o, path, index, u"values"_s, value);
+              };
+    row("value out of range", changed([&](QJsonObject &o) {
+            itemValues(o, { u"lines"_s, u"cold"_s, u"parts"_s }, 0,
+                       QJsonObject{ { "loss", 5000 } });
+        }),
+        S::Refused, "lines.cold.parts[0].values");
+    row("value as text", changed([&](QJsonObject &o) {
+            itemValues(o, { u"lines"_s, u"cold"_s, u"parts"_s }, 0,
+                       QJsonObject{ { "loss", "0.5" } });
+        }),
+        S::Refused, "lines.cold.parts[0].values");
+    row("unknown value key", changed([&](QJsonObject &o) {
+            itemValues(o, { u"lines"_s, u"cold"_s, u"parts"_s }, 0, QJsonObject{ { "color", 1 } });
+        }),
+        S::Refused, "lines.cold.parts[0].values");
+    row("values not an object", changed([&](QJsonObject &o) {
+            itemValues(o, { u"lines"_s, u"cold"_s, u"parts"_s }, 0, 5);
+        }),
+        S::Refused, "lines.cold.parts[0].values");
+    row("loss on a gauge", changed([&](QJsonObject &o) {
+            itemValues(o, { u"sides"_s }, 0, QJsonObject{ { "loss", 1 } });
+        }),
+        S::Refused, "sides[0].values");
+    row("rating on a joint without fittings", changed([&](QJsonObject &o) {
+            setIn(o, { u"joints"_s }, 0, u"key"_s, u"cold-riser|p1"_s);
+            itemValues(o, { u"joints"_s }, 0, QJsonObject{ { "ratedPressure", 20 } });
+        }),
+        S::Refused, "joints[0]");
+    row("fixture flow out of range", changed([&](QJsonObject &o) {
+            itemValues(o, { u"fixtures"_s }, 0, QJsonObject{ { "flow", 100 } });
+        }),
+        S::Refused, "fixtures[0].values");
+    row("pipe friction out of range", changed([&](QJsonObject &o) {
+            itemValues(o, { u"pipes"_s }, 0, QJsonObject{ { "friction", 0 } });
+        }),
+        S::Refused, "pipes[0].values");
+    row("drop pressure on the hot riser", changed([&](QJsonObject &o) {
+            o[u"unit"_s] = QJsonObject{ { "hot-riser", QJsonObject{ { "dropPressure", 1 } } } };
+        }),
+        S::Refused, "unit.hot-riser");
+    row("unknown object in the unit", changed([&](QJsonObject &o) {
+            o[u"unit"_s] = QJsonObject{ { "boiler", QJsonObject{ { "dayPressure", 1 } } } };
+        }),
+        S::Refused, "unit.boiler");
+    row("working above test", changed([&](QJsonObject &o) {
+            o[u"unit"_s] = QJsonObject{
+                { "pressure-test", QJsonObject{ { "testPressure", 5 }, { "workingPressure", 6 } } }
+            };
+        }),
+        S::Refused, "unit.pressure-test");
+    row("unit values not an object",
+        changed([&](QJsonObject &o) { o[u"unit"_s] = QJsonObject{ { "cold-riser", 4 } }; }),
+        S::Refused, "unit.cold-riser");
+    row("unit not an object", changed([&](QJsonObject &o) { o[u"unit"_s] = 4; }), S::Refused,
+        "unit");
     row("lines missing", changed([](QJsonObject &o) { o.remove(u"lines"_s); }), S::Refused,
         "lines");
     row("unknown type", changed([&](QJsonObject &o) { part(o, 0, "type", u"no-such-part"_s); }),
@@ -613,6 +675,150 @@ void TestProjectFile::opensVersion1Fixture()
     QCOMPARE(project.jointChoices().value(u"p3|p4"_s),
              (JointChoice{ FittingWay::Union,
                            { u"sealing-thread"_s, u"gasket"_s, u"anaerobic-gel"_s } }));
+}
+
+namespace {
+
+// Gives every kind of value to some object of the unit buildEveryKind made, and returns the
+// values given, by object. Numbers are away from every default.
+QHash<QString, EngineeringValues> giveEveryValue(Project &project)
+{
+    using Value = EngineeringValue;
+    const QString motorized
+            = addAt(project, u"motorized-valve"_s, { .line = Line::Cold, .index = 4 });
+    const QString strainer = addAt(project, u"y-strainer"_s, { .line = Line::Cold, .index = 5 });
+    const QHash<QString, EngineeringValues> given{
+        { riserId(Line::Cold),
+          { { Value::DayPressure, 5 }, { Value::NightPressure, 8 }, { Value::DropPressure, 2 } } },
+        { riserId(Line::Hot), { { Value::DayPressure, 3.5 }, { Value::NightPressure, 9 } } },
+        { u"p1"_s, { { Value::RatedPressure, 25 }, { Value::Loss, 0.5 } } },
+        { u"p6"_s, { { Value::KnockShare, 40 }, { Value::RatedPressure, 8 } } },
+        { u"p7"_s, { { Value::OutletLoss, 12 } } },
+        { motorized, { { Value::DriveTime, 30 } } },
+        { strainer, { { Value::ClogLitres, 500 } } },
+        { u"f1"_s,
+          { { Value::Flow, 9 }, { Value::MinPressure, 0.5 }, { Value::ClosingTime, 1.2 } } },
+        { u"pipe1"_s,
+          { { Value::InnerDiameter, 14.5 },
+            { Value::Friction, 0.05 },
+            { Value::RatedPressure, 18 } } },
+        { u"p3|p4"_s, { { Value::RatedPressure, 12 } } },
+    };
+    for (auto it = given.cbegin(); it != given.cend(); ++it) {
+        if (!project.setOwnValues(it.key(), it.value()))
+            qFatal("cannot give values to %s", qPrintable(it.key()));
+    }
+    return given;
+}
+
+} // namespace
+
+void TestProjectFile::valuesRoundTrip_data()
+{
+    QTest::addColumn<double>("test");
+    QTest::addColumn<double>("working");
+    QTest::addColumn<double>("hold");
+    QTest::newRow("test 20, working 16") << 20.0 << 16.0 << 60.0;
+    QTest::newRow("test 5, working 4") << 5.0 << 4.0 << 15.0;
+}
+
+void TestProjectFile::valuesRoundTrip()
+{
+    QFETCH(double, test);
+    QFETCH(double, working);
+    QFETCH(double, hold);
+    Project source(embeddedCatalog());
+    buildEveryKind(source);
+    const QHash<QString, EngineeringValues> given = giveEveryValue(source);
+    using Value = EngineeringValue;
+    QVERIFY(source.setOwnValues(pressureTestId(),
+                                { { Value::TestPressure, test },
+                                  { Value::WorkingPressure, working },
+                                  { Value::HoldMinutes, hold } }));
+
+    QSet<Value> seen;
+    for (const EngineeringValues &values : given)
+        seen.unite(QSet<Value>(values.keyBegin(), values.keyEnd()));
+    seen.insert(Value::TestPressure);
+    seen.insert(Value::WorkingPressure);
+    seen.insert(Value::HoldMinutes);
+    QCOMPARE(seen.size(), int(Value::HoldMinutes) + 1);
+
+    const QByteArray bytes = writeProject(source);
+    Project copy(embeddedCatalog());
+    const OpenResult r = readProject(bytes, copy);
+    QVERIFY2(r.status == OpenResult::Status::Opened, qPrintable(r.reason));
+    compareDesigns(copy, source);
+    QVERIFY(!QTest::currentTestFailed());
+    for (auto it = given.cbegin(); it != given.cend(); ++it)
+        QVERIFY2(copy.ownValues(it.key()) == it.value(), qPrintable(it.key()));
+    QCOMPARE(copy.ownValues(pressureTestId()).value(Value::TestPressure), test);
+    QCOMPARE(copy.ownValues(pressureTestId()).value(Value::WorkingPressure), working);
+    QCOMPARE(writeProject(copy), bytes);
+}
+
+void TestProjectFile::unchangedUnitWritesNoValues()
+{
+    Project project(embeddedCatalog());
+    buildEveryKind(project);
+    const QByteArray bytes = writeProject(project);
+    QVERIFY(!bytes.contains("\"values\""));
+    QVERIFY(!bytes.contains("\"unit\""));
+
+    // Differs from the version 1 file in the version only.
+    Project old(embeddedCatalog());
+    const QString path = QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro");
+    QVERIFY(openProject(path, old).status == OpenResult::Status::Opened);
+    QByteArray expected = readAll(path);
+    QVERIFY(expected.contains("\"version\": 1"));
+    expected.replace("\"version\": 1", "\"version\": 2");
+    QCOMPARE(writeProject(old), expected);
+}
+
+// The file is never edited or regenerated. Every number is written here, not read back from a
+// project that wrote it.
+void TestProjectFile::opensVersion2Fixture()
+{
+    using Value = EngineeringValue;
+    Project project(embeddedCatalog());
+    const OpenResult r = openProject(QStringLiteral(TEST_DATA_DIR "/v2-unit.hydro"), project);
+    QCOMPARE(r.status, OpenResult::Status::Opened);
+    QVERIFY2(r.reason.isEmpty(), qPrintable(r.reason));
+
+    QCOMPARE(project.ownValues(riserId(Line::Cold)),
+             (EngineeringValues{ { Value::DayPressure, 5 },
+                                 { Value::NightPressure, 8 },
+                                 { Value::DropPressure, 2 } }));
+    QCOMPARE(project.ownValues(riserId(Line::Hot)),
+             (EngineeringValues{ { Value::DayPressure, 3.5 }, { Value::NightPressure, 9 } }));
+    QCOMPARE(project.ownValues(pressureTestId()),
+             (EngineeringValues{ { Value::TestPressure, 20 },
+                                 { Value::WorkingPressure, 16 },
+                                 { Value::HoldMinutes, 60 } }));
+    QCOMPARE(project.ownValues(u"p1"_s),
+             (EngineeringValues{ { Value::RatedPressure, 25 }, { Value::Loss, 0.5 } }));
+    QCOMPARE(project.ownValues(u"p6"_s),
+             (EngineeringValues{ { Value::RatedPressure, 8 }, { Value::KnockShare, 40 } }));
+    QCOMPARE(project.ownValues(u"p7"_s), (EngineeringValues{ { Value::OutletLoss, 12 } }));
+    QCOMPARE(project.ownValues(u"p15"_s), (EngineeringValues{ { Value::DriveTime, 30 } }));
+    QCOMPARE(project.ownValues(u"p16"_s), (EngineeringValues{ { Value::ClogLitres, 500 } }));
+    QCOMPARE(project.ownValues(u"f1"_s),
+             (EngineeringValues{ { Value::Flow, 9 },
+                                 { Value::MinPressure, 0.5 },
+                                 { Value::ClosingTime, 1.2 } }));
+    QCOMPARE(project.ownValues(u"pipe1"_s),
+             (EngineeringValues{ { Value::RatedPressure, 18 },
+                                 { Value::InnerDiameter, 14.5 },
+                                 { Value::Friction, 0.05 } }));
+    QCOMPARE(project.jointChoices().value(u"p3|p4"_s).values,
+             (EngineeringValues{ { Value::RatedPressure, 12 } }));
+    QCOMPARE(project.joint(u"p3|p4"_s).value_or(Joint{}).ratedPressure, 12.0);
+
+    // Objects the file gives no values stay as they were made.
+    QVERIFY(project.ownValues(u"p2"_s).isEmpty());
+    QVERIFY(project.ownValues(u"f2"_s).isEmpty());
+    QVERIFY(project.ownValues(u"pipe2"_s).isEmpty());
+    QVERIFY(project.jointChoices().value(u"cold-riser|p1"_s).values.isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TestProjectFile)

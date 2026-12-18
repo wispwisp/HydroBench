@@ -99,6 +99,17 @@ live without a solve; the solve at `changed()` is the new unit's first.
 - ADR 0028: the test pressure, the working pressure and the hold time are the
   defaults of the unit's.
 
+## File format, version 2
+
+A part, fixture, pipe or joint entry gets `"values": { "<key>": number }`, and
+the root `"unit": { "cold-riser": {…}, "hot-riser": {…}, "pressure-test": {…} }`,
+each only when it has own values. An unchanged unit's file differs from version
+1 only in `version`. The upgrade step from 1 changes nothing else. The reader
+sets an object's values in one `setOwnValues()` call (a joint's through
+`setJointChoice()`), so a file is refused for an unknown key, a value that is
+not a number, out of range or not the object's, an unknown object in `unit`,
+and a working pressure above the test pressure.
+
 ## Rejected alternatives
 
 - **A field per value on each struct** — the range check, the undo command,

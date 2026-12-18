@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/projectfile.h"
 
+#include "core/engineering.h"
 #include "core/project.h"
 
 #include <QFile>
@@ -61,10 +62,10 @@ bool hasId(const QString &id, const QString &prefix)
     return digits.match(number).hasMatch() && number.toLongLong() <= MaxIdNumber;
 }
 
-// Each turns the JSON object of version v into version v + 1. Version 1 is the first, so there
-// are none yet.
+// Each turns the JSON object of version v into version v + 1. Version 2 only adds optional
+// "values" and "unit", which a version 1 file doesn't have: nothing to change.
 using Upgrade = QJsonObject (*)(const QJsonObject &);
-const std::vector<Upgrade> UpgradeSteps{};
+const std::vector<Upgrade> UpgradeSteps{ [](const QJsonObject &root) { return root; } };
 
 const std::array<const char *, 2> Lines = { "cold", "hot" };
 
@@ -128,7 +129,9 @@ public:
             return problem;
         if (const auto problem = readPipes(root[u"pipes"_s].toArray()))
             return problem;
-        return readJoints(root[u"joints"_s].toArray());
+        if (const auto problem = readJoints(root[u"joints"_s].toArray()))
+            return problem;
+        return readUnit(root);
     }
 
 private:
@@ -136,6 +139,62 @@ private:
     static QJsonObject lineObject(const QJsonObject &lines, Line line)
     {
         return lines[lineName(line)].toObject();
+    }
+
+    // The "values" of an object that is in the project: none if it has none, else all of them
+    // are set at once.
+    std::optional<Problem> readValues(const QJsonObject &o, const QString &object,
+                                      const QString &where)
+    {
+        if (!o.contains(u"values"_s))
+            return std::nullopt;
+        return setValues(o[u"values"_s], object, where + u".values"_s);
+    }
+
+    std::optional<Problem> setValues(const QJsonValue &json, const QString &object,
+                                     const QString &where)
+    {
+        EngineeringValues values;
+        if (const auto problem = parseValues(json, values, where))
+            return problem;
+        if (!m_project.setOwnValues(object, values))
+            return refused(where, u"values are not valid here"_s);
+        return std::nullopt;
+    }
+
+    static std::optional<Problem> parseValues(const QJsonValue &json, EngineeringValues &values,
+                                              const QString &where)
+    {
+        if (!json.isObject())
+            return refused(where, u"not an object"_s);
+        const QJsonObject o = json.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it) {
+            const std::optional<EngineeringValue> value = valueFromKey(it.key());
+            if (!value)
+                return refused(where, u"unknown value \"%1\""_s.arg(it.key()));
+            if (!it.value().isDouble())
+                return refused(where, u"\"%1\" is not a number"_s.arg(it.key()));
+            values[*value] = it.value().toDouble();
+        }
+        return std::nullopt;
+    }
+
+    std::optional<Problem> readUnit(const QJsonObject &root)
+    {
+        if (!root.contains(u"unit"_s))
+            return std::nullopt;
+        if (!root[u"unit"_s].isObject())
+            return refused(u"unit"_s, u"not an object"_s);
+        const QJsonObject unit = root[u"unit"_s].toObject();
+        const QStringList known{ riserId(Line::Cold), riserId(Line::Hot), pressureTestId() };
+        for (auto it = unit.begin(); it != unit.end(); ++it) {
+            const QString where = u"unit.%1"_s.arg(it.key());
+            if (!known.contains(it.key()))
+                return refused(where, u"unknown object"_s);
+            if (const auto problem = setValues(it.value(), it.key(), where))
+                return problem;
+        }
+        return std::nullopt;
     }
 
     // The part in value, added at spot.
@@ -159,7 +218,7 @@ private:
             return refused(where, u"part is not valid here"_s);
         if (!m_project.canUpdate(part))
             return refused(where, u"flip or set point not valid"_s);
-        return std::nullopt;
+        return readValues(o, part.id, where);
     }
 
     std::optional<Problem> readSides(const QJsonArray &items)
@@ -203,6 +262,8 @@ private:
                 return refused(where, u"bad id"_s);
             if (m_project.addFixture(fixture).isEmpty())
                 return refused(where, u"fixture is not valid here"_s);
+            if (const auto problem = readValues(o, fixture.id, where))
+                return problem;
         }
         return std::nullopt;
     }
@@ -231,6 +292,8 @@ private:
                 return refused(where, u"bad id"_s);
             if (m_project.addPipe(pipe).isEmpty())
                 return refused(where, u"pipe is not valid here"_s);
+            if (const auto problem = readValues(o, pipe.id, where))
+                return problem;
         }
         return std::nullopt;
     }
@@ -260,6 +323,10 @@ private:
             // The model reads no sealings as "the defaults", but a file lists every one.
             if (choice.sealings.isEmpty())
                 return refused(where, u"sealings must list every seal"_s);
+            if (o.contains(u"values"_s))
+                if (const auto problem
+                    = parseValues(o[u"values"_s], choice.values, where + u".values"_s))
+                    return problem;
             if (!m_project.setJointChoice(o[u"key"_s].toString(), choice))
                 return refused(where, u"joint choice is not valid here"_s);
         }
@@ -269,12 +336,25 @@ private:
     Project &m_project;
 };
 
+// Sets o["values"] if there are any.
+void addValues(QJsonObject &o, const EngineeringValues &values)
+{
+    if (values.isEmpty())
+        return;
+    QJsonObject json;
+    for (const auto &[value, number] : values.asKeyValueRange())
+        json[QLatin1StringView(valueSpec(value).key)] = number;
+    o["values"] = json;
+}
+
 QJsonObject partJson(const PlacedPart &part)
 {
-    return { { "id", part.id },
-             { "type", part.type },
-             { "flipped", part.flipped },
-             { "setPoint", part.setPoint } };
+    QJsonObject o{ { "id", part.id },
+                   { "type", part.type },
+                   { "flipped", part.flipped },
+                   { "setPoint", part.setPoint } };
+    addValues(o, part.values);
+    return o;
 }
 
 QJsonArray partsJson(const QList<PlacedPart> &parts)
@@ -359,24 +439,39 @@ QByteArray writeProject(const Project &project)
         sensors.append(o);
     }
     QJsonArray fixtures;
-    for (const PlacedFixture &f : project.fixtures())
-        fixtures.append(QJsonObject{ { "id", f.id }, { "type", f.type }, { "x", f.x } });
+    for (const PlacedFixture &f : project.fixtures()) {
+        QJsonObject o{ { "id", f.id }, { "type", f.type }, { "x", f.x } };
+        addValues(o, f.values);
+        fixtures.append(o);
+    }
     QJsonArray pipes;
-    for (const Pipe &p : project.pipes())
-        pipes.append(QJsonObject{ { "id", p.id },
-                                  { "outlet", portJson(p.outlet) },
-                                  { "inlet", portJson(p.inlet) },
-                                  { "system", p.system },
-                                  { "length", p.length } });
+    for (const Pipe &p : project.pipes()) {
+        QJsonObject o{ { "id", p.id },
+                       { "outlet", portJson(p.outlet) },
+                       { "inlet", portJson(p.inlet) },
+                       { "system", p.system },
+                       { "length", p.length } };
+        addValues(o, p.values);
+        pipes.append(o);
+    }
     // Sorted by key, so the same design is the same bytes whatever order the choices were made in.
     QStringList keys = project.jointChoices().keys();
     keys.sort();
     QJsonArray joints;
     for (const QString &key : keys) {
         const JointChoice &choice = project.jointChoices()[key];
-        joints.append(QJsonObject{ { "key", key },
-                                   { "way", wayName(choice.way) },
-                                   { "sealings", QJsonArray::fromStringList(choice.sealings) } });
+        QJsonObject o{ { "key", key },
+                       { "way", wayName(choice.way) },
+                       { "sealings", QJsonArray::fromStringList(choice.sealings) } };
+        addValues(o, choice.values);
+        joints.append(o);
+    }
+    QJsonObject unit;
+    for (const QString &id : { riserId(Line::Cold), riserId(Line::Hot), pressureTestId() }) {
+        QJsonObject values;
+        addValues(values, project.ownValues(id));
+        if (!values.isEmpty())
+            unit[id] = values["values"];
     }
     QJsonObject root{ { "format", FormatName },
                       { "version", ProjectFileVersion },
@@ -390,6 +485,8 @@ QByteArray writeProject(const Project &project)
                       { "joints", joints } };
     if (const PlacedPart *controller = project.controller())
         root["controller"] = partJson(*controller);
+    if (!unit.isEmpty())
+        root["unit"] = unit;
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
