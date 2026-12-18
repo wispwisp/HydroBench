@@ -1819,6 +1819,7 @@ void TestFiles::newStartsWholeAfterAnOverpressuredUnit()
     const QString check = build();
     QVERIFY(project.setValue(riserId(Line::Cold), EngineeringValue::DayPressure, 12));
     QVERIFY(simulation.broken().contains(check));
+    QCoreApplication::processEvents(); // the toolbar lays out again on the event loop
     QVERIFY(saveScreenshot(*window, u"f14"_s, u"new-before"_s));
 
     clickFileAction("newAction");

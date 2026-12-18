@@ -4,9 +4,9 @@
 #include <QString>
 #include <QStringList>
 
-class Catalog;
 class Project;
 class Simulation;
+struct Catalog;
 struct Condition;
 struct Knock;
 struct Leak;
