@@ -125,6 +125,8 @@ public:
     // Every leak with at least LeakingFlow: pours in pours()' order, then joints sealed wrong in
     // joints()' order, fixture faults in fixtures()' order, what is broken in broken()'s order.
     [[nodiscard]] QList<Leak> leaks() const;
+    // Why it leaks, as things are now; nothing for a pour.
+    [[nodiscard]] LeakCause causeOf(const Leak &leak) const;
     [[nodiscard]] const QList<Puddle> &puddles() const;   // in the order they formed
     [[nodiscard]] QList<Stretch> floor() const;           // stretches(puddles())
     [[nodiscard]] bool isWet(QStringView sensorId) const; // a puddle reaches its picture's width
@@ -333,7 +335,6 @@ private:
     // dry fixtures.
     [[nodiscard]] QList<Problem> problems(const QList<Condition> &going) const;
     [[nodiscard]] SimulationEvent startOf(const Problem &problem) const; // with its numbers now
-    [[nodiscard]] LeakCause causeOf(const Leak &leak) const;
 
     const Project &m_project;
     bool m_night = false;

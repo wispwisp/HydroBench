@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/conditiontext.h"
 
+#include "app/objectlabel.h"
 #include "app/readings.h"
 #include "core/catalog.h"
 #include "core/joints.h"
@@ -21,16 +22,6 @@ QString catalogText(const QString &source)
     return QCoreApplication::translate("Catalog", source.toUtf8().constData());
 }
 
-// The designation, or the riser, as the properties panel names a joint's side.
-QString sideName(const Project &project, const QString &id)
-{
-    if (id == riserId(Line::Cold))
-        return QCoreApplication::translate("Conditions", "cold riser");
-    if (id == riserId(Line::Hot))
-        return QCoreApplication::translate("Conditions", "hot riser");
-    return project.designation(id);
-}
-
 QString reason(SealingFault fault)
 {
     switch (fault) {
@@ -46,47 +37,35 @@ QString reason(SealingFault fault)
     return {};
 }
 
-// Named by its sides and the reason of its first wrong seal.
-QString jointText(const Project &project, const QString &key)
+QString faultText(const QString &fixture, FixtureFault fault)
 {
-    const std::optional<Joint> joint = project.joint(key);
-    if (!joint)
-        return {};
-    const auto wrong = std::ranges::find_if(joint->seals, [](const Seal &seal) {
-        return sealingFault(seal) != SealingFault::None;
-    });
-    return QCoreApplication::translate("Conditions", "Joint %1 – %2 leaks: %3")
-            .arg(sideName(project, joint->a), sideName(project, joint->b),
-                 wrong == joint->seals.end() ? QString() : reason(sealingFault(*wrong)));
-}
-
-QString faultText(const Project &project, const Simulation &simulation, const QString &fixtureId)
-{
-    switch (simulation.fault(fixtureId)) {
+    switch (fault) {
     case FixtureFault::None:
         return {};
     case FixtureFault::BurstHose:
-        return QCoreApplication::translate("Conditions", "%1: burst hose")
-                .arg(fixtureName(project, fixtureId));
+        return QCoreApplication::translate("Conditions", "%1: burst hose").arg(fixture);
     case FixtureFault::Drip:
-        return QCoreApplication::translate("Conditions", "%1 drips")
-                .arg(fixtureName(project, fixtureId));
+        return QCoreApplication::translate("Conditions", "%1 drips").arg(fixture);
     }
     return {};
 }
 
-// A part's or a pipe's; both numbers are what it broke at. A pipe has sentences of its own, so
-// that each language agrees its words with the pipe.
-QString damageText(const Project &project, const Simulation &simulation, const QString &object)
+// Both numbers are what it broke at. A joint names its weakest fitting. A pipe has sentences of its
+// own, so that each language agrees its words with the pipe.
+QString damageText(const Catalog &catalog, const ObjectLabel &label, const Break &broke,
+                   const QString &fitting)
 {
-    const std::optional<Break> broke = simulation.breakOf(object);
-    if (!broke)
-        return {};
-    const QString at = pressureText(broke->at);
-    const QString rated = pressureText(broke->rated);
-    if (const Pipe *pipe = project.pipe(object)) {
-        const QString fixture = fixtureName(project, pipe->inlet.id);
-        return project.pipeLine(object) == Line::Cold
+    const QString at = pressureText(broke.at);
+    const QString rated = pressureText(broke.rated);
+    if (label.kind == ObjectLabel::Kind::Joint) {
+        return QCoreApplication::translate("Conditions",
+                                           "Joint %1 – %2 leaks: %3 damaged at %4, rated %5")
+                .arg(sideName(label.name), sideName(label.other), fittingName(catalog, fitting), at,
+                     rated);
+    }
+    if (label.kind == ObjectLabel::Kind::Pipe) {
+        const QString fixture = pipeFixtureName(catalog, label);
+        return label.line == Line::Cold
                 ? QCoreApplication::translate("Conditions",
                                               "Pipe to %1, cold leaks: damaged at %2, rated %3")
                           .arg(fixture, at, rated)
@@ -95,29 +74,7 @@ QString damageText(const Project &project, const Simulation &simulation, const Q
                           .arg(fixture, at, rated);
     }
     return QCoreApplication::translate("Conditions", "%1 leaks: damaged at %2, rated %3")
-            .arg(project.designation(object), at, rated);
-}
-
-// Names the joint's weakest fitting, the first if they are equal.
-QString jointDamageText(const Project &project, const Simulation &simulation, const QString &key)
-{
-    const std::optional<Joint> joint = project.joint(key);
-    const std::optional<Break> broke = simulation.breakOf(key);
-    if (!joint || !broke)
-        return {};
-    const auto rating = [&](const LinkedFitting &linked) {
-        const auto type
-                = std::ranges::find(project.catalog().fittings, linked.fitting, &FittingType::id);
-        return type == project.catalog().fittings.end() ? 0.0 : type->ratedPressure;
-    };
-    const auto weakest = std::ranges::min_element(joint->fittings, {}, rating);
-    return QCoreApplication::translate("Conditions",
-                                       "Joint %1 – %2 leaks: %3 damaged at %4, rated %5")
-            .arg(sideName(project, joint->a), sideName(project, joint->b),
-                 weakest == joint->fittings.end()
-                         ? QString()
-                         : fittingName(project.catalog(), weakest->fitting),
-                 pressureText(broke->at), pressureText(broke->rated));
+            .arg(objectName(catalog, label), at, rated);
 }
 
 QString leakText(const Project &project, const Simulation &simulation, const QString &key)
@@ -129,36 +86,36 @@ QString leakText(const Project &project, const Simulation &simulation, const QSt
     return ::leakText(project, simulation, *leak);
 }
 
-QString alarmText(const Project &project, const QString &controllerId)
-{
-    return QCoreApplication::translate("Conditions", "%1: leak alarm")
-            .arg(project.designation(controllerId));
-}
-
-// The valves' designations joined by ", ".
-QString valveNames(const Project &project, const QStringList &valves)
+QStringList designations(const Project &project, const QStringList &parts)
 {
     QStringList names;
-    for (const QString &id : valves)
+    for (const QString &id : parts)
         names << project.designation(id);
-    return names.join(u", "_s);
+    return names;
 }
 } // namespace
 
 QString leakText(const Project &project, const Simulation &simulation, const Leak &leak)
 {
-    switch (leak.kind) {
+    return leakText(project.catalog(), objectLabel(project, leak.id), leak.kind,
+                    simulation.causeOf(leak));
+}
+
+QString leakText(const Catalog &catalog, const ObjectLabel &label, LeakKind kind,
+                 const LeakCause &cause)
+{
+    switch (kind) {
     case LeakKind::Pour: // never a condition
         return {};
     case LeakKind::Joint:
-        return jointText(project, leak.id);
+        return QCoreApplication::translate("Conditions", "Joint %1 – %2 leaks: %3")
+                .arg(sideName(label.name), sideName(label.other), reason(cause.sealing));
     case LeakKind::Fault:
-        return faultText(project, simulation, leak.id);
+        return faultText(objectName(catalog, label), cause.fault);
     case LeakKind::JointDamage:
-        return jointDamageText(project, simulation, leak.id);
     case LeakKind::PipeDamage:
     case LeakKind::Damage:
-        return damageText(project, simulation, leak.id);
+        return cause.broke ? damageText(catalog, label, *cause.broke, cause.fitting) : QString();
     }
     return {};
 }
@@ -171,28 +128,12 @@ QString fittingName(const Catalog &catalog, const QString &id)
 
 QString objectName(const Project &project, const QString &object)
 {
-    if (const std::optional<Joint> joint = project.joint(object)) {
-        return QCoreApplication::translate("Conditions", "joint %1 – %2")
-                .arg(sideName(project, joint->a), sideName(project, joint->b));
-    }
-    if (const Pipe *pipe = project.pipe(object)) {
-        const QString fixture = fixtureName(project, pipe->inlet.id);
-        return project.pipeLine(object) == Line::Cold
-                ? QCoreApplication::translate("Conditions", "pipe to %1, cold").arg(fixture)
-                : QCoreApplication::translate("Conditions", "pipe to %1, hot").arg(fixture);
-    }
-    return project.designation(object);
+    return objectName(project.catalog(), objectLabel(project, object));
 }
 
 QString fixtureName(const Project &project, const QString &id)
 {
-    const PlacedFixture *placed = project.fixture(id);
-    const FixtureType *type = placed ? project.catalog().fixture(placed->type) : nullptr;
-    if (!type)
-        return {};
-    const QString name = catalogText(type->name);
-    const int number = project.fixtureNumber(id);
-    return number == 0 ? name : u"%1 %2"_s.arg(name).arg(number);
+    return project.fixture(id) ? objectName(project, id) : QString();
 }
 
 QString conditionText(const Project &project, const Simulation &simulation,
@@ -202,38 +143,23 @@ QString conditionText(const Project &project, const Simulation &simulation,
     case Condition::Kind::Leak:
         return leakText(project, simulation, condition.key);
     case Condition::Kind::WetSensor:
-        return QCoreApplication::translate("Conditions", "%1 is wet")
-                .arg(project.designation(condition.key));
+        return wetText(project.designation(condition.key));
     case Condition::Kind::Alarm:
-        return alarmText(project, condition.key);
+        return alarmText(project.designation(condition.key));
     case Condition::Kind::ValvesShut: {
         // Without a motorized valve nothing was shut: the alarm is all there is to say.
         const QStringList valves = simulation.motorizedValves();
         if (valves.isEmpty())
-            return alarmText(project, condition.key);
-        return QCoreApplication::translate("Conditions", "%1 has shut %2")
-                .arg(project.designation(condition.key), valveNames(project, valves));
+            return alarmText(project.designation(condition.key));
+        return valvesShutText(project.designation(condition.key), designations(project, valves));
     }
-    case Condition::Kind::NightPressure: {
-        const QString cold
-                = pressureText(project.value(riserId(Line::Cold), EngineeringValue::NightPressure));
-        const QString hot
-                = pressureText(project.value(riserId(Line::Hot), EngineeringValue::NightPressure));
-        if (cold == hot)
-            return QCoreApplication::translate("Conditions", "Night pressure: the risers are at %1")
-                    .arg(cold);
-        return QCoreApplication::translate(
-                       "Conditions", "Night pressure: the cold riser is at %1, the hot one at %2")
-                .arg(cold, hot);
-    }
+    case Condition::Kind::NightPressure:
+        return nightText(project.value(riserId(Line::Cold), EngineeringValue::NightPressure),
+                         project.value(riserId(Line::Hot), EngineeringValue::NightPressure));
     case Condition::Kind::PressureDrop:
-        return QCoreApplication::translate("Conditions", "Pressure drop: the cold riser is at %1")
-                .arg(pressureText(
-                        project.value(riserId(Line::Cold), EngineeringValue::DropPressure)));
+        return dropText(project.value(riserId(Line::Cold), EngineeringValue::DropPressure));
     case Condition::Kind::Backflow:
-        return condition.key == riserId(Line::Cold)
-                ? QCoreApplication::translate("Conditions", "Water flows back into the cold riser")
-                : QCoreApplication::translate("Conditions", "Water flows back into the hot riser");
+        return backflowText(condition.key == riserId(Line::Cold) ? Line::Cold : Line::Hot);
     case Condition::Kind::Clogged: {
         const PlacedPart *part = project.part(condition.key);
         const PartType *type = part ? project.catalog().part(part->type) : nullptr;
@@ -241,13 +167,11 @@ QString conditionText(const Project &project, const Simulation &simulation,
             return {};
         switch (type->mesh) {
         case Mesh::Cleanable:
-            return QCoreApplication::translate("Conditions", "%1 is clogged")
-                    .arg(project.designation(condition.key));
+            return cloggedText(project.designation(condition.key));
         case Mesh::Sealed:
             if (simulation.catcher(Line::Cold) != condition.key
                 && simulation.catcher(Line::Hot) != condition.key)
-                return QCoreApplication::translate("Conditions", "%1 is clogged")
-                        .arg(project.designation(condition.key));
+                return cloggedText(project.designation(condition.key));
             return QCoreApplication::translate(
                            "Conditions", "%1 is clogged: no strainer above it catches the dirt")
                     .arg(project.designation(condition.key));
@@ -260,12 +184,63 @@ QString conditionText(const Project &project, const Simulation &simulation,
     return {};
 }
 
+QString wetText(const QString &sensor)
+{
+    return QCoreApplication::translate("Conditions", "%1 is wet").arg(sensor);
+}
+
+QString alarmText(const QString &controller)
+{
+    return QCoreApplication::translate("Conditions", "%1: leak alarm").arg(controller);
+}
+
+QString valvesShutText(const QString &controller, const QStringList &valves)
+{
+    return QCoreApplication::translate("Conditions", "%1 has shut %2")
+            .arg(controller, valves.join(u", "_s));
+}
+
+QString nightText(double coldBar, double hotBar)
+{
+    const QString cold = pressureText(coldBar);
+    const QString hot = pressureText(hotBar);
+    if (cold == hot)
+        return QCoreApplication::translate("Conditions", "Night pressure: the risers are at %1")
+                .arg(cold);
+    return QCoreApplication::translate("Conditions",
+                                       "Night pressure: the cold riser is at %1, the hot one at %2")
+            .arg(cold, hot);
+}
+
+QString dropText(double coldBar)
+{
+    return QCoreApplication::translate("Conditions", "Pressure drop: the cold riser is at %1")
+            .arg(pressureText(coldBar));
+}
+
+QString backflowText(Line line)
+{
+    return line == Line::Cold
+            ? QCoreApplication::translate("Conditions", "Water flows back into the cold riser")
+            : QCoreApplication::translate("Conditions", "Water flows back into the hot riser");
+}
+
+QString cloggedText(const QString &part)
+{
+    return QCoreApplication::translate("Conditions", "%1 is clogged").arg(part);
+}
+
 QString reopenedText(const Project &project, const QStringList &valves, const QString &controllerId)
+{
+    return reopenedText(project.designation(controllerId), designations(project, valves));
+}
+
+QString reopenedText(const QString &controller, const QStringList &valves)
 {
     if (valves.isEmpty())
         return {};
     return QCoreApplication::translate("Conditions", "%1 opened %2")
-            .arg(project.designation(controllerId), valveNames(project, valves));
+            .arg(controller, valves.join(u", "_s));
 }
 
 QString holdText(const Project &project, const QString &controllerId, const QString &valveId)
@@ -283,6 +258,15 @@ QString stillWetText(const Project &project, const QString &sensorId)
 
 QString knockText(const Project &project, const Knock &knock)
 {
+    QHash<QString, ObjectLabel> labels{ { knock.fixture, objectLabel(project, knock.fixture) } };
+    for (const LineKnock &hit : knock.lines)
+        labels.insert(hit.arrestor, objectLabel(project, hit.arrestor));
+    return knockText(project.catalog(), labels, knock);
+}
+
+QString knockText(const Catalog &catalog, const QHash<QString, ObjectLabel> &labels,
+                  const Knock &knock)
+{
     if (knock.lines.isEmpty())
         return {};
     QStringList lines;
@@ -293,11 +277,11 @@ QString knockText(const Project &project, const Knock &knock)
                 : QCoreApplication::translate("Conditions", "hot line up to %1").arg(peak);
         if (!hit.arrestor.isEmpty())
             text = QCoreApplication::translate("Conditions", "%1, %2 softened it")
-                           .arg(text, project.designation(hit.arrestor));
+                           .arg(text, objectName(catalog, labels.value(hit.arrestor)));
         lines << text;
     }
     return QCoreApplication::translate("Conditions", "%1 shut off: water hammer, %2")
-            .arg(fixtureName(project, knock.fixture), lines.join(u"; "_s));
+            .arg(objectName(catalog, labels.value(knock.fixture)), lines.join(u"; "_s));
 }
 
 QString brokeAgainText(const Project &project, const Simulation &simulation,

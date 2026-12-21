@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp language.cpp qtstrings.cpp settings.cpp languagedialog.cpp
     svgpixmap.cpp readings.cpp palettewidget.cpp editcommands.cpp editor.cpp editorscene.cpp canvasview.cpp
-    sceneitems.cpp propertiespanel.cpp conditiontext.cpp filesuffix.cpp pressuretesttext.cpp pressuretestpanel.cpp
+    sceneitems.cpp propertiespanel.cpp objectlabel.cpp conditiontext.cpp eventtext.cpp filesuffix.cpp pressuretesttext.cpp pressuretestpanel.cpp
     tutorialtext.cpp tutorialpanel.cpp tutorialcontroller.cpp ringoverlay.cpp
     engineeringtext.cpp valuerow.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg)
