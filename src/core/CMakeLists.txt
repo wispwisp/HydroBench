@@ -3,6 +3,7 @@ add_library(hydrocore STATIC version.cpp version.h catalog.cpp catalog.h board.h
                              project.h catalogstrings.cpp catalogstrings.h joints.cpp joints.h
                              piperouter.cpp piperouter.h nodalsolver.cpp nodalsolver.h
                              hydraulics.cpp hydraulics.h simulation.cpp simulation.h pressuretest.h
+                             simulationevent.h simulationlog.cpp
                              leakcontroller.cpp leakcontroller.h leaks.cpp leaks.h
                              projectfile.cpp projectfile.h tutorial.cpp tutorial.h
                              tutorialstrings.cpp tutorialstrings.h engineering.cpp engineering.h results.cpp results.h)

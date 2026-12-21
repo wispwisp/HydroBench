@@ -29,6 +29,11 @@ QString outletPort(int outlet)
     return u"outlet-%1"_s.arg(outlet);
 }
 
+int outletNumber(QStringView port) // n of "outlet-<n>", else 0
+{
+    return port.startsWith(u"outlet-"_s) ? port.mid(7).toInt() : 0;
+}
+
 double pourResistance(QStringView thread) // an open port of that thread
 {
     return lossResistance(1 / (PourDischarge * PourDischarge), threadBore(thread));
@@ -127,6 +132,7 @@ bool Simulation::setNightPressure(bool on)
     if (m_night == on)
         return false;
     m_night = on;
+    logRisers(on ? SimulationEvent::Kind::NightOn : SimulationEvent::Kind::NightOff);
     solve();
     return true;
 }
@@ -141,6 +147,7 @@ bool Simulation::setPressureDrop(bool on)
     if (m_drop == on)
         return false;
     m_drop = on;
+    logRisers(on ? SimulationEvent::Kind::DropOn : SimulationEvent::Kind::DropOff);
     solve();
     return true;
 }
@@ -195,6 +202,7 @@ void Simulation::forget()
     m_stretch = 0;
     dropTest();
     m_elapsed = 0;
+    m_events.clear();
 }
 
 bool Simulation::setTestMode(bool on)
@@ -202,6 +210,7 @@ bool Simulation::setTestMode(bool on)
     if (m_testMode == on)
         return false;
     m_testMode = on;
+    log({ .kind = on ? SimulationEvent::Kind::TestModeOn : SimulationEvent::Kind::TestModeOff });
     if (!on) {
         m_pump.reset();
         m_needle = 0;
@@ -224,6 +233,7 @@ bool Simulation::plugOutlets()
         return false;
     m_plugged = true;
     m_on.clear();
+    log({ .kind = SimulationEvent::Kind::OutletsPlugged });
     solve();
     return true;
 }
@@ -259,6 +269,9 @@ bool Simulation::attachPump(const PortRef &port)
     m_pump = port;
     m_needle = 0;
     m_stretch = 0;
+    log({ .kind = SimulationEvent::Kind::PumpAttached,
+          .object = port.id,
+          .outlet = outletNumber(port.port) });
     dropTest();
     solve();
     return true;
@@ -271,6 +284,7 @@ bool Simulation::detachPump()
     m_pump.reset();
     m_needle = 0;
     m_stretch = 0;
+    log({ .kind = SimulationEvent::Kind::PumpDetached });
     dropTest();
     solve();
     return true;
@@ -298,6 +312,8 @@ bool Simulation::stroke()
     if (m_stage == TestStage::None || m_stage == TestStage::Done) {
         dropTest();
         m_stage = TestStage::Pumping;
+        m_testLine = pumpLine();
+        logTest(SimulationEvent::Kind::TestPumping);
     }
     m_needle += 1; // the unit takes a stroke's StrokeLitres per bar
     solve();
@@ -598,16 +614,22 @@ bool Simulation::testWatch(bool timed)
         && m_needle >= testValue(EngineeringValue::TestPressure) - 1e-9) {
         m_stage = TestStage::Holding;
         m_stageEnd = m_elapsed + hold;
+        logTest(SimulationEvent::Kind::TestHolding, m_needle);
     }
-    if (m_stage == TestStage::Holding && m_elapsed >= m_stageEnd - 1e-9)
+    if (m_stage == TestStage::Holding && m_elapsed >= m_stageEnd - 1e-9) {
         m_stage = TestStage::Lowering;
+        logTest(SimulationEvent::Kind::TestLowering, testValue(EngineeringValue::WorkingPressure));
+    }
     if (m_stage == TestStage::Lowering
         && m_needle <= testValue(EngineeringValue::WorkingPressure) + 1e-9) {
         m_stage = TestStage::Working;
         m_stageEnd = m_elapsed + hold;
+        logTest(SimulationEvent::Kind::TestWorking, m_needle);
     }
     if (m_stage == TestStage::Working && m_elapsed >= m_stageEnd - 1e-9) {
         m_stage = TestStage::Done;
+        logTest(testResult().passed() ? SimulationEvent::Kind::TestPassed
+                                      : SimulationEvent::Kind::TestFailed);
         return true;
     }
     return false;
@@ -615,6 +637,8 @@ bool Simulation::testWatch(bool timed)
 
 void Simulation::dropTest()
 {
+    if (m_stage != TestStage::None && m_stage != TestStage::Done)
+        logTest(SimulationEvent::Kind::TestDropped);
     m_stage = TestStage::None;
     m_held.clear();
     m_testLeaks.clear();
@@ -628,6 +652,7 @@ void Simulation::onProjectChanged()
         m_pump.reset();
         m_needle = 0;
         m_stretch = 0;
+        log({ .kind = SimulationEvent::Kind::PumpDetached });
     }
     drive(0); // a valve whose time has passed by now shuts at once
     solve();
@@ -654,6 +679,9 @@ bool Simulation::setOpen(const QString &id, int outlet, bool open)
     if (!hasValve(id, outlet) || isOpen(id, outlet) == open || (isMotorized(id) && holdsValves()))
         return false;
     m_open.insert(valveKey(id, outlet), open);
+    log({ .kind = open ? SimulationEvent::Kind::ValveOpened : SimulationEvent::Kind::ValveShut,
+          .object = id,
+          .outlet = outlet });
     solve();
     return true;
 }
@@ -668,7 +696,8 @@ bool Simulation::setOn(const QString &fixtureId, bool on)
     const PlacedFixture *fixture = m_project.fixture(fixtureId);
     if (!fixture || m_plugged || isOn(fixtureId) == on)
         return false;
-    if (m_project.catalog().fixture(fixture->type)->tank > 0) {
+    const bool cistern = m_project.catalog().fixture(fixture->type)->tank > 0;
+    if (cistern) {
         if (!on) // a cistern's float valve shuts it when full
             return false;
         m_level.insert(fixtureId, 0);
@@ -685,6 +714,13 @@ bool Simulation::setOn(const QString &fixtureId, bool on)
     settle();
     if (knocks)
         knock(fixtureId, before);
+    if (on)
+        log({ .kind = cistern ? SimulationEvent::Kind::Flushed : SimulationEvent::Kind::SwitchedOn,
+              .object = fixtureId });
+    else if (knocks && !m_knock.lines.isEmpty())
+        log({ .kind = SimulationEvent::Kind::KnockedOff, .object = fixtureId, .knock = m_knock });
+    else
+        log({ .kind = SimulationEvent::Kind::SwitchedOff, .object = fixtureId });
     announce();
     return true;
 }
@@ -771,6 +807,10 @@ bool Simulation::setFault(const QString &fixtureId, FixtureFault fault)
     if (!m_project.fixture(fixtureId) || this->fault(fixtureId) == fault)
         return false;
     m_faults.insert(fixtureId, fault);
+    log({ .kind = fault == FixtureFault::None ? SimulationEvent::Kind::FaultRemoved
+                                              : SimulationEvent::Kind::FaultSet,
+          .object = fixtureId,
+          .fault = fault });
     solve();
     return true;
 }
@@ -871,6 +911,7 @@ bool Simulation::mop(double left, double right)
         return std::ranges::any_of(mopped,
                                    [&](const Stretch &stretch) { return holds(stretch, puddle); });
     });
+    log({ .kind = SimulationEvent::Kind::Mopped });
     watch();
     emit advanced();
     return true;
@@ -919,11 +960,15 @@ bool Simulation::resetController()
     LeakController *controller = placedController();
     if (!controller)
         return false;
-    const QStringList valves = valvesToReopen();
+    QStringList valves = valvesToReopen();
     if (controller->reset(!wetSensors().isEmpty()) != AlarmChange::Cleared)
         return false;
-    for (const QString &id : valves)
+    valves.removeIf([this](const QString &id) { return isOpen(id); }); // placed since the alarm
+    for (const QString &id : std::as_const(valves))
         m_open.insert(valveKey(id, 0), true);
+    log({ .kind = SimulationEvent::Kind::ControllerReset,
+          .object = m_project.controller()->id,
+          .objects = valves });
     solve();
     return true;
 }
@@ -967,6 +1012,7 @@ bool Simulation::cleanStrainer(const QString &id)
     if (!type || type->mesh != Mesh::Cleanable || caught(id) <= 0)
         return false;
     m_caught.remove(id);
+    log({ .kind = SimulationEvent::Kind::StrainerCleaned, .object = id });
     solve();
     return true;
 }
@@ -1003,6 +1049,7 @@ void Simulation::makeNew(const Built::Breakable &item)
     m_damage.remove(item.made);
     m_litres.remove(item.object);
     m_caught.remove(item.object);
+    log({ .kind = SimulationEvent::Kind::Replaced, .object = item.object });
 }
 
 double Simulation::elapsed() const
@@ -1112,7 +1159,7 @@ void Simulation::step(double seconds)
             m_caught[id] += flow * moment / 60;
             stepped = stepped || openShare(id) != share;
         }
-        bool full = false;
+        QStringList full;
         for (const QString &id : filling) {
             const double tank = m_project.catalog().fixture(m_project.fixture(id)->type)->tank;
             const double level = tankLevel(id) + fixtureFlow(id) * moment / 60;
@@ -1120,7 +1167,7 @@ void Simulation::step(double seconds)
             if (level >= tank - 1e-9) {
                 m_level.insert(id, tank);
                 m_on.insert(id, false);
-                full = true;
+                full << id;
             } else {
                 m_level.insert(id, level);
             }
@@ -1140,8 +1187,10 @@ void Simulation::step(double seconds)
         }
         m_elapsed += moment;
         seconds -= moment;
+        for (const QString &id : std::as_const(full))
+            log({ .kind = SimulationEvent::Kind::TankFull, .object = id });
         const bool shut = drive(moment);
-        if (full || shut || stepped || moved || staged) {
+        if (!full.isEmpty() || shut || stepped || moved || staged) {
             solve(true);
             solvedAny = true;
         } else {
@@ -1563,7 +1612,7 @@ bool Simulation::drive(double seconds)
         return false;
     controller->setDriveTime(driveTime());
     const bool ended = controller->advance(seconds) == AlarmChange::Shut;
-    bool changed = ended;
+    QStringList shut;
     for (const QString &id : motorizedValves()) {
         const double left = m_project.value(id, EngineeringValue::DriveTime) - controller->driven();
         // The 1e-9 lets a moment cut at a valve's time count.
@@ -1571,9 +1620,13 @@ bool Simulation::drive(double seconds)
             continue;
         m_open.insert(valveKey(id, 0), false);
         m_shutByAlarm.insert(id);
-        changed = true;
+        shut << id;
     }
-    return changed;
+    if (!shut.isEmpty())
+        log({ .kind = SimulationEvent::Kind::ValvesShut,
+              .object = m_project.controller()->id,
+              .objects = shut });
+    return ended || !shut.isEmpty();
 }
 
 void Simulation::watch()
@@ -1615,4 +1668,5 @@ void Simulation::watch()
         if (!m_conditions.contains(condition))
             m_conditions.append(condition);
     }
+    emitLogged();
 }

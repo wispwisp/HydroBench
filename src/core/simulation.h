@@ -6,6 +6,7 @@
 #include "core/leaks.h"
 #include "core/pressuretest.h"
 #include "core/project.h"
+#include "core/simulationevent.h"
 
 #include <QHash>
 #include <QList>
@@ -61,32 +62,6 @@ struct Condition // something still going that the status bar names
                  // Clogged: the part's id; NightPressure, PressureDrop: empty; else the
                  // controller's id
     friend bool operator==(const Condition &, const Condition &) = default;
-};
-
-struct Break // what broke something
-{
-    double at = 0;    // bar it broke at
-    double rated = 0; // bar, its rating then
-    friend bool operator==(const Break &, const Break &) = default;
-};
-
-struct LineKnock // what one line felt when a fast closer shut
-{
-    Line line = Line::Cold;
-    double spike = 0; // bar, after the arrestor's share
-    // The arrestor in reach that lets the least through, of equals the first from the manifold up;
-    // "" if none.
-    QString arrestor;
-    QHash<QString, double> felt; // bar, by every part in reach: its pressure after the shut + spike
-    double peak = 0;             // bar, the highest felt
-    friend bool operator==(const LineKnock &, const LineKnock &) = default;
-};
-
-struct Knock
-{
-    QString fixture;        // the fast closer that shut last; "" before any, and after reset()
-    QList<LineKnock> lines; // the lines that knocked, cold before hot; empty if none did
-    friend bool operator==(const Knock &, const Knock &) = default;
 };
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, the
@@ -243,6 +218,9 @@ public:
     [[nodiscard]] const Solution &solution() const; // the latest solve's
     void step(double seconds);                      // simulated s
 signals:
+    // Each thing that happened, in order, with its moment's time and numbers: an action before what
+    // it causes. Before the solved() or advanced() of the same change.
+    void logged(const SimulationEvent &event);
     void solved();   // after every solve
     void advanced(); // after a step that didn't solve, and after a mop
     void testDone(); // after the solve at which stage 2 ended, after its solved()
@@ -299,7 +277,7 @@ private:
     // reached and moves the stages on. True when it has just reached Done. Time alone unticks no
     // check (in a step the controller only shuts valves), so a timed solve skips the checks.
     bool testWatch(bool timed);
-    void dropTest();                            // stage None, the record cleared
+    void dropTest(); // stage None, the record cleared; logged if the test hadn't ended
     void makeNew(const Built::Breakable &item); // forgets its damage, its litres and its dirt
     // Drops the test and takes the pump off if its port is gone, then solves.
     void onProjectChanged();
@@ -327,8 +305,14 @@ private:
     // Runs the placed controller's drive on by that many s, by the valves and their times as they
     // are now, and shuts those whose time has passed. True if one shut or the drive ended.
     bool drive(double seconds);
-    // The placed controller sees whether any sensor is wet; then the conditions are worked out.
+    // The placed controller sees whether any sensor is wet; then the conditions are worked out and
+    // what was logged is emitted.
     void watch();
+    // simulationlog.cpp. Each stamps the time and queues the event for the next watch().
+    void log(SimulationEvent event);
+    void logRisers(SimulationEvent::Kind kind); // with the pressures the risers have now
+    void logTest(SimulationEvent::Kind kind, double bar = 0); // on the test's line
+    void emitLogged();                                        // empties the queue
 
     const Project &m_project;
     bool m_night = false;
@@ -360,13 +344,15 @@ private:
     double m_stretchTarget = 0;
     double m_needleUntil = std::numeric_limits<double>::infinity();
     TestStage m_stage = TestStage::None;
-    double m_stageEnd = 0; // simulated s where the running stage ends
+    Line m_testLine = Line::Cold; // the latest test's, kept when its pump or its part is gone
+    double m_stageEnd = 0;        // simulated s where the running stage ends
     // The test's record: the highest bar of the pump's water at each port of the pumped line's
     // parts, by "<id>/<port>", and at each of its pipes' outlets, by pipe id; and what it reached
     // that leaked, by key, as first seen.
     QHash<QString, double> m_held;
     QHash<QString, Leak> m_testLeaks;
     double m_elapsed = 0;
+    QList<SimulationEvent> m_events; // logged, not yet emitted
     // The pipes' routes, asked for once a pipe is broken and kept until the project changes: they
     // cost more than the solve they are needed in.
     mutable QHash<QString, QList<QPointF>> m_routes;
