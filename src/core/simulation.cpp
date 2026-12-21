@@ -727,6 +727,34 @@ double Simulation::fixtureFlow(QStringView fixtureId) const
     return elementFlow(fixtureId);
 }
 
+Supply Simulation::supply(QStringView fixtureId) const
+{
+    const PlacedFixture *fixture = m_project.fixture(fixtureId);
+    if (!fixture || !isOn(fixtureId))
+        return Supply::Off;
+    const double shown = std::round(100 * pressure(fixtureId, u"cold"_s));
+    const double minimum
+            = std::round(100 * m_project.value(fixture->id, EngineeringValue::MinPressure));
+    if (shown == 0)
+        return Supply::NoWater;
+    return shown < minimum ? Supply::Weak : Supply::Enough;
+}
+
+double Simulation::sectionFlow(QStringView sectionId) const
+{
+    const PartType *type = partType(sectionId);
+    if (!type || type->mount != Mount::Manifold)
+        return 0;
+    double flow = elementFlow(sectionId);
+    for (int outlet = 1; type->port(outletPort(outlet)); ++outlet)
+        flow += elementFlow(portKey(sectionId, outletPort(outlet)));
+    for (const Built::Opening &opening : m_built.openings) {
+        if (opening.leak.kind == LeakKind::Damage && opening.leak.id == sectionId)
+            flow += m_solution.flows[opening.element];
+    }
+    return flow;
+}
+
 QList<Pour> Simulation::pours() const
 {
     QList<Pour> shown;
@@ -1224,7 +1252,7 @@ Simulation::Built Simulation::build() const
                          lossResistance(loss, PartBore) });
             for (int outlet = 1; type.port(outletPort(outlet)); ++outlet) {
                 if (isOpen(section.id, outlet))
-                    addElement({},
+                    addElement(portKey(section.id, outletPort(outlet)),
                                { ElementKind::Loss, in, node(section.id, outletPort(outlet)),
                                  lossResistance(outletLoss, PartBore) });
             }

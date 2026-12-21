@@ -33,6 +33,9 @@ inline constexpr double CloggedShare = 0.5;  // from this open share down, a mes
 // Michaud's estimate (ADR 0014); 1 at 0 s.
 [[nodiscard]] double closingShare(double lengthM, double seconds);
 
+// A running fixture against its minimum, both as shown, to two decimals.
+enum class Supply : std::uint8_t { Off, Enough, Weak, NoWater };
+
 struct Pour
 {
     QString id;      // the part
@@ -127,6 +130,11 @@ public:
     [[nodiscard]] double partFlow(QStringView id) const;          // L/min from "in" to "out"
     [[nodiscard]] double pipeFlow(QStringView pipeId) const;      // L/min from outlet to inlet
     [[nodiscard]] double fixtureFlow(QStringView fixtureId) const; // L/min out of it
+    // Off while the fixture doesn't run.
+    [[nodiscard]] Supply supply(QStringView fixtureId) const;
+    // L/min into a manifold section at its left end: what goes on to the next section, out through
+    // its outlets, and out of its own damage.
+    [[nodiscard]] double sectionFlow(QStringView sectionId) const;
     [[nodiscard]] QList<Pour> pours() const; // at least MinShownFlow; partIds() order, then ports'
     // On a fixture of the project; false if not one or unchanged. Solves.
     bool setFault(const QString &fixtureId, FixtureFault fault);
