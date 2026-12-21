@@ -27,12 +27,16 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGraphicsItem>
+#include <QImage>
 #include <QLabel>
 #include <QLocale>
 #include <QMenu>
+#include <QPainter>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolBar>
+#include <QToolButton>
 #include <QUndoStack>
 
 #include <algorithm>
@@ -105,6 +109,8 @@ private slots:
     void typedValueBelongsToTheRiserItWasTypedFor();
     void riserTextsFitInEveryLanguage_data();
     void riserTextsFitInEveryLanguage();
+    void aLongRiserReadoutFits_data();
+    void aLongRiserReadoutFits();
 
 private:
     void createWindow();
@@ -136,6 +142,7 @@ private:
     // The riser's pipe, or its label, with the given button.
     void clickRiser(Line line, Qt::MouseButton button = Qt::LeftButton);
     void clickRiserLabel(Line line, Qt::MouseButton button = Qt::RightButton);
+    [[nodiscard]] double riserLabelGap(Line line) const; // mm of clear board between the two
     void chooseLanguage(const QString &code);
     void toggleDetails(); // Settings > Show engineering details
     // Clicks into the field and types over its number, without Enter.
@@ -302,6 +309,33 @@ void TestEngineering::clickRiserLabel(Line line, Qt::MouseButton button)
         return;
     }
     QFAIL("no riser label");
+}
+
+double TestEngineering::riserLabelGap(Line line) const
+{
+    // The riser and the end of its label, enlarged, so that no pixel is partly covered by both.
+    constexpr int scale = 10; // px per mm
+    const double axis = line == Line::Cold ? Board::ColdAxis : Board::HotAxis;
+    const QRectF source(axis - 30, 0, 60, Board::RiserBottom);
+    QImage image((source.size() * scale).toSize(), QImage::Format_RGB32);
+    QPainter painter(&image);
+    scene->render(&painter, image.rect(), source);
+    painter.end();
+    const QRgb board = image.pixel(image.width() - 1, image.height() / 2);
+    const auto clear = [&](int x) {
+        for (int y = 0; y < image.height(); ++y) {
+            if (image.pixel(x, y) != board)
+                return false;
+        }
+        return true;
+    };
+    int x = image.width() / 2;
+    while (x > 0 && !clear(x))
+        --x;
+    int gap = 0;
+    for (; x > 0 && clear(x); --x)
+        ++gap;
+    return static_cast<double>(gap) / scale;
 }
 
 void TestEngineering::chooseLanguage(const QString &code)
@@ -1113,8 +1147,54 @@ void TestEngineering::riserTextsFitInEveryLanguage()
         const auto *spin = row->findChild<QDoubleSpinBox *>();
         QVERIFY(spin->width() >= spin->sizeHint().width());
     }
-    // A language change with a riser selected keeps it, with its title in the new language.
     QVERIFY(saveScreenshot(*window, u"f14"_s, u"riser-"_s + language));
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        scene->selectRiser(riserId(line));
+        QCOMPARE_GE(riserLabelGap(line), 4.0); // 2 px at the window's first size
+    }
+    // A language change with a riser selected keeps it, with its title in the new language.
+    clickRiser(Line::Cold);
+    chooseLanguage(language == u"ru"_s ? u"kk"_s : u"ru"_s);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    QCOMPARE(title->text(), expected.value(language == u"ru"_s ? u"kk"_s : u"ru"_s));
+}
+
+void TestEngineering::aLongRiserReadoutFits_data()
+{
+    QTest::addColumn<QString>("language");
+    for (const QString &code : { u"en"_s, u"ru"_s, u"kk"_s })
+        QTest::newRow(qPrintable(code)) << code;
+}
+
+void TestEngineering::aLongRiserReadoutFits()
+{
+    QFETCH(QString, language);
+    toggleDetails();
+    chooseLanguage(language);
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        clickRiser(line);
+        typeInto(spinOf(Value::DayPressure), u"12"_s);
+        if (QTest::currentTestFailed())
+            return;
+        QTest::keyClick(spinOf(Value::DayPressure), Qt::Key_Return);
+    }
+    QTest::qWait(100); // the toolbars lay out again on the event loop
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"readout-"_s + language));
+    for (const QString &name : { u"coldRiserLabel"_s, u"hotRiserLabel"_s }) {
+        const auto *label = named<QLabel>(name);
+        QVERIFY2(label->text().contains(language == u"en"_s ? u"12.0"_s : u"12,0"_s),
+                 qPrintable(label->text()));
+        QVERIFY(label->isVisible());
+        QVERIFY2(label->width() >= label->sizeHint().width(), qPrintable(label->text()));
+    }
+    // Every button stays on the row, not in its toolbar's overflow menu, down to the last.
+    for (const QToolBar *bar : window->findChildren<QToolBar *>()) {
+        const auto *extension = bar->findChild<QToolButton *>(u"qt_toolbar_ext_button"_s);
+        QVERIFY2(!extension || extension->isHidden(), qPrintable(bar->objectName()));
+    }
+    const auto *last = named<QToolBar>(u"pressureTestToolBar"_s);
+    QVERIFY(last->widgetForAction(named<QAction>(u"pressureTestAction"_s))->isVisible());
+    QCOMPARE_LE(last->geometry().right(), window->width());
 }
 
 QTEST_MAIN(TestEngineering)

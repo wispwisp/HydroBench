@@ -46,7 +46,6 @@ constexpr int kRiserLabelPixelSize = 25;
 constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
 constexpr qreal kRiserWidth = 6;
 constexpr qreal kRiserClickWidth = 14;
-constexpr qreal kSelectedRiserWidth = 14; // a selected riser's casing
 constexpr qreal kGuideWidth = 3;
 constexpr int kGuideAlpha = 110;
 constexpr qreal kFloorWidth = 3;
@@ -515,12 +514,14 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
     for (const auto &[line, axis, color, empty] :
          { std::tuple{ Line::Cold, Board::ColdAxis, Theme::coldWaterColor(), m_coldEmpty },
            std::tuple{ Line::Hot, Board::HotAxis, Theme::hotWaterColor(), m_hotEmpty } }) {
-        if (m_selectedRiser == line) { // the text colour, as around a selected pipe
-            painter->setPen(QPen(palette.color(QPalette::Text), kSelectedRiserWidth, Qt::SolidLine,
+        const bool selected = m_selectedRiser == line; // it looks as a selected pipe does
+        if (selected) {
+            painter->setPen(QPen(palette.color(QPalette::Text), kSelectedPipeWidth, Qt::SolidLine,
                                  Qt::FlatCap));
             painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
         }
-        painter->setPen(QPen(color, kRiserWidth, Qt::SolidLine, Qt::FlatCap));
+        painter->setPen(QPen(color, selected ? kSelectedPipeCoreWidth : kRiserWidth, Qt::SolidLine,
+                             Qt::FlatCap));
         painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
         if (empty) {
             QColor faint = color;
