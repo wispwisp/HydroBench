@@ -6,9 +6,11 @@
 #include "app/engineeringtext.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/palettewidget.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "app/tutorialcontroller.h"
 #include "app/valuerow.h"
 #include "core/board.h"
 #include "core/catalog.h"
@@ -18,11 +20,13 @@
 #include "core/project.h"
 #include "core/projectfile.h"
 #include "core/simulation.h"
+#include "core/tutorial.h"
 #include "designcompare.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
+#include "tutorialhelpers.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -76,8 +80,9 @@ QString keyOf(Value value)
 struct Unit
 {
     QString valve, motorized, strainer, meter, reducer, gauge, arrestor, section, mixer, pipe;
-    QString joint;      // the strainer's to the meter, with a nut connector
-    QString riserJoint; // the riser's to the valve, without a fitting
+    QString checkValve, toilet, machine; // the scenario's flat only
+    QString joint;                       // the strainer's to the meter, with a nut connector
+    QString riserJoint;                  // the riser's to the valve, without a fitting
 };
 } // namespace
 
@@ -142,6 +147,8 @@ private slots:
     void textsFollowTheUnit();
     void testValuesFitInEveryLanguage_data();
     void testValuesFitInEveryLanguage();
+    void scenario();
+    void tutorialWorksWithDetailsOn();
 
 private:
     void createWindow();
@@ -169,7 +176,8 @@ private:
     void clickPart(const QString &id);
     void clickJoint(const QString &key);
     void clickPipe(const QString &id);
-    void clickMixer();
+    void clickFixture(const QString &id);
+    void clickMixer() { clickFixture(unit.mixer); }
     // The riser's pipe, or its label, with the given button.
     void clickRiser(Line line, Qt::MouseButton button = Qt::LeftButton);
     void clickRiserLabel(Line line, Qt::MouseButton button = Qt::RightButton);
@@ -197,6 +205,39 @@ private:
     [[nodiscard]] QString message() const { return window->statusBar()->currentMessage(); }
     // The rows are exactly the object's values, each with its name, its number and its default.
     void checkRows(const QString &object);
+    // No text of a dock's panel is cut off, nor the panel by its dock.
+    void checkFits(const QWidget *panel);
+
+    // The scenario's unit in place of init()'s, saved in the file and opened from it: both lines as
+    // ADR 0014 lists them, the kitchen mixer on 8 m of cold and hot pipe, the toilet on 1.5 m and
+    // the washing machine on 3 m of cold.
+    void buildFlat(const QString &path);
+    void openWater(); // clicks the shut valves on the pipes' way open
+    void clickHandle(const QString &id, int outlet = 0);
+    void clickButton(const QString &fixture);
+    void clickPanelButton(const QString &name);  // the pressure test panel's
+    void clickBrokenMenu(const QString &action); // on the check valve
+    void undo() { QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier); }
+    void openRecent();     // File > Open Recent, the first
+    void restart();        // another window, with the scenario's file open
+    int fillSeconds();     // flushes the toilet and counts until it is full
+    double machineKnock(); // bar, the spike of the washing machine switched on and off
+    QStringList brokenNames() const;
+    // Everything that reads the water: each text on the board, the risers' readout, the status bar
+    // and the numbers of the latest solve.
+    [[nodiscard]] QStringList readings() const;
+    void shootStep(const QString &step);
+    // The scenario's steps, by the design's numbers.
+    void step1OffShowsNothingNew();
+    void step2OnShowsTheRows();
+    void step3ALongPipeTakesFlow();
+    void step4ALowRiserFillsSlowly();
+    void step5UndoPutsBothBack();
+    void step6ASlowCloseKnocksSofter();
+    void step7TwelveBarBreaksUntilReplaced();
+    void step8TheTestFollowsItsValues();
+    void step9TheFileAndTheSettingKeepAll();
+    void step10BothStatesInBothLanguages();
 
     std::unique_ptr<MainWindow> window;
     CanvasView *canvas = nullptr;
@@ -356,11 +397,11 @@ void TestEngineering::clickPipe(const QString &id)
     QCOMPARE(scene->selectedPipeId(), id);
 }
 
-void TestEngineering::clickMixer()
+void TestEngineering::clickFixture(const QString &id)
 {
-    const QRectF rect = window->project().fixtureRect(unit.mixer);
+    const QRectF rect = window->project().fixtureRect(id);
     clickAt({ rect.center().x(), rect.bottom() - 10 });
-    QCOMPARE(scene->selectedPartId(), unit.mixer);
+    QCOMPARE(scene->selectedPartId(), id);
 }
 
 void TestEngineering::clickRiser(Line line, Qt::MouseButton button)
@@ -416,6 +457,7 @@ double TestEngineering::riserLabelGap(Line line) const
 void TestEngineering::chooseLanguage(const QString &code)
 {
     auto *menu = named<QMenu>(u"languageMenu"_s);
+    QTest::mouseMove(window.get(), { 1, 1 }); // as in toggleDetails()
     clickMenuBarItem(*window, menu);
     clickMenuItem(menu, named<QAction>(u"languageAction_"_s + code));
     QCOMPARE(languageCode(currentLanguage()), code);
@@ -510,6 +552,23 @@ void TestEngineering::checkRows(const QString &object)
         // A non-breaking space keeps ζ and λ with their word.
         QCOMPARE(named<QLabel>(u"valueLabel_"_s + keyOf(value))->text().simplified(),
                  valueName(value));
+    }
+}
+
+void TestEngineering::checkFits(const QWidget *panel)
+{
+    QTest::qWait(50); // the dock is laid out on the event loop
+    QCOMPARE_LE(panel->width(), panel->parentWidget()->width());
+    for (const QLabel *label : panel->findChildren<QLabel *>()) {
+        if (!label->isVisible())
+            continue;
+        QVERIFY2(label->width() >= label->minimumSizeHint().width(), qPrintable(label->text()));
+        QVERIFY2(label->height() >= label->heightForWidth(label->width()),
+                 qPrintable(label->text()));
+    }
+    for (const QDoubleSpinBox *spin : panel->findChildren<QDoubleSpinBox *>()) {
+        if (spin->isVisible())
+            QVERIFY2(spin->width() >= spin->sizeHint().width(), qPrintable(spin->text()));
     }
 }
 
@@ -1849,20 +1908,9 @@ void TestEngineering::testValuesFitInEveryLanguage()
     auto *area = qobject_cast<QScrollArea *>(panel->parentWidget()->parentWidget());
     QVERIFY(area);
     const auto check = [&] {
-        QTest::qWait(50); // the dock is laid out on the event loop
-        QCOMPARE_LE(panel->width(), area->viewport()->width());
-        for (const QLabel *label : panel->findChildren<QLabel *>()) {
-            if (!label->isVisible())
-                continue;
-            QVERIFY2(label->width() >= label->minimumSizeHint().width(), qPrintable(label->text()));
-            QVERIFY2(label->height() >= label->heightForWidth(label->width()),
-                     qPrintable(label->text()));
-        }
-        for (const Value value : TestValues) {
-            const QDoubleSpinBox *spin = spinOf(value);
-            QVERIFY(spin->isVisible());
-            QVERIFY(spin->width() >= spin->sizeHint().width());
-        }
+        checkFits(panel);
+        for (const Value value : TestValues)
+            QVERIFY(spinOf(value)->isVisible());
     };
     check();
     QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-values"_s + suffix));
@@ -1883,6 +1931,519 @@ void TestEngineering::testValuesFitInEveryLanguage()
     QVERIFY(area->verticalScrollBar()->isVisible());
     area->ensureWidgetVisible(spinOf(Value::HoldMinutes));
     QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-values-scrolled"_s + suffix));
+}
+
+void TestEngineering::buildFlat(const QString &path)
+{
+    Project &project = window->project();
+    project.replace(Project(project.catalog()));
+    unit = {};
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        QStringList ids;
+        for (const QString &type : { u"ball-valve"_s, u"motorized-valve"_s, u"y-strainer"_s,
+                                     u"meter"_s, u"check-valve"_s, u"reducer"_s, u"tee"_s })
+            ids << add(project, type, { .line = line, .index = static_cast<int>(ids.size()) });
+        const QString gauge = add(project, u"gauge-10"_s, { .host = ids.at(5) });
+        const QString arrestor = add(project, u"arrestor"_s, { .host = ids.at(6) });
+        const QString section = add(project, u"manifold-3"_s, { .line = line });
+        add(project, u"manifold-cap"_s, { .line = line });
+        if (line == Line::Hot)
+            continue;
+        unit.valve = ids.at(0);
+        unit.motorized = ids.at(1);
+        unit.strainer = ids.at(2);
+        unit.meter = ids.at(3);
+        unit.checkValve = ids.at(4);
+        unit.reducer = ids.at(5);
+        unit.gauge = gauge;
+        unit.arrestor = arrestor;
+        unit.section = section;
+        unit.joint = unit.strainer + u'|' + unit.meter;
+    }
+    unit.mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
+    unit.toilet = project.addFixture({ {}, u"toilet-cistern"_s, 480 });
+    unit.machine = project.addFixture({ {}, u"washing-machine"_s, 610 });
+    const QString hotSection = project.manifold(Line::Hot).first().id;
+    const auto pipe = [&](const QString &section, const QString &outlet, const QString &fixture,
+                          const QString &inlet, double length) {
+        return project.addPipe(
+                { {}, { section, outlet }, { fixture, inlet }, u"ppr-20"_s, length });
+    };
+    unit.pipe = pipe(unit.section, u"outlet-1"_s, unit.mixer, u"cold"_s, 8);
+    pipe(hotSection, u"outlet-1"_s, unit.mixer, u"hot"_s, 8);
+    pipe(unit.section, u"outlet-2"_s, unit.toilet, u"cold"_s, 1.5);
+    pipe(unit.section, u"outlet-3"_s, unit.machine, u"cold"_s, 3);
+    QCOMPARE(project.pipes().size(), 4);
+    QString error;
+    QVERIFY2(saveProject(path, project, error), qPrintable(error));
+    QVERIFY(window->openFile(path));
+    pause();
+    openWater();
+}
+
+void TestEngineering::openWater()
+{
+    const Simulation &simulation = window->simulation();
+    const Project &project = window->project();
+    const auto openValve = [&](const QString &id, int outlet) {
+        if (!simulation.isOpen(id, outlet))
+            clickHandle(id, outlet);
+        QVERIFY(simulation.isOpen(id, outlet));
+    };
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        for (const PlacedPart &part : project.lineParts(line)) {
+            if (simulation.hasValve(part.id))
+                openValve(part.id, 0);
+        }
+    }
+    for (const Pipe &pipe : project.pipes())
+        openValve(pipe.outlet.id, pipe.outlet.port.last(1).toInt()); // "outlet-<n>"
+}
+
+void TestEngineering::clickHandle(const QString &id, int outlet)
+{
+    const PartItem *item = scene->partItem(id);
+    QVERIFY(item);
+    clickAt(item->mapToScene(item->handleTarget(outlet).center()));
+}
+
+void TestEngineering::clickButton(const QString &fixture)
+{
+    const PartItem *item = scene->partItem(fixture);
+    QVERIFY(item);
+    clickAt(item->mapToScene(item->buttonTarget().center()));
+}
+
+void TestEngineering::clickPanelButton(const QString &name)
+{
+    auto *button = named<QPushButton>(name);
+    QVERIFY2(button && button->isVisible(), qPrintable(name));
+    QTest::mouseClick(button, Qt::LeftButton);
+    QCoreApplication::processEvents(); // the panel is laid out on the event loop
+}
+
+void TestEngineering::clickBrokenMenu(const QString &action)
+{
+    const QPoint point
+            = viewportPoint(canvas, window->project().partRect(unit.checkValve).center());
+    QTest::mouseMove(canvas->viewport(), point);
+    QTest::mouseClick(canvas->viewport(), Qt::RightButton, {}, point);
+    auto *menu = named<QMenu>(u"partContextMenu"_s);
+    QVERIFY(menu);
+    QTRY_VERIFY(menu->isVisible());
+    QAction *item = named<QAction>(action);
+    QVERIFY(menu->actions().contains(item));
+    clickMenuItem(menu, item);
+}
+
+void TestEngineering::openRecent()
+{
+    auto *file = named<QMenu>(u"fileMenu"_s);
+    auto *recent = named<QMenu>(u"recentMenu"_s);
+    QTest::mouseMove(window.get(), { 1, 1 });
+    clickMenuBarItem(*window, file);
+    openSubmenu(file, recent);
+    clickMenuItem(recent, recent->actions().constFirst());
+}
+
+void TestEngineering::restart()
+{
+    window.reset();
+    createWindow();
+    if (QTest::currentTestFailed())
+        return;
+    pause();
+    openRecent();
+    QCOMPARE(window->project().pipes().size(), 4);
+}
+
+int TestEngineering::fillSeconds()
+{
+    Simulation &simulation = window->simulation();
+    clickButton(unit.toilet);
+    int seconds = 0;
+    for (; seconds < 600 && simulation.isOn(unit.toilet); ++seconds)
+        simulation.step(1);
+    return seconds;
+}
+
+double TestEngineering::machineKnock()
+{
+    const Simulation &simulation = window->simulation();
+    clickButton(unit.machine);
+    const bool ran = simulation.isOn(unit.machine);
+    clickButton(unit.machine);
+    const QList<LineKnock> lines = simulation.lastKnock().lines;
+    return ran && !simulation.isOn(unit.machine) && lines.size() == 1 ? lines.first().spike : -1;
+}
+
+QStringList TestEngineering::brokenNames() const
+{
+    const Project &project = window->project();
+    QStringList names;
+    for (const QString &object : window->simulation().broken()) {
+        const std::optional<Joint> joint = project.joint(object);
+        names << (joint ? project.designation(joint->a) + u" – "_s + project.designation(joint->b)
+                        : project.designation(object));
+    }
+    return names;
+}
+
+QStringList TestEngineering::readings() const
+{
+    QStringList texts{ labelText(u"coldRiserLabel"_s), labelText(u"hotRiserLabel"_s), message() };
+    for (const QGraphicsItem *item : scene->items(Qt::AscendingOrder)) {
+        const auto *text = dynamic_cast<const TextItem *>(item);
+        if (text && text->isVisible())
+            texts << text->text();
+    }
+    const Solution &water = window->simulation().solution();
+    for (const double number : water.pressures + water.flows)
+        texts << QString::number(number, 'g', QLocale::FloatingPointShortest);
+    return texts;
+}
+
+void TestEngineering::shootStep(const QString &step)
+{
+    QTest::qWait(50); // the docks are laid out on the event loop
+    QVERIFY(saveScreenshot(*window, u"f14"_s, step));
+}
+
+// The design's scenario, its ten steps in order on one unit.
+void TestEngineering::scenario()
+{
+    QTemporaryDir folder;
+    buildFlat(folder.filePath(u"flat.hydro"_s));
+    for (void (TestEngineering::*step)() :
+         { &TestEngineering::step1OffShowsNothingNew, &TestEngineering::step2OnShowsTheRows,
+           &TestEngineering::step3ALongPipeTakesFlow, &TestEngineering::step4ALowRiserFillsSlowly,
+           &TestEngineering::step5UndoPutsBothBack, &TestEngineering::step6ASlowCloseKnocksSofter,
+           &TestEngineering::step7TwelveBarBreaksUntilReplaced,
+           &TestEngineering::step8TheTestFollowsItsValues,
+           &TestEngineering::step9TheFileAndTheSettingKeepAll,
+           &TestEngineering::step10BothStatesInBothLanguages }) {
+        if (QTest::currentTestFailed())
+            return;
+        (this->*step)();
+    }
+}
+
+void TestEngineering::step1OffShowsNothingNew()
+{
+    const auto nothingNew = [this] {
+        QVERIFY(visibleRows().isEmpty());
+        QVERIFY(!visible(u"engineeringHeading"_s));
+    };
+    clickJoint(unit.joint);
+    nothingNew();
+    clickPipe(unit.pipe);
+    nothingNew();
+    clickFixture(unit.mixer);
+    nothingNew();
+    clickPart(unit.strainer);
+    nothingNew();
+    shootStep(u"scenario-1-off"_s);
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QCOMPARE(scene->selectedPartId(), QString());
+    QVERIFY(visible(u"propertiesEmpty"_s));
+    nothingNew();
+}
+
+void TestEngineering::step2OnShowsTheRows()
+{
+    toggleDetails();
+    const auto rowsOf = [this](const QString &object, const QString &kind) {
+        checkRows(object);
+        QVERIFY(!visibleRows().isEmpty());
+        shootStep(u"scenario-2-"_s + kind);
+    };
+    clickPart(unit.strainer);
+    rowsOf(unit.strainer, u"part"_s);
+    clickJoint(unit.joint);
+    rowsOf(unit.joint, u"joint"_s);
+    clickPipe(unit.pipe);
+    rowsOf(unit.pipe, u"pipe"_s);
+    clickFixture(unit.mixer);
+    rowsOf(unit.mixer, u"fixture"_s);
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    rowsOf(riserId(Line::Cold), u"riser"_s);
+}
+
+void TestEngineering::step3ALongPipeTakesFlow()
+{
+    const Simulation &simulation = window->simulation();
+    clickButton(unit.mixer);
+    QCOMPARE_LE(qAbs(simulation.pipeFlow(unit.pipe) - 4.405), 0.01);
+    const double tap = simulation.fixtureFlow(unit.mixer);
+    QCOMPARE_LE(qAbs(tap - 8.810), 0.01);
+    clickPipe(unit.pipe);
+    auto *length = named<QDoubleSpinBox>(u"pipeLengthSpin"_s);
+    typeInto(length, u"40"_s);
+    if (QTest::currentTestFailed())
+        return;
+    QTest::keyClick(length, Qt::Key_Return);
+    QCOMPARE(window->project().pipe(unit.pipe)->length, 40.0);
+    QCOMPARE_LE(qAbs(simulation.pipeFlow(unit.pipe) - 3.618), 0.01);
+    // Hot water makes up for most of it at the tap.
+    QCOMPARE_LT(simulation.fixtureFlow(unit.mixer), tap - 0.01);
+    shootStep(u"scenario-3-long-pipe"_s);
+}
+
+void TestEngineering::step4ALowRiserFillsSlowly()
+{
+    clickButton(unit.mixer); // off, or hot water would come over through it and help to fill
+    QCOMPARE(fillSeconds(), 50);
+    clickRiser(Line::Cold);
+    typeAndEnter(Value::DayPressure, u"1"_s);
+    QCOMPARE(labelText(u"coldRiserLabel"_s), u"cold 1.0 bar"_s);
+    QCOMPARE(fillSeconds(), 87);
+    shootStep(u"scenario-4-low-riser"_s);
+}
+
+void TestEngineering::step5UndoPutsBothBack()
+{
+    const Simulation &simulation = window->simulation();
+    QCOMPARE(window->undoStack().count(), 2);
+    undo();
+    QCOMPARE(simulation.riserPressure(Line::Cold), 4.0);
+    QCOMPARE(labelText(u"coldRiserLabel"_s), u"cold 4.0 bar"_s);
+    undo();
+    QCOMPARE(window->project().pipe(unit.pipe)->length, 8.0);
+    QCOMPARE(owners(), QStringList());
+    clickButton(unit.mixer);
+    QCOMPARE_LE(qAbs(simulation.pipeFlow(unit.pipe) - 4.405), 0.01);
+    QCOMPARE_LE(qAbs(simulation.fixtureFlow(unit.mixer) - 8.810), 0.01);
+    clickButton(unit.mixer);
+}
+
+void TestEngineering::step6ASlowCloseKnocksSofter()
+{
+    const double atOnce = machineKnock();
+    QCOMPARE_LE(qAbs(atOnce - 1.658), 0.001);
+    QCOMPARE(message(),
+             u"Washing machine shut off: water hammer, cold line up to 4.7 bar, WA1 softened it"_s);
+    clickFixture(unit.machine);
+    typeAndEnter(Value::ClosingTime, u"0.05"_s);
+    QCOMPARE(window->project().value(unit.machine, Value::ClosingTime), 0.05);
+    QCOMPARE(machineKnock(), atOnce / 4); // 2 x 3 m / (480 m/s x 0.05 s)
+    QCOMPARE(message(),
+             u"Washing machine shut off: water hammer, cold line up to 3.4 bar, WA1 softened it"_s);
+}
+
+void TestEngineering::step7TwelveBarBreaksUntilReplaced()
+{
+    const Simulation &simulation = window->simulation();
+    const QStringList broken{ u"F1 – WM1"_s, u"WM1 – CV1"_s, u"CV1"_s };
+    const QString leaks = u"CV1 leaks: damaged at 12.0 bar, rated 10.0 bar"_s;
+    const auto leaking = [&] {
+        QList<LeakKind> kinds;
+        for (const Leak &leak : simulation.leaks())
+            kinds << leak.kind;
+        return kinds == QList{ LeakKind::JointDamage, LeakKind::JointDamage, LeakKind::Damage };
+    };
+    QCOMPARE(brokenNames(), QStringList());
+    clickRiser(Line::Cold);
+    typeAndEnter(Value::DayPressure, u"12"_s);
+    QCOMPARE(brokenNames(), broken);
+    QVERIFY(leaking());
+    QCOMPARE(message(), leaks);
+    shootStep(u"scenario-7-broken"_s);
+    clickBrokenMenu(u"replaceAction"_s);
+    QCOMPARE(message(), u"CV1 broke again at 12.0 bar: lower the pressure first"_s);
+    QCOMPARE(brokenNames(), broken);
+    QVERIFY(leaking());
+    shootStep(u"scenario-7-broke-again"_s);
+
+    undo();
+    QCOMPARE(simulation.riserPressure(Line::Cold), 4.0);
+    QCOMPARE(brokenNames(), broken);
+    QVERIFY(leaking());
+    QCOMPARE(message(), leaks);
+    clickBrokenMenu(u"replaceAllAction"_s);
+    QCOMPARE(brokenNames(), QStringList());
+    QVERIFY(simulation.leaks().isEmpty());
+    QCOMPARE(message(), u"Ready"_s);
+}
+
+// The hot line is made ready for the test: only a running one names the hold time.
+void TestEngineering::step8TheTestFollowsItsValues()
+{
+    const Project &project = window->project();
+    const Simulation &simulation = window->simulation();
+    clickTestMode();
+    typeAndEnter(Value::TestPressure, u"8"_s);
+    typeAndEnter(Value::HoldMinutes, u"10"_s);
+    QCOMPARE(testValue(Value::TestPressure), 8.0);
+    QCOMPARE(testValue(Value::HoldMinutes), 10.0);
+    QVERIFY(named<QAction>(u"pressureTestAction"_s)->toolTip().contains(u"8.0 bar"_s));
+
+    const QString section = project.manifold(Line::Hot).constFirst().id;
+    clickPanelButton(u"attachPumpButton"_s);
+    clickAt(project.portPosition(section, u"outlet-3"_s));
+    QCOMPARE(simulation.pump(), std::optional(PortRef{ section, u"outlet-3"_s }));
+    QCOMPARE(labelText(u"stageLabel"_s), u"Pump to 8.0 bar"_s);
+
+    const int unprepared = window->undoStack().index();
+    const QList<PlacedPart> hot = project.lineParts(Line::Hot);
+    const QString inlet = hot.at(0).id;
+    const QString reducer = hot.at(5).id;
+    const QString tee = hot.at(6).id;
+    const QString gauge = project.sidePart(reducer)->id;
+    const QString arrestor = project.sidePart(tee)->id;
+    const auto swap = [&](const QString &part, const QString &type, QPointF place) {
+        clickPart(part);
+        QTest::keyClick(canvas, Qt::Key_Delete);
+        QVERIFY(!project.part(part));
+        dropPart(canvas, named<PaletteWidget>(u"paletteTree"_s), type,
+                 viewportPoint(canvas, place));
+    };
+    const QRectF above = project.partRect(hot.at(2).id);
+    swap(hot.at(3).id, u"meter-spacer"_s, { above.center().x(), above.bottom() });
+    swap(gauge, u"plug-1-4"_s, project.portPosition(reducer, u"side"_s));
+    swap(arrestor, u"plug-1-2"_s, project.portPosition(tee, u"side"_s));
+    QCOMPARE(window->undoStack().index(), unprepared + 6);
+    clickHandle(inlet);
+    clickPanelButton(u"plugOutletsButton"_s);
+    clickHandle(section, 3);
+    QVERIFY(simulation.testChecks().ready());
+    for (int stroke = 0; stroke < 8; ++stroke)
+        clickPanelButton(u"pumpButton"_s);
+    QCOMPARE(labelText(u"needleLabel"_s), u"8.0 bar"_s);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Stage 1 of 2: hold at 8.0 bar"_s);
+    QCOMPARE(labelText(u"timeLeftLabel"_s), u"10:00 left"_s);
+    shootStep(u"scenario-8-test"_s);
+
+    // Out of the test, the line as it was.
+    for (int click = 0; click < 8; ++click)
+        clickPanelButton(u"releaseButton"_s);
+    QVERIFY(!simulation.holdsPressure());
+    clickHandle(section, 3);
+    clickPanelButton(u"detachPumpButton"_s);
+    clickTestMode();
+    while (window->undoStack().index() > unprepared)
+        undo();
+    clickHandle(inlet);
+    QCOMPARE(project.lineParts(Line::Hot), hot);
+    QVERIFY(simulation.leaks().isEmpty());
+}
+
+void TestEngineering::step9TheFileAndTheSettingKeepAll()
+{
+    const Project &project = window->project();
+    clickPart(unit.strainer);
+    typeAndEnter(Value::Loss, u"8"_s);
+    clickJoint(unit.joint);
+    typeAndEnter(Value::RatedPressure, u"12"_s);
+    clickPipe(unit.pipe);
+    typeAndEnter(Value::InnerDiameter, u"13"_s);
+    clickRiser(Line::Cold);
+    typeAndEnter(Value::NightPressure, u"7"_s);
+    // A value on each kind of object, with the machine's and the test's from the steps before.
+    QCOMPARE(owners(),
+             (QStringList{ unit.strainer, unit.joint, unit.machine, unit.pipe, riserId(Line::Cold),
+                           pressureTestId() }));
+    Project before(project.catalog());
+    before.replace(project);
+    QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+    QVERIFY(window->undoStack().isClean());
+    QTest::keyClick(canvas, Qt::Key_N, Qt::ControlModifier);
+    QVERIFY(project.partIds().isEmpty());
+    QCOMPARE(owners(), QStringList());
+    openRecent();
+    compareDesigns(project, before);
+    if (QTest::currentTestFailed())
+        return;
+
+    openWater();
+    clickButton(unit.mixer);
+    clickButton(unit.machine);
+    QCOMPARE_GT(window->simulation().fixtureFlow(unit.machine), 0.0);
+    clickPipe(unit.pipe);
+    checkRows(unit.pipe);
+    const QStringList shown = readings();
+    toggleDetails();
+    QVERIFY(visibleRows().isEmpty());
+    QVERIFY(!visible(u"engineeringHeading"_s));
+    QCOMPARE(readings(), shown);
+
+    const auto remembered = [this](bool on) {
+        restart();
+        QCOMPARE(named<QAction>(u"engineeringDetailsAction"_s)->isChecked(), on);
+        clickPipe(unit.pipe);
+        QCOMPARE(!visibleRows().isEmpty(), on);
+    };
+    remembered(false);
+    toggleDetails();
+    remembered(true);
+}
+
+void TestEngineering::step10BothStatesInBothLanguages()
+{
+    openWater();
+    window->resize(1024, 700);
+    const QWidget *panel = named<QWidget>(u"propertiesPanel"_s);
+    auto *area = qobject_cast<QScrollArea *>(panel->parentWidget()->parentWidget());
+    QVERIFY(area);
+    for (const QString &language : { u"ru"_s, u"kk"_s }) {
+        chooseLanguage(language);
+        for (const QString &state : { u"on"_s, u"off"_s }) {
+            const auto shootSelected = [&](const QString &kind) {
+                checkFits(panel);
+                QCOMPARE(visibleRows().isEmpty(), state == u"off"_s);
+                area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum());
+                shootStep(language + u'-' + state + u'-' + kind);
+            };
+            clickPipe(unit.pipe);
+            shootSelected(u"pipe"_s);
+            clickPart(unit.strainer);
+            shootSelected(u"part"_s);
+            toggleDetails();
+        }
+    }
+}
+
+// The rings of a page with joints and of one with the pressure test, with the rows showing.
+void TestEngineering::tutorialWorksWithDetailsOn()
+{
+    window->resize(1280, 700); // so low that Properties has to scroll to its fields
+    toggleDetails();
+    const QList<std::pair<QString, QStringList>> pages{
+        { u"joints"_s, QStringList(4, u"jointWayCombo"_s) },
+        { u"test-fix"_s, QStringList{ u"sealCombo_1"_s } },
+    };
+    for (const auto &[page, fields] : pages) {
+        window->startTutorial(pageOf(page));
+        auto *controller = window->findChild<TutorialController *>();
+        QVERIFY(controller);
+        const Tutorial &tutorial = controller->tutorial();
+        QStringList ringed; // the joint's fields a ring asked for, with the rows showing
+        const auto checkRings = [&] {
+            checkWidgetRingsShow(*window);
+            if (tutorial.nextAction()->kind != TutorialAction::Kind::Joint)
+                return;
+            for (const QWidget *widget : controller->ringTargets().widgets) {
+                QVERIFY(!visibleValues().isEmpty());
+                QCOMPARE(visibleValues(), window->project().valuesOf(scene->selectedJointKey()));
+                // Whole in the scrolling dock, not only its edges, where the ring is.
+                QCOMPARE(widget->visibleRegion(), QRegion(widget->rect()));
+                if (ringed.isEmpty())
+                    shootStep(u"tutorial-"_s + page);
+                ringed << widget->objectName();
+            }
+        };
+        while (!tutorial.isStepDone()) {
+            if (tutorial.isWaiting()) {
+                QTRY_VERIFY_WITH_TIMEOUT(!tutorial.isWaiting(), 60000);
+                continue;
+            }
+            actOnRing(*window, checkRings);
+            if (QTest::currentTestFailed())
+                return;
+        }
+        QCOMPARE(ringed, fields);
+    }
 }
 
 QTEST_MAIN(TestEngineering)

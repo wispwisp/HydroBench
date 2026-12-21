@@ -47,7 +47,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F11 | Riser pressure events, water hammer, strainer clogging | ☑ |
 | F12 | Pressure test | ☑ |
 | F13 | Tutorial: the apartment water unit | ☑ |
-| F14 | Engineering values | ☐ |
+| F14 | Engineering values | ☑ |
 | F15 | Reading the results | ☐ |
 | F16 | Parts list | ☐ |
 | F17 | Cabinet printout | ☐ |
@@ -554,29 +554,40 @@ screenshot of every step in Russian, and spot checks in Kazakh and English.
 
 ## F14. Engineering values
 
+Design: [docs/superpowers/specs/2026-12-18-f14-engineering-values-design.md](superpowers/specs/2026-12-18-f14-engineering-values-design.md). Plan: [docs/superpowers/plans/2026-12-18-f14-engineering-values.md](superpowers/plans/2026-12-18-f14-engineering-values.md).
+
 **Goal:** the "Show engineering details" setting reveals every value that
 changes the simulation's results.
 
 - **The values:**
-  - each riser's pressure by day, at night and during a drop;
-  - each part's rated pressure and loss coefficient;
-  - pipe roughness, inner diameter and length;
-  - fixture flow and minimum pressure;
-  - the strainer's clogging rate;
-  - the arrestor's capacity;
-  - valve closing times;
-  - the test pressure and hold time.
+  - each riser's pressure by day and at night, and the cold one's during a
+    drop;
+  - a part's rated pressure and loss coefficient, and a manifold section's
+    for its outlets;
+  - a joint's rated pressure;
+  - a pipe's inner diameter, friction factor and rated pressure (its length
+    is a basic value);
+  - a fixture's flow and minimum pressure;
+  - the litres that clog a strainer's or a meter's mesh by 10%;
+  - the share of a knock an arrestor lets through;
+  - the closing time of a motorized valve, and of a fixture that shuts at
+    once;
+  - the test pressure, the working pressure and the hold time.
 - **Behaviour:** edits are undoable and affect the simulation. Files move to
-  version 2.
-- **ADR:** progressive disclosure and engineering values.
+  version 2. Pipes and fittings break above their rating too, and a right
+  click replaces what is broken.
+- **ADR:** [0033](adr/0033-engineering-values.md), progressive disclosure and
+  engineering values; [0032](adr/0032-pipes-and-fittings-break-and-replacing.md),
+  breaking and replacing.
 - **Ports:** the override pattern (unset means the catalog default), range
-  checks in `Project`, `tst_engineering` (core and GUI).
+  checks in `Project`, `tst_engineeringvalues` (core) and `tst_engineering`
+  (GUI).
 
-**Scenario test:** with the setting off, assert the advanced fields are
-hidden. Turn it on and lengthen the kitchen pipe: the mixer's flow drops.
-Lower the riser pressure below the toilet's minimum: the cistern fills
-slowly. Undo, save and open, and assert every value is equal. Screenshots of
-both states, in Russian and Kazakh.
+**Scenario test** (`tst_engineering`): with the setting off, assert the
+advanced fields are hidden. Turn it on and lengthen the kitchen pipe: the
+mixer's flow drops. Lower the riser pressure below the toilet's minimum: the
+cistern fills slowly. Undo, save and open, and assert every value is equal.
+Screenshots of both states, in Russian and Kazakh.
 
 ## F15. Reading the results
 

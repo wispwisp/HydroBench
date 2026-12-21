@@ -21,5 +21,7 @@ void gestureOnRing(MainWindow &window);
 void actOnRing(MainWindow &window, const std::function<void()> &beforeGesture = {});
 // The page is done and the ring is on Next, or on Finish on the last page: clicks it.
 void goOn(MainWindow &window, int page);
+// Each ringed widget's ring shows in the window, as the learner sees it, on all four sides.
+void checkWidgetRingsShow(MainWindow &window);
 // The board's rings: each ring item's rect, in scene coordinates.
 QList<QRectF> sceneRings(MainWindow &window);

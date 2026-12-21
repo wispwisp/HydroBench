@@ -66,7 +66,9 @@ another unit in. Until F14, New and Open reset the water first and swapped
 the unit after. With the pressures in the unit, that reset would solve the
 old unit once more at its own 12 bar, and the damage, kept by id, would pass
 to the new unit's parts. At `replaced()` the simulation forgets everything
-live without a solve; the solve at `changed()` is the new unit's first.
+live without a solve; the solve at `changed()` is the new unit's first. The
+pressure test panel fills its fields again there too, so a number half typed
+for the old unit isn't sent to the new one.
 
 **What this amends:**
 - ADR 0016: a placed part stores its own values too, beside its type,
