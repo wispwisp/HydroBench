@@ -90,7 +90,8 @@ reducer takes 1.46.
 - **A log or table that disagrees with the simulation:** a line for something
   that didn't happen, no line for something that did, an effect before its
   cause, or a pressure the unit doesn't have.
-- **A weak fixture the user has to scroll for.**
+- **A weak fixture the user has to scroll for,** in a unit with up to six
+  fixtures and the panel at its opening height.
 - **A cabinet too small to read,** with no way to get its room back.
 - **A slower app:** at ×60 with the panel open, or when the tutorial rebuilds
   a late page.
@@ -99,14 +100,15 @@ reducer takes 1.46.
 
 - It lies along the bottom of the board only. The component list and
   Properties keep their full height.
-- **It exists only while details are on.** Turning them on shows it, turning
-  them off hides it.
+- **It exists only while details are on.** Turning them off hides it.
 - **It has a close button.** View → Results, a checkable item shown only
-  while details are on, closes it and brings it back. Whether it is open is
-  remembered between launches, as "Show flow arrows" is. The first time, it
-  is open.
-- **It opens low,** about six table rows high, and the border above it drags.
-  At the default window size it still takes roughly a quarter of the board's
+  while details are on, closes it and brings it back.
+- **Whether it is open is remembered,** between launches as "Show flow
+  arrows" is, and when details go off and on again. The first time, it is
+  open.
+- **It opens low:** the table's header, the "Fixtures" heading and six
+  fixtures show, which is one of each fixture. The border above it drags. At
+  the default window size that takes a bit under a third of the board's
   height, so the cabinet shrinks to fit, which is why it can be closed.
 - The Table tab is in front at first. The tab isn't remembered.
 - The window must still fit 1024 × 700 with the panel, Properties and the
@@ -117,22 +119,26 @@ reducer takes 1.46.
 ```
                     Pressure      Lost   Limit      Flow              State
 Fixtures
- Dishwasher         1.89 bar             min 1.96   11.8 of 12 L/min  weak
- Washing machine    1.96 bar             min 1.96   12.0 of 12 L/min  on
+ …
  Toilet cistern     2.08 bar             min 1.96                     off
+ Washing machine    1.96 bar             min 1.96   12.0 of 12 L/min  on
+ Dishwasher         1.89 bar             min 1.96   11.8 of 12 L/min  weak
 Pipes
+ …
  to Dishwasher      2.01 → 1.89   0.12   20         11.8 L/min
 Cold line
  Cold riser         4.00 bar                        21.3 L/min
  BV1                4.00 → 3.99   0.01   40         21.3 L/min        open
+ …
  PRV1               3.55 → 2.09   1.46   16         21.3 L/min
 ```
 
-(The numbers are the example's.)
+(The numbers are the example's; "…" stands for rows left out.)
 
 ### Rows
 
-1. **Fixtures,** left to right as they stand on the floor.
+1. **Fixtures,** left to right as they stand on the floor. A weak one keeps
+   its place: rows that move when a number changes are hard to follow.
 2. **Pipes,** in their fixtures' order, a mixer's cold pipe before its hot
    one.
 3. **Cold line:** the riser, then the parts from the top down, each followed
@@ -167,6 +173,13 @@ Cold line
   is empty while no water flows (less than 0.05 L/min, as on the board): a
   closed valve or a reducer at rest holds pressure back, it doesn't lose it.
 - **Flow is negative** when water runs back up towards the riser.
+- **A manifold section's flow** is what comes into it at its left end, for its
+  own outlets and the sections after it together. What only passes on to the
+  next section would read 0 on the last one, as if it were dead. In the
+  example the first cold section shows 21.3 L/min and the second 23.8: the
+  open bath mixer pushes 2.5 of the hot line's water back into the first. Its
+  Lost is the fall from its left end to its right one, so it is 0.00 on a last
+  section that feeds its outlets.
 - The small loss in a manifold outlet's own valve is the step between the
   section's pressure and the start of the pipe's.
 
@@ -221,6 +234,7 @@ its newest line unless the user has scrolled up.
 | Weak supply | "Dishwasher is weak: 1.89 bar, needs 1.96", "Dishwasher has no water", "Dishwasher has enough pressure again: 2.21 bar" |
 | Faults | "Washing machine: burst hose set", "… fault removed" |
 | Leaks | the status bar's texts: "Joint F1 – WM1 leaks: a gasket on a thread", "M1 leaks: damaged at 10.4 bar, rated 10.0"; "M1 no longer leaks" |
+| Breaks without a leak | "CV2 broke at 10.7 bar, rated 10.0" |
 | Pours | "Water pours from BV1: 62.1 L/min", "Water no longer pours from BV1" |
 | Sensors, controller | "LS1 is wet", "LS1 is dry"; "LC1: leak alarm", "LC1 has shut MV1, MV2", "LC1 opened MV1, MV2" |
 | Floor | "Floor mopped" |
@@ -239,16 +253,25 @@ its newest line unless the user has scrolled up.
 - **A fault and its leak are two things.** The hose can burst while the valve
   is shut and leak only when it opens. When both come at once, the fault's
   line is first.
+- **A break has its line when it happens.** Usually it leaks at once, and the
+  leak's line says both. But a part can break while the side it leaks from is
+  dry: the hand pump on the tee below CV2 breaks CV2 at 10.7 bar while there
+  is no water above it. Then the break has a line of its own, and the leak has
+  one when water comes.
+- **A problem whose object was deleted** (or taken away by an undo) ends with
+  "M1 removed", one line for all the problems it had. "No longer leaks" or
+  "has enough pressure again" would not be true. If an undo brings it back
+  with its problem, the problem starts again. Deleting something without a
+  problem is a design edit and has no line.
 - **The controller's valves:** one line for the valves that shut at the same
   moment, so valves with different closing times get a line each. A reset
-  that opened nothing, and an alarm whose controller was deleted, say "LC1:
-  alarm over".
+  that opened nothing says "LC1: alarm over".
 - **An action comes before what it causes,** also at the same second. What
   ended comes before what started.
 - **An action that changes nothing has no line,** nor does one that was
   refused.
-- **No line for:** design edits, undo and redo, single strokes of the pump
-  and its release, a mesh closing by one step, speed and pause.
+- **No line for:** design edits, undo and redo themselves, single strokes of
+  the pump and its release, a mesh closing by one step, speed and pause.
 - **A line's numbers are those of its moment** and never change afterwards: a
   rating edited later doesn't rewrite the past.
 - **The risers' lines name the pressure each riser really has then.** During
@@ -301,7 +324,9 @@ to the builder):
 ## Existing tests that change
 
 None are expected. The panel shows only with details on, and it leaves
-Properties and the pressure test's panel their height. If the build finds a
+Properties and the pressure test's panel their height. The builder check ran
+`tst_engineering`, the only test file that turns details on, with an empty
+panel 180 px high in place, and all of it passed. If the build finds a
 test that has to change, it goes to the owner with its reason first.
 
 ## Constraints
@@ -338,7 +363,8 @@ pipe.
 7. A click on the dishwasher's row, on the leak's line and on a riser's row:
    each is selected on the board and in Properties.
 8. Close the panel: the board gets its height back. View → Results brings it
-   back. Closed, it stays closed after a restart.
+   back. Closed, it stays closed after a restart, and after details go off and
+   on.
 9. Russian and Kazakh: both tabs, with nothing cut off at the default window
    size. The log's lines are rewritten. Screenshots.
 10. Clear empties the log. New empties it, and its time starts at 0:00:00.
@@ -348,7 +374,8 @@ Core tests cover the line of each action, start and end; the order of a cause
 and its effects; each thing once; no line for what changes nothing; exact
 times within a long step; the risers' lines when night and drop overlap; the
 table's rows, order, losses, limits, states and marks, including water
-flowing back, a stopped mixer and a leaking joint.
+flowing back, a stopped mixer, a last manifold section and a leaking joint; a
+break on a dry side; and a leaking part deleted and brought back.
 
 One tutorial check: a page rebuilt with Back leaves an empty log, and a
 learner's action on it gets a line.
@@ -371,6 +398,19 @@ learner's action on it gets a line.
     from the replay's.
 11. The table and the log take the pressure test in too: the pump's pressures
     show in the table and its stages in the log.
+
+After the builder check:
+
+12. Fixtures keep their floor order, and the panel opens high enough for six
+    of them. That takes a bit under a third of the board's height at the
+    default window size, not the quarter named earlier.
+13. A manifold section shows the flow that comes into it, not only what passes
+    on to the next section.
+14. Something that breaks where no water can leak yet gets a line at that
+    moment.
+15. Deleting something that had a problem gets one line, "M1 removed", though
+    other design edits get none.
+16. A closed panel stays closed when details go off and on again.
 
 ## Left to the builder
 
