@@ -234,6 +234,7 @@ void EditorScene::select(const QString &id)
     if (!id.isEmpty()) {
         selectJoint({});
         selectPipe({});
+        selectRiser({});
     }
     if (PartItem *previous = m_parts.value(m_selectedId))
         previous->setSelectedLook(false);
@@ -255,6 +256,7 @@ void EditorScene::selectJoint(const QString &key)
     if (!key.isEmpty()) {
         select({});
         selectPipe({});
+        selectRiser({});
     }
     if (JointItem *previous = m_joints.value(m_selectedJoint))
         previous->setSelectedLook(false);
@@ -276,6 +278,7 @@ void EditorScene::selectPipe(const QString &id)
     if (!id.isEmpty()) {
         select({});
         selectJoint({});
+        selectRiser({});
     }
     if (PipeItem *previous = m_pipes.value(m_selectedPipe))
         previous->setSelectedLook(false);
@@ -283,6 +286,35 @@ void EditorScene::selectPipe(const QString &id)
     if (PipeItem *item = m_pipes.value(id))
         item->setSelectedLook(true);
     emit pipeSelectionChangedTo(id);
+}
+
+void EditorScene::setRisersSelectable(bool on)
+{
+    m_risersSelectable = on;
+    if (!on)
+        selectRiser({});
+}
+
+QString EditorScene::selectedRiserId() const
+{
+    return m_selectedRiser;
+}
+
+void EditorScene::selectRiser(const QString &id)
+{
+    const std::optional<Line> line = id == riserId(Line::Cold) ? std::optional(Line::Cold)
+            : id == riserId(Line::Hot)                         ? std::optional(Line::Hot)
+                                                               : std::nullopt;
+    if (id == m_selectedRiser || (!id.isEmpty() && !line))
+        return;
+    if (!id.isEmpty()) {
+        select({});
+        selectJoint({});
+        selectPipe({});
+    }
+    m_selectedRiser = id;
+    m_board->setSelectedRiser(line);
+    emit riserSelectionChangedTo(id);
 }
 
 std::optional<Spot> EditorScene::spotAt(const QString &type, QPointF centre, QStringView movingId,
@@ -403,6 +435,7 @@ void EditorScene::dropTransientState()
     select({});
     selectJoint({});
     selectPipe({});
+    selectRiser({});
     cancelMove();
     cancelPipe();
     cancelPumpPick();
@@ -795,6 +828,17 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         event->accept();
         return;
     }
+    // The tools own the click; a riser has no menu.
+    const std::optional<Line> riser = !m_risersSelectable || m_pipeTool || !id.isEmpty()
+                    || !joint.isEmpty() || !pipe.isEmpty()
+            ? std::nullopt
+            : riserAt(event->scenePos());
+    if (riser && (rightAlone || event->button() == Qt::LeftButton)) {
+        cancelMove(); // one still running lost its release
+        selectRiser(riserId(*riser));
+        event->accept();
+        return;
+    }
     // Other buttons pressed during a move leave it running.
     if (event->button() != Qt::LeftButton) {
         QGraphicsScene::mousePressEvent(event);
@@ -805,6 +849,7 @@ void EditorScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
     if (id.isEmpty()) {
         selectJoint({});
         selectPipe({});
+        selectRiser({});
     }
     event->accept();
     m_pressScreenPos = event->screenPos();
@@ -938,6 +983,15 @@ QString EditorScene::jointAt(QPointF scenePos) const
             return key;
     }
     return {};
+}
+
+std::optional<Line> EditorScene::riserAt(QPointF scenePos) const
+{
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        if (m_board->onRiser(line, scenePos))
+            return line;
+    }
+    return std::nullopt;
 }
 
 // Neighbouring pipes' click areas overlap, so the nearest centre line wins.

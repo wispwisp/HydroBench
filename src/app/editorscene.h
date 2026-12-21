@@ -58,6 +58,12 @@ public:
     [[nodiscard]] QString selectedPipeId() const; // "" if none
     // "" clears; an id with no pipe is ignored. Like selectJoint: one thing is selected at a time.
     void selectPipe(const QString &id);
+    // Off at first: a riser takes no click. Turning it off lets a selected one go.
+    void setRisersSelectable(bool on);
+    [[nodiscard]] QString selectedRiserId() const; // "" if none
+    // "" clears; anything but a riser's id is ignored. Like selectPipe: one thing is selected at a
+    // time.
+    void selectRiser(const QString &id);
     void retranslate(); // riser labels, and the readings, whose units are in the UI language
     void setFlowArrowsShown(bool shown);
     [[nodiscard]] bool flowArrowsShown() const; // true at first
@@ -98,6 +104,7 @@ signals:
     void selectionChangedTo(const QString &id);
     void jointSelectionChangedTo(const QString &key);
     void pipeSelectionChangedTo(const QString &id);
+    void riserSelectionChangedTo(const QString &id);
     void pipeToolChanged(bool on);
     void hint(const QString &text); // refusals and the controller's hints, for the status bar
     void pipeInstructionChanged();  // not sent on a language change, which changes it too
@@ -135,6 +142,7 @@ private:
     [[nodiscard]] QString jointAt(QPointF scenePos) const; // the joint there; "" if none
     [[nodiscard]] QString pipeAt(QPointF scenePos) const;  // the pipe there; "" if none
     [[nodiscard]] bool puddleAt(QPointF scenePos) const;   // a puddle's click area is there
+    [[nodiscard]] std::optional<Line> riserAt(QPointF scenePos) const; // the riser or label there
     void showContextMenu(QGraphicsSceneMouseEvent *event);
     [[nodiscard]] QString brokenSelection() const; // the selected part, pipe or joint if broken
     // Shows the part being moved, with its side part, where a release with the part centred at the
@@ -185,6 +193,8 @@ private:
     QString m_selectedJoint;
     QHash<QString, PipeItem *> m_pipes; // by id
     QString m_selectedPipe;
+    QString m_selectedRiser;
+    bool m_risersSelectable = false;
     QHash<QString, TextItem *> m_leakLabels; // by the leak's key
     QHash<QString, DropsItem *> m_drops;     // by the leak's key
     QList<PuddleItem *> m_puddles;           // one per stretch of the floor, left to right

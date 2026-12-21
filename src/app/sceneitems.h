@@ -126,6 +126,10 @@ public:
     BoardItem();
     void setRiserLabels(const QString &cold, const QString &hot);
     void setEmptyLines(bool cold, bool hot); // which lines show the guide
+    // Whether the point is on the line's riser, its click area 14 mm wide, or on its label.
+    [[nodiscard]] bool onRiser(Line line, QPointF scenePos) const;
+    void setSelectedRiser(std::optional<Line> line); // drawn as a selected pipe is
+    [[nodiscard]] std::optional<Line> selectedRiser() const;
 
     [[nodiscard]] QRectF boundingRect() const override; // the board and the floor band
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
@@ -135,6 +139,7 @@ private:
     TextItem *m_hotLabel;
     bool m_coldEmpty = true;
     bool m_hotEmpty = true;
+    std::optional<Line> m_selectedRiser;
 };
 
 // A joint in its gap (F06): a pipe piece from one port to the other, an L turning at

@@ -14,11 +14,12 @@ class QLabel;
 class QVBoxLayout;
 class ValueRow;
 
-// The selected pipe: its ends, system, length and end fittings. The selected fixture's picture,
-// name and what feeds each inlet. The selected part's picture, name, designation, ratings, for a
-// reducer its set point and, for a line part, whether it comes out for service. Or the selected
-// joint: its fittings, the way it is made and the sealing of each seal. Under any of them, while
-// the engineering details are shown, a row for each of its engineering values.
+// The selected riser's pressures. The selected pipe: its ends, system, length and end fittings. The
+// selected fixture's picture, name and what feeds each inlet. The selected part's picture, name,
+// designation, ratings, for a reducer its set point and, for a line part, whether it comes out for
+// service. Or the selected joint: its fittings, the way it is made and the sealing of each seal.
+// Under any of them, while the engineering details are shown, a row for each of its engineering
+// values.
 class PropertiesPanel : public QWidget
 {
     Q_OBJECT
@@ -27,7 +28,8 @@ public:
     // Each "" shows the placeholder; showing a part clears the joint, and showing a joint the part.
     void showPart(const QString &id);
     void showJoint(const QString &key);
-    void showPipe(const QString &id); // clears the part and the joint, and they clear the pipe
+    void showPipe(const QString &id);  // clears the part and the joint, and they clear the pipe
+    void showRiser(const QString &id); // a riser's id, as riserId() gives it; clears the rest
     // Sends a value typed into a field but not yet confirmed, as Enter would.
     void sendTypedValues();
     void setEngineeringDetails(bool shown); // the engineering values' rows; hidden at first
@@ -50,6 +52,7 @@ private:
     void refreshJoint();
     void refreshFixture();
     void refreshPipe();
+    void refreshRiser();
     void refreshValues();
     void addSealRow();
     [[nodiscard]] QString outletName(const PortRef &outlet) const; // "M1 outlet 2"
@@ -60,6 +63,7 @@ private:
     QString m_id;
     QString m_jointKey;
     QString m_pipeId;
+    QString m_riserId;
     QLabel *m_picture = nullptr;
     QLabel *m_name = nullptr;
     QLabel *m_designation = nullptr;
@@ -86,6 +90,7 @@ private:
     QLabel *m_pipeLengthLabel = nullptr;
     QDoubleSpinBox *m_pipeLength = nullptr;
     QLabel *m_pipeFittings = nullptr;
+    QLabel *m_riserTitle = nullptr;
     QLabel *m_engineeringHeading = nullptr;
     QList<ValueRow *> m_valueRows; // one for every value but the pressure test's
     QString m_valuesObject;        // whose values the rows show, and the one they edit

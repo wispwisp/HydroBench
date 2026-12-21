@@ -45,6 +45,8 @@ QRectF pictureHandleBoundsOf(QSvgRenderer &renderer, int handle)
 constexpr int kRiserLabelPixelSize = 25;
 constexpr qreal kRiserLabelGap = 6; // between a riser's edge and its label
 constexpr qreal kRiserWidth = 6;
+constexpr qreal kRiserClickWidth = 14;
+constexpr qreal kSelectedRiserWidth = 14; // a selected riser's casing
 constexpr qreal kGuideWidth = 3;
 constexpr int kGuideAlpha = 110;
 constexpr qreal kFloorWidth = 3;
@@ -479,6 +481,26 @@ void BoardItem::setEmptyLines(bool cold, bool hot)
     update();
 }
 
+bool BoardItem::onRiser(Line line, QPointF scenePos) const
+{
+    const qreal axis = line == Line::Cold ? Board::ColdAxis : Board::HotAxis;
+    const TextItem *label = line == Line::Cold ? m_coldLabel : m_hotLabel;
+    return QRectF(axis - kRiserClickWidth / 2, 0, kRiserClickWidth, Board::RiserBottom)
+                   .contains(scenePos)
+            || label->sceneBoundingRect().contains(scenePos);
+}
+
+void BoardItem::setSelectedRiser(std::optional<Line> line)
+{
+    m_selectedRiser = line;
+    update();
+}
+
+std::optional<Line> BoardItem::selectedRiser() const
+{
+    return m_selectedRiser;
+}
+
 QRectF BoardItem::boundingRect() const
 {
     return { Board::FloorLeft, 0, Board::FloorRight - Board::FloorLeft, Board::FloorBandBottom };
@@ -490,9 +512,14 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
     painter->fillRect(QRectF(0, 0, Board::Width, Board::Height),
                       towardMidTone(palette.color(QPalette::Base)));
 
-    for (const auto &[axis, color, empty] :
-         { std::tuple{ Board::ColdAxis, Theme::coldWaterColor(), m_coldEmpty },
-           std::tuple{ Board::HotAxis, Theme::hotWaterColor(), m_hotEmpty } }) {
+    for (const auto &[line, axis, color, empty] :
+         { std::tuple{ Line::Cold, Board::ColdAxis, Theme::coldWaterColor(), m_coldEmpty },
+           std::tuple{ Line::Hot, Board::HotAxis, Theme::hotWaterColor(), m_hotEmpty } }) {
+        if (m_selectedRiser == line) { // the text colour, as around a selected pipe
+            painter->setPen(QPen(palette.color(QPalette::Text), kSelectedRiserWidth, Qt::SolidLine,
+                                 Qt::FlatCap));
+            painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
+        }
         painter->setPen(QPen(color, kRiserWidth, Qt::SolidLine, Qt::FlatCap));
         painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
         if (empty) {

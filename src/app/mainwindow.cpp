@@ -136,6 +136,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_scene, &EditorScene::selectionChangedTo, m_panel, &PropertiesPanel::showPart);
     connect(m_scene, &EditorScene::jointSelectionChangedTo, m_panel, &PropertiesPanel::showJoint);
     connect(m_scene, &EditorScene::pipeSelectionChangedTo, m_panel, &PropertiesPanel::showPipe);
+    connect(m_scene, &EditorScene::riserSelectionChangedTo, m_panel, &PropertiesPanel::showRiser);
 
     m_testDock = new QDockWidget(this);
     m_testDock->setObjectName(QStringLiteral("pressureTestDock"));
@@ -191,6 +192,11 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(m_scene, &EditorScene::pipeSelectionChangedTo, this, [this](const QString &id) {
         m_deleteAction->setEnabled(!id.isEmpty());
+        m_flipAction->setEnabled(false);
+    });
+    // A riser can't be deleted or flipped.
+    connect(m_scene, &EditorScene::riserSelectionChangedTo, this, [this] {
+        m_deleteAction->setEnabled(false);
         m_flipAction->setEnabled(false);
     });
     m_scene->setPartContextActions({ m_flipAction, m_deleteAction });
@@ -285,8 +291,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_engineeringDetailsAction->setCheckable(true);
     m_engineeringDetailsAction->setChecked(Settings::savedEngineeringDetails());
     m_panel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
+    m_scene->setRisersSelectable(m_engineeringDetailsAction->isChecked());
     connect(m_engineeringDetailsAction, &QAction::toggled, this, [this](bool shown) {
         m_panel->setEngineeringDetails(shown);
+        m_scene->setRisersSelectable(shown);
         Settings::saveEngineeringDetails(shown);
     });
 

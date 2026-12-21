@@ -93,6 +93,8 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     m_fixtureInlets = makeLabel("fixtureInlets", this);
     m_pipeTitle = makeLabel("pipeTitle", this);
     m_pipeTitle->setFont(bold);
+    m_riserTitle = makeLabel("riserTitle", this);
+    m_riserTitle->setFont(bold);
     m_pipeEnds = makeLabel("pipeEnds", this);
     m_pipeFittings = makeLabel("pipeFittings", this);
     m_pipeSystemLabel = new QLabel(this);
@@ -153,6 +155,7 @@ PropertiesPanel::PropertiesPanel(Project &project, Editor &editor, QWidget *pare
     layout->addWidget(m_pipeSystem);
     layout->addLayout(lengthRow);
     layout->addWidget(m_pipeFittings);
+    layout->addWidget(m_riserTitle);
     m_engineeringHeading = makeLabel("engineeringHeading", this);
     m_engineeringHeading->setFont(bold);
     layout->addWidget(m_engineeringHeading);
@@ -190,6 +193,7 @@ void PropertiesPanel::showPart(const QString &id)
     m_id = id;
     m_jointKey.clear();
     m_pipeId.clear();
+    m_riserId.clear();
     refresh();
 }
 
@@ -246,6 +250,16 @@ void PropertiesPanel::showPipe(const QString &id)
     m_pipeId = id;
     m_id.clear();
     m_jointKey.clear();
+    m_riserId.clear();
+    refresh();
+}
+
+void PropertiesPanel::showRiser(const QString &id)
+{
+    m_riserId = id;
+    m_id.clear();
+    m_jointKey.clear();
+    m_pipeId.clear();
     refresh();
 }
 
@@ -254,6 +268,7 @@ void PropertiesPanel::showJoint(const QString &key)
     m_jointKey = key;
     m_id.clear();
     m_pipeId.clear();
+    m_riserId.clear();
     refresh();
 }
 
@@ -270,9 +285,11 @@ void PropertiesPanel::refresh()
     refreshFixture();
     refreshJoint();
     refreshPipe();
+    refreshRiser();
     refreshValues();
     m_empty->setText(tr("Select a part or a joint to see its properties."));
-    m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty() && m_pipeId.isEmpty());
+    m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty() && m_pipeId.isEmpty()
+                        && m_riserId.isEmpty());
     // Showing a widget lays the panel out at once, with the texts it had then, while hiding one or
     // changing a text lays it out only later. Lay it out now, so that no row is cut off or sits
     // below hidden ones until then.
@@ -384,13 +401,20 @@ void PropertiesPanel::refreshPipe()
                                              fittingName(m_project.catalog(), ends[1])));
 }
 
+void PropertiesPanel::refreshRiser()
+{
+    m_riserTitle->setVisible(!m_riserId.isEmpty());
+    m_riserTitle->setText(m_riserId == riserId(Line::Cold) ? tr("Cold riser") : tr("Hot riser"));
+}
+
 void PropertiesPanel::refreshValues()
 {
     // Hiding the focused field finishes its edit. So first the rows turn to the new object and take
     // its numbers, and only then is each shown or hidden, once: a number typed for the last object
     // is gone by then, or is for a value the new one doesn't have, which the editor refuses.
-    m_valuesObject = m_engineeringDetails ? m_id + m_jointKey + m_pipeId // at most one is set
-                                          : QString();
+    m_valuesObject = m_engineeringDetails
+            ? m_id + m_jointKey + m_pipeId + m_riserId // at most one is set
+            : QString();
     const QList<EngineeringValue> values = m_project.valuesOf(m_valuesObject);
     for (ValueRow *row : std::as_const(m_valueRows)) {
         if (values.contains(row->value()))

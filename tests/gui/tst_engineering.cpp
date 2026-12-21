@@ -6,14 +6,17 @@
 #include "app/engineeringtext.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
 #include "app/valuerow.h"
+#include "core/board.h"
 #include "core/catalog.h"
 #include "core/engineering.h"
 #include "core/joints.h"
 #include "core/project.h"
 #include "core/projectfile.h"
+#include "core/simulation.h"
 #include "designcompare.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
@@ -93,6 +96,15 @@ private slots:
     void tabGoesDownTheJointsFields();
     void textsFitInEveryLanguage_data();
     void textsFitInEveryLanguage();
+    void riserIsNotSelectableWithDetailsOff();
+    void clickSelectsARiser();
+    void whatIsInFrontWins();
+    void detailsOffLetsTheRiserGo();
+    void newLetsTheRiserGo();
+    void editingTheRiserChangesTheWater();
+    void typedValueBelongsToTheRiserItWasTypedFor();
+    void riserTextsFitInEveryLanguage_data();
+    void riserTextsFitInEveryLanguage();
 
 private:
     void createWindow();
@@ -121,6 +133,9 @@ private:
     void clickJoint(const QString &key);
     void clickPipe(const QString &id);
     void clickMixer();
+    // The riser's pipe, or its label, with the given button.
+    void clickRiser(Line line, Qt::MouseButton button = Qt::LeftButton);
+    void clickRiserLabel(Line line, Qt::MouseButton button = Qt::RightButton);
     void chooseLanguage(const QString &code);
     void toggleDetails(); // Settings > Show engineering details
     // Clicks into the field and types over its number, without Enter.
@@ -264,6 +279,29 @@ void TestEngineering::clickMixer()
     const QRectF rect = window->project().fixtureRect(unit.mixer);
     clickAt({ rect.center().x(), rect.bottom() - 10 });
     QCOMPARE(scene->selectedPartId(), unit.mixer);
+}
+
+void TestEngineering::clickRiser(Line line, Qt::MouseButton button)
+{
+    const double axis = line == Line::Cold ? Board::ColdAxis : Board::HotAxis;
+    const QPoint point = viewportPoint(canvas, { axis, Board::RiserBottom / 2 });
+    QVERIFY(canvas->viewport()->rect().contains(point));
+    QTest::mouseClick(canvas->viewport(), button, {}, point);
+}
+
+void TestEngineering::clickRiserLabel(Line line, Qt::MouseButton button)
+{
+    const QString text = line == Line::Cold ? u"Cold"_s : u"Hot"_s;
+    for (QGraphicsItem *item : scene->items()) {
+        const auto *label = dynamic_cast<TextItem *>(item);
+        if (!label || label->text() != text)
+            continue;
+        const QPoint point = viewportPoint(canvas, label->sceneBoundingRect().center());
+        QVERIFY(canvas->viewport()->rect().contains(point));
+        QTest::mouseClick(canvas->viewport(), button, {}, point);
+        return;
+    }
+    QFAIL("no riser label");
 }
 
 void TestEngineering::chooseLanguage(const QString &code)
@@ -903,6 +941,180 @@ void TestEngineering::textsFitInEveryLanguage()
     check(u"arrestor"_s);
     scene->select(unit.section);
     check(u"manifold"_s);
+}
+
+void TestEngineering::riserIsNotSelectableWithDetailsOff()
+{
+    clickRiser(Line::Cold);
+    clickRiserLabel(Line::Hot, Qt::LeftButton);
+    clickRiserLabel(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QVERIFY(visible(u"propertiesEmpty"_s));
+}
+
+void TestEngineering::clickSelectsARiser()
+{
+    const Project &project = window->project();
+    toggleDetails();
+    const auto *deleteAction = named<QAction>(u"deleteAction"_s);
+    const auto *flipAction = named<QAction>(u"flipAction"_s);
+    QSignalSpy selected(scene, &EditorScene::riserSelectionChangedTo);
+
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    QCOMPARE(selected.size(), 1);
+    QCOMPARE(named<QLabel>(u"riserTitle"_s)->text(), u"Cold riser"_s);
+    QVERIFY(!visible(u"propertiesEmpty"_s));
+    QCOMPARE(visibleValues(),
+             (QList<Value>{ Value::DayPressure, Value::NightPressure, Value::DropPressure }));
+    checkRows(riserId(Line::Cold));
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"riser"_s));
+    QVERIFY(!QApplication::activePopupWidget());
+    QVERIFY(!deleteAction->isEnabled() && !flipAction->isEnabled());
+    const int parts = static_cast<int>(project.partIds().size());
+    const qsizetype pipes = project.pipes().size();
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QCOMPARE(project.partIds().size(), parts);
+    QCOMPARE(project.pipes().size(), pipes);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+
+    // The label takes either button; a riser at a time, and one thing at a time.
+    clickRiserLabel(Line::Hot);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Hot));
+    QCOMPARE(named<QLabel>(u"riserTitle"_s)->text(), u"Hot riser"_s);
+    QCOMPARE(visibleValues(), (QList<Value>{ Value::DayPressure, Value::NightPressure }));
+    checkRows(riserId(Line::Hot));
+    QVERIFY(!QApplication::activePopupWidget());
+    clickPart(unit.valve);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QVERIFY(!visible(u"riserTitle"_s));
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    QCOMPARE(scene->selectedPartId(), QString());
+    clickJoint(unit.joint);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    clickRiser(Line::Cold);
+    clickPipe(unit.pipe);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    clickRiser(Line::Cold);
+    clickAt({ 400, 500 }); // nothing there
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QVERIFY(visible(u"propertiesEmpty"_s));
+}
+
+void TestEngineering::whatIsInFrontWins()
+{
+    toggleDetails();
+    const QRectF rect = sceneItem(scene, unit.riserJoint)->sceneBoundingRect();
+    clickAt({ rect.center().x(), rect.top() + 1 });
+    QCOMPARE(scene->selectedJointKey(), unit.riserJoint);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    QCOMPARE(scene->selectedJointKey(), QString());
+
+    scene->dropTransientState();
+    scene->setPipeTool(true);
+    clickRiser(Line::Cold);
+    clickRiser(Line::Cold, Qt::RightButton);
+    clickRiserLabel(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), QString());
+    scene->setPipeTool(false);
+
+    // Any press ends the pick, so each button gets its own.
+    for (const Qt::MouseButton button : { Qt::LeftButton, Qt::RightButton }) {
+        scene->startPumpPick();
+        clickRiser(Line::Cold, button);
+        QCOMPARE(scene->selectedRiserId(), QString());
+    }
+}
+
+void TestEngineering::detailsOffLetsTheRiserGo()
+{
+    toggleDetails();
+    clickRiser(Line::Hot);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Hot));
+    toggleDetails();
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QVERIFY(visible(u"propertiesEmpty"_s));
+    QVERIFY(!visible(u"riserTitle"_s));
+    clickRiser(Line::Hot);
+    QCOMPARE(scene->selectedRiserId(), QString());
+}
+
+void TestEngineering::newLetsTheRiserGo()
+{
+    toggleDetails();
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    scene->dropTransientState();
+    QCOMPARE(scene->selectedRiserId(), QString());
+    QVERIFY(visible(u"propertiesEmpty"_s));
+    QVERIFY(!visible(u"riserTitle"_s));
+}
+
+void TestEngineering::editingTheRiserChangesTheWater()
+{
+    Simulation &simulation = window->simulation();
+    QVERIFY(simulation.setOpen(unit.valve, 0, true));
+    const PartItem *gauge = scene->partItem(unit.gauge);
+    toggleDetails();
+    clickRiser(Line::Cold);
+    QCOMPARE(named<QLabel>(u"coldRiserLabel"_s)->text(), u"cold 4.0 bar"_s);
+    typeInto(spinOf(Value::DayPressure), u"5"_s);
+    QTest::keyClick(spinOf(Value::DayPressure), Qt::Key_Return);
+    QCOMPARE(simulation.riserPressure(Line::Cold), 5.0);
+    QCOMPARE(named<QLabel>(u"coldRiserLabel"_s)->text(), u"cold 5.0 bar"_s);
+    QCOMPARE(named<QLabel>(u"hotRiserLabel"_s)->text(), u"hot 4.0 bar"_s);
+    // Below the reducer's 3 bar the gauge after it follows the riser.
+    typeInto(spinOf(Value::DayPressure), u"2"_s);
+    QTest::keyClick(spinOf(Value::DayPressure), Qt::Key_Return);
+    QCOMPARE(named<QLabel>(u"coldRiserLabel"_s)->text(), u"cold 2.0 bar"_s);
+    QVERIFY(qAbs(gauge->needle() - 0.2) < 1e-3);
+    QCOMPARE(window->project().value(riserId(Line::Cold), Value::DayPressure), 2.0);
+}
+
+void TestEngineering::typedValueBelongsToTheRiserItWasTypedFor()
+{
+    const Project &project = window->project();
+    toggleDetails();
+    clickRiser(Line::Cold);
+    typeInto(spinOf(Value::DayPressure), u"6"_s);
+    clickRiser(Line::Hot);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Hot));
+    QCOMPARE(project.value(riserId(Line::Cold), Value::DayPressure), 6.0);
+    QCOMPARE(project.value(riserId(Line::Hot), Value::DayPressure), RiserPressure);
+    QCOMPARE(spinOf(Value::DayPressure)->value(), RiserPressure);
+    QCOMPARE(owners(), QStringList{ riserId(Line::Cold) });
+}
+
+void TestEngineering::riserTextsFitInEveryLanguage_data()
+{
+    QTest::addColumn<QString>("language");
+    for (const QString &code : { u"en"_s, u"ru"_s, u"kk"_s })
+        QTest::newRow(qPrintable(code)) << code;
+}
+
+void TestEngineering::riserTextsFitInEveryLanguage()
+{
+    QFETCH(QString, language);
+    toggleDetails();
+    chooseLanguage(language);
+    clickRiser(Line::Cold);
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    const auto *title = named<QLabel>(u"riserTitle"_s);
+    const QHash<QString, QString> expected{ { u"en"_s, u"Cold riser"_s },
+                                            { u"ru"_s, u"Холодный стояк"_s },
+                                            { u"kk"_s, u"Суық су тік құбыры"_s } };
+    QCOMPARE(title->text(), expected.value(language));
+    QVERIFY(title->width() >= title->minimumSizeHint().width());
+    QCOMPARE(visibleValues().size(), 3);
+    for (const ValueRow *row : visibleRows()) {
+        const auto *spin = row->findChild<QDoubleSpinBox *>();
+        QVERIFY(spin->width() >= spin->sizeHint().width());
+    }
+    // A language change with a riser selected keeps it, with its title in the new language.
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"riser-"_s + language));
 }
 
 QTEST_MAIN(TestEngineering)
