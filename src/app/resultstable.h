@@ -23,7 +23,7 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
-    struct Line
+    struct TableLine
     {
         QString key; // the object, or "group N" for a heading
         QStringList cells;
@@ -33,10 +33,10 @@ private:
     void markStale();
     void refresh();
     void retranslate();
-    [[nodiscard]] QList<Line> lines() const;
-    void insertLine(int row, const Line &line);
+    [[nodiscard]] QList<TableLine> lines() const;
+    void insertLine(int row, const TableLine &line);
     // Sets only what differs; true if a text changed.
-    bool updateLine(int row, const Line &line);
+    bool updateLine(int row, const TableLine &line);
     [[nodiscard]] QString keyAt(int row) const;
 
     const Project &m_project;

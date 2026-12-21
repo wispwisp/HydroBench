@@ -132,9 +132,9 @@ void ResultsTable::retranslate()
     }
 }
 
-QList<ResultsTable::Line> ResultsTable::lines() const
+QList<ResultsTable::TableLine> ResultsTable::lines() const
 {
-    QList<Line> result;
+    QList<TableLine> result;
     std::optional<ResultRow::Group> group;
     for (const ResultRow &row : resultRows(m_project, m_simulation)) {
         if (group != row.group) {
@@ -155,7 +155,7 @@ QString ResultsTable::keyAt(int row) const
     return object.isEmpty() ? first->data(HeadingRole).toString() : object;
 }
 
-void ResultsTable::insertLine(int row, const Line &line)
+void ResultsTable::insertLine(int row, const TableLine &line)
 {
     insertRow(row);
     const bool heading = line.cells.size() == 1;
@@ -181,7 +181,7 @@ void ResultsTable::insertLine(int row, const Line &line)
         setSpan(row, 0, 1, ColumnCount);
 }
 
-bool ResultsTable::updateLine(int row, const Line &line)
+bool ResultsTable::updateLine(int row, const TableLine &line)
 {
     bool changed = false;
     const int cells = line.cells.size() == 1 ? 1 : ColumnCount;
@@ -209,12 +209,13 @@ bool ResultsTable::updateLine(int row, const Line &line)
 void ResultsTable::refresh()
 {
     m_stale = false;
-    const QList<Line> wanted = lines();
+    const QList<TableLine> wanted = lines();
 
     QSet<QString> wantedKeys;
-    for (const Line &line : wanted)
+    for (const TableLine &line : wanted)
         wantedKeys.insert(line.key);
     const QString current = currentItem() ? keyAt(currentRow()) : QString();
+    const bool wasSelected = !selectedItems().isEmpty();
     const int topRow = rowAt(0);
     const QString top = topRow >= 0 ? keyAt(topRow) : QString();
 
@@ -223,7 +224,7 @@ void ResultsTable::refresh()
     bool changed = false;
     QSet<QString> placed;
     int row = 0;
-    for (const Line &line : wanted) {
+    for (const TableLine &line : wanted) {
         // What is no longer wanted goes, and so does a second copy of what is placed already.
         while (row < rowCount()
                && (!wantedKeys.contains(keyAt(row)) || placed.contains(keyAt(row)))) {
@@ -245,10 +246,24 @@ void ResultsTable::refresh()
         changed = true;
     }
 
-    // A removed current row passes the current place to a neighbour: the user didn't choose it.
+    // A moved row is a new one, and a removed current row passes the current place on to a
+    // neighbour: the current row stays with its object, or with none.
     if (!current.isEmpty() && (!currentItem() || keyAt(currentRow()) != current)) {
+        int now = -1;
+        for (int r = 0; r < rowCount() && now < 0; ++r) {
+            if (keyAt(r) == current)
+                now = r;
+        }
         selectionModel()->clear();
-        selectionModel()->setCurrentIndex({}, QItemSelectionModel::NoUpdate);
+        if (now < 0) {
+            selectionModel()->setCurrentIndex({}, QItemSelectionModel::NoUpdate);
+        } else {
+            const QModelIndex index = model()->index(now, 0);
+            selectionModel()->setCurrentIndex(index,
+                                              wasSelected ? QItemSelectionModel::ClearAndSelect
+                                                              | QItemSelectionModel::Rows
+                                                          : QItemSelectionModel::NoUpdate);
+        }
     }
     if (changed)
         horizontalHeader()->resizeSections(QHeaderView::ResizeToContents);

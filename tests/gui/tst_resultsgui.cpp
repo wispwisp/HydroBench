@@ -312,6 +312,8 @@ private slots:
     void marksColourTheRow();
     void keepsRowAndScroll();
     void aVanishedCurrentRowLeavesNone();
+    void aMovedRowKeepsItsHighlight_data();
+    void aMovedRowKeepsItsHighlight();
     void hiddenTableStandsStill();
     void changesAreCoalesced();
     void marksReadOnBothThemes();
@@ -860,6 +862,43 @@ void TestResultsGui::aVanishedCurrentRowLeavesNone()
     QTRY_COMPARE(rowOf(table, key), -1);
     QCOMPARE(table.currentRow(), -1);
     QVERIFY(table.selectedItems().isEmpty());
+}
+
+void TestResultsGui::aMovedRowKeepsItsHighlight_data()
+{
+    QTest::addColumn<bool>("towardsTheFront");
+    QTest::newRow("up") << true;
+    QTest::newRow("down") << false;
+}
+
+void TestResultsGui::aMovedRowKeepsItsHighlight()
+{
+    QFETCH(bool, towardsTheFront);
+    openEverything(m_project, m_simulation);
+    // The kitchen mixer stands first at x -250, and the floor beyond the dishwasher is free.
+    const QString moving = fixtureOf(m_project, u"kitchen-mixer"_s);
+    if (towardsTheFront)
+        QVERIFY(m_project.moveFixture(moving, 850));
+    ResultsTable table(m_project, m_simulation);
+    table.resize(700, 230);
+    table.show();
+    QTest::qWait(30);
+    const auto objectAt
+            = [&](int row) { return table.item(row, 0)->data(Qt::UserRole).toString(); };
+    table.setCurrentCell(rowOf(table, moving), 0);
+    const int before = rowOf(table, moving);
+    table.verticalScrollBar()->setValue(2);
+    const QString top = objectAt(table.rowAt(0));
+
+    QVERIFY(m_project.moveFixture(moving, towardsTheFront ? -250 : 850));
+    QTRY_VERIFY(rowOf(table, moving) != before);
+    QCOMPARE(rowOf(table, moving) < before, towardsTheFront);
+
+    QVERIFY(table.currentItem());
+    QCOMPARE(objectAt(table.currentRow()), moving);
+    QVERIFY(!table.selectedItems().isEmpty());
+    QCOMPARE(table.selectedItems().first()->data(Qt::UserRole).toString(), moving);
+    QCOMPARE(objectAt(table.rowAt(0)), top);
 }
 
 void TestResultsGui::hiddenTableStandsStill()
