@@ -1108,7 +1108,7 @@
     <message>
         <location filename="../src/app/mainwindow.cpp" line="603"/>
         <source>Raises the cold riser to %1 and the hot one to %2, as at night when the building uses little water.</source>
-        <translation>Суық су тік құбырындағы қысымды %1 дейін, ыстық су тік құбырындағы қысымды %2 дейін көтереді: түнде үйде су аз жұмсалғандағыдай.</translation>
+        <translation>Суық су тік құбырындағы қысымды %1 мәніне дейін, ыстық су тік құбырындағы қысымды %2 мәніне дейін көтереді: түнде үйде су аз жұмсалғандағыдай.</translation>
     </message>
     <message>
         <location filename="../src/app/mainwindow.cpp" line="636"/>

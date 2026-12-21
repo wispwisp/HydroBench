@@ -136,6 +136,8 @@ private slots:
     void typedTestValueGoesNowhereElse_data();
     void typedTestValueGoesNowhereElse();
     void newUnitTakesNoTestValueFromTheOld();
+    void tutorialTakesNoTestValueFromTheOld_data();
+    void tutorialTakesNoTestValueFromTheOld();
     void focusInTheTestPanelEditsNothing();
     void textsFollowTheUnit();
     void testValuesFitInEveryLanguage_data();
@@ -1543,6 +1545,18 @@ void TestEngineering::pumpedWaterKeepsTheOldTestValue()
     QTest::keyClick(spinOf(Value::TestPressure), Qt::Key_Return);
     QVERIFY(message() != u"Release the pressure first"_s);
     QCOMPARE(window->simulation().testStage(), TestStage::Pumping);
+
+    // Both pressures changed, legal together: neither is stored, and each field is put back.
+    QDoubleSpinBox *working = spinOf(Value::WorkingPressure);
+    QTest::keyClick(working, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClicks(working, u"5"_s);
+    typeAndEnter(Value::TestPressure, u"7"_s);
+    QCOMPARE(message(), u"Release the pressure first"_s);
+    QCOMPARE(spinOf(Value::TestPressure)->text(), u"9.0 bar"_s);
+    QCOMPARE(working->text(), u"6.0 bar"_s);
+    QCOMPARE(owners(), QStringList());
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(window->simulation().testStage(), TestStage::Pumping);
 }
 
 void TestEngineering::typedTestValueIsSaved_data()
@@ -1665,6 +1679,43 @@ void TestEngineering::newUnitTakesNoTestValueFromTheOld()
     QCOMPARE(window->undoStack().count(), 0);
 }
 
+void TestEngineering::tutorialTakesNoTestValueFromTheOld_data()
+{
+    QTest::addColumn<bool>("saved");
+    QTest::newRow("half-typed") << false; // counts as a change, so the unit is asked about
+    QTest::newRow("saved") << true;
+}
+
+// The tutorial puts an empty unit in place of the old one, as New does.
+void TestEngineering::tutorialTakesNoTestValueFromTheOld()
+{
+    QFETCH(bool, saved);
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    QDoubleSpinBox *spin = spinOf(Value::TestPressure);
+    typeInto(spin, u"8"_s);
+    if (QTest::currentTestFailed())
+        return;
+    if (saved) {
+        QTest::keyClick(spin, Qt::Key_Return);
+        window->undoStack().setClean();
+    }
+    const bool asked = answerSaveBox(u"saveChangesDiscard"_s, [this] {
+        QTest::mouseMove(window.get(), { 1, 1 });
+        auto *menu = named<QMenu>(u"helpMenu"_s);
+        clickMenuBarItem(*window, menu);
+        clickMenuItem(menu, named<QAction>(u"tutorialAction"_s));
+    });
+    QCOMPARE(asked, !saved);
+    QVERIFY(window->tutorialRunning());
+    QVERIFY(window->project().partIds().isEmpty());
+    QVERIFY(!window->simulation().isTestMode());
+    canvas->setFocus();
+    QCOMPARE(owners(), QStringList());
+    QCOMPARE(window->undoStack().count(), 0);
+}
+
 void TestEngineering::focusInTheTestPanelEditsNothing()
 {
     readyTest();
@@ -1734,8 +1785,8 @@ void TestEngineering::textsFollowTheUnit()
            std::tuple{
                    u"kk"_s,
                    u"Түнгі қысым: суық су тік құбырында 8,0 бар, ыстық су тік құбырында 6,0 бар"_s,
-                   u"Суық су тік құбырындағы қысымды 8,0 бар дейін"_s,
-                   u"ыстық су тік құбырындағы қысымды 6,0 бар дейін"_s,
+                   u"Суық су тік құбырындағы қысымды 8,0 бар мәніне дейін"_s,
+                   u"ыстық су тік құбырындағы қысымды 6,0 бар мәніне дейін"_s,
                    u"Суық су тік құбырындағы қысымды 1,0 бар дейін"_s, u"8,0 бар қысымда"_s } }) {
         chooseLanguage(code);
         QCOMPARE(message(), nightText);
