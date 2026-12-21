@@ -6,6 +6,7 @@
 class ActionGate;
 class Editor;
 class EditorScene;
+class PressureTestPanel;
 class Project;
 class PropertiesPanel;
 class QComboBox;
@@ -64,6 +65,8 @@ private:
     void retranslateUi();
     // The risers' readout and the two buttons' checked state, from the simulation.
     void updateRisers();
+    // The tooltips of the Risers buttons and the pressure test's, which name the unit's pressures.
+    void updatePressureToolTips();
     // The mode's button checked, and its dock shown and raised, while the simulation is in the
     // pressure test mode; the dock hidden outside it.
     void updateTestMode();
@@ -124,6 +127,7 @@ private:
     QToolBar *m_testToolBar = nullptr;
     QAction *m_testAction = nullptr;
     QDockWidget *m_testDock = nullptr;
+    PressureTestPanel *m_testPanel = nullptr;
     QTimer *m_simulationTimer = nullptr;
     QString m_idleText;               // what showIdleMessage() last showed
     int m_speed = 1;                  // simulated seconds per second

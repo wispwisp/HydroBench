@@ -14,6 +14,7 @@
 #include "core/catalog.h"
 #include "core/engineering.h"
 #include "core/joints.h"
+#include "core/pressuretest.h"
 #include "core/project.h"
 #include "core/projectfile.h"
 #include "core/simulation.h"
@@ -23,8 +24,12 @@
 #include "screenshot.h"
 #include "testsettings.h"
 
+#include <QAbstractButton>
 #include <QAction>
+#include <QApplication>
 #include <QComboBox>
+#include <QDeadlineTimer>
+#include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QGraphicsItem>
 #include <QImage>
@@ -32,11 +37,17 @@
 #include <QLocale>
 #include <QMenu>
 #include <QPainter>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QToolTip>
 #include <QUndoStack>
 
 #include <algorithm>
@@ -44,6 +55,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -111,6 +123,23 @@ private slots:
     void riserTextsFitInEveryLanguage();
     void aLongRiserReadoutFits_data();
     void aLongRiserReadoutFits();
+    void testValuesShowWithDetailsOnly();
+    void testPanelFollowsTheUnit();
+    void ratedBelowIsAskedWhereWholeStrokesReach();
+    void testAndWorkingLimitEachOther();
+    void testAndWorkingTypedTogetherAreBothSent_data();
+    void testAndWorkingTypedTogetherAreBothSent();
+    void aTickLeavesTheTypedNumberAlone();
+    void pumpedWaterKeepsTheOldTestValue();
+    void typedTestValueIsSaved_data();
+    void typedTestValueIsSaved();
+    void typedTestValueGoesNowhereElse_data();
+    void typedTestValueGoesNowhereElse();
+    void newUnitTakesNoTestValueFromTheOld();
+    void focusInTheTestPanelEditsNothing();
+    void textsFollowTheUnit();
+    void testValuesFitInEveryLanguage_data();
+    void testValuesFitInEveryLanguage();
 
 private:
     void createWindow();
@@ -147,6 +176,23 @@ private:
     void toggleDetails(); // Settings > Show engineering details
     // Clicks into the field and types over its number, without Enter.
     void typeInto(QDoubleSpinBox *spin, const QString &text);
+    void typeAndEnter(Value value, const QString &text);
+    // Pause, so that only the test's own steps move time.
+    void pause();
+    void clickTestMode(); // the Pressure test button on its toolbar
+    // Another unit in place of this one, in the test mode with the details on and the time stopped:
+    // a cold line with the pump on its tee, ready to be pumped.
+    void readyTest();
+    [[nodiscard]] double testValue(Value value) const
+    {
+        return window->project().value(pressureTestId(), value);
+    }
+    [[nodiscard]] QString labelText(const QString &name) const
+    {
+        const auto *label = named<QLabel>(name);
+        return label ? label->text() : QString();
+    }
+    [[nodiscard]] QString message() const { return window->statusBar()->currentMessage(); }
     // The rows are exactly the object's values, each with its name, its number and its default.
     void checkRows(const QString &object);
 
@@ -155,6 +201,33 @@ private:
     EditorScene *scene = nullptr;
     Unit unit;
 };
+
+namespace {
+const QList<Value> TestValues{ Value::TestPressure, Value::WorkingPressure, Value::HoldMinutes };
+
+// Runs trigger and clicks that button of the "Save changes?" box it opens; whether one opened.
+bool answerSaveBox(const QString &button, const std::function<void()> &trigger)
+{
+    bool answered = false;
+    QTimer timer;
+    const QDeadlineTimer deadline(5000);
+    QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
+        QWidget *box = QApplication::activeModalWidget();
+        if (box && box->objectName() == u"saveChangesBox"_s) {
+            timer.stop();
+            answered = true;
+            QTest::mouseClick(box->findChild<QAbstractButton *>(button), Qt::LeftButton);
+        } else if (deadline.hasExpired()) {
+            timer.stop();
+            if (box)
+                box->close();
+        }
+    });
+    timer.start(10);
+    trigger();
+    return answered;
+}
+} // namespace
 
 void TestEngineering::initTestCase()
 {
@@ -370,6 +443,54 @@ void TestEngineering::typeInto(QDoubleSpinBox *spin, const QString &text)
     QTRY_VERIFY(spin->hasFocus());
     QTest::keyClick(spin, Qt::Key_A, Qt::ControlModifier);
     QTest::keyClicks(spin, text);
+}
+
+void TestEngineering::typeAndEnter(Value value, const QString &text)
+{
+    QDoubleSpinBox *spin = spinOf(value);
+    typeInto(spin, text);
+    if (QTest::currentTestFailed())
+        return;
+    QTest::keyClick(spin, Qt::Key_Return);
+}
+
+void TestEngineering::pause()
+{
+    auto *action = named<QAction>(u"pauseAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"simulationToolBar"_s)->widgetForAction(action),
+                      Qt::LeftButton);
+    QVERIFY(action->isChecked());
+}
+
+void TestEngineering::clickTestMode()
+{
+    const bool on = window->simulation().isTestMode();
+    auto *action = named<QAction>(u"pressureTestAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"pressureTestToolBar"_s)->widgetForAction(action),
+                      Qt::LeftButton);
+    QCOMPARE(window->simulation().isTestMode(), !on);
+    QCoreApplication::processEvents(); // the dock is laid out on the event loop
+}
+
+void TestEngineering::readyTest()
+{
+    Project &project = window->project();
+    Simulation &simulation = window->simulation();
+    pause();
+    project.replace(Project(project.catalog()));
+    unit = {};
+    unit.valve = add(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+    const QString tee = add(project, u"tee"_s, { .line = Line::Cold, .index = 1 });
+    unit.strainer = add(project, u"y-strainer"_s, { .line = Line::Cold, .index = 2 });
+    unit.section = add(project, u"manifold-2"_s, { .line = Line::Cold, .index = 0 });
+    add(project, u"manifold-cap"_s, { .line = Line::Cold });
+    toggleDetails();
+    clickTestMode();
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(simulation.attachPump({ tee, u"side"_s }));
+    simulation.plugOutlets();
+    QVERIFY(simulation.testChecks().ready());
 }
 
 void TestEngineering::checkRows(const QString &object)
@@ -1195,6 +1316,522 @@ void TestEngineering::aLongRiserReadoutFits()
     const auto *last = named<QToolBar>(u"pressureTestToolBar"_s);
     QVERIFY(last->widgetForAction(named<QAction>(u"pressureTestAction"_s))->isVisible());
     QCOMPARE_LE(last->geometry().right(), window->width());
+}
+
+void TestEngineering::testValuesShowWithDetailsOnly()
+{
+    const QWidget *panel = named<QWidget>(u"pressureTestPanel"_s);
+    const auto shown = [&] {
+        QList<ValueRow *> rows = panel->findChildren<ValueRow *>();
+        rows.removeIf([](const ValueRow *row) { return !row->isVisible(); });
+        std::ranges::sort(rows, {}, &QWidget::y);
+        QList<Value> values;
+        for (const ValueRow *row : std::as_const(rows))
+            values << row->value();
+        return values;
+    };
+    clickTestMode();
+    QVERIFY(panel->isVisible());
+    QCOMPARE(panel->findChildren<ValueRow *>().size(), 3);
+    QCOMPARE(shown(), QList<Value>());
+    QVERIFY(!visible(u"testEngineeringHeading"_s));
+
+    toggleDetails();
+    QCOMPARE(shown(), TestValues);
+    QVERIFY(visible(u"testEngineeringHeading"_s));
+    QCOMPARE(labelText(u"testEngineeringHeading"_s), u"Engineering"_s);
+    // Under the basic rows, which keep their place.
+    const int heading = named<QWidget>(u"testEngineeringHeading"_s)->y();
+    QCOMPARE_GT(heading, named<QWidget>(u"attachPumpButton"_s)->y());
+    QCOMPARE_GT(panel->findChild<ValueRow *>()->y(), heading);
+    QCOMPARE(spinOf(Value::TestPressure)->text(), u"9.0 bar"_s);
+    QCOMPARE(spinOf(Value::TestPressure)->toolTip(), u"Default: 9.0 bar"_s);
+    QCOMPARE(spinOf(Value::WorkingPressure)->text(), u"6.0 bar"_s);
+    QCOMPARE(spinOf(Value::HoldMinutes)->text(), u"30 min"_s);
+
+    clickTestMode();
+    QCOMPARE(shown(), QList<Value>());
+    clickTestMode();
+    QCOMPARE(shown(), TestValues);
+    toggleDetails();
+    QCOMPARE(shown(), QList<Value>());
+    QVERIFY(!visible(u"testEngineeringHeading"_s));
+}
+
+void TestEngineering::testPanelFollowsTheUnit()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+    QCOMPARE(labelText(u"stageLabel"_s), u"Pump to 9.0 bar"_s);
+    typeAndEnter(Value::TestPressure, u"8"_s);
+    typeAndEnter(Value::WorkingPressure, u"5"_s);
+    typeAndEnter(Value::HoldMinutes, u"10"_s);
+    QCOMPARE(window->undoStack().count(), 3);
+    QCOMPARE(testValue(Value::TestPressure), 8.0);
+    QCOMPARE(testValue(Value::WorkingPressure), 5.0);
+    QCOMPARE(testValue(Value::HoldMinutes), 10.0);
+    QTest::keyClick(spinOf(Value::HoldMinutes), Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(testValue(Value::HoldMinutes), 30.0);
+    QCOMPARE(spinOf(Value::HoldMinutes)->text(), u"30 min"_s);
+    QTest::keyClick(spinOf(Value::HoldMinutes), Qt::Key_Y, Qt::ControlModifier);
+    QCOMPARE(spinOf(Value::HoldMinutes)->text(), u"10 min"_s);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Pump to 8.0 bar"_s);
+    auto *pump = named<QPushButton>(u"pumpButton"_s);
+    for (int stroke = 0; stroke < 8; ++stroke)
+        QTest::mouseClick(pump, Qt::LeftButton);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Stage 1 of 2: hold at 8.0 bar"_s);
+    QCOMPARE(labelText(u"timeLeftLabel"_s), u"10:00 left"_s);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-stage-1"_s));
+    simulation.step(600);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Let the pressure down to 5.0 bar"_s);
+    auto *release = named<QPushButton>(u"releaseButton"_s);
+    for (int click = 0; click < 9 && simulation.testStage() == TestStage::Lowering; ++click)
+        QTest::mouseClick(release, Qt::LeftButton);
+    QCOMPARE(labelText(u"stageLabel"_s), u"Stage 2 of 2: hold at 5.0 bar"_s);
+    QCOMPARE(labelText(u"timeLeftLabel"_s), u"10:00 left"_s);
+}
+
+// A stroke adds 1 bar, so a test at 10.5 bar presses the unit to 11.
+void TestEngineering::ratedBelowIsAskedWhereWholeStrokesReach()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    QVERIFY(!visible(u"ratedBelowLabel"_s));
+    QVERIFY(project.setValue(unit.strainer, Value::RatedPressure, 10.8));
+    typeAndEnter(Value::TestPressure, u"10.5"_s);
+    QVERIFY(visible(u"ratedBelowLabel"_s));
+    const QString text = labelText(u"ratedBelowLabel"_s);
+    QVERIFY2(text.startsWith(u"At 11.0 bar these would be above their rating: "_s),
+             qPrintable(text));
+    QVERIFY2(text.contains(project.designation(unit.strainer)), qPrintable(text));
+    typeAndEnter(Value::TestPressure, u"10"_s);
+    QVERIFY(!visible(u"ratedBelowLabel"_s));
+}
+
+void TestEngineering::testAndWorkingLimitEachOther()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    typeAndEnter(Value::TestPressure, u"8"_s);
+    QDoubleSpinBox *working = spinOf(Value::WorkingPressure);
+    typeAndEnter(Value::WorkingPressure, u"9"_s);
+    QCOMPARE(testValue(Value::WorkingPressure), 8.0);
+    QCOMPARE(working->text(), u"8.0 bar"_s);
+    // Two digits, the first of which fits by itself.
+    typeAndEnter(Value::WorkingPressure, u"4"_s);
+    typeAndEnter(Value::WorkingPressure, u"11"_s);
+    QCOMPARE(testValue(Value::WorkingPressure), 8.0);
+    QCOMPARE(testValue(Value::TestPressure), 8.0);
+    // The arrows stop there too.
+    QTest::keyClick(working, Qt::Key_Up);
+    QCOMPARE(working->text(), u"8.0 bar"_s);
+    QDoubleSpinBox *test = spinOf(Value::TestPressure);
+    typeAndEnter(Value::TestPressure, u"5"_s);
+    QCOMPARE(testValue(Value::TestPressure), 8.0);
+    QCOMPARE(testValue(Value::WorkingPressure), 8.0);
+    QCOMPARE(test->text(), u"8.0 bar"_s);
+    QTest::keyClick(test, Qt::Key_Down);
+    QCOMPARE(test->text(), u"8.0 bar"_s);
+    QTest::keyClick(test, Qt::Key_Up);
+    QCOMPARE(test->text(), u"8.5 bar"_s);
+}
+
+void TestEngineering::testAndWorkingTypedTogetherAreBothSent_data()
+{
+    QTest::addColumn<double>("test");
+    QTest::addColumn<double>("working");
+    QTest::addColumn<QString>("typedTest");
+    QTest::addColumn<QString>("typedWorking");
+    QTest::addColumn<bool>("clicks"); // a click takes the focus, which sends the first number
+    QTest::addColumn<double>("sentTest");
+    QTest::addColumn<double>("sentWorking");
+    QTest::newRow("up, one after the other")
+            << 9.0 << 6.0 << u"12"_s << u"11"_s << true << 12.0 << 11.0;
+    QTest::newRow("up") << 9.0 << 6.0 << u"12"_s << u"11"_s << false << 12.0 << 11.0;
+    QTest::newRow("down") << 9.0 << 6.0 << u"5"_s << u"4"_s << false << 5.0 << 4.0;
+    QTest::newRow("not legal together") << 9.0 << 6.0 << u"7"_s << u"8"_s << false << 7.0 << 7.0;
+}
+
+void TestEngineering::testAndWorkingTypedTogetherAreBothSent()
+{
+    QFETCH(double, test);
+    QFETCH(double, working);
+    QFETCH(QString, typedTest);
+    QFETCH(QString, typedWorking);
+    QFETCH(bool, clicks);
+    QFETCH(double, sentTest);
+    QFETCH(double, sentWorking);
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    QTemporaryDir folder;
+    const QString path = folder.filePath(u"unit.hydro"_s);
+    QString error;
+    QVERIFY(saveProject(path, window->project(), error));
+    QVERIFY(window->openFile(path));
+    clickTestMode();
+    QCOMPARE(testValue(Value::TestPressure), test);
+    QCOMPARE(testValue(Value::WorkingPressure), working);
+    QDoubleSpinBox *testSpin = spinOf(Value::TestPressure);
+    QDoubleSpinBox *workingSpin = spinOf(Value::WorkingPressure);
+    typeInto(testSpin, typedTest);
+    if (QTest::currentTestFailed())
+        return;
+    if (clicks) {
+        typeInto(workingSpin, typedWorking);
+    } else {
+        QTest::keyClick(workingSpin, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClicks(workingSpin, typedWorking);
+        QCOMPARE(window->undoStack().count(), 0);
+    }
+    QTest::keyClick(clicks ? workingSpin : testSpin, Qt::Key_S, Qt::ControlModifier);
+    Project saved(window->project().catalog());
+    QCOMPARE(openProject(path, saved).status, OpenResult::Status::Opened);
+    QCOMPARE(saved.value(pressureTestId(), Value::TestPressure), sentTest);
+    QCOMPARE(saved.value(pressureTestId(), Value::WorkingPressure), sentWorking);
+    QCOMPARE(window->undoStack().count(), 2);
+    QVERIFY(window->undoStack().isClean());
+}
+
+void TestEngineering::aTickLeavesTheTypedNumberAlone()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    Simulation &simulation = window->simulation();
+    QDoubleSpinBox *spin = spinOf(Value::TestPressure);
+    typeInto(spin, u"1"_s);
+    if (QTest::currentTestFailed())
+        return;
+    const QString typed = spin->text();
+    QCOMPARE(typed, u"1 bar"_s);
+    QSignalSpy solved(&simulation, &Simulation::solved);
+    QSignalSpy advanced(&simulation, &Simulation::advanced);
+    simulation.step(1);
+    QCOMPARE_GT(advanced.size() + solved.size(), 0);
+    QCOMPARE(spin->text(), typed);
+    QVERIFY(simulation.setNightPressure(true));
+    QCOMPARE_GT(solved.size(), 0);
+    QCOMPARE(spin->text(), typed);
+    QVERIFY(spin->hasFocus());
+    QTest::keyClicks(spin, u"2.5"_s);
+    QTest::keyClick(spin, Qt::Key_Return);
+    QCOMPARE(testValue(Value::TestPressure), 12.5);
+}
+
+void TestEngineering::pumpedWaterKeepsTheOldTestValue()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    for (int stroke = 0; stroke < 3; ++stroke)
+        QTest::mouseClick(named<QPushButton>(u"pumpButton"_s), Qt::LeftButton);
+    QCOMPARE(labelText(u"needleLabel"_s), u"3.0 bar"_s);
+    typeAndEnter(Value::TestPressure, u"7"_s);
+    QCOMPARE(message(), u"Release the pressure first"_s);
+    QCOMPARE(spinOf(Value::TestPressure)->text(), u"9.0 bar"_s);
+    QCOMPARE(testValue(Value::TestPressure), 9.0);
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(window->simulation().needle(), 3.0);
+    // An unchanged field asks nothing and drops no test.
+    window->statusBar()->clearMessage();
+    QTest::keyClick(spinOf(Value::TestPressure), Qt::Key_Return);
+    QVERIFY(message() != u"Release the pressure first"_s);
+    QCOMPARE(window->simulation().testStage(), TestStage::Pumping);
+}
+
+void TestEngineering::typedTestValueIsSaved_data()
+{
+    QTest::addColumn<bool>("byNew");
+    QTest::newRow("save") << false;
+    QTest::newRow("new") << true;
+}
+
+void TestEngineering::typedTestValueIsSaved()
+{
+    QFETCH(bool, byNew);
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    QTemporaryDir folder;
+    const QString path = folder.filePath(u"unit.hydro"_s);
+    QString error;
+    QVERIFY(saveProject(path, window->project(), error));
+    QVERIFY(window->openFile(path));
+    clickTestMode();
+    QDoubleSpinBox *spin = spinOf(Value::TestPressure);
+    typeInto(spin, u"8.5"_s);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(window->undoStack().isClean());
+    if (byNew) {
+        QVERIFY(answerSaveBox(u"saveChangesSave"_s,
+                              [&] { QTest::keyClick(spin, Qt::Key_N, Qt::ControlModifier); }));
+        QVERIFY(window->filePath().isEmpty());
+        QVERIFY(window->project().partIds().isEmpty());
+    } else {
+        QTest::keyClick(spin, Qt::Key_S, Qt::ControlModifier);
+        QCOMPARE(testValue(Value::TestPressure), 8.5);
+        QCOMPARE(window->undoStack().count(), 1);
+    }
+    QVERIFY(window->undoStack().isClean());
+    Project saved(window->project().catalog());
+    QCOMPARE(openProject(path, saved).status, OpenResult::Status::Opened);
+    QCOMPARE(saved.value(pressureTestId(), Value::TestPressure), 8.5);
+    if (byNew) // the new unit has none of it
+        QCOMPARE(owners(), QStringList());
+}
+
+void TestEngineering::typedTestValueGoesNowhereElse_data()
+{
+    QTest::addColumn<QString>("what");
+    for (const QString &what : { u"mode off"_s, u"mode off under pressure"_s, u"details off"_s,
+                                 u"undo"_s, u"language"_s, u"open"_s })
+        QTest::newRow(qPrintable(what)) << what;
+}
+
+// What takes the field from under a half-typed number without a click in the window: leaving the
+// mode or the details sends it, as leaving the field does; the rest drops it, and no edit is pushed
+// into another unit or in the middle of an undo.
+void TestEngineering::typedTestValueGoesNowhereElse()
+{
+    QFETCH(QString, what);
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    auto *editor = window->findChild<Editor *>();
+    QVERIFY(editor->setValue(riserId(Line::Cold), Value::DayPressure, 5));
+    if (what == u"mode off under pressure"_s)
+        QTest::mouseClick(named<QPushButton>(u"pumpButton"_s), Qt::LeftButton);
+    typeInto(spinOf(Value::TestPressure), u"8"_s);
+    if (QTest::currentTestFailed())
+        return;
+    QCOMPARE(window->undoStack().count(), 1);
+    int steps = 2;
+    double sent = 8;
+    if (what.startsWith(u"mode off"_s)) {
+        clickTestMode();
+        QVERIFY(named<QDockWidget>(u"pressureTestDock"_s)->isHidden());
+    } else if (what == u"details off"_s) {
+        named<QAction>(u"engineeringDetailsAction"_s)->setChecked(false);
+        QVERIFY(!visible(u"valueRow_testPressure"_s));
+    } else {
+        sent = TestPressure;
+        if (what == u"undo"_s) {
+            QVERIFY(editor->undo());
+            QVERIFY(window->undoStack().canRedo());
+            steps = 1;
+        } else if (what == u"language"_s) {
+            installLanguage(Language::Russian);
+            QCoreApplication::processEvents();
+            QCOMPARE(spinOf(Value::TestPressure)->text(), u"9,0 бар"_s);
+            steps = 1;
+        } else {
+            QTemporaryDir folder;
+            const QString path = folder.filePath(u"other.hydro"_s);
+            QString error;
+            QVERIFY(saveProject(path, Project(window->project().catalog()), error));
+            QVERIFY(window->openFile(path));
+            QVERIFY(!window->simulation().isTestMode());
+            steps = 0;
+        }
+    }
+    canvas->setFocus();
+    QCOMPARE(testValue(Value::TestPressure), sent);
+    QCOMPARE(window->undoStack().count(), steps);
+}
+
+// New hides the panel, which takes the focus from a field that still shows the old unit's number.
+void TestEngineering::newUnitTakesNoTestValueFromTheOld()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    typeAndEnter(Value::TestPressure, u"8"_s);
+    if (QTest::currentTestFailed())
+        return;
+    window->undoStack().setClean();
+    QDoubleSpinBox *spin = spinOf(Value::TestPressure);
+    QVERIFY(spin->hasFocus());
+    QTest::keyClick(spin, Qt::Key_N, Qt::ControlModifier);
+    QVERIFY(window->project().partIds().isEmpty());
+    QVERIFY(!window->simulation().isTestMode());
+    QCOMPARE(owners(), QStringList());
+    QCOMPARE(window->undoStack().count(), 0);
+}
+
+void TestEngineering::focusInTheTestPanelEditsNothing()
+{
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    for (int stroke = 0; stroke < 9; ++stroke)
+        QTest::mouseClick(named<QPushButton>(u"pumpButton"_s), Qt::LeftButton);
+    QCOMPARE(window->simulation().testStage(), TestStage::Holding);
+    for (const Value value : TestValues) {
+        QDoubleSpinBox *spin = spinOf(value);
+        QVERIFY(spin && spin->isVisible());
+        QTest::mouseClick(spin, Qt::LeftButton, {}, { spin->width() / 4, spin->height() / 2 });
+        QTRY_VERIFY(spin->hasFocus());
+        QTest::keyClick(spin, Qt::Key_Return);
+    }
+    canvas->setFocus();
+    QCOMPARE(window->undoStack().count(), 0);
+    QCOMPARE(window->simulation().testStage(), TestStage::Holding);
+    QCOMPARE(owners(), QStringList());
+}
+
+void TestEngineering::textsFollowTheUnit()
+{
+    pause();
+    Simulation &simulation = window->simulation();
+    auto *editor = window->findChild<Editor *>();
+    const auto tip = [this](const QString &name) { return named<QAction>(name)->toolTip(); };
+    const QString night = u"nightPressureAction"_s, drop = u"pressureDropAction"_s;
+    const QString test = u"pressureTestAction"_s;
+    QVERIFY(tip(night).contains(u"7.5 bar"_s));
+    QVERIFY(tip(drop).contains(u"1.5 bar"_s));
+    QVERIFY(tip(test).contains(u"9.0 bar"_s));
+
+    toggleDetails();
+    clickRiser(Line::Cold);
+    typeAndEnter(Value::NightPressure, u"8"_s);
+    typeAndEnter(Value::DropPressure, u"1"_s);
+    clickRiser(Line::Hot);
+    typeAndEnter(Value::NightPressure, u"8"_s);
+    QVERIFY(editor->setValue(pressureTestId(), Value::TestPressure, 8));
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY(simulation.setNightPressure(true));
+    QCOMPARE(message(), u"Night pressure: the risers are at 8.0 bar"_s);
+    QCOMPARE(tip(night),
+             u"Raises both risers to 8.0 bar, as at night when the building uses little water."_s);
+    QCOMPARE(
+            tip(drop),
+            u"Lowers the cold riser to 1.0 bar, as when the building draws a lot of cold water."_s);
+    QCOMPARE(
+            tip(test),
+            u"Pressure test\nPrepares the unit and tests it with a hand pump at 8.0 bar, as plumbers do before the water goes on."_s);
+
+    typeAndEnter(Value::NightPressure, u"6"_s);
+    const QString both = u"Night pressure: the cold riser is at 8.0 bar, the hot one at 6.0 bar"_s;
+    const QString bothTip
+            = u"Raises the cold riser to 8.0 bar and the hot one to 6.0 bar, as at night when the building uses little water."_s;
+    QCOMPARE(message(), both);
+    QCOMPARE(tip(night), bothTip);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"status-night"_s));
+
+    for (const auto &[code, nightText, coldAt, hotAt, oneAt, testAt] :
+         { std::tuple{ u"ru"_s,
+                       u"Ночное давление: в холодном стояке 8,0 бар, в горячем — 6,0 бар"_s,
+                       u"в холодном стояке до 8,0 бар"_s, u"в горячем — до 6,0 бар"_s,
+                       u"в холодном стояке до 1,0 бар"_s, u"при 8,0 бар"_s },
+           std::tuple{
+                   u"kk"_s,
+                   u"Түнгі қысым: суық су тік құбырында 8,0 бар, ыстық су тік құбырында 6,0 бар"_s,
+                   u"Суық су тік құбырындағы қысымды 8,0 бар дейін"_s,
+                   u"ыстық су тік құбырындағы қысымды 6,0 бар дейін"_s,
+                   u"Суық су тік құбырындағы қысымды 1,0 бар дейін"_s, u"8,0 бар қысымда"_s } }) {
+        chooseLanguage(code);
+        QCOMPARE(message(), nightText);
+        QVERIFY2(tip(night).contains(coldAt), qPrintable(tip(night)));
+        QVERIFY2(tip(night).contains(hotAt), qPrintable(tip(night)));
+        QVERIFY2(tip(drop).contains(oneAt), qPrintable(tip(drop)));
+        QVERIFY2(tip(test).contains(testAt), qPrintable(tip(test)));
+        QVERIFY(saveScreenshot(*window, u"f14"_s, u"status-night-"_s + code));
+        QToolTip::showText(window->mapToGlobal(QPoint(500, 300)), tip(night), window.get());
+        const QWidgetList tops = QApplication::topLevelWidgets();
+        const auto shown = std::ranges::find_if(tops, [](const QWidget *top) {
+            return top->isVisible() && top->inherits("QTipLabel");
+        });
+        QVERIFY(shown != tops.end());
+        QVERIFY(saveScreenshot(**shown, u"f14"_s, u"tooltip-night-"_s + code));
+        QToolTip::hideText();
+    }
+    chooseLanguage(u"en"_s);
+    QCOMPARE(message(), both);
+    QCOMPARE(tip(night), bothTip);
+
+    // The hot riser's 6, the test's 8, the hot one's 8, the drop and the cold one's 8, undone.
+    QVERIFY(editor->undo());
+    QCOMPARE(message(), u"Night pressure: the risers are at 8.0 bar"_s);
+    QVERIFY(tip(night).startsWith(u"Raises both risers to 8.0 bar"_s));
+    QVERIFY(editor->undo());
+    QVERIFY(tip(test).contains(u"9.0 bar"_s));
+    QVERIFY(editor->undo());
+    QCOMPARE(message(), u"Night pressure: the cold riser is at 8.0 bar, the hot one at 7.5 bar"_s);
+    QVERIFY(simulation.setPressureDrop(true));
+    QCOMPARE(message(), u"Pressure drop: the cold riser is at 1.0 bar"_s);
+    QVERIFY(editor->undo());
+    QCOMPARE(message(), u"Pressure drop: the cold riser is at 1.5 bar"_s);
+    QVERIFY(tip(drop).contains(u"1.5 bar"_s));
+    QVERIFY(simulation.setPressureDrop(false));
+    QVERIFY(editor->undo());
+    QCOMPARE(message(), u"Night pressure: the risers are at 7.5 bar"_s);
+    QVERIFY(tip(night).startsWith(u"Raises both risers to 7.5 bar"_s));
+}
+
+void TestEngineering::testValuesFitInEveryLanguage_data()
+{
+    QTest::addColumn<QString>("language");
+    for (const QString &code : { u"en"_s, u"ru"_s, u"kk"_s })
+        QTest::newRow(qPrintable(code)) << code;
+}
+
+void TestEngineering::testValuesFitInEveryLanguage()
+{
+    QFETCH(QString, language);
+    readyTest();
+    if (QTest::currentTestFailed())
+        return;
+    chooseLanguage(language);
+    typeAndEnter(Value::TestPressure, language == u"en"_s ? u"10.5"_s : u"10,5"_s);
+    if (QTest::currentTestFailed())
+        return;
+    const QString suffix = language == u"en"_s ? QString() : u'-' + language;
+    const QWidget *panel = named<QWidget>(u"pressureTestPanel"_s);
+    auto *area = qobject_cast<QScrollArea *>(panel->parentWidget()->parentWidget());
+    QVERIFY(area);
+    const auto check = [&] {
+        QTest::qWait(50); // the dock is laid out on the event loop
+        QCOMPARE_LE(panel->width(), area->viewport()->width());
+        for (const QLabel *label : panel->findChildren<QLabel *>()) {
+            if (!label->isVisible())
+                continue;
+            QVERIFY2(label->width() >= label->minimumSizeHint().width(), qPrintable(label->text()));
+            QVERIFY2(label->height() >= label->heightForWidth(label->width()),
+                     qPrintable(label->text()));
+        }
+        for (const Value value : TestValues) {
+            const QDoubleSpinBox *spin = spinOf(value);
+            QVERIFY(spin->isVisible());
+            QVERIFY(spin->width() >= spin->sizeHint().width());
+        }
+    };
+    check();
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-values"_s + suffix));
+    QVERIFY(!area->verticalScrollBar()->isVisible());
+
+    // With a result in a shorter window the panel scrolls, and its bar takes room of its own.
+    typeAndEnter(Value::HoldMinutes, u"1"_s);
+    Simulation &simulation = window->simulation();
+    for (int stroke = 0; stroke < 11; ++stroke)
+        QVERIFY(simulation.stroke());
+    simulation.step(60);
+    while (simulation.testStage() == TestStage::Lowering)
+        QVERIFY(simulation.release());
+    simulation.step(60);
+    QCOMPARE(simulation.testStage(), TestStage::Done);
+    window->resize(window->width(), 520);
+    check();
+    QVERIFY(area->verticalScrollBar()->isVisible());
+    area->ensureWidgetVisible(spinOf(Value::HoldMinutes));
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"test-values-scrolled"_s + suffix));
 }
 
 QTEST_MAIN(TestEngineering)

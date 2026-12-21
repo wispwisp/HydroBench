@@ -141,9 +141,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_testDock = new QDockWidget(this);
     m_testDock->setObjectName(QStringLiteral("pressureTestDock"));
     m_testDock->setFeatures(QDockWidget::DockWidgetMovable);
-    auto *testPanel = new PressureTestPanel(*m_project, *m_simulation, *m_editor);
-    m_testDock->setWidget(new PanelScroll(testPanel));
-    connect(testPanel, &PressureTestPanel::attachPumpPressed, m_scene, &EditorScene::startPumpPick);
+    m_testPanel = new PressureTestPanel(*m_project, *m_simulation, *m_editor);
+    m_testDock->setWidget(new PanelScroll(m_testPanel));
+    connect(m_testPanel, &PressureTestPanel::attachPumpPressed, m_scene,
+            &EditorScene::startPumpPick);
     addDockWidget(Qt::RightDockWidgetArea, m_testDock);
     tabifyDockWidget(m_properties, m_testDock);
     m_testDock->hide();
@@ -291,9 +292,11 @@ MainWindow::MainWindow(QWidget *parent)
     m_engineeringDetailsAction->setCheckable(true);
     m_engineeringDetailsAction->setChecked(Settings::savedEngineeringDetails());
     m_panel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
+    m_testPanel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     m_scene->setRisersSelectable(m_engineeringDetailsAction->isChecked());
     connect(m_engineeringDetailsAction, &QAction::toggled, this, [this](bool shown) {
         m_panel->setEngineeringDetails(shown);
+        m_testPanel->setEngineeringDetails(shown);
         m_scene->setRisersSelectable(shown);
         Settings::saveEngineeringDetails(shown);
     });
@@ -465,6 +468,7 @@ MainWindow::MainWindow(QWidget *parent)
         updateRisers();
     });
     connect(m_simulation, &Simulation::solved, this, &MainWindow::updateRisers);
+    connect(m_project, &Project::changed, this, &MainWindow::updatePressureToolTips);
 
     m_testToolBar = addToolBar(QString());
     m_testToolBar->setObjectName(QStringLiteral("pressureTestToolBar"));
@@ -584,6 +588,31 @@ void MainWindow::updateRisers()
     m_pressureDropAction->setChecked(m_simulation->isPressureDrop());
 }
 
+void MainWindow::updatePressureToolTips()
+{
+    const auto pressure = [this](const QString &object, EngineeringValue value) {
+        return pressureText(m_project->value(object, value));
+    };
+    const QString cold = pressure(riserId(Line::Cold), EngineeringValue::NightPressure);
+    const QString hot = pressure(riserId(Line::Hot), EngineeringValue::NightPressure);
+    m_nightPressureAction->setToolTip(
+            cold == hot
+                    ? tr("Raises both risers to %1, as at night when the building uses little "
+                         "water.")
+                              .arg(cold)
+                    : tr("Raises the cold riser to %1 and the hot one to %2, as at night when the "
+                         "building uses little water.")
+                              .arg(cold, hot));
+    m_pressureDropAction->setToolTip(
+            tr("Lowers the cold riser to %1, as when the building draws a lot of cold water.")
+                    .arg(pressure(riserId(Line::Cold), EngineeringValue::DropPressure)));
+    m_testAction->setToolTip(QStringLiteral("%1\n%2").arg(
+            m_testAction->text(),
+            tr("Prepares the unit and tests it with a hand pump at %1, as plumbers do before the "
+               "water goes on.")
+                    .arg(pressure(pressureTestId(), EngineeringValue::TestPressure))));
+}
+
 void MainWindow::updateTestMode()
 {
     const bool on = m_simulation->isTestMode();
@@ -594,7 +623,7 @@ void MainWindow::updateTestMode()
         m_testDock->show();
         m_testDock->raise();
     } else if (!on) {
-        m_testDock->hide();
+        m_testDock->hide(); // it sends a number half-typed there, as leaving the field does
     }
     // The test's dock took its room from the tutorial's, or gave it back; a split the learner
     // dragged stays while the dock stays.
@@ -636,21 +665,11 @@ void MainWindow::retranslateUi()
     m_pauseAction->setText(tr("Pause"));
     m_riserToolBar->setWindowTitle(tr("Risers"));
     m_nightPressureAction->setText(tr("Night pressure"));
-    m_nightPressureAction->setToolTip(
-            tr("Raises both risers to %1, as at night when the building uses little water.")
-                    .arg(pressureText(NightRiserPressure)));
     m_pressureDropAction->setText(tr("Pressure drop"));
-    m_pressureDropAction->setToolTip(
-            tr("Lowers the cold riser to %1, as when the building draws a lot of cold water.")
-                    .arg(pressureText(DroppedRiserPressure)));
     updateRisers();
     m_testToolBar->setWindowTitle(tr("Pressure test"));
     m_testAction->setText(tr("Pressure test"));
-    m_testAction->setToolTip(QStringLiteral("%1\n%2").arg(
-            m_testAction->text(),
-            tr("Prepares the unit and tests it with a hand pump at %1, as plumbers do before the "
-               "water goes on.")
-                    .arg(pressureText(TestPressure))));
+    updatePressureToolTips();
     m_pipeAction->setText(tr("Pipe"));
     m_pipeAction->setToolTip(tr("Run pipes: click a manifold outlet, then a fixture inlet."));
     m_newPipeSystemCombo->setToolTip(tr("The system of new pipes"));
@@ -713,6 +732,7 @@ bool MainWindow::saveAs()
 bool MainWindow::saveTo(const QString &path)
 {
     m_panel->sendTypedValues(); // a value typed but not confirmed belongs in the file
+    m_testPanel->sendTypedValues();
     QString error;
     if (!saveProject(path, *m_project, error)) {
         showFileError(tr("Can't save %1: %2").arg(QFileInfo(path).fileName(), error));
@@ -731,6 +751,7 @@ bool MainWindow::maybeSave()
 {
     // A shortcut leaves the focus in the field where a value may still be typed; it counts.
     m_panel->sendTypedValues();
+    m_testPanel->sendTypedValues();
     if (m_undoStack->isClean())
         return true;
     const QString text = m_filePath.isEmpty()

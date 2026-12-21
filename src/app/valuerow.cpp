@@ -16,11 +16,33 @@
 
 using namespace Qt::StringLiterals;
 
+// With a narrower range instead, the field would drop the digit that goes past it, and read a typed
+// 11 as 1 where 9 is the most.
+class LimitedSpinBox : public QDoubleSpinBox
+{
+public:
+    using QDoubleSpinBox::QDoubleSpinBox;
+    void setLimits(double min, double max)
+    {
+        m_min = min;
+        m_max = max;
+    }
+    void stepBy(int steps) override
+    {
+        QDoubleSpinBox::stepBy(steps);
+        setValue(std::clamp(value(), m_min, m_max));
+    }
+
+private:
+    double m_min = 0;
+    double m_max = 0;
+};
+
 ValueRow::ValueRow(EngineeringValue value, QWidget *parent)
     : QWidget(parent)
     , m_value(value)
     , m_label(new QLabel(this))
-    , m_spin(new QDoubleSpinBox(this))
+    , m_spin(new LimitedSpinBox(this))
 {
     const ValueSpec &spec = valueSpec(value);
     const QString key = QLatin1StringView(spec.key);
@@ -30,6 +52,7 @@ ValueRow::ValueRow(EngineeringValue value, QWidget *parent)
     m_spin->setObjectName(u"valueSpin_"_s + key);
     m_spin->setDecimals(spec.decimals); // before the range, which it rounds
     m_spin->setRange(spec.min, spec.max);
+    m_spin->setLimits(spec.min, spec.max);
     m_spin->setSingleStep(spec.step);
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -59,7 +82,7 @@ void ValueRow::showValue(double inUse, double defaultValue)
 
 void ValueRow::setLimits(double min, double max)
 {
-    m_spin->setRange(min, max);
+    m_spin->setLimits(min, max);
 }
 
 double ValueRow::typed()

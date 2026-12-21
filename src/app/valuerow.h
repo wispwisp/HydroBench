@@ -6,7 +6,7 @@
 #include <QString>
 #include <QWidget>
 
-class QDoubleSpinBox;
+class LimitedSpinBox;
 class QLabel;
 
 // A label and a spin box for one engineering value (ADR 0033). It edits nothing itself.
@@ -18,8 +18,9 @@ public:
     [[nodiscard]] EngineeringValue value() const;
     // The number, and the texts in the current language; a half-typed number is dropped.
     void showValue(double inUse, double defaultValue);
-    void setLimits(double min, double max); // narrower than the value's own range
-    [[nodiscard]] double typed();           // reads the text typed so far
+    // Where the arrows stop, inside the value's own range. A typed number may be past them.
+    void setLimits(double min, double max);
+    [[nodiscard]] double typed(); // reads the text typed so far
     [[nodiscard]] QSize minimumSizeHint() const override;
 signals:
     void committed(); // Enter, or the focus leaving
@@ -30,6 +31,6 @@ protected:
 private:
     EngineeringValue m_value;
     QLabel *m_label = nullptr;
-    QDoubleSpinBox *m_spin = nullptr;
+    LimitedSpinBox *m_spin = nullptr;
     QString m_shownText; // what showValue() left in the field
 };

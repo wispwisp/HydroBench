@@ -214,12 +214,22 @@ QString conditionText(const Project &project, const Simulation &simulation,
         return QCoreApplication::translate("Conditions", "%1 has shut %2")
                 .arg(project.designation(condition.key), valveNames(project, valves));
     }
-    case Condition::Kind::NightPressure:
-        return QCoreApplication::translate("Conditions", "Night pressure: the risers are at %1")
-                .arg(pressureText(NightRiserPressure));
+    case Condition::Kind::NightPressure: {
+        const QString cold
+                = pressureText(project.value(riserId(Line::Cold), EngineeringValue::NightPressure));
+        const QString hot
+                = pressureText(project.value(riserId(Line::Hot), EngineeringValue::NightPressure));
+        if (cold == hot)
+            return QCoreApplication::translate("Conditions", "Night pressure: the risers are at %1")
+                    .arg(cold);
+        return QCoreApplication::translate(
+                       "Conditions", "Night pressure: the cold riser is at %1, the hot one at %2")
+                .arg(cold, hot);
+    }
     case Condition::Kind::PressureDrop:
         return QCoreApplication::translate("Conditions", "Pressure drop: the cold riser is at %1")
-                .arg(pressureText(DroppedRiserPressure));
+                .arg(pressureText(
+                        project.value(riserId(Line::Cold), EngineeringValue::DropPressure)));
     case Condition::Kind::Backflow:
         return condition.key == riserId(Line::Cold)
                 ? QCoreApplication::translate("Conditions", "Water flows back into the cold riser")

@@ -5,6 +5,7 @@
 #include "app/editor.h"
 #include "app/pressuretesttext.h"
 #include "app/readings.h"
+#include "app/valuerow.h"
 #include "core/pressuretest.h"
 #include "core/project.h"
 #include "core/simulation.h"
@@ -22,6 +23,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -108,6 +110,8 @@ PressureTestPanel::PressureTestPanel(Project &project, Simulation &simulation, E
     m_stage = makeLabel(u"stageLabel"_s, this);
     m_timeLeft = makeLabel(u"timeLeftLabel"_s, this);
     m_result = makeLabel(u"resultLabel"_s, this);
+    m_engineeringHeading = makeLabel(u"testEngineeringHeading"_s, this);
+    m_engineeringHeading->setFont(bold);
 
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(m_title);
@@ -120,6 +124,16 @@ PressureTestPanel::PressureTestPanel(Project &project, Simulation &simulation, E
     layout->addWidget(m_stage);
     layout->addWidget(m_timeLeft);
     layout->addWidget(m_result);
+    layout->addWidget(m_engineeringHeading);
+    const auto addValue = [&](EngineeringValue value) {
+        auto *valueRow = new ValueRow(value, this);
+        layout->addWidget(valueRow);
+        connect(valueRow, &ValueRow::committed, this, &PressureTestPanel::sendTypedValues);
+        return valueRow;
+    };
+    m_testPressure = addValue(EngineeringValue::TestPressure);
+    m_workingPressure = addValue(EngineeringValue::WorkingPressure);
+    m_holdMinutes = addValue(EngineeringValue::HoldMinutes);
     layout->addStretch();
 
     // A button asks the gate and the test's own rules first; a refusal changes nothing.
@@ -141,13 +155,51 @@ PressureTestPanel::PressureTestPanel(Project &project, Simulation &simulation, E
     connect(&m_simulation, &Simulation::solved, this, &PressureTestPanel::refresh);
     connect(&m_simulation, &Simulation::advanced, this, &PressureTestPanel::refresh);
     connect(&m_project, &Project::changed, this, &PressureTestPanel::refresh);
+    connect(&m_project, &Project::changed, this, &PressureTestPanel::refreshValues);
+    // Another unit ends the mode in its first solve, before that changed() gets here. That hides
+    // the panel, which sends the focused field: by then it must not hold the last unit's number.
+    connect(&m_project, &Project::replaced, this, &PressureTestPanel::refreshValues);
+    refreshValues();
     refresh();
+}
+
+void PressureTestPanel::sendTypedValues()
+{
+    // Read before anything is sent: sending one value fills every field again from the unit.
+    double test = m_testPressure->typed();
+    double working = m_workingPressure->typed();
+    const double minutes = m_holdMinutes->typed();
+    // The working pressure can't be above the test pressure. The one just typed stops at the other,
+    // and the working one if both were.
+    if (working > test) {
+        if (showsTheSame(EngineeringValue::WorkingPressure, working,
+                         testValue(EngineeringValue::WorkingPressure)))
+            test = working;
+        else
+            working = test;
+    }
+    // The test pressure twice: one below the unit's working pressure fits only once that is down.
+    for (const auto &[value, x] : { std::pair{ EngineeringValue::TestPressure, test },
+                                    std::pair{ EngineeringValue::WorkingPressure, working },
+                                    std::pair{ EngineeringValue::TestPressure, test },
+                                    std::pair{ EngineeringValue::HoldMinutes, minutes } })
+        m_editor.setValue(pressureTestId(), value, x);
+    refreshValues();
+}
+
+void PressureTestPanel::setEngineeringDetails(bool shown)
+{
+    sendTypedValues();
+    m_engineeringDetails = shown;
+    refreshValues();
 }
 
 void PressureTestPanel::changeEvent(QEvent *event)
 {
-    if (event->type() == QEvent::LanguageChange)
+    if (event->type() == QEvent::LanguageChange) {
+        refreshValues();
         refresh();
+    }
     QWidget::changeEvent(event);
 }
 
@@ -208,11 +260,12 @@ void PressureTestPanel::refreshPump()
     const std::optional<PortRef> pump = m_simulation.pump();
     // A warning before pumping, and a build and a solve each time: not asked in the stages.
     const TestStage stage = m_simulation.testStage();
+    const double pumped = pumpedTo(testValue(EngineeringValue::TestPressure));
     const QStringList rated = stage == TestStage::None || stage == TestStage::Pumping
-            ? m_simulation.ratedBelow(TestPressure) // empty without a pump
+            ? m_simulation.ratedBelow(pumped) // empty without a pump
             : QStringList();
     m_ratedBelow->setText(tr("At %1 these would be above their rating: %2")
-                                  .arg(pressureText(TestPressure), designations(rated)));
+                                  .arg(pressureText(pumped), designations(rated)));
     m_ratedBelow->setVisible(!rated.isEmpty());
     m_attachPump->setText(tr("Attach the pump"));
     m_attachPump->setVisible(!pump);
@@ -231,20 +284,22 @@ void PressureTestPanel::refreshPump()
 void PressureTestPanel::refreshStage()
 {
     const TestStage stage = m_simulation.testStage();
+    const QString test = pressureText(testValue(EngineeringValue::TestPressure));
+    const QString working = pressureText(testValue(EngineeringValue::WorkingPressure));
     QString text;
     switch (stage) {
     case TestStage::None:
     case TestStage::Pumping:
-        text = tr("Pump to %1").arg(pressureText(TestPressure));
+        text = tr("Pump to %1").arg(test);
         break;
     case TestStage::Holding:
-        text = tr("Stage 1 of 2: hold at %1").arg(pressureText(TestPressure));
+        text = tr("Stage 1 of 2: hold at %1").arg(test);
         break;
     case TestStage::Lowering:
-        text = tr("Let the pressure down to %1").arg(pressureText(WorkingPressure));
+        text = tr("Let the pressure down to %1").arg(working);
         break;
     case TestStage::Working:
-        text = tr("Stage 2 of 2: hold at %1").arg(pressureText(WorkingPressure));
+        text = tr("Stage 2 of 2: hold at %1").arg(working);
         break;
     case TestStage::Done:
         break;
@@ -255,6 +310,30 @@ void PressureTestPanel::refreshStage()
     m_timeLeft->setVisible(stage == TestStage::Holding || stage == TestStage::Working);
     m_result->setText(stage == TestStage::Done ? resultText() : QString());
     m_result->setVisible(stage == TestStage::Done);
+}
+
+void PressureTestPanel::refreshValues()
+{
+    m_testPressure->setLimits(testValue(EngineeringValue::WorkingPressure),
+                              valueSpec(EngineeringValue::TestPressure).max);
+    m_workingPressure->setLimits(valueSpec(EngineeringValue::WorkingPressure).min,
+                                 testValue(EngineeringValue::TestPressure));
+    m_engineeringHeading->setText(tr("Engineering"));
+    m_engineeringHeading->setVisible(m_engineeringDetails);
+    const std::initializer_list<ValueRow *> rows{ m_testPressure, m_workingPressure,
+                                                  m_holdMinutes };
+    for (ValueRow *row : rows)
+        row->showValue(testValue(row->value()),
+                       m_project.defaultValue(pressureTestId(), row->value()));
+    // Hiding the focused field sends it: only now, with the unit's numbers in all of them.
+    for (ValueRow *row : rows)
+        row->setVisible(m_engineeringDetails);
+    layout()->activate(); // as in refresh()
+}
+
+double PressureTestPanel::testValue(EngineeringValue value) const
+{
+    return m_project.value(pressureTestId(), value);
 }
 
 QString PressureTestPanel::resultText() const
