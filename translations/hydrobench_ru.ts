@@ -2488,6 +2488,7 @@ Do you want to delete it anyway?</source>
     </message>
     <message>
         <location filename="../src/app/readings.cpp" line="40"/>
+        <location filename="../src/app/resultstext.cpp" line="127"/>
         <source>%1 L/min</source>
         <translation>%1 л/мин</translation>
     </message>
@@ -2495,6 +2496,182 @@ Do you want to delete it anyway?</source>
         <location filename="../src/app/readings.cpp" line="45"/>
         <source>%1 L</source>
         <translation>%1 л</translation>
+    </message>
+</context>
+<context>
+    <name>Results</name>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="43"/>
+        <source>broken at %1, rated %2</source>
+        <translation>сломано при %1, рассчитано на %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="46"/>
+        <source>leaks</source>
+        <translation>течёт</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="48"/>
+        <source>burst hose</source>
+        <translation>разрыв шланга</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="50"/>
+        <source>drips</source>
+        <translation>подтекает</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="52"/>
+        <source>pours</source>
+        <translation>льётся</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="54"/>
+        <source>no water</source>
+        <translation>нет воды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="56"/>
+        <source>weak</source>
+        <translation>слабый напор</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="58"/>
+        <source>flows back</source>
+        <translation>вода идёт обратно</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="60"/>
+        <source>clogged</source>
+        <translation>засор</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="62"/>
+        <source>mesh %1% open</source>
+        <translation>сетка открыта на %1%</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="65"/>
+        <source>open</source>
+        <translation>открыто</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="67"/>
+        <source>shut</source>
+        <translation>закрыто</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="72"/>
+        <source>open: %1</source>
+        <translation>открыто: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="75"/>
+        <source>on</source>
+        <translation>включено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="77"/>
+        <source>off</source>
+        <translation>выключено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="79"/>
+        <source>filling</source>
+        <translation>наполняется</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="81"/>
+        <source>plugged</source>
+        <translation>заглушено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="83"/>
+        <source>night pressure</source>
+        <translation>ночное давление</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="85"/>
+        <source>pressure drop</source>
+        <translation>падение давления</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="99"/>
+        <source>to %1</source>
+        <translation>к «%1»</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="101"/>
+        <source>to %1, cold</source>
+        <translation>к «%1», холодная</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="102"/>
+        <source>to %1, hot</source>
+        <translation>к «%1», горячая</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="125"/>
+        <source>%1 of %2</source>
+        <translation>%1 из %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="139"/>
+        <source>min %1</source>
+        <translation>мин. %1</translation>
+    </message>
+</context>
+<context>
+    <name>ResultsTable</name>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="26"/>
+        <source>Fixtures</source>
+        <translation>Сантехприборы</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="28"/>
+        <source>Pipes</source>
+        <translation>Подводки</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="30"/>
+        <source>Cold line</source>
+        <translation>Холодная линия</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="32"/>
+        <source>Hot line</source>
+        <translation>Горячая линия</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="121"/>
+        <source>Object</source>
+        <translation>Объект</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="122"/>
+        <source>Pressure</source>
+        <translation>Давление</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="123"/>
+        <source>Lost</source>
+        <translation>Потеря</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="124"/>
+        <source>Limit</source>
+        <translation>Предел</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="125"/>
+        <source>Flow</source>
+        <translation>Расход</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstable.cpp" line="126"/>
+        <source>State</source>
+        <translation>Состояние</translation>
     </message>
 </context>
 <context>

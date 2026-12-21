@@ -5,22 +5,31 @@
 #include "app/language.h"
 #include "app/objectlabel.h"
 #include "app/readings.h"
+#include "app/resultstable.h"
+#include "app/resultstext.h"
 #include "app/settings.h"
+#include "app/theme.h"
 #include "core/catalog.h"
 #include "core/leaks.h"
 #include "core/project.h"
+#include "core/results.h"
 #include "core/simulation.h"
 #include "core/simulationevent.h"
+#include "screenshot.h"
 #include "testsettings.h"
 #include "tutorialunit.h"
 
 #include <QApplication>
 #include <QHash>
+#include <QHeaderView>
 #include <QList>
 #include <QRegularExpression>
+#include <QScrollBar>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 using Kind = SimulationEvent::Kind;
@@ -293,6 +302,34 @@ private slots:
     void aUnitsOwnLines();
     void logTimes_data();
     void logTimes();
+    void tableCells();
+    void aStoppedMixerShowsBothInlets();
+    void smallFlowsReadZero();
+    void stateTexts_data();
+    void stateTexts();
+    void numbersFollowTheLanguage();
+    void tableShowsTheRows();
+    void marksColourTheRow();
+    void keepsRowAndScroll();
+    void aVanishedCurrentRowLeavesNone();
+    void hiddenTableStandsStill();
+    void changesAreCoalesced();
+    void marksReadOnBothThemes();
+    void marksFollowTheTheme();
+    void clicksNameTheObject();
+    void screenshots();
+
+private:
+    void threeOn();
+    [[nodiscard]] QStringList cellsOf(const QString &object) const;
+    [[nodiscard]] QString pipeOf(const QString &type, const QString &port) const;
+    // The row of the item whose object it is; -1 if there is none.
+    [[nodiscard]] static int rowOf(const QTableWidget &table, const QString &object);
+    [[nodiscard]] static QString textAt(const QTableWidget &table, const QString &object,
+                                        int column);
+
+    Project m_project{ embeddedCatalog() };
+    Simulation m_simulation{ m_project };
 };
 
 void TestResultsGui::initTestCase()
@@ -306,6 +343,9 @@ void TestResultsGui::init()
 {
     clearSettings();
     installLanguage(Language::English);
+    Theme::apply(Theme::Mode::Dark);
+    m_project.replace(tutorialUnit());
+    m_simulation.reset();
 }
 
 void TestResultsGui::exactNumbers()
@@ -543,6 +583,405 @@ void TestResultsGui::logTimes()
     QFETCH(double, seconds);
     QFETCH(QString, expected);
     QCOMPARE(logTime(seconds), expected);
+}
+
+void TestResultsGui::threeOn()
+{
+    openEverything(m_project, m_simulation);
+    for (const QString &type : { u"bath-mixer"_s, u"washing-machine"_s, u"dishwasher"_s })
+        QVERIFY(m_simulation.setOn(fixtureOf(m_project, type), true));
+}
+
+QStringList TestResultsGui::cellsOf(const QString &object) const
+{
+    for (const ResultRow &row : resultRows(m_project, m_simulation)) {
+        if (row.object == object)
+            return resultCells(m_project, row);
+    }
+    return { u"no such row"_s };
+}
+
+QString TestResultsGui::pipeOf(const QString &type, const QString &port) const
+{
+    return m_project.pipeOn({ fixtureOf(m_project, type), port })->id;
+}
+
+int TestResultsGui::rowOf(const QTableWidget &table, const QString &object)
+{
+    for (int row = 0; row < table.rowCount(); ++row) {
+        if (table.item(row, 0) && table.item(row, 0)->data(Qt::UserRole).toString() == object)
+            return row;
+    }
+    return -1;
+}
+
+QString TestResultsGui::textAt(const QTableWidget &table, const QString &object, int column)
+{
+    const int row = rowOf(table, object);
+    return row < 0 || !table.item(row, column) ? u"no such row"_s : table.item(row, column)->text();
+}
+
+void TestResultsGui::tableCells()
+{
+    threeOn();
+    QCOMPARE(cellsOf(fixtureOf(m_project, u"dishwasher"_s)),
+             (QStringList{ u"Dishwasher"_s,
+                           u"1.89 bar"_s,
+                           {},
+                           u"min 1.96"_s,
+                           u"11.8 of 12 L/min"_s,
+                           u"weak"_s }));
+    QCOMPARE(cellsOf(partNamed(m_project, u"PRV1"_s)),
+             (QStringList{ u"PRV1"_s, u"3.55 → 2.09"_s, u"1.46"_s, u"16"_s, u"21.3 L/min"_s, {} }));
+    QCOMPARE(cellsOf(pipeOf(u"dishwasher"_s, u"cold"_s)).first(), u"to Dishwasher"_s);
+    QCOMPARE(cellsOf(pipeOf(u"bath-mixer"_s, u"cold"_s)).first(),
+             u"to Bath and shower mixer, cold"_s);
+    QCOMPARE(cellsOf(pipeOf(u"bath-mixer"_s, u"hot"_s)).first(),
+             u"to Bath and shower mixer, hot"_s);
+    QCOMPARE(cellsOf(pipeOf(u"dishwasher"_s, u"cold"_s)).mid(1, 4),
+             (QStringList{ u"2.01 → 1.89"_s, u"0.12"_s, u"20"_s, u"11.8 L/min"_s }));
+    QCOMPARE(cellsOf(riserId(Line::Cold)).first(), u"Cold riser"_s);
+    // A switched off fixture has no flow.
+    QCOMPARE(cellsOf(fixtureOf(m_project, u"toilet-cistern"_s)).mid(3, 3),
+             (QStringList{ u"min 1.96"_s, {}, u"off"_s }));
+}
+
+void TestResultsGui::aStoppedMixerShowsBothInlets()
+{
+    openEverything(m_project, m_simulation);
+    QVERIFY(m_simulation.setOpen(partNamed(m_project, u"M1"_s), 3, false));
+    // Nothing flows from the cold inlet to the hot one: a slash, not an arrow.
+    QCOMPARE(cellsOf(fixtureOf(m_project, u"bath-mixer"_s)).at(1), u"0.00 / 3.00"_s);
+}
+
+void TestResultsGui::smallFlowsReadZero()
+{
+    ResultRow row;
+    row.object = riserId(Line::Cold);
+    row.flow = -0.04;
+    QCOMPARE(resultCells(m_project, row).at(4), u"0.0 L/min"_s);
+    row.flow = -1.26;
+    QCOMPARE(resultCells(m_project, row).at(4), u"-1.3 L/min"_s);
+    row.group = ResultRow::Group::Pipes;
+    row.limit = 1.5;
+    QCOMPARE(resultCells(m_project, row).at(3), u"1.5"_s);
+}
+
+void TestResultsGui::stateTexts_data()
+{
+    using StateKind = ResultState::Kind;
+    QTest::addColumn<QList<ResultState>>("states");
+    QTest::addColumn<QString>("text");
+    const auto add = [](const char *name, QList<ResultState> states, const QString &text) {
+        QTest::newRow(name) << states << text;
+    };
+    add("broken", { { StateKind::Broken, 3.0, 2.5 } }, u"broken at 3.0 bar, rated 2.5"_s);
+    add("leaks", { { StateKind::Leaks, 0.1 } }, u"leaks 0.1 L/min"_s);
+    add("tiny leak", { { StateKind::Leaks, 0.04 } }, u"leaks"_s);
+    add("burst hose", { { StateKind::BurstHose, 31.67 } }, u"burst hose 31.7 L/min"_s);
+    add("drips", { { StateKind::Drips, 0.3 } }, u"drips 0.3 L/min"_s);
+    add("pours", { { StateKind::Pours, 62.1 } }, u"pours 62.1 L/min"_s);
+    add("no water", { { StateKind::NoWater } }, u"no water"_s);
+    add("weak", { { StateKind::Weak } }, u"weak"_s);
+    add("flows back", { { StateKind::FlowsBack } }, u"flows back"_s);
+    add("clogged", { { StateKind::Clogged }, { StateKind::MeshOpen, 0.4 } },
+        u"clogged, mesh 40% open"_s);
+    add("mesh", { { StateKind::MeshOpen, 0.9 } }, u"mesh 90% open"_s);
+    add("open", { { StateKind::Open } }, u"open"_s);
+    add("shut", { { StateKind::Shut } }, u"shut"_s);
+    add("outlets", { { StateKind::OutletsOpen, 0, 0, { 1, 3 } } }, u"open: 1, 3"_s);
+    add("on", { { StateKind::On } }, u"on"_s);
+    add("off", { { StateKind::Off } }, u"off"_s);
+    add("filling", { { StateKind::Filling } }, u"filling"_s);
+    add("plugged", { { StateKind::Plugged } }, u"plugged"_s);
+    add("night", { { StateKind::NightPressure } }, u"night pressure"_s);
+    add("drop", { { StateKind::PressureDrop } }, u"pressure drop"_s);
+    add("several", { { StateKind::Leaks, 2 }, { StateKind::Weak }, { StateKind::Open } },
+        u"leaks 2.0 L/min, weak, open"_s);
+    add("none", {}, QString());
+}
+
+void TestResultsGui::stateTexts()
+{
+    QFETCH(QList<ResultState>, states);
+    QFETCH(QString, text);
+    ResultRow row;
+    row.object = fixtureOf(m_project, u"dishwasher"_s);
+    row.states = states;
+    QCOMPARE(resultCells(m_project, row).at(5), text);
+}
+
+void TestResultsGui::numbersFollowTheLanguage()
+{
+    threeOn();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    const QString pipe = pipeOf(u"dishwasher"_s, u"cold"_s);
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    QTRY_COMPARE(textAt(table, dishwasher, 1), u"1.89 bar"_s);
+    QCOMPARE(textAt(table, dishwasher, 5), u"weak"_s);
+    QCOMPARE(table.horizontalHeaderItem(0)->text(), u"Object"_s);
+
+    installLanguage(Language::Russian);
+    QTRY_COMPARE(textAt(table, dishwasher, 1), u"1,89 бар"_s);
+    QCOMPARE(textAt(table, dishwasher, 3), u"мин. 1,96"_s);
+    QCOMPARE(textAt(table, dishwasher, 4), u"11,8 из 12 л/мин"_s);
+    QCOMPARE(textAt(table, dishwasher, 5), u"слабый напор"_s);
+    QCOMPARE(textAt(table, pipe, 0), u"к «Посудомоечная машина»"_s);
+    QCOMPARE(table.horizontalHeaderItem(1)->text(), u"Давление"_s);
+    QCOMPARE(table.item(0, 0)->text(), u"Сантехприборы"_s);
+
+    installLanguage(Language::Kazakh);
+    QTRY_COMPARE(textAt(table, dishwasher, 1), u"1,89 бар"_s);
+    QVERIFY(textAt(table, dishwasher, 5) != u"weak"_s);
+    QVERIFY(table.horizontalHeaderItem(1)->text() != u"Pressure"_s);
+    QVERIFY(table.item(0, 0)->text() != u"Fixtures"_s);
+}
+
+void TestResultsGui::tableShowsTheRows()
+{
+    threeOn();
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    const QList<ResultRow> rows = resultRows(m_project, m_simulation);
+    QTRY_VERIFY(table.rowCount() > rows.size());
+    int objects = 0;
+    QStringList headings;
+    for (int row = 0; row < table.rowCount(); ++row) {
+        const QTableWidgetItem *item = table.item(row, 0);
+        if (item->data(Qt::UserRole).toString().isEmpty()) {
+            headings << item->text();
+            QVERIFY(item->font().bold());
+            QVERIFY(!(item->flags() & Qt::ItemIsSelectable));
+            QCOMPARE(table.columnSpan(row, 0), 6);
+        } else {
+            QCOMPARE(item->data(Qt::UserRole).toString(), rows[objects].object);
+            ++objects;
+        }
+    }
+    QCOMPARE(objects, rows.size());
+    QCOMPARE(headings, (QStringList{ u"Fixtures"_s, u"Pipes"_s, u"Cold line"_s, u"Hot line"_s }));
+    QVERIFY(!table.verticalHeader()->isVisible());
+    QCOMPARE(table.selectionBehavior(), QAbstractItemView::SelectRows);
+    QCOMPARE(table.selectionMode(), QAbstractItemView::SingleSelection);
+    QCOMPARE(table.editTriggers(), QAbstractItemView::NoEditTriggers);
+    QVERIFY(!table.isSortingEnabled());
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    const int row = rowOf(table, dishwasher);
+    QVERIFY(table.item(row, 0)->textAlignment() & Qt::AlignLeft);
+    QVERIFY(table.item(row, 1)->textAlignment() & Qt::AlignRight);
+    QVERIFY(table.item(row, 4)->textAlignment() & Qt::AlignRight);
+    QVERIFY(table.item(row, 5)->textAlignment() & Qt::AlignLeft);
+}
+
+void TestResultsGui::marksColourTheRow()
+{
+    threeOn();
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QTRY_VERIFY(rowOf(table, dishwasher) >= 0);
+    const int row = rowOf(table, dishwasher);
+    const auto colour = [&](int column) { return table.item(row, column)->foreground().color(); };
+    QCOMPARE(colour(0), Theme::warningColor());
+    QCOMPARE(colour(5), Theme::warningColor());
+    QVERIFY(table.item(row, 1)->foreground().style() == Qt::NoBrush);
+
+    QVERIFY(m_simulation.setFault(dishwasher, FixtureFault::BurstHose));
+    QTRY_COMPARE(colour(0), Theme::faultColor());
+    QCOMPARE(colour(5), Theme::faultColor());
+    // A row without a mark has no colour of its own.
+    const int plain = rowOf(table, fixtureOf(m_project, u"toilet-cistern"_s));
+    QVERIFY(table.item(plain, 0)->foreground().style() == Qt::NoBrush);
+    QVERIFY(table.item(plain, 5)->foreground().style() == Qt::NoBrush);
+}
+
+void TestResultsGui::keepsRowAndScroll()
+{
+    openEverything(m_project, m_simulation);
+    ResultsTable table(m_project, m_simulation);
+    table.resize(700, 230);
+    table.show();
+    const QString reducer = partNamed(m_project, u"PRV1"_s);
+    QTRY_VERIFY(rowOf(table, reducer) > 0);
+    QTest::qWait(30); // the scroll bar's range follows the layout
+    QVERIFY(table.verticalScrollBar()->maximum() > 10);
+
+    table.setCurrentCell(rowOf(table, reducer), 0);
+    table.verticalScrollBar()->setValue(rowOf(table, reducer) - 2);
+    const auto topObject
+            = [&] { return table.item(table.rowAt(0), 0)->data(Qt::UserRole).toString(); };
+    const QString top = topObject();
+    const int topRow = table.rowAt(0);
+    const auto currentObject = [&] {
+        return table.currentItem() ? table.currentItem()->data(Qt::UserRole).toString() : QString();
+    };
+    QCOMPARE(currentObject(), reducer);
+
+    // A fixture is switched on, and a joint above the reducer starts to leak: a row comes above.
+    QVERIFY(m_simulation.setOn(fixtureOf(m_project, u"toilet-cistern"_s), true));
+    const QString key = partNamed(m_project, u"WM1"_s) + u'|' + partNamed(m_project, u"CV1"_s);
+    const Joint joint = *m_project.joint(key);
+    QStringList sealings;
+    for (const Seal &seal : joint.seals)
+        sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
+    QVERIFY(m_project.setJointChoice(key, { joint.way, sealings }));
+    QTRY_VERIFY(rowOf(table, key) >= 0);
+    QVERIFY(rowOf(table, key) < rowOf(table, reducer));
+    QCOMPARE(textAt(table, fixtureOf(m_project, u"toilet-cistern"_s), 5), u"filling"_s);
+
+    QCOMPARE(currentObject(), reducer);
+    QCOMPARE(table.currentRow(), rowOf(table, reducer));
+    QCOMPARE(table.selectedItems().first()->data(Qt::UserRole).toString(), reducer);
+    QCOMPARE(topObject(), top);
+    QCOMPARE(table.rowAt(0), topRow + 1);
+}
+
+void TestResultsGui::aVanishedCurrentRowLeavesNone()
+{
+    openEverything(m_project, m_simulation);
+    const QString key = partNamed(m_project, u"WM1"_s) + u'|' + partNamed(m_project, u"CV1"_s);
+    const Joint joint = *m_project.joint(key);
+    QStringList leaking, sound;
+    for (const Seal &seal : joint.seals) {
+        leaking << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
+        sound << (seal.kind == SealKind::Nut ? u"gasket"_s : seal.sealing);
+    }
+    QVERIFY(m_project.setJointChoice(key, { joint.way, leaking }));
+    ResultsTable table(m_project, m_simulation);
+    table.resize(700, 600);
+    table.show();
+    QTRY_VERIFY(rowOf(table, key) >= 0);
+    table.setCurrentCell(rowOf(table, key), 0);
+    QVERIFY(m_project.setJointChoice(key, { joint.way, sound }));
+    QTRY_COMPARE(rowOf(table, key), -1);
+    QCOMPARE(table.currentRow(), -1);
+    QVERIFY(table.selectedItems().isEmpty());
+}
+
+void TestResultsGui::hiddenTableStandsStill()
+{
+    openEverything(m_project, m_simulation);
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QVERIFY(m_simulation.setOn(dishwasher, true));
+    QTest::qWait(30);
+    QCOMPARE(table.rowCount(), 0); // never shown, never worked out
+
+    table.show();
+    QCOMPARE(textAt(table, dishwasher, 5), u"on"_s); // up to date as it appears
+    table.hide();
+    QVERIFY(m_simulation.setOn(dishwasher, false));
+    QTest::qWait(30);
+    QCOMPARE(textAt(table, dishwasher, 5), u"on"_s);
+    table.show();
+    QCOMPARE(textAt(table, dishwasher, 5), u"off"_s);
+}
+
+void TestResultsGui::changesAreCoalesced()
+{
+    openEverything(m_project, m_simulation);
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QCOMPARE(textAt(table, dishwasher, 5), u"off"_s);
+    QVERIFY(m_simulation.setOn(dishwasher, true));
+    QCOMPARE(textAt(table, dishwasher, 5), u"off"_s); // not before the event loop
+    QTRY_COMPARE(textAt(table, dishwasher, 5), u"on"_s);
+}
+
+void TestResultsGui::marksReadOnBothThemes()
+{
+    const auto luminance = [](const QColor &colour) {
+        const auto channel = [](double value) {
+            return value <= 0.03928 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(colour.redF()) + 0.7152 * channel(colour.greenF())
+                + 0.0722 * channel(colour.blueF());
+    };
+    for (const Theme::Mode mode : { Theme::Mode::Dark, Theme::Mode::Light }) {
+        Theme::apply(mode);
+        const double base = luminance(QApplication::palette().color(QPalette::Base));
+        for (const QColor &mark : { Theme::warningColor(), Theme::faultColor() }) {
+            QVERIFY(mark.isValid());
+            const double mine = luminance(mark);
+            const double contrast = (std::max(mine, base) + 0.05) / (std::min(mine, base) + 0.05);
+            QVERIFY2(contrast >= 4.5, qPrintable(u"contrast %1"_s.arg(contrast)));
+        }
+    }
+    QVERIFY(Theme::warningColor() != Theme::faultColor());
+}
+
+void TestResultsGui::marksFollowTheTheme()
+{
+    threeOn();
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QTRY_VERIFY(rowOf(table, dishwasher) >= 0);
+    const QColor dark = Theme::warningColor();
+    Theme::apply(Theme::Mode::Light);
+    QVERIFY(Theme::warningColor() != dark);
+    QTRY_COMPARE(table.item(rowOf(table, dishwasher), 0)->foreground().color(),
+                 Theme::warningColor());
+}
+
+void TestResultsGui::clicksNameTheObject()
+{
+    threeOn();
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 600);
+    table.show();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QTRY_VERIFY(rowOf(table, dishwasher) >= 0);
+    QSignalSpy spy(&table, &ResultsTable::objectClicked);
+    const auto click = [&](int row, int column) {
+        QTest::mouseClick(table.viewport(), Qt::LeftButton, {},
+                          table.visualItemRect(table.item(row, column)).center());
+    };
+    click(rowOf(table, dishwasher), 2);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.takeFirst().at(0).toString(), dishwasher);
+    QCOMPARE(table.currentRow(), rowOf(table, dishwasher));
+    click(0, 0); // the "Fixtures" heading
+    QCOMPARE(spy.count(), 0);
+    QCOMPARE(table.currentRow(), rowOf(table, dishwasher)); // a heading doesn't take the row
+}
+
+void TestResultsGui::screenshots()
+{
+    threeOn();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QVERIFY(m_simulation.setFault(fixtureOf(m_project, u"washing-machine"_s),
+                                  FixtureFault::BurstHose));
+    ResultsTable table(m_project, m_simulation);
+    table.resize(820, 430);
+    table.show();
+    QTRY_VERIFY(rowOf(table, dishwasher) >= 0);
+    table.setCurrentCell(rowOf(table, dishwasher), 0);
+    for (const auto &[mode, name] : { std::pair{ Theme::Mode::Dark, u"table-dark"_s },
+                                      std::pair{ Theme::Mode::Light, u"table-light"_s } }) {
+        Theme::apply(mode);
+        QTest::qWait(50);
+        QVERIFY(saveScreenshot(table, u"f15"_s, name));
+    }
+    Theme::apply(Theme::Mode::Dark);
+    table.scrollToItem(table.item(rowOf(table, partNamed(m_project, u"PRV1"_s)), 0),
+                       QAbstractItemView::PositionAtCenter);
+    QTest::qWait(50);
+    QVERIFY(saveScreenshot(table, u"f15"_s, u"table-cold-line"_s));
+    installLanguage(Language::Russian);
+    QTest::qWait(50);
+    QVERIFY(saveScreenshot(table, u"f15"_s, u"table-ru"_s));
+    installLanguage(Language::Kazakh);
+    QTest::qWait(50);
+    QVERIFY(saveScreenshot(table, u"f15"_s, u"table-kk"_s));
 }
 
 QTEST_MAIN(TestResultsGui)

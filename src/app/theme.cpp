@@ -120,4 +120,14 @@ QColor ringEdgeColor()
     return { 0x1c, 0x1e, 0x21 };
 }
 
+QColor warningColor()
+{
+    return appliedMode == Mode::Light ? QColor(150, 90, 0) : ringColor();
+}
+
+QColor faultColor()
+{
+    return appliedMode == Mode::Light ? refusedColor() : QColor(255, 110, 110);
+}
+
 } // namespace Theme
