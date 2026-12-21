@@ -1011,8 +1011,7 @@ std::optional<EngineeringValues> acceptedValues(const Project &project, const QS
                                                 const EngineeringValues &values)
 {
     const std::optional<Defaults> defaults = defaultsOf(project, object);
-    const std::optional<EngineeringValues> own
-            = defaults ? checked(values, *defaults) : std::nullopt;
+    std::optional<EngineeringValues> own = defaults ? checked(values, *defaults) : std::nullopt;
     if (own && object == pressureTestId()
         && own->value(EngineeringValue::WorkingPressure, WorkingPressure)
                 > own->value(EngineeringValue::TestPressure, TestPressure))

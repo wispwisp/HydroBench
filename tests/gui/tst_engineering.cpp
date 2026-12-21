@@ -222,7 +222,7 @@ private:
     void restart();        // another window, with the scenario's file open
     int fillSeconds();     // flushes the toilet and counts until it is full
     double machineKnock(); // bar, the spike of the washing machine switched on and off
-    QStringList brokenNames() const;
+    [[nodiscard]] QStringList brokenNames() const;
     // Everything that reads the water: each text on the board, the risers' readout, the status bar
     // and the numbers of the latest solve.
     [[nodiscard]] QStringList readings() const;
@@ -2031,7 +2031,7 @@ void TestEngineering::clickBrokenMenu(const QString &action)
     auto *menu = named<QMenu>(u"partContextMenu"_s);
     QVERIFY(menu);
     QTRY_VERIFY(menu->isVisible());
-    QAction *item = named<QAction>(action);
+    auto *item = named<QAction>(action);
     QVERIFY(menu->actions().contains(item));
     clickMenuItem(menu, item);
 }
