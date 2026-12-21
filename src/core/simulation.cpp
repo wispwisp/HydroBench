@@ -29,11 +29,6 @@ QString outletPort(int outlet)
     return u"outlet-%1"_s.arg(outlet);
 }
 
-int outletNumber(QStringView port) // n of "outlet-<n>", else 0
-{
-    return port.startsWith(u"outlet-"_s) ? port.mid(7).toInt() : 0;
-}
-
 double pourResistance(QStringView thread) // an open port of that thread
 {
     return lossResistance(1 / (PourDischarge * PourDischarge), threadBore(thread));
@@ -107,6 +102,11 @@ double closingShare(double lengthM, double seconds)
 {
     const double reflection = 2 * lengthM / WaveSpeed; // s, the wave's way there and back
     return seconds <= reflection ? 1 : reflection / seconds;
+}
+
+int outletNumber(QStringView port)
+{
+    return port.startsWith(u"outlet-"_s) ? port.mid(7).toInt() : 0;
 }
 
 Simulation::Simulation(const Project &project, QObject *parent)
@@ -203,6 +203,7 @@ void Simulation::forget()
     dropTest();
     m_elapsed = 0;
     m_events.clear();
+    m_problems.clear();
 }
 
 bool Simulation::setTestMode(bool on)
@@ -1474,6 +1475,10 @@ bool Simulation::press(const Built::Breakable &item, double bar)
     if (m_damage.contains(item.made) || !breaksAt(bar, item.rated))
         return false;
     m_damage.insert(item.made, { bar, item.rated });
+    // Made another way it may have been broken before; this break has a line of its own.
+    m_problems.removeIf([&](const Problem &problem) {
+        return problem.object == item.object && problem.isBreak();
+    });
     return true;
 }
 
@@ -1668,5 +1673,6 @@ void Simulation::watch()
         if (!m_conditions.contains(condition))
             m_conditions.append(condition);
     }
+    logProblems(going);
     emitLogged();
 }

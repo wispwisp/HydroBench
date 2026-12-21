@@ -73,7 +73,7 @@ struct SimulationEvent
         TestModeOff,
         OutletsPlugged,
         PumpAttached,
-        PumpDetached, // by an edit that took its port too
+        PumpDetached, // taken off, or gone with its port in an edit
         // what the unit did
         TankFull,
         ValvesShut,

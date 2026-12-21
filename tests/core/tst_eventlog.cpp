@@ -513,6 +513,628 @@ private slots:
         QCOMPARE(kindsOf(taken()), QList<Kind>());
     }
 
+    // The dishwasher is weak beside the other two before the burst already, so its only line is the
+    // one when the valves have shut.
+    void aBurstHoseTellsItsStory()
+    {
+        QVERIFY(guard());
+        QVERIFY(threeOn());
+        const QString machine = fixture(u"washing-machine"_s);
+        QCOMPARE(m_simulation.supply(fixture(u"dishwasher"_s)), Supply::Weak);
+        everything();
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        m_simulation.step(20);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(
+                kindsOf(events),
+                (QList<Kind>{ Kind::FaultSet, Kind::LeakStarted, Kind::WeakSupply, Kind::WeakSupply,
+                              Kind::SensorWet, Kind::AlarmRaised, Kind::ValvesShut, Kind::LeakEnded,
+                              Kind::NoWater, Kind::NoWater, Kind::NoWater }));
+        QCOMPARE(labelsOf(events),
+                 (QStringList{ u"washing-machine"_s, u"washing-machine"_s, u"bath-mixer"_s,
+                               u"washing-machine"_s, u"LS1"_s, u"LC1"_s, u"LC1"_s,
+                               u"washing-machine"_s, u"bath-mixer"_s, u"washing-machine"_s,
+                               u"dishwasher"_s }));
+        QCOMPARE(events[1].leak, LeakKind::Fault);
+        QCOMPARE(events[1].cause.fault, FixtureFault::BurstHose);
+        VERIFY_NEAR(events[2].bar, 1.254);
+        QCOMPARE(events[2].limit, m_project.value(events[2].object, Value::MinPressure));
+        VERIFY_NEAR(events[3].bar, 0.124);
+        QCOMPARE(events[3].limit, m_project.value(machine, Value::MinPressure));
+        QCOMPARE(namesOf(events[6].objects), (QStringList{ u"MV1"_s, u"MV2"_s }));
+        const double burst = events[0].time;
+        const double alarm = events[5].time;
+        QCOMPARE(events[1].time, burst);
+        QCOMPARE(events[3].time, burst);
+        QVERIFY(alarm > burst);
+        QCOMPARE(events[4].time, alarm);
+        QCOMPARE(events[6].time, alarm + 10);
+        QCOMPARE(events[10].time, events[6].time);
+
+        // The same in small steps.
+        Simulation again(m_project);
+        openEverything(m_project, again);
+        for (const QString &type : { u"bath-mixer"_s, u"washing-machine"_s, u"dishwasher"_s })
+            QVERIFY(again.setOn(fixture(type), true));
+        QSignalSpy spy(&again, &Simulation::logged);
+        QVERIFY(again.setFault(machine, FixtureFault::BurstHose));
+        for (int tick = 0; tick < 400; ++tick)
+            again.step(0.05);
+        const QList<SimulationEvent> stepped = eventsOf(spy);
+        QCOMPARE(kindsOf(stepped), kindsOf(events));
+        for (qsizetype i = 0; i < events.size(); ++i) {
+            QCOMPARE(stepped[i].object, events[i].object);
+            QVERIFY(std::abs(stepped[i].time - events[i].time) < 1e-9);
+        }
+    }
+
+    void andItsEnd()
+    {
+        QVERIFY(guard());
+        QVERIFY(threeOn());
+        const QString machine = fixture(u"washing-machine"_s);
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        m_simulation.step(20);
+        everything();
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::None));
+        QVERIFY(mopAll());
+        QVERIFY(m_simulation.resetController());
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::FaultRemoved, Kind::Mopped, Kind::SensorDry,
+                               Kind::ControllerReset, Kind::SupplyBack, Kind::SupplyBack,
+                               Kind::WeakSupply }));
+        QCOMPARE(labelsOf(events),
+                 (QStringList{ u"washing-machine"_s, QString(), u"LS1"_s, u"LC1"_s, u"bath-mixer"_s,
+                               u"washing-machine"_s, u"dishwasher"_s }));
+        QCOMPARE(events[4].bar, m_simulation.pressure(events[4].object, u"cold"_s));
+        QCOMPARE(events[5].bar, m_simulation.pressure(machine, u"cold"_s));
+        QVERIFY(events[5].bar > 1.9);
+    }
+
+    void aFaultBehindAShutValve()
+    {
+        openEverything(m_project, m_simulation);
+        const QString machine = fixture(u"washing-machine"_s);
+        QVERIFY(m_simulation.setOpen(part(u"M2"_s), 2, false));
+        everything();
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        m_simulation.step(5);
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::FaultSet });
+        QVERIFY(m_simulation.setOpen(part(u"M2"_s), 2, true));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::ValveOpened, Kind::LeakStarted }));
+        QCOMPARE(events[1].object, machine);
+        QCOMPARE(events[1].time, 5.0);
+    }
+
+    // One fault set in place of another: the old leak has no end of its own.
+    void aFaultInPlaceOfAnother()
+    {
+        openEverything(m_project, m_simulation);
+        const QString machine = fixture(u"washing-machine"_s);
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        everything();
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::Drip));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::FaultSet, Kind::LeakStarted }));
+        QCOMPARE(events[1].cause.fault, FixtureFault::Drip);
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::None));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::FaultRemoved });
+    }
+
+    void valvesWithTheirOwnTimes()
+    {
+        QVERIFY(guard());
+        QVERIFY(m_project.setValue(part(u"MV2"_s), Value::DriveTime, 20));
+        everything();
+        QVERIFY(m_simulation.setFault(fixture(u"washing-machine"_s), FixtureFault::BurstHose));
+        m_simulation.step(60);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(
+                kindsOf(events),
+                (QList<Kind>{ Kind::FaultSet, Kind::LeakStarted, Kind::SensorWet, Kind::AlarmRaised,
+                              Kind::ValvesShut, Kind::LeakEnded, Kind::ValvesShut }));
+        QCOMPARE(namesOf(events[4].objects), QStringList{ u"MV1"_s });
+        QCOMPARE(namesOf(events[6].objects), QStringList{ u"MV2"_s });
+        QCOMPARE(events[6].time, events[4].time + 10);
+    }
+
+    void replacedAndBrokenAgain()
+    {
+        const QString section = part(u"M1"_s);
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 2.5));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events).last(), Kind::LeakStarted);
+        QCOMPARE(events.last().leak, LeakKind::Damage);
+        QVERIFY(m_simulation.replaceBroken(section));
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::Replaced, Kind::LeakStarted }));
+        QCOMPARE(labelsOf(events), (QStringList{ u"M1"_s, u"M1"_s }));
+        QVERIFY(events[1].cause.broke);
+        QCOMPARE(events[1].cause.broke, m_simulation.breakOf(section));
+
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 10));
+        QVERIFY(m_simulation.replaceBroken(section));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::Replaced });
+    }
+
+    // The pump presses CV2 from below, and it leaks at its upper end, which the shut ball valve
+    // keeps dry. The union below the pump's tee, rated the same, breaks at the same stroke and
+    // leaks.
+    void aBreakOnTheDrySide()
+    {
+        QVERIFY(readyToPump());
+        const QString valve = part(u"CV2"_s);
+        const QString joint = part(u"T3"_s) + u'|' + part(u"PRV2"_s);
+        QVERIFY(strokes(10));
+        QCOMPARE(m_simulation.broken(), QStringList());
+        everything();
+        QVERIFY(strokes(1));
+        QCOMPARE(m_simulation.broken(), (QStringList{ joint, valve }));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::LeakStarted, Kind::Broke }));
+        QCOMPARE(events[0].object, joint);
+        QCOMPARE(events[0].leak, LeakKind::JointDamage);
+        QCOMPARE(events[0].cause.broke, m_simulation.breakOf(joint));
+        QCOMPARE(events[0].cause.fitting, u"union"_s);
+        QCOMPARE(events[1].object, valve);
+        QCOMPARE(events[1].bar, m_simulation.damagePressure(valve));
+        QVERIFY(events[1].bar > 10);
+        QCOMPARE(events[1].limit, 10.0);
+
+        // The riser's water comes from above: now it leaks, broken as before.
+        QVERIFY(m_simulation.setTestMode(false));
+        everything();
+        QVERIFY(m_simulation.setOpen(part(u"BV2"_s), 0, true));
+        events = everything();
+        QCOMPARE(kindsOf(events).first(), Kind::ValveOpened);
+        const auto leak = std::ranges::find(events, valve, &SimulationEvent::object);
+        QVERIFY(leak != events.end());
+        QCOMPARE(leak->kind, Kind::LeakStarted);
+        QCOMPARE(leak->cause.broke, m_simulation.breakOf(valve));
+        QCOMPARE(std::ranges::count(events, Kind::Broke, &SimulationEvent::kind), 0);
+    }
+
+    void aLeakKeepsItsCause()
+    {
+        const QString section = part(u"M1"_s);
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 2.5));
+        const SimulationEvent leak = everything().last();
+        QCOMPARE(leak.kind, Kind::LeakStarted);
+        QCOMPARE(leak.object, section);
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 10));
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+        QCOMPARE(leak.cause.broke.value_or(Break{}).rated, 2.5);
+
+        // Dry and wet again: still the rating it broke at.
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, false));
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, true));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::ValveShut, Kind::LeakEnded, Kind::ValveOpened,
+                               Kind::LeakStarted }));
+        QCOMPARE(events[1].object, section);
+        QCOMPARE(events[3].cause.broke, leak.cause.broke);
+    }
+
+    void cleaningSaysItAll()
+    {
+        const QString strainer = part(u"F1"_s);
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_project.setValue(strainer, Value::ClogLitres, 10));
+        const auto clog = [&] {
+            const QString mixer = fixture(u"bath-mixer"_s);
+            if (!m_simulation.setOn(mixer, true))
+                return false;
+            m_simulation.step(600);
+            return m_simulation.setOn(mixer, false)
+                    && m_simulation.openShare(strainer) <= CloggedShare;
+        };
+        QVERIFY(clog());
+        QList<SimulationEvent> events = everything();
+        const auto clogged = std::ranges::find(events, Kind::Clogged, &SimulationEvent::kind);
+        QVERIFY(clogged != events.end());
+        QCOMPARE(clogged->object, strainer);
+        QCOMPARE(std::ranges::count(events, Kind::Clogged, &SimulationEvent::kind), 1);
+        QVERIFY(m_simulation.cleanStrainer(strainer));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::StrainerCleaned });
+
+        QVERIFY(clog());
+        everything();
+        QVERIFY(m_project.setValue(strainer, Value::ClogLitres, 100000));
+        events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Unclogged });
+        QCOMPARE(events[0].object, strainer);
+    }
+
+    // The outlet it leaves open pours, and keeps the bath mixer weak.
+    void deletingEndsEverythingOnce()
+    {
+        QVERIFY(threeOn());
+        const PlacedFixture machine = *m_project.fixture(fixture(u"washing-machine"_s));
+        const Pipe pipe = pipeTo(machine.id);
+        QVERIFY(m_simulation.setFault(machine.id, FixtureFault::BurstHose));
+        QCOMPARE(m_simulation.supply(machine.id), Supply::Weak);
+        everything();
+        QVERIFY(m_project.removeFixture(machine.id));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::Removed, Kind::PourStarted }));
+        QCOMPARE(events[0].object, machine.id);
+        QCOMPARE(events[1].object, pipe.outlet.id);
+
+        {
+            const ChangeBatch batch(m_project);
+            QCOMPARE(m_project.addFixture(machine), machine.id);
+            QCOMPARE(m_project.addPipe(pipe), pipe.id);
+        }
+        events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::PourEnded, Kind::LeakStarted, Kind::WeakSupply }));
+        QCOMPARE(events[1].object, machine.id);
+        QCOMPARE(events[2].object, machine.id);
+    }
+
+    void aPourHasItsLines()
+    {
+        m_project.replace(Project(embeddedCatalog()));
+        const QString valve = place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(!valve.isEmpty());
+        everything();
+        QVERIFY(m_simulation.setOpen(valve, 0, true));
+        QCOMPARE(m_simulation.pours().size(), 1);
+        const double flow = m_simulation.pours().first().flow;
+        QVERIFY(m_simulation.setOpen(valve, 0, false));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::ValveOpened, Kind::PourStarted, Kind::ValveShut,
+                               Kind::PourEnded }));
+        QCOMPARE(events[1].object, valve);
+        QCOMPARE(events[1].outlet, 0);
+        QVERIFY(flow > 0);
+        QCOMPARE(events[1].flow, flow);
+        QCOMPARE(events[3].object, valve);
+    }
+
+    void aTrickleIsNoPour()
+    {
+        m_project.replace(Project(embeddedCatalog()));
+        const QString valve = place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(m_project.setValue(valve, Value::Loss, 1000));
+        QVERIFY(m_project.setValue(riserId(Line::Cold), Value::DayPressure, 0.0001));
+        everything();
+        QVERIFY(m_simulation.setOpen(valve, 0, true));
+        QCOMPARE(m_simulation.leaks().size(), 1);
+        QVERIFY(m_simulation.leaks().first().flow < MinShownFlow);
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::ValveOpened });
+        QVERIFY(m_project.setValue(riserId(Line::Cold), Value::DayPressure, 4));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::PourStarted });
+    }
+
+    void aPourNamesItsOutlet()
+    {
+        openEverything(m_project, m_simulation);
+        const QString section = part(u"M2"_s);
+        const Pipe pipe = pipeTo(fixture(u"washing-machine"_s));
+        QCOMPARE(pipe.outlet, (PortRef{ section, u"outlet-2"_s }));
+        everything();
+        QVERIFY(m_project.removePipe(pipe.id));
+        QCOMPARE(m_project.addPipe(pipe), pipe.id);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::PourStarted, Kind::PourEnded }));
+        for (const SimulationEvent &event : events) {
+            QCOMPARE(event.object, section);
+            QCOMPARE(event.outlet, 2);
+        }
+    }
+
+    // Only the port it pours from is another one.
+    void aFlippedPartPoursOn()
+    {
+        m_project.replace(Project(embeddedCatalog()));
+        const QString strainer = place(u"y-strainer"_s, { .line = Line::Cold, .index = 0 });
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::PourStarted });
+        PlacedPart flipped = *m_project.part(strainer);
+        flipped.flipped = true;
+        QVERIFY(m_project.updatePart(flipped));
+        QCOMPARE(m_simulation.pours().first().port, u"in"_s);
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+    }
+
+    // It still pours from its lower end once its side is closed, so its line comes when that ends.
+    void aTeeThatPoursTwiceStopsOnce()
+    {
+        m_project.replace(Project(embeddedCatalog()));
+        const QString valve = place(u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        const QString tee = place(u"tee"_s, { .line = Line::Cold, .index = 1 });
+        everything();
+        QVERIFY(m_simulation.setOpen(valve, 0, true));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::ValveOpened, Kind::PourStarted, Kind::PourStarted }));
+        QCOMPARE(labelsOf(events), (QStringList{ u"BV1"_s, u"T1"_s, u"T1"_s }));
+        QVERIFY(!place(u"plug-1-2"_s, { .host = tee }).isEmpty());
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+
+        QVERIFY(m_project.removePart(m_project.sidePart(tee)->id));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::PourStarted });
+        QVERIFY(m_simulation.setOpen(valve, 0, false));
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::ValveShut, Kind::PourEnded }));
+        QCOMPARE(events[1].object, tee);
+    }
+
+    void backflowBothWays()
+    {
+        QVERIFY(m_project.removePart(part(u"CV1"_s)));
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_simulation.setPressureDrop(true));
+        everything();
+        const QString mixer = fixture(u"kitchen-mixer"_s);
+        QVERIFY(m_simulation.setOn(mixer, true));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events),
+                 (QList<Kind>{ Kind::SwitchedOn, Kind::BackflowStarted, Kind::WeakSupply }));
+        QCOMPARE(events[1].object, riserId(Line::Cold));
+        QVERIFY(m_simulation.setOn(mixer, false));
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::KnockedOff, Kind::BackflowEnded }));
+        QCOMPARE(events[1].object, riserId(Line::Cold));
+    }
+
+    // The line of what the user did says that a weak fixture is over; the others' ends are theirs.
+    void switchingOffEndsAWeakSupply()
+    {
+        openEverything(m_project, m_simulation);
+        const QString dishwasher = fixture(u"dishwasher"_s);
+        QVERIFY(m_project.setValue(dishwasher, Value::MinPressure, 6));
+        QVERIFY(m_simulation.setOn(dishwasher, true));
+        everything();
+        QVERIFY(m_simulation.setOn(dishwasher, false));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::KnockedOff });
+
+        // Without water nothing knocks.
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, false));
+        QVERIFY(m_simulation.setOn(dishwasher, true));
+        QCOMPARE(kindsOf(everything()),
+                 (QList<Kind>{ Kind::ValveShut, Kind::SwitchedOn, Kind::NoWater }));
+        QVERIFY(m_simulation.setOn(dishwasher, false));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::SwitchedOff });
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, true));
+
+        const QString cistern = fixture(u"toilet-cistern"_s);
+        QVERIFY(m_project.setValue(cistern, Value::MinPressure, 6));
+        everything();
+        QVERIFY(m_simulation.setOn(cistern, true));
+        m_simulation.step(600);
+        QCOMPARE(kindsOf(everything()),
+                 (QList<Kind>{ Kind::Flushed, Kind::WeakSupply, Kind::TankFull }));
+    }
+
+    void anotherMinimumMakesAndEndsAWeakSupply()
+    {
+        openEverything(m_project, m_simulation);
+        const QString dishwasher = fixture(u"dishwasher"_s);
+        QVERIFY(m_simulation.setOn(dishwasher, true));
+        everything();
+        QVERIFY(m_project.setValue(dishwasher, Value::MinPressure, 5));
+        QVERIFY(m_project.setValue(dishwasher, Value::MinPressure, 6)); // weak already
+        QVERIFY(m_project.setValue(dishwasher, Value::MinPressure, 1));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::WeakSupply, Kind::SupplyBack }));
+        QCOMPARE(events[0].limit, 5.0);
+        QVERIFY(events[0].bar < 5);
+        QCOMPARE(events[1].bar, m_simulation.pressure(dishwasher, u"cold"_s));
+    }
+
+    void pluggingEndsWhatTheFixturesHad()
+    {
+        QVERIFY(threeOn());
+        const QString machine = fixture(u"washing-machine"_s);
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        QVERIFY(m_simulation.setTestMode(true));
+        everything();
+        QVERIFY(m_simulation.plugOutlets());
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::OutletsPlugged, Kind::LeakEnded }));
+        QCOMPARE(events[1].object, machine);
+        QVERIFY(m_simulation.setTestMode(false)); // all off, the hose still burst
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::TestModeOff, Kind::LeakStarted }));
+        QCOMPARE(events[1].object, machine);
+    }
+
+    // It has two reasons to leak, and stops leaking only when both are gone.
+    void aJointThatLeaksTwiceStopsOnce()
+    {
+        openEverything(m_project, m_simulation);
+        const QString key = part(u"F1"_s) + u'|' + part(u"WM1"_s);
+        const QHash<QString, JointChoice> choices = m_project.jointChoices();
+        everything();
+        QVERIFY(sealWithGaskets(key));
+        QVERIFY(m_project.setValue(key, Value::RatedPressure, 2.5));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::LeakStarted, Kind::LeakStarted }));
+        QCOMPARE(events[0].object, key);
+        QCOMPARE(events[0].leak, LeakKind::Joint);
+        QCOMPARE(events[0].cause.sealing, SealingFault::GasketOnThread);
+        QCOMPARE(events[1].object, key);
+        QCOMPARE(events[1].leak, LeakKind::JointDamage);
+        QCOMPARE(events[1].cause.fitting, u"union"_s); // the first of two rated 10
+        QCOMPARE(events[1].cause.broke.value_or(Break{}).rated, 2.5);
+
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, false));
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, true));
+        QCOMPARE(kindsOf(everything()),
+                 (QList<Kind>{ Kind::ValveShut, Kind::LeakEnded, Kind::ValveOpened,
+                               Kind::LeakStarted, Kind::LeakStarted }));
+
+        m_project.restoreJointChoices(choices); // sealed right, its union still broken
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+        QVERIFY(m_simulation.replaceBroken(key));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::Replaced });
+    }
+
+    // Another chain of fittings is whole, which has a line of its own while a wrong seal leaks on.
+    void anotherWayMendsAJoint()
+    {
+        openEverything(m_project, m_simulation);
+        const QString key = part(u"F1"_s) + u'|' + part(u"WM1"_s);
+        QVERIFY(sealWithGaskets(key));
+        QVERIFY(m_project.setValue(key, Value::RatedPressure, 2.5));
+        const QHash<QString, JointChoice> broken = m_project.jointChoices();
+        everything();
+        QVERIFY(m_project.setJointChoice(key, { FittingWay::Extension, {} }));
+        QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::LeakEnded });
+
+        QVERIFY(sealWithGaskets(key));
+        const QHash<QString, JointChoice> whole = m_project.jointChoices();
+        m_project.restoreJointChoices(broken);
+        everything();
+        m_project.restoreJointChoices(whole);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Mended });
+        QCOMPARE(events[0].object, key);
+    }
+
+    void aLeakingJointTakenApart()
+    {
+        openEverything(m_project, m_simulation);
+        const PlacedPart meter = *m_project.part(part(u"WM1"_s));
+        const Spot spot = m_project.spot(meter.id).value_or(Spot{});
+        const QString key = part(u"F1"_s) + u'|' + meter.id;
+        QVERIFY(sealWithGaskets(key));
+        const QHash<QString, JointChoice> choices = m_project.jointChoices();
+        everything();
+        QVERIFY(m_project.removePart(meter.id));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Removed });
+        QCOMPARE(events[0].object, key);
+        {
+            const ChangeBatch batch(m_project); // as undo puts it back
+            QCOMPARE(m_project.addPart(meter, spot), meter.id);
+            m_project.restoreJointChoices(choices);
+        }
+        events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::LeakStarted });
+        QCOMPARE(events[0].object, key);
+    }
+
+    // Broken and wet it leaks, broken and dry it has a line of its own; so do their ends.
+    void aPipeOfAnotherSystemIsWhole()
+    {
+        openEverything(m_project, m_simulation);
+        const Pipe pipe = pipeTo(fixture(u"washing-machine"_s));
+        QVERIFY(m_project.setValue(pipe.id, Value::RatedPressure, 2.5));
+        QList<SimulationEvent> events = everything();
+        QCOMPARE(events.last().kind, Kind::LeakStarted);
+        QCOMPARE(events.last().leak, LeakKind::PipeDamage);
+        QCOMPARE(events.last().object, pipe.id);
+        const Break broke = events.last().cause.broke.value_or(Break{});
+        QCOMPARE(broke.rated, 2.5);
+
+        const Pipe broken = *m_project.pipe(pipe.id);
+        Pipe other = broken;
+        other.system = u"pex-16"_s;
+        other.values = {};
+        QVERIFY(m_project.updatePipe(other));
+        QVERIFY(m_project.updatePipe(broken));
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::LeakEnded, Kind::LeakStarted }));
+        QCOMPARE(events[1].cause.broke, broke);
+
+        QVERIFY(m_simulation.setOpen(pipe.outlet.id, 2, false));
+        everything();
+        QVERIFY(m_project.updatePipe(other));
+        QVERIFY(m_project.updatePipe(broken));
+        events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::Mended, Kind::Broke }));
+        QCOMPARE(events[0].object, pipe.id);
+        QCOMPARE(events[1].bar, broke.at);
+        QCOMPARE(events[1].limit, 2.5);
+    }
+
+    // The old pipe leaks and the new one breaks as it is put in: its own numbers have a line.
+    void aBrokenPipeForOneThatBreaks()
+    {
+        openEverything(m_project, m_simulation);
+        const Pipe pipe = pipeTo(fixture(u"washing-machine"_s));
+        QVERIFY(m_project.setValue(pipe.id, Value::RatedPressure, 2.5));
+        everything();
+        Pipe other = *m_project.pipe(pipe.id);
+        other.system = u"pex-16"_s;
+        other.values = { { Value::RatedPressure, 2 } };
+        QVERIFY(m_project.updatePipe(other));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::LeakStarted });
+        QCOMPARE(events[0].cause.broke.value_or(Break{}).rated, 2.0);
+    }
+
+    void anAlarmGoesWithItsController()
+    {
+        QVERIFY(guard());
+        const PlacedPart controller = *m_project.controller();
+        QVERIFY(m_simulation.setFault(fixture(u"washing-machine"_s), FixtureFault::Drip));
+        m_simulation.step(600);
+        QCOMPARE(m_simulation.alarmState(), AlarmState::Shut);
+        everything();
+        QVERIFY(m_project.removePart(controller.id));
+        QCOMPARE(m_project.addPart(controller, {}), controller.id);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::Removed, Kind::AlarmRaised }));
+        QCOMPARE(events[0].object, controller.id);
+        QCOMPARE(events[1].object, controller.id);
+    }
+
+    // The water stays where it fell: only the sensor's own place counts.
+    void aSensorIsDryAwayFromTheWater()
+    {
+        QVERIFY(guard());
+        const QString machine = fixture(u"washing-machine"_s);
+        const QString sensor = part(u"LS1"_s);
+        const double x = m_project.fixture(machine)->x;
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        m_simulation.step(20);
+        everything();
+        QVERIFY(m_project.moveFixture(machine, x - 5));
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+        QVERIFY(m_project.movePart(sensor, { .x = 1000 }));
+        QVERIFY(m_project.movePart(sensor, { .x = 510 }));
+        QVERIFY(m_project.removePart(sensor));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::SensorDry, Kind::SensorWet, Kind::Removed }));
+        QCOMPARE(events[2].object, sensor);
+    }
+
+    void replaceEndsNoProblem()
+    {
+        QVERIFY(guard());
+        QVERIFY(threeOn());
+        QVERIFY(m_simulation.setFault(fixture(u"washing-machine"_s), FixtureFault::BurstHose));
+        m_simulation.step(20);
+        everything();
+        m_project.replace(tutorialUnit());
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+        m_simulation.reset();
+        QCOMPARE(kindsOf(everything()), QList<Kind>());
+    }
+
+    // The new unit's own problems are its log's first lines.
+    void aNewUnitStartsWithItsOwn()
+    {
+        Project unit(embeddedCatalog());
+        QVERIFY(!unit.addPart(partFromType(*unit.catalog().part(u"tee"_s)), { .line = Line::Hot })
+                         .isEmpty());
+        QVERIFY(m_simulation.setOpen(part(u"BV1"_s), 0, true));
+        everything();
+        m_project.replace(unit);
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), (QList<Kind>{ Kind::PourStarted, Kind::PourStarted }));
+        QCOMPARE(events[0].time, 0.0);
+    }
+
 private:
     // What was logged since the last call, without the problems (LeakStarted and the kinds after
     // it), so that a list here is whole whatever problems its actions cause.
@@ -526,6 +1148,27 @@ private:
         }
         m_spy.clear();
         return events;
+    }
+    // What the spy caught, problems too, which it then forgets.
+    static QList<SimulationEvent> eventsOf(QSignalSpy &spy)
+    {
+        QList<SimulationEvent> events;
+        for (const QList<QVariant> &arguments : std::as_const(spy))
+            events << arguments.first().value<SimulationEvent>();
+        spy.clear();
+        return events;
+    }
+    QList<SimulationEvent> everything() { return eventsOf(m_spy); }
+    QStringList labelsOf(const QList<SimulationEvent> &events) const
+    {
+        QStringList names;
+        for (const SimulationEvent &event : events)
+            names << nameOf(event.object);
+        return names;
+    }
+    Pipe pipeTo(const QString &fixtureId) const // its cold one
+    {
+        return *m_project.pipeOn({ fixtureId, u"cold"_s });
     }
     QString part(const QString &designation) const { return partNamed(m_project, designation); }
     QString fixture(const QString &type) const { return fixtureOf(m_project, type); }

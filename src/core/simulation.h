@@ -33,6 +33,7 @@ inline constexpr double CloggedShare = 0.5;  // from this open share down, a mes
 // What a close of that many s leaves of the spike in a pipe of that length: min(1, 2L/(a·t)),
 // Michaud's estimate (ADR 0014); 1 at 0 s.
 [[nodiscard]] double closingShare(double lengthM, double seconds);
+[[nodiscard]] int outletNumber(QStringView port); // n of "outlet-<n>", else 0
 
 // A running fixture against its minimum, both as shown, to two decimals.
 enum class Supply : std::uint8_t { Off, Enough, Weak, NoWater };
@@ -219,7 +220,8 @@ public:
     void step(double seconds);                      // simulated s
 signals:
     // Each thing that happened, in order, with its moment's time and numbers: an action before what
-    // it causes. Before the solved() or advanced() of the same change.
+    // it causes, what ended before what started. Before the solved() or advanced() of the same
+    // change.
     void logged(const SimulationEvent &event);
     void solved();   // after every solve
     void advanced(); // after a step that didn't solve, and after a mop
@@ -249,6 +251,15 @@ private:
         QList<Breakable> breakables;             // in broken()'s order
         std::array<int, 2> riserNodes{ -1, -1 }; // each riser's source node, by Line; -1: none
         int pumpNode = -1; // the pump's source node while it feeds; -1 otherwise
+    };
+    struct Problem // something wrong now, for the log
+    {
+        SimulationEvent::Kind kind = SimulationEvent::Kind::LeakStarted; // the one of its start
+        QString object;
+        QString key{};  // LeakStarted, PourStarted: the leak's, as an object can have several
+        int outlet = 0; // PourStarted: n of "outlet-<n>", else 0
+        [[nodiscard]] bool isBreak() const; // the object is broken, or leaks because it is
+        friend bool operator==(const Problem &, const Problem &) = default;
     };
     [[nodiscard]] Built build() const;
     void forget(); // everything live, as reset() says, without a solve
@@ -305,14 +316,24 @@ private:
     // Runs the placed controller's drive on by that many s, by the valves and their times as they
     // are now, and shuts those whose time has passed. True if one shut or the drive ended.
     bool drive(double seconds);
-    // The placed controller sees whether any sensor is wet; then the conditions are worked out and
-    // what was logged is emitted.
+    // The placed controller sees whether any sensor is wet; then the conditions are worked out, the
+    // problems that ended and started are logged, and what was logged is emitted.
     void watch();
-    // simulationlog.cpp. Each stamps the time and queues the event for the next watch().
+    // simulationlog.cpp. Each stamps the time and queues the event for the next watch(). A problem
+    // whose end the event's own line says is taken off m_problems, so that it has no other line,
+    // and starts again if it is still there.
     void log(SimulationEvent event);
     void logRisers(SimulationEvent::Kind kind); // with the pressures the risers have now
     void logTest(SimulationEvent::Kind kind, double bar = 0); // on the test's line
     void emitLogged();                                        // empties the queue
+    // Logs what differs from m_problems, first what ended, then what started, and keeps the new
+    // ones. Takes the conditions going now.
+    void logProblems(const QList<Condition> &going);
+    // Leaks, pours, what is broken, wet sensors, the alarm, backflow, clogged meshes, then weak and
+    // dry fixtures.
+    [[nodiscard]] QList<Problem> problems(const QList<Condition> &going) const;
+    [[nodiscard]] SimulationEvent startOf(const Problem &problem) const; // with its numbers now
+    [[nodiscard]] LeakCause causeOf(const Leak &leak) const;
 
     const Project &m_project;
     bool m_night = false;
@@ -353,6 +374,7 @@ private:
     QHash<QString, Leak> m_testLeaks;
     double m_elapsed = 0;
     QList<SimulationEvent> m_events; // logged, not yet emitted
+    QList<Problem> m_problems;       // as of the latest watch()
     // The pipes' routes, asked for once a pipe is broken and kept until the project changes: they
     // cost more than the solve they are needed in.
     mutable QHash<QString, QList<QPointF>> m_routes;
