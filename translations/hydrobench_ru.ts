@@ -779,42 +779,42 @@
         <translation>%1 открыл %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="279"/>
+        <location filename="../src/app/conditiontext.cpp" line="273"/>
         <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
         <translation>%1 держит %2 закрытым: просушите мокрые датчики, затем нажмите на %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="286"/>
+        <location filename="../src/app/conditiontext.cpp" line="280"/>
         <source>%1 is still wet: click it to mop up.</source>
         <translation>%1 ещё мокрый: нажмите на него, чтобы вытереть воду.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="298"/>
+        <location filename="../src/app/conditiontext.cpp" line="292"/>
         <source>cold line up to %1</source>
         <translation>холодная линия до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="299"/>
+        <location filename="../src/app/conditiontext.cpp" line="293"/>
         <source>hot line up to %1</source>
         <translation>горячая линия до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="301"/>
+        <location filename="../src/app/conditiontext.cpp" line="295"/>
         <source>%1, %2 softened it</source>
         <translation>%1, %2 смягчил его</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="305"/>
+        <location filename="../src/app/conditiontext.cpp" line="299"/>
         <source>%1 shut off: water hammer, %2</source>
         <translation>%1: резкое закрытие, гидроудар — %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="317"/>
+        <location filename="../src/app/conditiontext.cpp" line="311"/>
         <source>%1 broke again at %2: lower the pressure first</source>
         <translation>%1: снова поломка при %2, сначала снизьте давление</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="321"/>
+        <location filename="../src/app/conditiontext.cpp" line="315"/>
         <source>%1 broke again: lower the pressure first</source>
         <translation>%1: снова поломка, сначала снизьте давление</translation>
     </message>
@@ -1672,177 +1672,182 @@
         <translation>С удлинителем</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="290"/>
+        <location filename="../src/app/propertiespanel.cpp" line="292"/>
+        <source>Select a part, a joint, a pipe or a riser to see its properties.</source>
+        <translation>Выберите деталь, соединение, трубу или стояк, чтобы увидеть их свойства.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/propertiespanel.cpp" line="293"/>
         <source>Select a part or a joint to see its properties.</source>
         <translation>Выберите деталь или соединение, чтобы увидеть их свойства.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="327"/>
+        <location filename="../src/app/propertiespanel.cpp" line="330"/>
         <source>Rated pressure: %1 bar</source>
         <translation>Номинальное давление: %1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="332"/>
+        <location filename="../src/app/propertiespanel.cpp" line="335"/>
         <source>Scale: 0–%1 bar</source>
         <translation>Шкала: 0–%1 бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="334"/>
+        <location filename="../src/app/propertiespanel.cpp" line="337"/>
         <source>Against the flow</source>
         <translation>Против потока</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="334"/>
+        <location filename="../src/app/propertiespanel.cpp" line="337"/>
         <source>With the flow</source>
         <translation>По потоку</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="336"/>
+        <location filename="../src/app/propertiespanel.cpp" line="339"/>
         <source>Set point</source>
         <translation>Заданное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="337"/>
+        <location filename="../src/app/propertiespanel.cpp" line="340"/>
         <source> bar</source>
         <translation> бар</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="342"/>
+        <location filename="../src/app/propertiespanel.cpp" line="345"/>
         <source>Comes out for service: yes</source>
         <translation>Снимается для обслуживания: да</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="343"/>
+        <location filename="../src/app/propertiespanel.cpp" line="346"/>
         <source>Comes out for service: no. It is screwed in between two threads with no union beside it.</source>
         <translation>Снимается для обслуживания: нет. Деталь вкручена между двумя резьбами, и рядом нет американки.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="360"/>
+        <location filename="../src/app/propertiespanel.cpp" line="363"/>
         <source>Hot: %1</source>
         <translation>Горячая: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="360"/>
+        <location filename="../src/app/propertiespanel.cpp" line="363"/>
         <source>Cold: %1</source>
         <translation>Холодная: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="362"/>
+        <location filename="../src/app/propertiespanel.cpp" line="365"/>
         <source>%1, %2, %3 m</source>
         <translation>%1, %2, %3 м</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="366"/>
+        <location filename="../src/app/propertiespanel.cpp" line="369"/>
         <source>no pipe</source>
         <translation>нет трубы</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="383"/>
+        <location filename="../src/app/propertiespanel.cpp" line="386"/>
         <source>Pipe</source>
         <translation>Труба</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="387"/>
+        <location filename="../src/app/propertiespanel.cpp" line="390"/>
         <location filename="../src/app/tutorialtext.cpp" line="48"/>
         <source>%1, hot</source>
         <translation>%1, горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="387"/>
+        <location filename="../src/app/propertiespanel.cpp" line="390"/>
         <location filename="../src/app/tutorialtext.cpp" line="49"/>
         <source>%1, cold</source>
         <translation>%1, холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="388"/>
+        <location filename="../src/app/propertiespanel.cpp" line="391"/>
         <source>System</source>
         <translation>Система</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="394"/>
+        <location filename="../src/app/propertiespanel.cpp" line="397"/>
         <source>Length</source>
         <translation>Длина</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="395"/>
+        <location filename="../src/app/propertiespanel.cpp" line="398"/>
         <source> m</source>
         <translation> м</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="399"/>
+        <location filename="../src/app/propertiespanel.cpp" line="402"/>
         <source>End fittings: %1, %2</source>
         <translation>Фитинги на концах: %1, %2</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="407"/>
+        <location filename="../src/app/propertiespanel.cpp" line="410"/>
         <source>Cold riser</source>
         <translation>Холодный стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="407"/>
+        <location filename="../src/app/propertiespanel.cpp" line="410"/>
         <source>Hot riser</source>
         <translation>Горячий стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="424"/>
+        <location filename="../src/app/propertiespanel.cpp" line="427"/>
         <source>Engineering</source>
         <translation>Инженерные параметры</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="452"/>
+        <location filename="../src/app/propertiespanel.cpp" line="455"/>
         <source>Joint %1 – %2</source>
         <translation>Соединение %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="454"/>
+        <location filename="../src/app/propertiespanel.cpp" line="457"/>
         <source>No fitting joins these threads: %1 and %2.</source>
         <translation>Ни один фитинг не соединяет эти резьбы: %1 и %2.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="466"/>
+        <location filename="../src/app/propertiespanel.cpp" line="469"/>
         <source>Screwed together directly.</source>
         <translation>Свинчены напрямую.</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="467"/>
+        <location filename="../src/app/propertiespanel.cpp" line="470"/>
         <source>Fittings: %1</source>
         <translation>Фитинги: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="469"/>
+        <location filename="../src/app/propertiespanel.cpp" line="472"/>
         <location filename="../src/app/tutorialtext.cpp" line="153"/>
         <source>Fitting</source>
         <translation>Соединение</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="475"/>
+        <location filename="../src/app/propertiespanel.cpp" line="478"/>
         <source>Seals</source>
         <translation>Уплотнения</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="481"/>
+        <location filename="../src/app/propertiespanel.cpp" line="484"/>
         <source>%1 – %2, nut</source>
         <translation>%1 – %2, гайка</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="482"/>
+        <location filename="../src/app/propertiespanel.cpp" line="485"/>
         <source>%1 – %2</source>
         <translation>%1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="516"/>
+        <location filename="../src/app/propertiespanel.cpp" line="519"/>
         <location filename="../src/app/tutorialtext.cpp" line="51"/>
         <location filename="../src/app/tutorialtext.cpp" line="222"/>
         <source>%1 outlet %2</source>
         <translation>%1, выход %2</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="524"/>
+        <location filename="../src/app/propertiespanel.cpp" line="527"/>
         <source>cold riser</source>
         <translation>холодный стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/propertiespanel.cpp" line="526"/>
+        <location filename="../src/app/propertiespanel.cpp" line="529"/>
         <source>hot riser</source>
         <translation>горячий стояк</translation>
     </message>
@@ -2050,8 +2055,8 @@
         <translation>Папки</translation>
     </message>
     <message>
-        <location filename="../src/app/qtstrings.cpp" line="58"/>
         <location filename="../src/app/filesuffix.cpp" line="18"/>
+        <location filename="../src/app/qtstrings.cpp" line="58"/>
         <source>%1 already exists.
 Do you want to replace it?</source>
         <translation>%1 уже существует.

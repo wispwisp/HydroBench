@@ -64,6 +64,9 @@ every compile error instead of the first few.
 - **Timing in file dialogs.** Type into a `QFileDialog` only once its file name
   field has the focus. Keys sent earlier leave `/` selected, and Return opens it
   instead of saving. Locally this showed only under CPU load.
+- **Line endings of test data.** With `core.autocrlf=true` a checkout has CRLF,
+  and a test that compares a file's bytes fails; `.gitattributes` keeps
+  `*.hydro` as committed.
 - **Shared file dialog state.** `QSettings::setPath(QSettings::NativeFormat, …)`
   does nothing on Windows, where native settings live in the registry. GUI
   tests that isolate the file dialog's settings this way share them there.

@@ -97,6 +97,7 @@ private slots:
     void limitsBoundTheField();
     void detailsOffShowsNothingNew();
     void detailsOnShowsEachObjectsRows();
+    void nothingSelectedNamesTheRisersWithDetailsOn();
     void theRatingLineShowsTheValueInUse();
     void typingEditsAndUndoes();
     void undoInAFieldTakesBackTheTypingFirst();
@@ -704,6 +705,33 @@ void TestEngineering::detailsOnShowsEachObjectsRows()
     QVERIFY(visibleRows().isEmpty());
     QVERIFY(!visible(u"engineeringHeading"_s));
     QVERIFY(!Settings::savedEngineeringDetails());
+}
+
+// Only while the details are on can a riser be selected.
+void TestEngineering::nothingSelectedNamesTheRisersWithDetailsOn()
+{
+    const auto *panel = named<QWidget>(u"propertiesPanel"_s);
+    const QString basic = u"Select a part or a joint to see its properties."_s;
+    QVERIFY(visible(u"propertiesEmpty"_s));
+    QCOMPARE(labelText(u"propertiesEmpty"_s), basic);
+    toggleDetails();
+    QVERIFY(visible(u"propertiesEmpty"_s));
+    QCOMPARE(labelText(u"propertiesEmpty"_s),
+             u"Select a part, a joint, a pipe or a riser to see its properties."_s);
+    checkFits(panel);
+    chooseLanguage(u"ru"_s);
+    QCOMPARE(labelText(u"propertiesEmpty"_s),
+             u"Выберите деталь, соединение, трубу или стояк, чтобы увидеть их свойства."_s);
+    checkFits(panel);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"empty-ru"_s));
+    chooseLanguage(u"kk"_s);
+    QCOMPARE(labelText(u"propertiesEmpty"_s),
+             u"Қасиеттерін көру үшін бөлшекті, қосылысты, құбырды немесе тік құбырды таңдаңыз."_s);
+    checkFits(panel);
+    QVERIFY(saveScreenshot(*window, u"f14"_s, u"empty-kk"_s));
+    chooseLanguage(u"en"_s);
+    toggleDetails();
+    QCOMPARE(labelText(u"propertiesEmpty"_s), basic);
 }
 
 void TestEngineering::theRatingLineShowsTheValueInUse()

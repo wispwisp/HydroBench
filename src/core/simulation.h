@@ -86,12 +86,13 @@ struct Knock
     friend bool operator==(const Knock &, const Knock &) = default;
 };
 
-// The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, what
-// broke above its rating, the controllers' alarms, cistern tanks, meter counts and each mesh's dirt
-// by object id, kept after the object is removed so that an undo brings them back, the latest
-// solve, and the puddles on the floor. Solves after every Project::changed() and every setting that
-// changes; meters, tanks, dirt and puddles grow only with step(), and only mop() takes puddles
-// away. At Project::replaced() all of it is forgotten, so that the new unit starts whole.
+// The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, the
+// controllers' alarms, cistern tanks, meter counts and each mesh's dirt by object id, and what
+// broke above its rating by how it is made, kept after the object is removed so that an undo brings
+// them back, the latest solve, and the puddles on the floor. Solves after every Project::changed()
+// and every setting that changes; meters, tanks, dirt and puddles grow only with step(), and only
+// mop() takes puddles away. At Project::replaced() all of it is forgotten, so that the new unit
+// starts whole.
 class Simulation : public QObject
 {
     Q_OBJECT

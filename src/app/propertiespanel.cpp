@@ -287,7 +287,10 @@ void PropertiesPanel::refresh()
     refreshPipe();
     refreshRiser();
     refreshValues();
-    m_empty->setText(tr("Select a part or a joint to see its properties."));
+    m_empty->setText(
+            m_engineeringDetails
+                    ? tr("Select a part, a joint, a pipe or a riser to see its properties.")
+                    : tr("Select a part or a joint to see its properties."));
     m_empty->setVisible(m_id.isEmpty() && m_jointKey.isEmpty() && m_pipeId.isEmpty()
                         && m_riserId.isEmpty());
     // Showing a widget lays the panel out at once, with the texts it had then, while hiding one or

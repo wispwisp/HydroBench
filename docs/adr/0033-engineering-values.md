@@ -73,6 +73,9 @@ for the old unit isn't sent to the new one.
 **What this amends:**
 - ADR 0016: a placed part stores its own values too, beside its type,
   `flipped` and `setPoint`.
+- ADR 0018: an edit of a value asks the gate as a new user action,
+  `UserAction::Kind::EditValue` with the object's id, which is refused like any
+  edit while the pump holds water and which the tutorial never expects.
 - ADR 0021: a plain choice with the default sealings is still removed, unless
   it has a rating.
 - ADR 0023: the values reach losses far below any in the catalog (ζ 0.01, a

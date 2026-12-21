@@ -1,0 +1,2 @@
+# Compared byte for byte with what the app writes, so never with Windows line endings.
+*.hydro -text
