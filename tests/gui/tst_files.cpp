@@ -122,7 +122,7 @@ QLineEdit *fileNameField(QFileDialog &dialog)
     if (!QTest::qWaitForWindowActive(&dialog))
         return nullptr;
     auto *edit = dialog.findChild<QLineEdit *>(u"fileNameEdit"_s);
-    return edit && edit->hasFocus() ? edit : nullptr;
+    return edit && QTest::qWaitFor([&] { return edit->hasFocus(); }) ? edit : nullptr;
 }
 
 // Types path into the file dialog's file name field and presses Return.
