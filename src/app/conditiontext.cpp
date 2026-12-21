@@ -268,12 +268,6 @@ QString reopenedText(const Project &project, const QStringList &valves, const QS
             .arg(project.designation(controllerId), valveNames(project, valves));
 }
 
-QString reopenedText(const Project &project, const Simulation &simulation,
-                     const QString &controllerId)
-{
-    return reopenedText(project, simulation.motorizedValves(), controllerId);
-}
-
 QString holdText(const Project &project, const QString &controllerId, const QString &valveId)
 {
     return QCoreApplication::translate("Conditions",

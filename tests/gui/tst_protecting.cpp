@@ -826,7 +826,8 @@ void TestProtecting::hintTexts()
     QCOMPARE(holdText(project, controller, motorized),
              u"LC1 holds MV1 shut: dry the wet sensors, then click LC1."_s);
     QCOMPARE(stillWetText(project, sensor), u"LS1 is still wet: click it to mop up."_s);
-    QCOMPARE(reopenedText(project, simulation, controller), u"LC1 opened MV1, MV2"_s);
+    QCOMPARE(reopenedText(project, simulation.motorizedValves(), controller),
+             u"LC1 opened MV1, MV2"_s);
 }
 
 void TestProtecting::nothingReopenedWithoutAMotorizedValve()
@@ -834,7 +835,7 @@ void TestProtecting::nothingReopenedWithoutAMotorizedValve()
     Project &project = window->project();
     riserSeep(project);
     const QString controller = addController(project);
-    QCOMPARE(reopenedText(project, window->simulation(), controller), QString());
+    QCOMPARE(reopenedText(project, window->simulation().motorizedValves(), controller), QString());
 }
 
 void TestProtecting::conditionTextsFollowLanguage()
@@ -1433,7 +1434,7 @@ void TestProtecting::controllerClickResets()
     QVERIFY(simulation.isOpen(hotMotor));
     QCOMPARE(simulation.alarmState(), AlarmState::Watching);
     QVERIFY(!partItem(controller)->alarm());
-    QCOMPARE(message(), reopenedText(project, simulation, controller));
+    QCOMPARE(message(), reopenedText(project, simulation.motorizedValves(), controller));
     QCOMPARE(message(), u"LC1 opened MV1, MV2"_s);
     QCOMPARE(editorScene()->selectedPartId(), controller);
     QCOMPARE(gate.asked.size(), 1);

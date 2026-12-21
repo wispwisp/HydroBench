@@ -29,9 +29,6 @@ struct Leak;
 // A reset's moment: "LC1 opened MV1, MV2", the valves it opened; "" without one.
 [[nodiscard]] QString reopenedText(const Project &project, const QStringList &valves,
                                    const QString &controllerId);
-// The same with every motorized valve of the project.
-[[nodiscard]] QString reopenedText(const Project &project, const Simulation &simulation,
-                                   const QString &controllerId);
 // A click on a motorized valve the controller holds.
 [[nodiscard]] QString holdText(const Project &project, const QString &controllerId,
                                const QString &valveId);
