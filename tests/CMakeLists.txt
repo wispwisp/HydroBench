@@ -47,6 +47,8 @@ add_gui_test(tst_palette gui/tst_palette.cpp gui/testsettings.cpp gui/menuclicks
 add_gui_test(tst_editcommands gui/tst_editcommands.cpp gui/testsettings.cpp)
 target_include_directories(tst_editcommands PRIVATE core) # designcompare.h
 add_gui_test(tst_canvas gui/tst_canvas.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+target_compile_definitions(tst_canvas PRIVATE
+    TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 add_gui_test(tst_placing gui/tst_placing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_editing gui/tst_editing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_properties gui/tst_properties.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)

@@ -41,6 +41,9 @@ private:
     void updateCursor();
 
     QRectF m_kept;
+    QSize m_size; // the view's own, at the viewport's last resize
+    // The viewport's size just before a scroll bar came; empty again after any other fit.
+    QSize m_sizeWithoutBar;
     bool m_viewChanged = false; // the user zoomed or panned
     bool m_spaceHeld = false;
     bool m_overSwitch = false; // the last move without a pan was where a click would switch

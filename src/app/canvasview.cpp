@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
 constexpr qreal kZoomStep = 1.15; // per wheel notch
@@ -31,6 +32,7 @@ CanvasView::CanvasView(EditorScene *scene, QWidget *parent)
 void CanvasView::fitToBoard()
 {
     m_viewChanged = false;
+    m_sizeWithoutBar = QSize();
     QRectF board = static_cast<EditorScene *>(scene())->boardRect();
     if (!m_kept.isEmpty())
         board |= m_kept;
@@ -41,6 +43,7 @@ void CanvasView::fitToBoard()
 void CanvasView::keepInView(const QRectF &rect)
 {
     m_kept = rect;
+    m_sizeWithoutBar = QSize();
     if (!rect.isEmpty() && isVisible() && !viewport()->size().isEmpty())
         bringIntoView(rect);
 }
@@ -67,7 +70,15 @@ void CanvasView::showEvent(QShowEvent *event)
 void CanvasView::resizeEvent(QResizeEvent *event)
 {
     QGraphicsView::resizeEvent(event);
+    // A fit switches the scroll bars, and a bar resizes the viewport, which is fitted again. At
+    // some sizes the fit without a bar needs it and the smaller fit beside the bar doesn't; there
+    // the smaller one stays, or the two would take turns without end.
+    const bool byScrollBar = size() == std::exchange(m_size, size());
+    if (byScrollBar && event->size() == m_sizeWithoutBar)
+        return;
     fitUntilViewChanged();
+    if (byScrollBar && event->oldSize().boundedTo(event->size()) == event->size())
+        m_sizeWithoutBar = event->oldSize();
 }
 
 // Small screens show the window at its default size and maximize it afterwards, so the board stays

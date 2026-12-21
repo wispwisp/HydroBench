@@ -17,12 +17,17 @@
 #include "testsettings.h"
 
 #include <QAction>
+#include <QDebug>
 #include <QImage>
 #include <QMenu>
 #include <QPainter>
+#include <QResizeEvent>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUndoStack>
+
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -182,6 +187,39 @@ qreal pixelsBetween(QGraphicsView *view, QPointF scenePos, QPoint viewportPos)
 {
     return QLineF(view->viewportTransform().map(scenePos), QPointF(viewportPos)).length();
 }
+
+// Counts the viewport's resizes. Past the limit it turns the scroll bars off, which ends a layout
+// that would never settle, so that the test fails instead of hanging.
+class ViewportResizes : public QObject
+{
+public:
+    static constexpr int Limit = 10; // a settled layout takes 5 at most
+
+    explicit ViewportResizes(QGraphicsView *view)
+        : m_view(view)
+    {
+        view->viewport()->installEventFilter(this);
+    }
+    // The sizes since the last call.
+    QList<QSize> take() { return std::exchange(m_sizes, {}); }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize) {
+            m_sizes << static_cast<QResizeEvent *>(event)->size();
+            if (m_sizes.size() > Limit) {
+                m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                m_view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            }
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    QGraphicsView *m_view;
+    QList<QSize> m_sizes;
+};
 } // namespace
 
 class TestCanvas : public QObject
@@ -197,6 +235,9 @@ private slots:
     void followsTheModel();
     void zoomsAndFits();
     void fitRefitsOnResizeAgain();
+    void fitSettlesAtEveryWindowSize_data();
+    void fitSettlesAtEveryWindowSize();
+    void fitForgetsTheOnesBefore();
     void pansWithMiddleButtonAndSpace();
     void languageSwitchKeepsDesignations();
 };
@@ -473,6 +514,74 @@ void TestCanvas::fitRefitsOnResizeAgain()
     window.resize(1280, 800);
     QTRY_COMPARE(window.size(), QSize(1280, 800));
     QCOMPARE(canvas->transform().m11(), fitted);
+}
+
+void TestCanvas::fitSettlesAtEveryWindowSize_data()
+{
+    QTest::addColumn<int>("width");
+    for (const int width : { 900, 1280, 1920, 2560 })
+        QTest::addRow("%d wide", width) << width;
+}
+
+// A fit switches the scroll bars, which resizes the viewport and fits again; that must end.
+void TestCanvas::fitSettlesAtEveryWindowSize()
+{
+    QFETCH(int, width);
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QVERIFY(window.openFile(QStringLiteral(TEST_DATA_DIR "/v1-unit.hydro")));
+    CanvasView *canvas = canvasOf(window);
+    EditorScene *scene = sceneOf(window);
+    QVERIFY(canvas && scene);
+    const QRectF board = scene->boardRect();
+    ViewportResizes resizes(canvas);
+
+    for (int height = 1100; height >= 200; height -= 5) {
+        window.resize(width, height);
+        QTRY_COMPARE(window.size(), QSize(width, height));
+        QCoreApplication::processEvents();
+        const QList<QSize> sizes = resizes.take();
+        QVERIFY2(sizes.size() <= ViewportResizes::Limit,
+                 qPrintable(u"%1x%2: %3"_s.arg(width).arg(height).arg(QDebug::toString(sizes))));
+        QVERIFY(fullyVisible(canvas, board));
+        if ((width == 1280 && height == 400) || (width == 1920 && height == 675))
+            QVERIFY(saveScreenshot(window, u"canvas"_s, u"%1x%2"_s.arg(width).arg(height)));
+    }
+}
+
+// In a short window the fit has no horizontal scroll bar; a zoom in or a taller window brings one.
+void TestCanvas::fitForgetsTheOnesBefore()
+{
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    CanvasView *canvas = canvasOf(window);
+    EditorScene *scene = sceneOf(window);
+    QVERIFY(canvas && scene);
+    auto *fit = window.findChild<QAction *>(u"fitAction"_s);
+    QVERIFY(fit);
+    const auto bar = [&] { return canvas->horizontalScrollBar()->isVisible(); };
+
+    window.resize(1280, 300);
+    QTRY_COMPARE(window.size(), QSize(1280, 300));
+    QTRY_VERIFY(!bar());
+    const QTransform fitted = canvas->transform();
+    wheel(canvas->viewport(), canvas->viewport()->rect().center(), 1200);
+    QTRY_VERIFY(bar());
+    fit->trigger();
+    QTRY_VERIFY(!bar());
+    QCOMPARE(canvas->transform(), fitted);
+
+    window.resize(1280, 600);
+    QTRY_COMPARE(window.size(), QSize(1280, 600));
+    QTRY_VERIFY(bar());
+    canvas->keepInView(scene->boardRect().adjusted(-2000, 0, 0, 0));
+    QTRY_VERIFY(!bar());
+    const QTransform kept = canvas->viewportTransform();
+    fit->trigger();
+    QCoreApplication::processEvents();
+    QCOMPARE(canvas->viewportTransform(), kept);
 }
 
 void TestCanvas::pansWithMiddleButtonAndSpace()
