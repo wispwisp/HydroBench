@@ -14,6 +14,7 @@ namespace {
 
 using Value = EngineeringValue;
 using Group = ResultRow::Group;
+using Kind = ResultState::Kind;
 
 bool near(double actual, double expected)
 {
@@ -219,7 +220,220 @@ private slots:
         QVERIFY(resultRows(m_project, m_simulation).isEmpty());
     }
 
+    void fixtureStates()
+    {
+        threeOn();
+        QCOMPARE(kindsOf(fixtureOf(m_project, u"dishwasher"_s)), (QList<Kind>{ Kind::Weak }));
+        QCOMPARE(kindsOf(fixtureOf(m_project, u"washing-machine"_s)), (QList<Kind>{ Kind::On }));
+        QCOMPARE(kindsOf(fixtureOf(m_project, u"kitchen-mixer"_s)), (QList<Kind>{ Kind::Off }));
+
+        const QString cistern = fixtureOf(m_project, u"toilet-cistern"_s);
+        QVERIFY(m_simulation.setOn(cistern, true));
+        QCOMPARE(kindsOf(cistern),
+                 m_simulation.supply(cistern) == Supply::Weak
+                         ? (QList<Kind>{ Kind::Weak, Kind::Filling })
+                         : (QList<Kind>{ Kind::Filling }));
+    }
+
+    void valveAndSectionStates()
+    {
+        openEverything(m_project, m_simulation);
+        const QString valve = partNamed(m_project, u"BV1"_s);
+        QCOMPARE(kindsOf(valve), (QList<Kind>{ Kind::Open }));
+        QVERIFY(m_simulation.setOpen(valve, 0, false));
+        QCOMPARE(kindsOf(valve), (QList<Kind>{ Kind::Shut }));
+
+        const QString section = partNamed(m_project, u"M1"_s);
+        for (int outlet = 1; m_simulation.hasValve(section, outlet); ++outlet)
+            m_simulation.setOpen(section, outlet, outlet == 1 || outlet == 3);
+        QList<ResultState> states = rowOf(section).states;
+        QCOMPARE(states.size(), 1);
+        QCOMPARE(states.first().kind, Kind::OutletsOpen);
+        QCOMPARE(states.first().outlets, (QList<int>{ 1, 3 }));
+        for (int outlet = 1; m_simulation.hasValve(section, outlet); ++outlet)
+            m_simulation.setOpen(section, outlet, false);
+        QCOMPARE(kindsOf(section), (QList<Kind>{ Kind::Shut }));
+    }
+
+    void waterFlowingBack()
+    {
+        threeOn();
+        const ResultRow pipe
+                = rowOf(m_project.pipeOn({ fixtureOf(m_project, u"bath-mixer"_s), u"cold"_s })->id);
+        VERIFY_NEAR(*pipe.flow, -2.465);
+        QVERIFY(*pipe.lost >= 0);
+        QCOMPARE(kindsOf(pipe), (QList<Kind>{ Kind::FlowsBack }));
+        QCOMPARE(mark(pipe), Mark::Warning);
+    }
+
+    void brokenPartKeepsItsNumbers()
+    {
+        openEverything(m_project, m_simulation);
+        const QString section = partNamed(m_project, u"M1"_s);
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 2.5));
+        const ResultRow broken = rowOf(section);
+        QCOMPARE(kindsOf(broken), (QList<Kind>{ Kind::Broken, Kind::Leaks, Kind::OutletsOpen }));
+        QCOMPARE(broken.states[0].kind, Kind::Broken);
+        VERIFY_NEAR(broken.states[0].value, 3);
+        VERIFY_NEAR(broken.states[0].rated, 2.5);
+        QCOMPARE(broken.states[1].kind, Kind::Leaks);
+        QVERIFY(broken.states[1].value > 0);
+        QCOMPARE(mark(broken), Mark::Fault);
+
+        QVERIFY(m_project.setValue(section, Value::RatedPressure, 10));
+        QCOMPARE(rowOf(section).states, broken.states);
+    }
+
+    void meshStates()
+    {
+        threeOn();
+        const QString mesh = partNamed(m_project, u"F1"_s);
+        QVERIFY(m_project.setValue(mesh, Value::ClogLitres, 10));
+        QCOMPARE(kindsOf(mesh), QList<Kind>{});
+        runUntil([&] { return m_simulation.openShare(mesh) < 1; });
+        ResultRow row = rowOf(mesh);
+        QCOMPARE(row.states.size(), 1);
+        QCOMPARE(row.states[0].kind, Kind::MeshOpen);
+        VERIFY_NEAR(row.states[0].value, 0.9);
+        QCOMPARE(mark(row), Mark::None);
+
+        runUntil([&] { return m_simulation.openShare(mesh) <= CloggedShare; });
+        row = rowOf(mesh);
+        QCOMPARE(kindsOf(row), (QList<Kind>{ Kind::Clogged, Kind::MeshOpen }));
+        VERIFY_NEAR(row.states[1].value, 0.5);
+        QCOMPARE(mark(row), Mark::Warning);
+    }
+
+    void leakingJointHasARow()
+    {
+        openEverything(m_project, m_simulation);
+        const QString above = partNamed(m_project, u"WM1"_s);
+        const QString below = partNamed(m_project, u"CV1"_s);
+        const QString key = above + u'|' + below;
+        sealWrong(key);
+        const QStringList cold = objectsOf(Group::Cold);
+        QCOMPARE(cold.indexOf(key), cold.indexOf(above) + 1);
+        QCOMPARE(cold.indexOf(key), cold.indexOf(below) - 1);
+        const ResultRow row = rowOf(key);
+        QCOMPARE(kindsOf(row), (QList<Kind>{ Kind::Leaks }));
+        QCOMPARE(row.states[0].value, *row.flow);
+        VERIFY_NEAR(*row.limit, 10);
+        QCOMPARE(mark(row), Mark::Fault);
+
+        QVERIFY(m_simulation.setOpen(partNamed(m_project, u"BV1"_s), 0, false));
+        QVERIFY(!objectsOf(Group::Cold).contains(key));
+    }
+
+    void aSideJointFollowsItsHost()
+    {
+        openEverything(m_project, m_simulation);
+        QString key;
+        for (const Joint &joint : m_project.joints()) {
+            if (joint.kind == JointKind::Side) {
+                sealWrong(joint.key);
+                if (objectsOf(Group::Cold).contains(joint.key)
+                    || objectsOf(Group::Hot).contains(joint.key)) {
+                    key = joint.key;
+                    break;
+                }
+            }
+        }
+        QVERIFY(!key.isEmpty());
+        const Joint joint = *m_project.joint(key);
+        const QStringList line = objectsOf(joint.line == Line::Cold ? Group::Cold : Group::Hot);
+        QCOMPARE(line.indexOf(key), line.indexOf(joint.a) + 1);
+    }
+
+    void burstHoseAndPour()
+    {
+        threeOn();
+        const QString machine = fixtureOf(m_project, u"washing-machine"_s);
+        QVERIFY(m_simulation.setFault(machine, FixtureFault::BurstHose));
+        ResultRow row = rowOf(machine);
+        QCOMPARE(kindsOf(row), (QList<Kind>{ Kind::BurstHose, Kind::Weak }));
+        VERIFY_NEAR(row.states[0].value, 31.67);
+        QCOMPARE(mark(row), Mark::Fault);
+
+        const PortRef outlet = m_project.pipeOn({ machine, u"cold"_s })->outlet;
+        QVERIFY(m_simulation.setOpen(outlet.id, outlet.port.mid(7).toInt(), false));
+        QCOMPARE(kindsOf(machine), (QList<Kind>{ Kind::NoWater }));
+
+        m_project.replace(Project(embeddedCatalog()));
+        const QString valve = m_project.addPart(
+                partFromType(*m_project.catalog().part(u"ball-valve"_s)), { .line = Line::Cold });
+        QVERIFY(m_simulation.setOpen(valve, 0, true));
+        row = rowOf(valve);
+        QCOMPARE(row.states.first().kind, Kind::Pours);
+        QVERIFY(row.states.first().value > 0);
+        QCOMPARE(mark(row), Mark::Fault);
+    }
+
+    void riserEvents()
+    {
+        const QString cold = riserId(Line::Cold);
+        const QString hot = riserId(Line::Hot);
+        QVERIFY(m_simulation.setNightPressure(true));
+        QCOMPARE(kindsOf(cold), (QList<Kind>{ Kind::NightPressure }));
+        QCOMPARE(kindsOf(hot), (QList<Kind>{ Kind::NightPressure }));
+        QVERIFY(m_simulation.setPressureDrop(true));
+        QCOMPARE(kindsOf(cold), (QList<Kind>{ Kind::PressureDrop }));
+        QCOMPARE(kindsOf(hot), (QList<Kind>{ Kind::NightPressure }));
+    }
+
+    void pluggedFixtures()
+    {
+        QVERIFY(m_simulation.setTestMode(true));
+        QVERIFY(m_simulation.plugOutlets());
+        int fixtures = 0;
+        for (const ResultRow &row : resultRows(m_project, m_simulation)) {
+            if (row.group == Group::Fixtures) {
+                QCOMPARE(row.states, (QList<ResultState>{ { Kind::Plugged } }));
+                ++fixtures;
+            }
+        }
+        QCOMPARE(fixtures, 6);
+    }
+
 private:
+    QStringList objectsOf(Group group) const
+    {
+        QStringList list;
+        for (const ResultRow &row : resultRows(m_project, m_simulation)) {
+            if (row.group == group)
+                list << row.object;
+        }
+        return list;
+    }
+    static QList<Kind> kindsOf(const ResultRow &row)
+    {
+        QList<Kind> kinds;
+        for (const ResultState &state : row.states)
+            kinds << state.kind;
+        return kinds;
+    }
+    QList<Kind> kindsOf(const QString &object) const { return kindsOf(rowOf(object)); }
+    // Runs the unit a second at a time, for at most ten simulated minutes.
+    template<typename Done>
+    void runUntil(Done done)
+    {
+        for (int second = 0; second < 600 && !done(); ++second)
+            m_simulation.step(1);
+    }
+    // Seals the joint wrongly: flax on its nuts, or a gasket on its threads if it has no nut.
+    void sealWrong(const QString &key)
+    {
+        const Joint joint = *m_project.joint(key);
+        const bool hasNut = std::ranges::any_of(
+                joint.seals, [](const Seal &seal) { return seal.kind == SealKind::Nut; });
+        QStringList sealings;
+        for (const Seal &seal : joint.seals) {
+            if (seal.kind == SealKind::Nut)
+                sealings << u"flax-paste"_s;
+            else
+                sealings << (hasNut ? seal.sealing : u"gasket"_s);
+        }
+        QVERIFY(m_project.setJointChoice(key, { joint.way, sealings }));
+    }
     QString label(const ResultRow &row) const
     {
         const QString designation = m_project.designation(row.object);

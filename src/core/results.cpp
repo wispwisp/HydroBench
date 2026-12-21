@@ -42,6 +42,8 @@ public:
 
     QList<ResultRow> all()
     {
+        m_leaks = m_simulation.leaks();
+        m_pours = m_simulation.pours();
         addFixtures();
         addPipes();
         for (const Line line : { Line::Cold, Line::Hot })
@@ -57,14 +59,122 @@ private:
         return m_project.value(object, EngineeringValue::RatedPressure);
     }
 
+    void add(ResultRow row)
+    {
+        row.states = statesOf(row);
+        std::ranges::stable_sort(row.states, {}, &ResultState::kind);
+        m_rows.append(row);
+    }
+
+    // The L/min that leave the object for the floor, by what lets them out.
+    [[nodiscard]] double leaked(const QString &object, LeakKind kind) const
+    {
+        double flow = 0;
+        for (const Leak &leak : m_leaks) {
+            if (leak.id == object && leak.kind == kind)
+                flow += leak.flow;
+        }
+        return flow;
+    }
+
+    [[nodiscard]] QList<ResultState> statesOf(const ResultRow &row) const
+    {
+        using Kind = ResultState::Kind;
+        QList<ResultState> states;
+        const QString &object = row.object;
+        if (const std::optional<Break> broken = m_simulation.breakOf(object))
+            states.append({ Kind::Broken, broken->at, broken->rated });
+        double leaks = 0;
+        for (const LeakKind kind :
+             { LeakKind::Joint, LeakKind::JointDamage, LeakKind::PipeDamage, LeakKind::Damage })
+            leaks += leaked(object, kind);
+        if (leaks > 0)
+            states.append({ Kind::Leaks, leaks });
+        if (const double fault = leaked(object, LeakKind::Fault); fault > 0) {
+            states.append({ m_simulation.fault(object) == FixtureFault::BurstHose ? Kind::BurstHose
+                                                                                  : Kind::Drips,
+                            fault });
+        }
+        double pours = 0;
+        for (const Pour &pour : m_pours) {
+            if (pour.id == object)
+                pours += pour.flow;
+        }
+        if (pours > 0)
+            states.append({ Kind::Pours, pours });
+        if (row.flow && *row.flow <= -MinShownFlow)
+            states.append({ Kind::FlowsBack });
+
+        if (row.group == Group::Fixtures)
+            addFixtureStates(object, states);
+        else if (m_project.part(object))
+            addPartStates(object, states);
+        else if (object == riserId(Line::Cold) || object == riserId(Line::Hot))
+            addRiserStates(object, states);
+        return states;
+    }
+
+    void addFixtureStates(const QString &fixture, QList<ResultState> &states) const
+    {
+        using Kind = ResultState::Kind;
+        const Supply supply = m_simulation.supply(fixture);
+        if (supply == Supply::NoWater)
+            states.append({ Kind::NoWater });
+        else if (supply == Supply::Weak)
+            states.append({ Kind::Weak });
+        if (m_simulation.isPlugged())
+            states.append({ Kind::Plugged });
+        else if (!m_simulation.isOn(fixture))
+            states.append({ Kind::Off });
+        else if (m_project.catalog().fixture(m_project.fixture(fixture)->type)->tank > 0)
+            states.append({ Kind::Filling });
+        else if (supply == Supply::Enough)
+            states.append({ Kind::On });
+    }
+
+    void addPartStates(const QString &id, QList<ResultState> &states) const
+    {
+        using Kind = ResultState::Kind;
+        const double share = m_simulation.openShare(id);
+        if (share <= CloggedShare)
+            states.append({ Kind::Clogged });
+        if (share < 1)
+            states.append({ Kind::MeshOpen, share });
+        if (m_simulation.hasValve(id)) {
+            states.append({ m_simulation.isOpen(id) ? Kind::Open : Kind::Shut });
+            return;
+        }
+        QList<int> outlets;
+        bool hasOutlets = false;
+        for (int outlet = 1; m_simulation.hasValve(id, outlet); ++outlet) {
+            hasOutlets = true;
+            if (m_simulation.isOpen(id, outlet))
+                outlets.append(outlet);
+        }
+        if (!hasOutlets)
+            return;
+        if (outlets.isEmpty())
+            states.append({ Kind::Shut });
+        else
+            states.append({ Kind::OutletsOpen, 0, 0, outlets });
+    }
+
+    void addRiserStates(const QString &riser, QList<ResultState> &states) const
+    {
+        using Kind = ResultState::Kind;
+        // The drop is the cold riser's alone and replaces the night's pressure there.
+        if (riser == riserId(Line::Cold) && m_simulation.isPressureDrop())
+            states.append({ Kind::PressureDrop });
+        else if (m_simulation.isNightPressure())
+            states.append({ Kind::NightPressure });
+    }
+
     void addFixtures()
     {
-        QList<const PlacedFixture *> byX; // as they stand on the floor
         for (const PlacedFixture &fixture : m_project.fixtures())
-            byX.append(&fixture);
-        std::ranges::stable_sort(byX, {}, &PlacedFixture::x);
-        for (const PlacedFixture *fixture : byX) {
-            m_fixtureOrder.append(fixture);
+            m_fixtures.append(&fixture);
+        std::ranges::stable_sort(m_fixtures, {}, &PlacedFixture::x); // as they stand on the floor
+        for (const PlacedFixture *fixture : m_fixtures) {
             const bool running = m_simulation.isOn(fixture->id);
             ResultRow row = rowOf(Group::Fixtures, fixture->id,
                                   m_simulation.pressure(fixture->id, u"cold"_s));
@@ -76,13 +186,13 @@ private:
                 row.flow = m_simulation.fixtureFlow(fixture->id);
                 row.designFlow = m_project.value(fixture->id, EngineeringValue::Flow);
             }
-            m_rows.append(row);
+            add(row);
         }
     }
 
     void addPipes()
     {
-        for (const PlacedFixture *fixture : m_fixtureOrder) {
+        for (const PlacedFixture *fixture : m_fixtures) {
             for (const QString &port : { u"cold"_s, u"hot"_s }) {
                 const Pipe *pipe = m_project.pipeOn({ fixture->id, port });
                 if (!pipe)
@@ -95,7 +205,7 @@ private:
                 row.lost = lostAlong(flow, from, to);
                 row.limit = ratingOf(pipe->id);
                 row.flow = flow;
-                m_rows.append(row);
+                add(row);
             }
         }
     }
@@ -118,11 +228,11 @@ private:
 
         ResultRow riser = rowOf(group, riserId(line), m_simulation.riserPressure(line));
         riser.flow = m_simulation.riserFlow(line);
-        m_rows.append(riser);
+        add(riser);
 
         // A leaking joint stands just above the part it feeds.
         QHash<QString, double> jointLeaks; // L/min, by joint key
-        for (const Leak &leak : m_simulation.leaks()) {
+        for (const Leak &leak : m_leaks) {
             if (leak.kind == LeakKind::Joint || leak.kind == LeakKind::JointDamage)
                 jointLeaks[leak.id] += leak.flow;
         }
@@ -141,7 +251,7 @@ private:
         ResultRow row = rowOf(group, joint.key, m_simulation.pressure(joint.b, joint.bPort));
         row.limit = ratingOf(joint.key);
         row.flow = leak;
-        m_rows.append(row);
+        add(row);
     }
 
     void addPart(Group group, const QString &id)
@@ -176,16 +286,31 @@ private:
             row.pressure = m_simulation.pressure(id, type.ports.first().name);
             break;
         }
-        m_rows.append(row);
+        add(row);
     }
 
     const Project &m_project;
     const Simulation &m_simulation;
-    QList<const PlacedFixture *> m_fixtureOrder;
+    QList<const PlacedFixture *> m_fixtures;
+    QList<Leak> m_leaks;
+    QList<Pour> m_pours;
     QList<ResultRow> m_rows;
 };
 
 } // namespace
+
+Mark mark(const ResultRow &row)
+{
+    using Kind = ResultState::Kind;
+    Mark worst = Mark::None;
+    for (const ResultState &state : row.states) {
+        if (state.kind <= Kind::Pours)
+            return Mark::Fault;
+        if (state.kind <= Kind::Clogged)
+            worst = Mark::Warning;
+    }
+    return worst;
+}
 
 QList<ResultRow> resultRows(const Project &project, const Simulation &simulation)
 {
