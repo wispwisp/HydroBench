@@ -263,6 +263,8 @@ results dock is F15). This refines the product design's "the latest event,
 no history". Every text is in Russian, Kazakh and English and follows a
 language switch at once.
 
+*Amended by [ADR 0034](0034-reading-the-results.md): from F15 the Results panel keeps a log of past events.*
+
 ### Water reveals a wrong seal
 
 Before water reaches it, a wrong seal stays hidden, as ADR 0021 decided.

@@ -48,7 +48,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F12 | Pressure test | ☑ |
 | F13 | Tutorial: the apartment water unit | ☑ |
 | F14 | Engineering values | ☑ |
-| F15 | Reading the results | ☐ |
+| F15 | Reading the results | ☑ |
 | F16 | Parts list | ☐ |
 | F17 | Cabinet printout | ☐ |
 | F18 | Unit schematic | ☐ |
@@ -591,20 +591,38 @@ Screenshots of both states, in Russian and Kazakh.
 
 ## F15. Reading the results
 
-**Goal:** the event log dock and the flows table, for reading results
-closely.
+Design: [docs/superpowers/specs/2026-12-21-f15-reading-the-results-design.md](superpowers/specs/2026-12-21-f15-reading-the-results-design.md). Plan: [docs/superpowers/plans/2026-12-21-f15-reading-the-results.md](superpowers/plans/2026-12-21-f15-reading-the-results.md).
 
-- With "Show engineering details" on, a bottom Results dock appears. It
-  holds a log of simulation events and of the user's actions on the running
-  unit, and a table of each object's pressure and flow against its limits.
-- **Ports:** `results.*`, `resultspanel.*`, `eventtext.*`, `tst_results`
-  (core and GUI).
+**Goal:** the event log and the results table, for reading results closely.
 
-**Scenario test:** details off hides the dock, and details on shows it. Three
-fixtures open at once show the far fixture below its minimum pressure,
-marked. The log lists the openings, the night pressure and a leak with its
-time. A line click selects the object. New empties the log. Russian and
-Kazakh screenshots.
+- With "Show engineering details" on, a Results panel lies under the board,
+  with two tabs:
+  - **Table:** fixtures, then their pipes, then each line from the riser
+    down, with both sides' pressures, the pressure lost, the limit, the flow
+    and the state; weak, leaking and broken ones marked;
+  - **Log:** the user's actions on the running unit, what the unit did and
+    each problem's start and end, with the simulated time.
+- A click on a row or a line selects its object. The panel can be closed;
+  View → Results brings it back, and whether it is open is remembered.
+- The log records while the panel is hidden, starts over on New, Open and
+  each tutorial page, and has a Clear button.
+- **ADR:** [0034](adr/0034-reading-the-results.md), reading the results; it
+  amends [0025](adr/0025-leaks-leak-controller-and-events.md)'s "no log of
+  past events".
+- **Ports:** `simulationevent.h`, `simulationlog.cpp` and `results.*` in the
+  core; `eventtext.*`, `objectlabel.*`, `eventlog.*`, `resultstext.*`,
+  `resultstable.*` and `resultspanel.*` in the app; `tst_eventlog` and
+  `tst_results` (core) and `tst_resultsgui` (GUI).
+
+**Scenario test** (`tst_resultsgui::scenario`): details off hides the panel,
+and details on shows it. Three fixtures switched on by clicks show the
+dishwasher below its minimum pressure, marked, and the reducer losing more
+than the dishwasher's pipe. The log lists the openings in the order clicked,
+the weak fixture, the night pressure, and the burst hose's fault, leak, wet
+sensor, alarm and shut valves, each at its own time. A click on a row or a
+line selects the object. Closed, the panel stays closed after a restart.
+Russian and Kazakh screenshots on both themes, with every fixture's state in
+view. Clear and New empty the log.
 
 ## F16. Parts list
 
