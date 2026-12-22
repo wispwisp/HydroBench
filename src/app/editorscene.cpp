@@ -317,6 +317,18 @@ void EditorScene::selectRiser(const QString &id)
     emit riserSelectionChangedTo(id);
 }
 
+void EditorScene::selectObject(const QString &object)
+{
+    if (m_parts.contains(object))
+        select(object);
+    else if (m_pipes.contains(object))
+        selectPipe(object);
+    else if (m_joints.contains(object))
+        selectJoint(object);
+    else if (m_risersSelectable && (object == riserId(Line::Cold) || object == riserId(Line::Hot)))
+        selectRiser(object);
+}
+
 std::optional<Spot> EditorScene::spotAt(const QString &type, QPointF centre, QStringView movingId,
                                         Placement *whyNot) const
 {

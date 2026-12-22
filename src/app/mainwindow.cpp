@@ -5,6 +5,7 @@
 #include "app/conditiontext.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
+#include "app/eventlog.h"
 #include "app/filesuffix.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
@@ -12,6 +13,7 @@
 #include "app/pressuretesttext.h"
 #include "app/propertiespanel.h"
 #include "app/readings.h"
+#include "app/resultspanel.h"
 #include "app/settings.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
@@ -149,6 +151,20 @@ MainWindow::MainWindow(QWidget *parent)
     tabifyDockWidget(m_properties, m_testDock);
     m_testDock->hide();
 
+    // Under the board only: the side docks keep their full height.
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+    m_resultsDock = new QDockWidget(this);
+    m_resultsDock->setObjectName(QStringLiteral("resultsDock"));
+    m_resultsDock->setFeatures(QDockWidget::DockWidgetClosable);
+    m_resultsDock->setAllowedAreas(Qt::BottomDockWidgetArea);
+    m_results = new ResultsPanel(*m_project, *m_simulation);
+    m_resultsDock->setWidget(m_results);
+    m_resultsDock->installEventFilter(this);
+    addDockWidget(Qt::BottomDockWidgetArea, m_resultsDock);
+    m_resultsDock->hide();
+    connect(m_results, &ResultsPanel::objectClicked, m_scene, &EditorScene::selectObject);
+
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));
     m_undoAction->setShortcut(QKeySequence::Undo);
@@ -267,6 +283,15 @@ MainWindow::MainWindow(QWidget *parent)
         Settings::saveFlowArrows(shown);
     });
     m_viewMenu->addAction(m_flowArrowsAction);
+    m_resultsAction = new QAction(this);
+    m_resultsAction->setObjectName(QStringLiteral("resultsAction"));
+    m_resultsAction->setCheckable(true);
+    m_resultsAction->setChecked(Settings::savedResultsShown());
+    connect(m_resultsAction, &QAction::toggled, this, [this](bool shown) {
+        Settings::saveResultsShown(shown);
+        updateResults();
+    });
+    m_viewMenu->addAction(m_resultsAction);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_settingsMenu->setObjectName(QStringLiteral("settingsMenu"));
@@ -294,10 +319,12 @@ MainWindow::MainWindow(QWidget *parent)
     m_panel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     m_testPanel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     m_scene->setRisersSelectable(m_engineeringDetailsAction->isChecked());
+    updateResults();
     connect(m_engineeringDetailsAction, &QAction::toggled, this, [this](bool shown) {
         m_panel->setEngineeringDetails(shown);
         m_testPanel->setEngineeringDetails(shown);
         m_scene->setRisersSelectable(shown);
+        updateResults();
         Settings::saveEngineeringDetails(shown);
     });
 
@@ -523,13 +550,15 @@ MainWindow::MainWindow(QWidget *parent)
 
 // The commands, the editor and the scene refer to the project, which as the older child would
 // otherwise be deleted first. The properties panel holds the editor and reacts to focus loss, so
-// it goes before them, as does the pressure test panel, which holds the editor and the simulation.
+// it goes before them, as do the pressure test panel, which holds the editor and the simulation,
+// and the results panel, which holds the project and the simulation.
 MainWindow::~MainWindow()
 {
     // Clearing the undo stack clears the status bar, whose idle text reads what is deleted first.
     statusBar()->disconnect(this);
     delete m_properties;
     delete m_testDock;
+    delete m_resultsDock;
     delete m_scene;
     delete m_simulation;
     delete m_editor;
@@ -575,6 +604,14 @@ void MainWindow::changeEvent(QEvent *event)
     if (event->type() == QEvent::LanguageChange)
         retranslateUi();
     QMainWindow::changeEvent(event);
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    // Only the close button closes it: details going off or the window minimised only hide it.
+    if (watched == m_resultsDock && event->type() == QEvent::Close)
+        m_resultsAction->setChecked(false);
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::updateRisers()
@@ -649,6 +686,7 @@ void MainWindow::retranslateUi()
     m_viewMenu->setTitle(tr("View"));
     m_fitAction->setText(tr("Fit to window"));
     m_flowArrowsAction->setText(tr("Show flow arrows"));
+    m_resultsAction->setText(tr("Results"));
     m_settingsMenu->setTitle(tr("Settings"));
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
@@ -681,6 +719,7 @@ void MainWindow::retranslateUi()
     m_palette->setWindowTitle(tr("Components"));
     m_properties->setWindowTitle(tr("Properties"));
     m_testDock->setWindowTitle(tr("Pressure test"));
+    m_resultsDock->setWindowTitle(tr("Results"));
     m_scene->retranslate();
     refreshIdleMessage();
 }
@@ -865,10 +904,11 @@ void MainWindow::startTutorial(int step)
                   .palette = *qobject_cast<PaletteWidget *>(m_palette->widget()),
                   .window = *this },
                 this);
-        // Events of the replay that follows still show.
+        // Events of the replay that follows still show in the status bar, not in the log.
         connect(m_tutorial, &TutorialController::rebuilding, this, [this] {
             m_scene->dropTransientState();
             showIdleMessage();
+            m_results->log().setReplaying(true);
         });
         connect(m_tutorial, &TutorialController::skipRequested, this, [this] {
             QMessageBox box(QMessageBox::Question, QStringLiteral("HydroBench"),
@@ -883,6 +923,7 @@ void MainWindow::startTutorial(int step)
         connect(m_tutorial, &TutorialController::stepChanged, this, [this](int page) {
             Settings::saveTutorialStep(page);
             splitTutorialDocks();
+            m_results->log().setReplaying(false);
         });
         // As File > Save: through the gate, which lets it through on an ending page.
         connect(m_tutorial, &TutorialController::saveRequested, m_saveAction, &QAction::trigger);
@@ -893,6 +934,19 @@ void MainWindow::startTutorial(int step)
     setActionGate(m_tutorial);
     setFilePath(QString());
     m_tutorial->start(step);
+}
+
+void MainWindow::updateResults()
+{
+    const bool details = m_engineeringDetailsAction->isChecked();
+    m_resultsAction->setVisible(details);
+    const bool shown = details && m_resultsAction->isChecked();
+    if (shown != m_resultsDock->isHidden())
+        return;
+    // Sized first: showing it lays the window out at once, at the height it had before.
+    if (shown)
+        resizeDocks({ m_resultsDock }, { m_resultsDock->sizeHint().height() }, Qt::Vertical);
+    m_resultsDock->setVisible(shown);
 }
 
 // Each page starts with the tutorial's dock at its height, above Properties and the test's dock.

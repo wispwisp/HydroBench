@@ -16,7 +16,7 @@ class ResultsPanel : public QWidget
 public:
     ResultsPanel(const Project &project, const Simulation &simulation, QWidget *parent = nullptr);
     [[nodiscard]] EventLog &log() { return *m_log; }
-    // The tabs, the table's header and seven rows.
+    // The tabs, the table's header, seven rows and its sideways scroll bar.
     [[nodiscard]] QSize sizeHint() const override;
 
 signals:

@@ -6,9 +6,11 @@
 
 #include <QCoreApplication>
 #include <QHeaderView>
-#include <QTabBar>
+#include <QScrollBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -31,9 +33,14 @@ ResultsPanel::ResultsPanel(const Project &project, const Simulation &simulation,
 
 QSize ResultsPanel::sizeHint() const
 {
+    // The sideways bar shows whenever the panel is narrower than the table's columns, as under
+    // the board it often is.
     const int body = m_table->horizontalHeader()->sizeHint().height()
-            + 7 * m_table->verticalHeader()->defaultSectionSize() + 2 * m_table->frameWidth();
-    return { QWidget::sizeHint().width(), m_tabs->tabBar()->sizeHint().height() + body };
+            + 7 * m_table->verticalHeader()->defaultSectionSize()
+            + m_table->horizontalScrollBar()->sizeHint().height() + 2 * m_table->frameWidth();
+    // The tab widget's own share: its tabs and the frame around a page.
+    const int pages = std::max(m_table->sizeHint().height(), m_log->sizeHint().height());
+    return { QWidget::sizeHint().width(), m_tabs->sizeHint().height() - pages + body };
 }
 
 void ResultsPanel::changeEvent(QEvent *event)

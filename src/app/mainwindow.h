@@ -16,6 +16,7 @@ class QMenu;
 class QTimer;
 class QToolBar;
 class QUndoStack;
+class ResultsPanel;
 class Simulation;
 class TutorialController;
 
@@ -46,6 +47,7 @@ public:
 protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override; // the results dock's close button
 
 private:
     // The file handling: saving, the title and the file's dialogs.
@@ -71,6 +73,9 @@ private:
     // pressure test mode; the dock hidden outside it.
     void updateTestMode();
     void splitTutorialDocks(); // the tutorial's dock back to its height
+    // View → Results shown while details are on; its dock shown while it is checked too, opening at
+    // its own height each time.
+    void updateResults();
     // The pipe tool's instruction while it is on, else the newest condition still going, else
     // "Ready".
     [[nodiscard]] QString idleText() const;
@@ -128,6 +133,9 @@ private:
     QAction *m_testAction = nullptr;
     QDockWidget *m_testDock = nullptr;
     PressureTestPanel *m_testPanel = nullptr;
+    QDockWidget *m_resultsDock = nullptr;
+    ResultsPanel *m_results = nullptr;
+    QAction *m_resultsAction = nullptr;
     QTimer *m_simulationTimer = nullptr;
     QString m_idleText;               // what showIdleMessage() last showed
     int m_speed = 1;                  // simulated seconds per second

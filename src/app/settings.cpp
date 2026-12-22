@@ -59,6 +59,16 @@ void saveEngineeringDetails(bool shown)
     open().setValue(QStringLiteral("engineeringDetails"), shown);
 }
 
+bool savedResultsShown()
+{
+    return open().value(QStringLiteral("resultsShown"), true).toBool();
+}
+
+void saveResultsShown(bool shown)
+{
+    open().setValue(QStringLiteral("resultsShown"), shown);
+}
+
 std::optional<int> savedTutorialStep()
 {
     bool ok = false;

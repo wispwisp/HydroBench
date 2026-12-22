@@ -1,40 +1,60 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
+#include "app/canvasview.h"
 #include "app/conditiontext.h"
+#include "app/editorscene.h"
 #include "app/eventlog.h"
 #include "app/eventtext.h"
 #include "app/language.h"
+#include "app/mainwindow.h"
 #include "app/objectlabel.h"
 #include "app/readings.h"
 #include "app/resultspanel.h"
 #include "app/resultstable.h"
 #include "app/resultstext.h"
+#include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "app/tutorialcontroller.h"
+#include "core/board.h"
 #include "core/catalog.h"
 #include "core/leaks.h"
 #include "core/project.h"
 #include "core/results.h"
 #include "core/simulation.h"
 #include "core/simulationevent.h"
+#include "core/tutorial.h"
+#include "editorhelpers.h"
+#include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
+#include "tutorialhelpers.h"
 #include "tutorialunit.h"
 
+#include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
+#include <QDockWidget>
 #include <QHash>
 #include <QHeaderView>
+#include <QLabel>
 #include <QList>
+#include <QMenu>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTest>
+#include <QToolBar>
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using Kind = SimulationEvent::Kind;
@@ -285,6 +305,25 @@ LogEntry entryOf(const SimulationEvent &event)
         entry.labels.insert(object, all.value(object));
     return entry;
 }
+
+// The heights a widget is resized to, in order.
+class Heights : public QObject
+{
+public:
+    explicit Heights(QWidget *widget) { widget->installEventFilter(this); }
+    QList<int> take() { return std::exchange(m_heights, {}); }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize)
+            m_heights << static_cast<QResizeEvent *>(event)->size().height();
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    QList<int> m_heights;
+};
 } // namespace
 
 class TestResultsGui : public QObject
@@ -293,6 +332,7 @@ class TestResultsGui : public QObject
 private slots:
     void initTestCase();
     void init();
+    void cleanup();
     void exactNumbers();
     void labelsOutliveTheirObjects();
     void labelsNumberFixtures();
@@ -339,6 +379,18 @@ private slots:
     void panelHasTwoTabs();
     void panelFitsSevenRows();
     void logScreenshots();
+    void panelFollowsTheSetting();
+    void closesAndComesBack();
+    void closedStaysClosed();
+    void opensHighEnough();
+    void aRowSelectsItsObject();
+    void aLineSelectsItsObject();
+    void otherIdsSelectNothing();
+    void recordsWhileHidden();
+    void newEmptiesTheLog();
+    void aTutorialPageStartsEmpty();
+    void statusBarSaysNoMore();
+    void fitsASmallWindow();
 
 private:
     void threeOn();
@@ -352,8 +404,34 @@ private:
     [[nodiscard]] static QString textAt(const QTableWidget &table, const QString &object,
                                         int column);
 
+    // The window, with the tutorial's unit and the clock paused, shown and active.
+    void openWindow();
+    template<typename T>
+    [[nodiscard]] T *named(const QString &name) const
+    {
+        return m_window->findChild<T *>(name);
+    }
+    void chooseFromMenu(const QString &menu, const QString &action); // a click on each
+    void toggleDetails(); // Settings → Show engineering details
+    void chooseResults(); // View → Results
+    void chooseLanguage(Language language);
+    void closeResults(); // the dock's close button
+    void clickTab(int index);
+    void clickAt(QPointF scenePos);
+    void clickHandle(const QString &id); // a valve's own handle
+    // Scrolls the table to the object's row and clicks it.
+    void clickRow(QTableWidget &table, const QString &object);
+    void clickLine(const QString &start);        // the first line of the log that starts with it
+    [[nodiscard]] QStringList windowLog() const; // linesOf() the window's log
+    [[nodiscard]] bool resultsShown() const;
+    [[nodiscard]] int boardHeight() const; // the canvas viewport's
+    // Every fixture's row in the window's table is whole in view.
+    void checkFixturesShow();
+    [[nodiscard]] QString shownText(const QString &label) const; // "" while it is hidden
+
     Project m_project{ embeddedCatalog() };
     Simulation m_simulation{ m_project };
+    std::unique_ptr<MainWindow> m_window;
 };
 
 void TestResultsGui::initTestCase()
@@ -370,6 +448,11 @@ void TestResultsGui::init()
     Theme::apply(Theme::Mode::Dark);
     m_project.replace(tutorialUnit());
     m_simulation.reset();
+}
+
+void TestResultsGui::cleanup()
+{
+    m_window.reset();
 }
 
 void TestResultsGui::exactNumbers()
@@ -1326,6 +1409,481 @@ void TestResultsGui::logScreenshots()
     tabs->setCurrentIndex(0);
     QTest::qWait(100);
     QVERIFY(saveScreenshot(panel, u"f15"_s, u"panel-table"_s));
+}
+
+void TestResultsGui::openWindow()
+{
+    m_window = std::make_unique<MainWindow>();
+    m_window->project().replace(tutorialUnit());
+    m_window->show();
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    auto *pause = named<QAction>(u"pauseAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"simulationToolBar"_s)->widgetForAction(pause),
+                      Qt::LeftButton);
+    QVERIFY(pause->isChecked());
+}
+
+void TestResultsGui::chooseFromMenu(const QString &menuName, const QString &actionName)
+{
+    auto *menu = named<QMenu>(menuName);
+    auto *action = named<QAction>(actionName);
+    QVERIFY(menu && action && action->isVisible());
+    // A menu ignores a click where the pointer already was, as after the last click there.
+    QTest::mouseMove(m_window.get(), { 1, 1 });
+    clickMenuBarItem(*m_window, menu);
+    clickMenuItem(menu, action);
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QCoreApplication::processEvents(); // the docks are laid out on the event loop
+}
+
+void TestResultsGui::toggleDetails()
+{
+    const bool on = named<QAction>(u"engineeringDetailsAction"_s)->isChecked();
+    chooseFromMenu(u"settingsMenu"_s, u"engineeringDetailsAction"_s);
+    QCOMPARE(named<QAction>(u"engineeringDetailsAction"_s)->isChecked(), !on);
+}
+
+void TestResultsGui::chooseResults()
+{
+    chooseFromMenu(u"viewMenu"_s, u"resultsAction"_s);
+}
+
+void TestResultsGui::chooseLanguage(Language language)
+{
+    chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
+    QCOMPARE(currentLanguage(), language);
+}
+
+void TestResultsGui::closeResults()
+{
+    auto *dock = named<QDockWidget>(u"resultsDock"_s);
+    QVERIFY(dock);
+    auto *button = dock->findChild<QAbstractButton *>(u"qt_dockwidget_closebutton"_s);
+    QVERIFY(button && button->isVisible());
+    QTest::mouseClick(button, Qt::LeftButton);
+    QCoreApplication::processEvents();
+}
+
+void TestResultsGui::clickTab(int index)
+{
+    auto *tabs = named<QTabWidget>(u"resultsTabs"_s);
+    QVERIFY(tabs && tabs->isVisible());
+    QTest::mouseClick(tabs->tabBar(), Qt::LeftButton, {}, tabs->tabBar()->tabRect(index).center());
+    QCOMPARE(tabs->currentIndex(), index);
+}
+
+void TestResultsGui::clickAt(QPointF scenePos)
+{
+    auto *canvas = named<CanvasView>(u"canvasView"_s);
+    const QPoint point = viewportPoint(canvas, scenePos);
+    QVERIFY(canvas->viewport()->rect().contains(point));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, point);
+}
+
+void TestResultsGui::clickHandle(const QString &id)
+{
+    const PartItem *item = m_window->findChild<EditorScene *>()->partItem(id);
+    QVERIFY(item);
+    clickAt(item->mapToScene(item->handleTarget(0).center()));
+}
+
+void TestResultsGui::clickRow(QTableWidget &table, const QString &object)
+{
+    const int row = rowOf(table, object);
+    QVERIFY2(row >= 0, qPrintable(object));
+    table.scrollToItem(table.item(row, 0));
+    QTest::mouseClick(table.viewport(), Qt::LeftButton, {},
+                      table.visualItemRect(table.item(row, 2)).center());
+}
+
+void TestResultsGui::clickLine(const QString &start)
+{
+    auto *log = m_window->findChild<EventLog *>();
+    QVERIFY(log);
+    QTableWidget &table = logTable(*log);
+    for (int row = 0; row < table.rowCount(); ++row) {
+        if (!table.item(row, 1)->text().startsWith(start))
+            continue;
+        table.scrollToItem(table.item(row, 1));
+        QTest::mouseClick(table.viewport(), Qt::LeftButton, {},
+                          table.visualItemRect(table.item(row, 1)).center());
+        return;
+    }
+    QFAIL(qPrintable(u"no line starts with "_s + start));
+}
+
+QStringList TestResultsGui::windowLog() const
+{
+    const auto *log = m_window->findChild<EventLog *>();
+    return log ? linesOf(*log) : QStringList{ u"no log"_s };
+}
+
+bool TestResultsGui::resultsShown() const
+{
+    const auto *dock = named<QDockWidget>(u"resultsDock"_s);
+    return dock && dock->isVisible();
+}
+
+int TestResultsGui::boardHeight() const
+{
+    return named<CanvasView>(u"canvasView"_s)->viewport()->height();
+}
+
+void TestResultsGui::checkFixturesShow()
+{
+    auto *table = named<ResultsTable>(u"resultsTable"_s);
+    QVERIFY(table && table->isVisible());
+    const QList<PlacedFixture> fixtures = m_window->project().fixtures();
+    QCOMPARE(fixtures.size(), 6);
+    QTRY_VERIFY(rowOf(*table, fixtures.first().id) >= 0);
+    for (const PlacedFixture &fixture : fixtures) {
+        const int row = rowOf(*table, fixture.id);
+        QVERIFY2(row >= 0, qPrintable(fixture.type));
+        const int top = table->rowViewportPosition(row);
+        QVERIFY2(top >= 0 && top + table->rowHeight(row) <= table->viewport()->height(),
+                 qPrintable(u"%1: rows %2 to %3 of %4 px"_s.arg(fixture.type)
+                                    .arg(top)
+                                    .arg(top + table->rowHeight(row))
+                                    .arg(table->viewport()->height())));
+    }
+}
+
+QString TestResultsGui::shownText(const QString &label) const
+{
+    const auto *widget = named<QLabel>(label);
+    return widget && widget->isVisible() ? widget->text() : QString();
+}
+
+void TestResultsGui::panelFollowsTheSetting()
+{
+    openWindow();
+    auto *action = named<QAction>(u"resultsAction"_s);
+    QVERIFY(!resultsShown());
+    QVERIFY(action && !action->isVisible());
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"window-details-off"_s));
+
+    toggleDetails();
+    QVERIFY(resultsShown());
+    QVERIFY(action->isVisible() && action->isChecked());
+    auto *dock = named<QDockWidget>(u"resultsDock"_s);
+    QCOMPARE(m_window->dockWidgetArea(dock), Qt::BottomDockWidgetArea);
+    QCOMPARE(dock->windowTitle(), u"Results"_s);
+    QCOMPARE(named<QTabWidget>(u"resultsTabs"_s)->currentIndex(), 0);
+    // Under the board only: the component list and Properties keep their full height.
+    const QRect board = named<CanvasView>(u"canvasView"_s)->geometry();
+    QCOMPARE(dock->geometry().left(), board.left());
+    QCOMPARE(dock->geometry().right(), board.right());
+    QVERIFY(dock->geometry().top() > board.bottom());
+    for (const QString &side : { u"paletteDock"_s, u"propertiesDock"_s }) {
+        const QRect rect = named<QDockWidget>(side)->geometry();
+        QVERIFY2(rect.top() <= board.top() && rect.bottom() >= dock->geometry().bottom(),
+                 qPrintable(side));
+    }
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"window-details-on"_s));
+
+    // Hidden with the details and back with them: that isn't closing it.
+    toggleDetails();
+    QVERIFY(!resultsShown());
+    QVERIFY(!action->isVisible() && action->isChecked());
+    QVERIFY(Settings::savedResultsShown());
+    toggleDetails();
+    QVERIFY(resultsShown());
+    // Nor is the window going down to the taskbar and back.
+    m_window->showMinimized();
+    QTest::qWait(50);
+    m_window->showNormal();
+    QTest::qWait(50);
+    QVERIFY(action->isChecked());
+    QVERIFY(resultsShown());
+}
+
+void TestResultsGui::closesAndComesBack()
+{
+    openWindow();
+    const int full = boardHeight();
+    Heights heights(named<CanvasView>(u"canvasView"_s)->viewport());
+    toggleDetails();
+    QVERIFY(resultsShown());
+    const int open = boardHeight();
+    QVERIFY(open < full);
+    QCOMPARE(heights.take(), QList<int>{ open }); // straight to its height, no jump on the way
+
+    closeResults();
+    QVERIFY(!resultsShown());
+    QVERIFY(!named<QAction>(u"resultsAction"_s)->isChecked());
+    QVERIFY(!Settings::savedResultsShown());
+    QCOMPARE(boardHeight(), full);
+    QCOMPARE(heights.take(), QList<int>{ full });
+
+    chooseResults();
+    QVERIFY(resultsShown());
+    QVERIFY(named<QAction>(u"resultsAction"_s)->isChecked());
+    QVERIFY(Settings::savedResultsShown());
+    QCOMPARE(boardHeight(), open);
+    QCOMPARE(heights.take(), QList<int>{ open });
+
+    // Dragged higher, it still opens at its own height next time.
+    auto *dock = named<QDockWidget>(u"resultsDock"_s);
+    const QPoint border((dock->geometry().left() + dock->geometry().right()) / 2,
+                        dock->geometry().top() - 2);
+    // The window moves its border on the event loop.
+    QTest::mousePress(m_window.get(), Qt::LeftButton, {}, border);
+    for (int step = 1; step <= 5; ++step) {
+        const QPoint pos = border - QPoint(0, 30 * step);
+        QMouseEvent move(QEvent::MouseMove, pos, m_window->mapToGlobal(pos), Qt::NoButton,
+                         Qt::LeftButton, {});
+        QApplication::sendEvent(m_window.get(), &move);
+        QCoreApplication::processEvents();
+    }
+    QTest::mouseRelease(m_window.get(), Qt::LeftButton, {}, border - QPoint(0, 150));
+    QCoreApplication::processEvents();
+    QVERIFY2(boardHeight() < open - 100, qPrintable(QString::number(boardHeight())));
+    closeResults();
+    heights.take();
+    chooseResults();
+    QCOMPARE(boardHeight(), open);
+    QCOMPARE(heights.take(), QList<int>{ open });
+}
+
+void TestResultsGui::closedStaysClosed()
+{
+    openWindow();
+    auto *action = named<QAction>(u"resultsAction"_s);
+    QVERIFY(action);
+    toggleDetails();
+    closeResults();
+    toggleDetails();
+    toggleDetails();
+    QVERIFY(!resultsShown());
+    QVERIFY(action->isVisible() && !action->isChecked());
+
+    m_window.reset();
+    openWindow();
+    QVERIFY(named<QAction>(u"engineeringDetailsAction"_s)->isChecked());
+    QVERIFY(!resultsShown());
+    action = named<QAction>(u"resultsAction"_s);
+    QVERIFY(action && action->isVisible() && !action->isChecked());
+}
+
+void TestResultsGui::opensHighEnough()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    QCOMPARE(m_window->size(), QSize(1280, 800));
+    QVERIFY(resultsShown());
+    Simulation &simulation = m_window->simulation();
+    openEverything(m_window->project(), simulation);
+    for (const QString &type : { u"bath-mixer"_s, u"washing-machine"_s, u"dishwasher"_s })
+        QVERIFY(simulation.setOn(fixtureOf(m_window->project(), type), true));
+    checkFixturesShow();
+    const int open = boardHeight();
+    for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
+        chooseLanguage(language);
+        for (const auto &[mode, theme] : { std::pair{ Theme::Mode::Dark, u"dark"_s },
+                                           std::pair{ Theme::Mode::Light, u"light"_s } }) {
+            Theme::apply(mode);
+            QTest::qWait(50);
+            checkFixturesShow();
+            QVERIFY(saveScreenshot(*m_window, u"f15"_s,
+                                   u"window-%1-%2"_s.arg(languageCode(language), theme)));
+        }
+    }
+    // Turned on later, it opens as high as at launch.
+    Theme::apply(Theme::Mode::Dark);
+    chooseLanguage(Language::English);
+    toggleDetails();
+    toggleDetails();
+    QCOMPARE(boardHeight(), open);
+    checkFixturesShow();
+}
+
+void TestResultsGui::aRowSelectsItsObject()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    Project &project = m_window->project();
+    openEverything(project, m_window->simulation());
+    const QString dishwasher = fixtureOf(project, u"dishwasher"_s);
+    QVERIFY(m_window->simulation().setOn(dishwasher, true));
+    const QString key = partNamed(project, u"WM1"_s) + u'|' + partNamed(project, u"CV1"_s);
+    const Joint joint = *project.joint(key);
+    QStringList sealings;
+    for (const Seal &seal : joint.seals)
+        sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
+    QVERIFY(project.setJointChoice(key, { joint.way, sealings }));
+    auto *table = named<ResultsTable>(u"resultsTable"_s);
+    QVERIFY(table);
+    QTRY_VERIFY(rowOf(*table, key) >= 0);
+    const auto *scene = m_window->findChild<EditorScene *>();
+
+    clickRow(*table, dishwasher);
+    QCOMPARE(scene->selectedPartId(), dishwasher);
+    QCOMPARE(shownText(u"propertiesName"_s), u"Dishwasher"_s);
+    const QString pipe = project.pipeOn({ dishwasher, u"cold"_s })->id;
+    clickRow(*table, pipe);
+    QCOMPARE(scene->selectedPipeId(), pipe);
+    QCOMPARE(shownText(u"pipeTitle"_s), u"Pipe"_s);
+    const QString reducer = partNamed(project, u"PRV1"_s);
+    clickRow(*table, reducer);
+    QCOMPARE(scene->selectedPartId(), reducer);
+    QCOMPARE(shownText(u"propertiesDesignation"_s), u"PRV1"_s);
+    clickRow(*table, riserId(Line::Hot));
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Hot));
+    QCOMPARE(shownText(u"riserTitle"_s), u"Hot riser"_s);
+    clickRow(*table, key);
+    QCOMPARE(scene->selectedJointKey(), key);
+    QCOMPARE(shownText(u"jointTitle"_s), u"Joint WM1 – CV1"_s);
+    QCOMPARE(scene->selectedRiserId(), QString());
+}
+
+void TestResultsGui::aLineSelectsItsObject()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    Project &project = m_window->project();
+    Simulation &simulation = m_window->simulation();
+    openEverything(project, simulation);
+    const QString key = partNamed(project, u"WM1"_s) + u'|' + partNamed(project, u"CV1"_s);
+    const Joint joint = *project.joint(key);
+    QStringList sealings;
+    for (const Seal &seal : joint.seals)
+        sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
+    QVERIFY(project.setJointChoice(key, { joint.way, sealings }));
+    simulation.step(30);
+    QVERIFY(simulation.mop(Board::FloorLeft, Board::FloorRight));
+    clickTab(1);
+    const auto *scene = m_window->findChild<EditorScene *>();
+
+    clickLine(u"Joint WM1 – CV1 leaks"_s);
+    QCOMPARE(scene->selectedJointKey(), key);
+    QCOMPARE(shownText(u"jointTitle"_s), u"Joint WM1 – CV1"_s);
+    clickLine(u"Floor mopped"_s);
+    QCOMPARE(scene->selectedJointKey(), key);
+    QCOMPARE(shownText(u"jointTitle"_s), u"Joint WM1 – CV1"_s);
+}
+
+// A riser is selected only while details are on, and anything that isn't an object changes
+// nothing.
+void TestResultsGui::otherIdsSelectNothing()
+{
+    openWindow();
+    auto *scene = m_window->findChild<EditorScene *>();
+    const QString bv1 = partNamed(m_window->project(), u"BV1"_s);
+    scene->selectObject(bv1);
+    QCOMPARE(scene->selectedPartId(), bv1);
+    for (const QString &other : { QString(), pressureTestId(), u"p999"_s, riserId(Line::Cold) }) {
+        scene->selectObject(other);
+        QCOMPARE(scene->selectedPartId(), bv1);
+        QCOMPARE(scene->selectedRiserId(), QString());
+    }
+    toggleDetails();
+    scene->selectObject(riserId(Line::Cold));
+    QCOMPARE(scene->selectedRiserId(), riserId(Line::Cold));
+    QCOMPARE(scene->selectedPartId(), QString());
+}
+
+void TestResultsGui::recordsWhileHidden()
+{
+    openWindow();
+    const QString bv1 = partNamed(m_window->project(), u"BV1"_s);
+    clickHandle(bv1);
+    QVERIFY(m_window->simulation().isOpen(bv1));
+    toggleDetails();
+    clickTab(1);
+    QVERIFY2(windowLog().contains(u"0:00:00 BV1 opened"_s), qPrintable(windowLog().join(u'\n')));
+}
+
+void TestResultsGui::newEmptiesTheLog()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    m_window->simulation().step(65);
+    clickHandle(partNamed(m_window->project(), u"BV1"_s));
+    clickTab(1);
+    QVERIFY2(windowLog().contains(u"0:01:05 BV1 opened"_s), qPrintable(windowLog().join(u'\n')));
+
+    chooseFromMenu(u"fileMenu"_s, u"newAction"_s);
+    QCOMPARE(windowLog(), QStringList());
+    // A valve before a manifold whose outlets are shut, so that opening it is all that happens.
+    Project &project = m_window->project();
+    const auto add = [&](const QString &type, int index) {
+        return project.addPart(partFromType(*project.catalog().part(type)),
+                               { .line = Line::Cold, .index = index });
+    };
+    const QString valve = add(u"ball-valve"_s, 0);
+    add(u"manifold-3"_s, 0);
+    QVERIFY(!project.addPart(partFromType(*project.catalog().part(u"manifold-cap"_s)),
+                             { .line = Line::Cold })
+                     .isEmpty());
+    QCOMPARE(windowLog(), QStringList());
+    clickHandle(valve);
+    QCOMPARE(windowLog(), QStringList{ u"0:00:00 BV1 opened"_s });
+}
+
+void TestResultsGui::aTutorialPageStartsEmpty()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    m_window->startTutorial(pageOf(u"water-running"_s));
+    QCoreApplication::processEvents(); // the dock's layout is posted
+    auto *controller = m_window->findChild<TutorialController *>();
+    QVERIFY(controller);
+    clickTab(1);
+    QCOMPARE(windowLog(), QStringList());
+    auto *back = named<QPushButton>(u"tutorialBackButton"_s);
+    QVERIFY(back);
+    QTest::mouseClick(back, Qt::LeftButton);
+    QCOMPARE(controller->tutorial().step(), pageOf(u"water-on"_s));
+    QCOMPARE(windowLog(), QStringList());
+    actOnRing(*m_window);
+    const QStringList lines = windowLog();
+    QCOMPARE(lines.size(), 1);
+    QVERIFY2(lines.first().endsWith(u" BV1 opened"_s), qPrintable(lines.first()));
+}
+
+// A weak fixture gets a line and a row; the status bar names only what it named before.
+void TestResultsGui::statusBarSaysNoMore()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    Simulation &simulation = m_window->simulation();
+    openEverything(m_window->project(), simulation);
+    for (const QString &type : { u"bath-mixer"_s, u"washing-machine"_s, u"dishwasher"_s })
+        QVERIFY(simulation.setOn(fixtureOf(m_window->project(), type), true));
+    QVERIFY(simulation.conditions().isEmpty());
+    clickTab(1);
+    const QStringList lines = windowLog();
+    QVERIFY2(!lines.isEmpty()
+                     && lines.last().endsWith(u"Dishwasher is weak: 1.89 bar, needs 1.96"_s),
+             qPrintable(lines.join(u'\n')));
+    QCOMPARE(m_window->statusBar()->currentMessage(), u"Ready"_s);
+}
+
+void TestResultsGui::fitsASmallWindow()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    m_window->resize(1024, 700);
+    QCoreApplication::processEvents();
+    auto *testAction = named<QAction>(u"pressureTestAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"pressureTestToolBar"_s)->widgetForAction(testAction),
+                      Qt::LeftButton);
+    QVERIFY(m_window->simulation().isTestMode());
+    QCoreApplication::processEvents();
+    QVERIFY(resultsShown());
+    QVERIFY(named<QDockWidget>(u"pressureTestDock"_s)->isVisible());
+    QVERIFY(boardHeight() > 0);
+    for (const Language language : { Language::Russian, Language::Kazakh, Language::English }) {
+        chooseLanguage(language);
+        QCOMPARE(m_window->size(), QSize(1024, 700));
+        QVERIFY(resultsShown());
+        QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"small-"_s + languageCode(language)));
+    }
+    Theme::apply(Theme::Mode::Light);
+    QTest::qWait(50);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"small-en-light"_s));
 }
 
 QTEST_MAIN(TestResultsGui)
