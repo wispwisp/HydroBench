@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 
@@ -21,9 +22,20 @@ bool near(double actual, double expected)
     return std::abs(actual - expected) <= 0.005;
 }
 
+double numberOf(double value)
+{
+    return value;
+}
+
+// An empty value is no number, so it is near none.
+double numberOf(const std::optional<double> &value)
+{
+    return value.value_or(std::nan(""));
+}
+
 #define VERIFY_NEAR(actual, expected) \
-    QVERIFY2(near((actual), (expected)), \
-             qPrintable(u"%1, expected %2"_s.arg(double(actual)).arg(double(expected))))
+    QVERIFY2(near(numberOf(actual), (expected)), \
+             qPrintable(u"%1, expected %2"_s.arg(numberOf(actual)).arg(double(expected))))
 
 } // namespace
 
@@ -83,37 +95,37 @@ private slots:
         threeOn();
         const ResultRow dishwasher = rowOf(fixtureOf(m_project, u"dishwasher"_s));
         VERIFY_NEAR(dishwasher.pressure, 1.888);
-        VERIFY_NEAR(*dishwasher.limit, 1.96);
-        VERIFY_NEAR(*dishwasher.flow, 11.778);
-        VERIFY_NEAR(*dishwasher.designFlow, 12);
+        VERIFY_NEAR(dishwasher.limit, 1.96);
+        VERIFY_NEAR(dishwasher.flow, 11.778);
+        VERIFY_NEAR(dishwasher.designFlow, 12);
         QVERIFY(!dishwasher.lost);
 
         const ResultRow pipe = rowOf(pipeTo(fixtureOf(m_project, u"dishwasher"_s)));
         VERIFY_NEAR(pipe.pressure, 2.009);
-        VERIFY_NEAR(*pipe.pressureTo, 1.888);
-        VERIFY_NEAR(*pipe.lost, 0.121);
-        VERIFY_NEAR(*pipe.limit, 20);
-        VERIFY_NEAR(*pipe.flow, 11.778);
+        VERIFY_NEAR(pipe.pressureTo, 1.888);
+        VERIFY_NEAR(pipe.lost, 0.121);
+        VERIFY_NEAR(pipe.limit, 20);
+        VERIFY_NEAR(pipe.flow, 11.778);
 
         const ResultRow prv = rowOf(partNamed(m_project, u"PRV1"_s));
         VERIFY_NEAR(prv.pressure, 3.550);
-        VERIFY_NEAR(*prv.pressureTo, 2.091);
-        VERIFY_NEAR(*prv.lost, 1.458);
-        VERIFY_NEAR(*prv.limit, 16);
-        VERIFY_NEAR(*prv.flow, 21.311);
+        VERIFY_NEAR(prv.pressureTo, 2.091);
+        VERIFY_NEAR(prv.lost, 1.458);
+        VERIFY_NEAR(prv.limit, 16);
+        VERIFY_NEAR(prv.flow, 21.311);
 
         const ResultRow riser = rowOf(riserId(Line::Cold));
         VERIFY_NEAR(riser.pressure, 4.0);
-        VERIFY_NEAR(*riser.flow, 21.311);
+        VERIFY_NEAR(riser.flow, 21.311);
         QVERIFY(!riser.limit);
 
         const ResultRow first = rowOf(partNamed(m_project, u"M1"_s));
         VERIFY_NEAR(first.pressure, 2.081);
-        VERIFY_NEAR(*first.pressureTo, 2.077);
-        VERIFY_NEAR(*first.flow, 21.311);
+        VERIFY_NEAR(first.pressureTo, 2.077);
+        VERIFY_NEAR(first.flow, 21.311);
         const ResultRow second = rowOf(partNamed(m_project, u"M2"_s));
-        VERIFY_NEAR(*second.flow, 23.776);
-        VERIFY_NEAR(*second.lost, 0);
+        VERIFY_NEAR(second.flow, 23.776);
+        VERIFY_NEAR(second.lost, 0);
     }
 
     void weakIsJudgedAsShown()
@@ -129,13 +141,13 @@ private slots:
         openEverything(m_project, m_simulation);
         const ResultRow prv = rowOf(partNamed(m_project, u"PRV1"_s));
         VERIFY_NEAR(prv.pressure, 4);
-        VERIFY_NEAR(*prv.pressureTo, 3);
+        VERIFY_NEAR(prv.pressureTo, 3);
         QVERIFY(!prv.lost);
 
         QVERIFY(m_simulation.setOpen(partNamed(m_project, u"BV1"_s), 0, false));
         const ResultRow shut = rowOf(partNamed(m_project, u"BV1"_s));
         VERIFY_NEAR(shut.pressure, 4);
-        VERIFY_NEAR(*shut.pressureTo, 0);
+        VERIFY_NEAR(shut.pressureTo, 0);
         QVERIFY(!shut.lost);
     }
 
@@ -146,7 +158,7 @@ private slots:
         const ResultRow bath = rowOf(fixtureOf(m_project, u"bath-mixer"_s));
         VERIFY_NEAR(bath.pressure, 0);
         QVERIFY(bath.pressureTo);
-        VERIFY_NEAR(*bath.pressureTo, 3);
+        VERIFY_NEAR(bath.pressureTo, 3);
     }
 
     void aFlippedPartReadsTopDown()
@@ -159,8 +171,8 @@ private slots:
         QVERIFY(m_project.updatePart(part));
         const ResultRow flipped = rowOf(id);
         VERIFY_NEAR(flipped.pressure, m_simulation.pressure(id, u"out"_s));
-        VERIFY_NEAR(*flipped.pressureTo, m_simulation.pressure(id, u"in"_s));
-        QVERIFY(*flipped.flow > 0);
+        VERIFY_NEAR(flipped.pressureTo, m_simulation.pressure(id, u"in"_s));
+        QVERIFY(flipped.flow.value_or(0) > 0);
         QVERIFY(upright.pressure > 0);
     }
 
@@ -169,11 +181,11 @@ private slots:
         threeOn();
         const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
         QVERIFY(m_project.setValue(dishwasher, Value::MinPressure, 1.5));
-        VERIFY_NEAR(*rowOf(dishwasher).limit, 1.5);
+        VERIFY_NEAR(rowOf(dishwasher).limit, 1.5);
         QCOMPARE(m_simulation.supply(dishwasher), Supply::Enough);
         const QString pipe = pipeTo(dishwasher);
         QVERIFY(m_project.setValue(pipe, Value::RatedPressure, 12));
-        VERIFY_NEAR(*rowOf(pipe).limit, 12);
+        VERIFY_NEAR(rowOf(pipe).limit, 12);
     }
 
     void aRiserAtZeroGivesNoWater()
@@ -204,14 +216,15 @@ private slots:
         };
         QVERIFY(!hotObjects().contains(key));
 
-        const Joint joint = *m_project.joint(key);
+        QVERIFY(m_project.joint(key));
+        const Joint joint = m_project.joint(key).value_or(Joint{});
         QStringList sealings;
         for (const Seal &seal : joint.seals)
             sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
         QVERIFY(m_project.setJointChoice(key, { joint.way, sealings }));
         const QStringList hot = hotObjects();
         QCOMPARE(hot.indexOf(key), hot.indexOf(partNamed(m_project, u"T4"_s)) - 1);
-        QVERIFY(*rowOf(key).flow > 0);
+        QVERIFY(rowOf(key).flow.value_or(0) > 0);
     }
 
     void emptyUnitHasNoRows()
@@ -260,8 +273,8 @@ private slots:
         threeOn();
         const ResultRow pipe
                 = rowOf(m_project.pipeOn({ fixtureOf(m_project, u"bath-mixer"_s), u"cold"_s })->id);
-        VERIFY_NEAR(*pipe.flow, -2.465);
-        QVERIFY(*pipe.lost >= 0);
+        VERIFY_NEAR(pipe.flow, -2.465);
+        QVERIFY(pipe.lost.value_or(-1) >= 0);
         QCOMPARE(kindsOf(pipe), (QList<Kind>{ Kind::FlowsBack }));
         QCOMPARE(mark(pipe), Mark::Warning);
     }
@@ -316,8 +329,9 @@ private slots:
         QCOMPARE(cold.indexOf(key), cold.indexOf(below) - 1);
         const ResultRow row = rowOf(key);
         QCOMPARE(kindsOf(row), (QList<Kind>{ Kind::Leaks }));
-        QCOMPARE(row.states[0].value, *row.flow);
-        VERIFY_NEAR(*row.limit, 10);
+        QVERIFY(row.flow);
+        QCOMPARE(row.states[0].value, row.flow.value_or(0));
+        VERIFY_NEAR(row.limit, 10);
         QCOMPARE(mark(row), Mark::Fault);
 
         QVERIFY(m_simulation.setOpen(partNamed(m_project, u"BV1"_s), 0, false));
@@ -339,7 +353,8 @@ private slots:
             }
         }
         QVERIFY(!key.isEmpty());
-        const Joint joint = *m_project.joint(key);
+        QVERIFY(m_project.joint(key));
+        const Joint joint = m_project.joint(key).value_or(Joint{});
         const QStringList line = objectsOf(joint.line == Line::Cold ? Group::Cold : Group::Hot);
         QCOMPARE(line.indexOf(key), line.indexOf(joint.a) + 1);
     }
@@ -422,7 +437,8 @@ private:
     // Seals the joint wrongly: flax on its nuts, or a gasket on its threads if it has no nut.
     void sealWrong(const QString &key)
     {
-        const Joint joint = *m_project.joint(key);
+        QVERIFY(m_project.joint(key));
+        const Joint joint = m_project.joint(key).value_or(Joint{});
         const bool hasNut = std::ranges::any_of(
                 joint.seals, [](const Seal &seal) { return seal.kind == SealKind::Nut; });
         QStringList sealings;
@@ -436,7 +452,7 @@ private:
     }
     QString label(const ResultRow &row) const
     {
-        const QString designation = m_project.designation(row.object);
+        QString designation = m_project.designation(row.object);
         if (!designation.isEmpty())
             return designation;
         const PlacedFixture *fixture = m_project.fixture(row.object);

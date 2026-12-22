@@ -788,7 +788,7 @@ void TestResultsGui::stateTexts_data()
     using StateKind = ResultState::Kind;
     QTest::addColumn<QList<ResultState>>("states");
     QTest::addColumn<QString>("text");
-    const auto add = [](const char *name, QList<ResultState> states, const QString &text) {
+    const auto add = [](const char *name, const QList<ResultState> &states, const QString &text) {
         QTest::newRow(name) << states << text;
     };
     add("broken", { { StateKind::Broken, 3.0, 2.5 } }, u"broken at 3.0 bar, rated 2.5"_s);
@@ -960,7 +960,8 @@ void TestResultsGui::keepsRowAndScroll()
     // A fixture is switched on, and a joint above the reducer starts to leak: a row comes above.
     QVERIFY(m_simulation.setOn(fixtureOf(m_project, u"toilet-cistern"_s), true));
     const QString key = partNamed(m_project, u"WM1"_s) + u'|' + partNamed(m_project, u"CV1"_s);
-    const Joint joint = *m_project.joint(key);
+    QVERIFY(m_project.joint(key));
+    const Joint joint = m_project.joint(key).value_or(Joint{});
     QStringList sealings;
     for (const Seal &seal : joint.seals)
         sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
@@ -980,7 +981,8 @@ void TestResultsGui::aVanishedCurrentRowLeavesNone()
 {
     openEverything(m_project, m_simulation);
     const QString key = partNamed(m_project, u"WM1"_s) + u'|' + partNamed(m_project, u"CV1"_s);
-    const Joint joint = *m_project.joint(key);
+    QVERIFY(m_project.joint(key));
+    const Joint joint = m_project.joint(key).value_or(Joint{});
     QStringList leaking, sound;
     for (const Seal &seal : joint.seals) {
         leaking << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
@@ -1238,7 +1240,7 @@ void TestResultsGui::deletedFixtureIsRenamedByLanguage()
     const QString russian = ::objectName(m_project.catalog(),
                                          { .kind = LabelKind::Fixture, .name = u"dishwasher"_s });
     QVERIFY(russian != u"Dishwasher"_s);
-    QTRY_VERIFY(linesOf(log).filter(russian).size() >= 1);
+    QTRY_VERIFY(!linesOf(log).filter(russian).isEmpty());
     const QStringList lines = linesOf(log);
     QVERIFY2(lines.filter(u"Dishwasher"_s).isEmpty(), qPrintable(lines.join(u'\n')));
 }
@@ -1813,7 +1815,8 @@ void TestResultsGui::aRowSelectsItsObject()
     const QString dishwasher = fixtureOf(project, u"dishwasher"_s);
     QVERIFY(m_window->simulation().setOn(dishwasher, true));
     const QString key = partNamed(project, u"WM1"_s) + u'|' + partNamed(project, u"CV1"_s);
-    const Joint joint = *project.joint(key);
+    QVERIFY(project.joint(key));
+    const Joint joint = project.joint(key).value_or(Joint{});
     QStringList sealings;
     for (const Seal &seal : joint.seals)
         sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);
@@ -1851,7 +1854,8 @@ void TestResultsGui::aLineSelectsItsObject()
     Simulation &simulation = m_window->simulation();
     openEverything(project, simulation);
     const QString key = partNamed(project, u"WM1"_s) + u'|' + partNamed(project, u"CV1"_s);
-    const Joint joint = *project.joint(key);
+    QVERIFY(project.joint(key));
+    const Joint joint = project.joint(key).value_or(Joint{});
     QStringList sealings;
     for (const Seal &seal : joint.seals)
         sealings << (seal.kind == SealKind::Nut ? u"flax-paste"_s : seal.sealing);

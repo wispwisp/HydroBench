@@ -120,7 +120,7 @@ void EventLog::append(const SimulationEvent &event)
         m_following = bar->value() >= bar->maximum();
         m_followTimer.start();
     }
-    const int row = m_entries.size();
+    const auto row = static_cast<int>(m_entries.size());
     m_entries.append(entry);
     m_table->insertRow(row);
     auto *time = new QTableWidgetItem(logTime(event.time));
