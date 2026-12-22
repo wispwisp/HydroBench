@@ -1241,7 +1241,7 @@
     <message>
         <location filename="../src/app/eventtext.cpp" line="131"/>
         <source>%1 broke at %2, rated %3</source>
-        <translation>%1: поломка при %2, номинал %3</translation>
+        <translation>%1: сломано при %2, рассчитано на %3</translation>
     </message>
     <message>
         <location filename="../src/app/eventtext.cpp" line="134"/>
