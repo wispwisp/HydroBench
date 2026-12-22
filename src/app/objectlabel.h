@@ -21,6 +21,8 @@ struct ObjectLabel
     friend bool operator==(const ObjectLabel &, const ObjectLabel &) = default;
 };
 
+// The label of a joint the project has, without working the joint out again.
+[[nodiscard]] ObjectLabel jointLabel(const Project &project, const Joint &joint);
 // Kind::None if the project has no such object.
 [[nodiscard]] ObjectLabel objectLabel(const Project &project, const QString &object);
 // A joint's side in the current language: the designation, or "cold riser", as the properties panel

@@ -9,6 +9,14 @@
 
 using namespace Qt::StringLiterals;
 
+ObjectLabel jointLabel(const Project &project, const Joint &joint)
+{
+    const auto side = [&](const QString &id) {
+        return id == riserId(joint.line) ? id : project.designation(id);
+    };
+    return { .kind = ObjectLabel::Kind::Joint, .name = side(joint.a), .other = side(joint.b) };
+}
+
 ObjectLabel objectLabel(const Project &project, const QString &object)
 {
     using Kind = ObjectLabel::Kind;
@@ -29,12 +37,8 @@ ObjectLabel objectLabel(const Project &project, const QString &object)
         if (object == riserId(line))
             return { .kind = Kind::Riser, .line = line };
     }
-    if (const std::optional<Joint> joint = project.joint(object)) {
-        const auto side = [&](const QString &id) {
-            return id == riserId(joint->line) ? id : project.designation(id);
-        };
-        return { .kind = Kind::Joint, .name = side(joint->a), .other = side(joint->b) };
-    }
+    if (const std::optional<Joint> joint = project.joint(object))
+        return jointLabel(project, *joint);
     return {};
 }
 

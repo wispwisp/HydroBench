@@ -648,12 +648,12 @@
 <context>
     <name>Conditions</name>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="44"/>
+        <location filename="../src/app/objectlabel.cpp" line="48"/>
         <source>cold riser</source>
         <translation>суық су тік құбыры</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="46"/>
+        <location filename="../src/app/objectlabel.cpp" line="50"/>
         <source>hot riser</source>
         <translation>ыстық су тік құбыры</translation>
     </message>
@@ -713,17 +713,17 @@
         <translation>%1: ағу дабылы</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="73"/>
+        <location filename="../src/app/objectlabel.cpp" line="77"/>
         <source>joint %1 – %2</source>
         <translation>қосылыс %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="69"/>
+        <location filename="../src/app/objectlabel.cpp" line="73"/>
         <source>pipe to %1, cold</source>
         <translation>«%1» құбыры, суық су</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="70"/>
+        <location filename="../src/app/objectlabel.cpp" line="74"/>
         <source>pipe to %1, hot</source>
         <translation>«%1» құбыры, ыстық су</translation>
     </message>
@@ -1085,6 +1085,15 @@
         <location filename="../src/app/engineeringtext.cpp" line="76"/>
         <source> min</source>
         <translation> мин</translation>
+    </message>
+</context>
+<context>
+    <name>EventLog</name>
+    <message>
+        <location filename="../src/app/eventlog.cpp" line="49"/>
+        <location filename="../src/app/eventlog.cpp" line="85"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
     </message>
 </context>
 <context>
@@ -2622,6 +2631,19 @@ Do you want to delete it anyway?</source>
     </message>
 </context>
 <context>
+    <name>ResultsPanel</name>
+    <message>
+        <location filename="../src/app/resultspanel.cpp" line="48"/>
+        <source>Table</source>
+        <translation>Кесте</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultspanel.cpp" line="49"/>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+</context>
+<context>
     <name>ResultsTable</name>
     <message>
         <location filename="../src/app/resultstable.cpp" line="26"/>
@@ -2644,32 +2666,32 @@ Do you want to delete it anyway?</source>
         <translation>Ыстық желі</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="121"/>
+        <location filename="../src/app/resultstable.cpp" line="123"/>
         <source>Object</source>
         <translation>Нысан</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="122"/>
+        <location filename="../src/app/resultstable.cpp" line="124"/>
         <source>Pressure</source>
         <translation>Қысым</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="123"/>
+        <location filename="../src/app/resultstable.cpp" line="125"/>
         <source>Lost</source>
         <translation>Жоғалту</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="124"/>
+        <location filename="../src/app/resultstable.cpp" line="126"/>
         <source>Limit</source>
         <translation>Шек</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="125"/>
+        <location filename="../src/app/resultstable.cpp" line="127"/>
         <source>Flow</source>
         <translation>Шығын</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstable.cpp" line="126"/>
+        <location filename="../src/app/resultstable.cpp" line="128"/>
         <source>State</source>
         <translation>Күйі</translation>
     </message>

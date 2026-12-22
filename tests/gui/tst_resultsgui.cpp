@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
 #include "app/conditiontext.h"
+#include "app/eventlog.h"
 #include "app/eventtext.h"
 #include "app/language.h"
 #include "app/objectlabel.h"
 #include "app/readings.h"
+#include "app/resultspanel.h"
 #include "app/resultstable.h"
 #include "app/resultstext.h"
 #include "app/settings.h"
@@ -23,9 +25,12 @@
 #include <QHash>
 #include <QHeaderView>
 #include <QList>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTest>
 
 #include <algorithm>
@@ -320,9 +325,26 @@ private slots:
     void marksFollowTheTheme();
     void clicksNameTheObject();
     void screenshots();
+    void linesArriveInOrder();
+    void linesFollowDesignations();
+    void clearedLogStillNamesWhatIsDeleted();
+    void deletedFixtureIsRenamedByLanguage();
+    void scrolledUpStaysPut();
+    void followsTheEnd();
+    void clearLeavesTheTime();
+    void goneObjectsClickNothing();
+    void liveObjectsClickTheirObject();
+    void aNewProjectEmptiesTheLog();
+    void replayingRecordsNothing();
+    void panelHasTwoTabs();
+    void panelFitsSevenRows();
+    void logScreenshots();
 
 private:
     void threeOn();
+    // "time text" of each line of the log, oldest first.
+    [[nodiscard]] static QStringList linesOf(const EventLog &log);
+    [[nodiscard]] static QTableWidget &logTable(const EventLog &log);
     [[nodiscard]] QStringList cellsOf(const QString &object) const;
     [[nodiscard]] QString pipeOf(const QString &type, const QString &port) const;
     // The row of the item whose object it is; -1 if there is none.
@@ -1021,6 +1043,289 @@ void TestResultsGui::screenshots()
     installLanguage(Language::Kazakh);
     QTest::qWait(50);
     QVERIFY(saveScreenshot(table, u"f15"_s, u"table-kk"_s));
+}
+
+QTableWidget &TestResultsGui::logTable(const EventLog &log)
+{
+    auto *table = log.findChild<QTableWidget *>(u"logTable"_s);
+    if (!table)
+        qFatal("the log has no logTable");
+    return *table;
+}
+
+QStringList TestResultsGui::linesOf(const EventLog &log)
+{
+    const QTableWidget &table = logTable(log);
+    QStringList lines;
+    for (int row = 0; row < table.rowCount(); ++row)
+        lines << table.item(row, 0)->text() + u' ' + table.item(row, 1)->text();
+    return lines;
+}
+
+void TestResultsGui::linesArriveInOrder()
+{
+    EventLog log(m_project, m_simulation);
+    QVERIFY(m_simulation.setOpen(partNamed(m_project, u"BV1"_s), 0, true));
+    m_simulation.step(65);
+    QVERIFY(m_simulation.setOn(fixtureOf(m_project, u"dishwasher"_s), true));
+    const QStringList lines = linesOf(log);
+    QVERIFY2(lines.size() >= 2, qPrintable(lines.join(u'\n')));
+    QCOMPARE(lines.first(), u"0:00:00 BV1 opened"_s);
+    QVERIFY2(lines.at(1).startsWith(u"0:01:05 Dishwasher switched on"_s),
+             qPrintable(lines.join(u'\n')));
+    QCOMPARE(logTable(log).item(0, 1)->toolTip(), u"BV1 opened"_s);
+}
+
+void TestResultsGui::linesFollowDesignations()
+{
+    EventLog log(m_project, m_simulation);
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    const QString bv2 = partNamed(m_project, u"BV2"_s);
+    QVERIFY(!bv2.isEmpty());
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    QVERIFY(m_simulation.setOpen(bv2, 0, true));
+    QVERIFY(m_simulation.setOpen(bv2, 0, false));
+    QCOMPARE(linesOf(log),
+             (QStringList{ u"0:00:00 BV1 opened"_s, u"0:00:00 BV2 opened"_s,
+                           u"0:00:00 BV2 shut"_s }));
+    QVERIFY(m_project.removePart(bv1));
+    QCOMPARE(linesOf(log),
+             (QStringList{ u"0:00:00 BV1 opened"_s, u"0:00:00 BV1 opened"_s,
+                           u"0:00:00 BV1 shut"_s }));
+    QCOMPARE(logTable(log).item(0, 1)->toolTip(), u"BV1 opened"_s);
+}
+
+// Review Focus 1.
+void TestResultsGui::clearedLogStillNamesWhatIsDeleted()
+{
+    openEverything(m_project, m_simulation);
+    EventLog log(m_project, m_simulation);
+    const QString m1 = partNamed(m_project, u"M1"_s);
+    QVERIFY(m_project.setValue(m1, EngineeringValue::RatedPressure, 1.5));
+    QVERIFY2(linesOf(log).filter(u"M1 leaks"_s).size() == 1, qPrintable(linesOf(log).join(u'\n')));
+    auto *clear = log.findChild<QPushButton *>(u"clearLogButton"_s);
+    QVERIFY(clear);
+    QTest::mouseClick(clear, Qt::LeftButton);
+    QCOMPARE(logTable(log).rowCount(), 0);
+    QVERIFY(m_project.removePart(m1));
+    const QStringList lines = linesOf(log);
+    QVERIFY2(!lines.isEmpty(), "nothing was logged");
+    QVERIFY2(lines.contains(u"0:00:00 M1 removed"_s), qPrintable(lines.join(u'\n')));
+}
+
+// Review Focus 3.
+void TestResultsGui::deletedFixtureIsRenamedByLanguage()
+{
+    EventLog log(m_project, m_simulation);
+    openEverything(m_project, m_simulation);
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QVERIFY(m_simulation.setOn(dishwasher, true));
+    QVERIFY(linesOf(log).filter(u"Dishwasher switched on"_s).size() == 1);
+    QVERIFY(m_project.removeFixture(dishwasher));
+    installLanguage(Language::Russian);
+    const QString russian = ::objectName(m_project.catalog(),
+                                         { .kind = LabelKind::Fixture, .name = u"dishwasher"_s });
+    QVERIFY(russian != u"Dishwasher"_s);
+    QTRY_VERIFY(linesOf(log).filter(russian).size() >= 1);
+    const QStringList lines = linesOf(log);
+    QVERIFY2(lines.filter(u"Dishwasher"_s).isEmpty(), qPrintable(lines.join(u'\n')));
+}
+
+// Review Focus 4.
+void TestResultsGui::scrolledUpStaysPut()
+{
+    EventLog log(m_project, m_simulation);
+    log.resize(600, 150);
+    log.show();
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    for (int i = 0; i < 50; ++i) {
+        QVERIFY(m_simulation.setOpen(bv1, 0, true));
+        QVERIFY(m_simulation.setOpen(bv1, 0, false));
+    }
+    QTRY_COMPARE(logTable(log).rowCount(), 100);
+    QScrollBar *bar = logTable(log).verticalScrollBar();
+    QTRY_VERIFY(bar->maximum() > 0);
+    QTRY_COMPARE(bar->value(), bar->maximum());
+    bar->setValue(0);
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    QTest::qWait(50);
+    QCOMPARE(logTable(log).rowCount(), 101);
+    QCOMPARE(bar->value(), 0);
+}
+
+void TestResultsGui::followsTheEnd()
+{
+    EventLog log(m_project, m_simulation);
+    log.resize(600, 150);
+    log.show();
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    for (int i = 0; i < 50; ++i) {
+        QVERIFY(m_simulation.setOpen(bv1, 0, true));
+        QVERIFY(m_simulation.setOpen(bv1, 0, false));
+    }
+    QScrollBar *bar = logTable(log).verticalScrollBar();
+    QTRY_VERIFY(bar->maximum() > 0);
+    QTRY_COMPARE(bar->value(), bar->maximum());
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    QVERIFY(m_simulation.setOpen(bv1, 0, false)); // two arrive at once
+    QTRY_COMPARE(logTable(log).rowCount(), 102);
+    const QTableWidget &table = logTable(log);
+    QTRY_VERIFY(
+            table.viewport()->rect().contains(table.visualItemRect(table.item(101, 1)).center()));
+}
+
+void TestResultsGui::clearLeavesTheTime()
+{
+    EventLog log(m_project, m_simulation);
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    m_simulation.step(90);
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    QCOMPARE(logTable(log).rowCount(), 1);
+    QTest::mouseClick(log.findChild<QPushButton *>(u"clearLogButton"_s), Qt::LeftButton);
+    QCOMPARE(logTable(log).rowCount(), 0);
+    m_simulation.step(30);
+    QVERIFY(m_simulation.setOpen(bv1, 0, false));
+    QCOMPARE(linesOf(log), QStringList{ u"0:02:00 BV1 shut"_s });
+}
+
+void TestResultsGui::goneObjectsClickNothing()
+{
+    openEverything(m_project, m_simulation);
+    EventLog log(m_project, m_simulation);
+    const QString m1 = partNamed(m_project, u"M1"_s);
+    QVERIFY(m_project.setValue(m1, EngineeringValue::RatedPressure, 1.5));
+    QVERIFY(m_project.removePart(m1));
+    log.resize(600, 200);
+    log.show();
+    QTableWidget &table = logTable(log);
+    QSignalSpy spy(&log, &EventLog::objectClicked);
+    int clicked = 0;
+    for (int row = 0; row < table.rowCount(); ++row) {
+        if (!table.item(row, 1)->text().startsWith(u"M1"_s))
+            continue;
+        QTest::mouseClick(table.viewport(), Qt::LeftButton, {},
+                          table.visualItemRect(table.item(row, 1)).center());
+        ++clicked;
+    }
+    QVERIFY(clicked > 0);
+    QCOMPARE(spy.count(), 0);
+}
+
+void TestResultsGui::liveObjectsClickTheirObject()
+{
+    EventLog log(m_project, m_simulation);
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    log.resize(600, 200);
+    log.show();
+    QTableWidget &table = logTable(log);
+    QSignalSpy spy(&log, &EventLog::objectClicked);
+    QTest::mouseClick(table.viewport(), Qt::LeftButton, {},
+                      table.visualItemRect(table.item(0, 1)).center());
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.takeFirst().at(0).toString(), bv1);
+    QCOMPARE(table.selectionModel()->selectedRows().size(), 1);
+}
+
+void TestResultsGui::aNewProjectEmptiesTheLog()
+{
+    EventLog log(m_project, m_simulation);
+    QVERIFY(m_simulation.setOpen(partNamed(m_project, u"BV1"_s), 0, true));
+    QCOMPARE(logTable(log).rowCount(), 1);
+    m_project.replace(Project(embeddedCatalog()));
+    QCOMPARE(logTable(log).rowCount(), 0);
+}
+
+void TestResultsGui::replayingRecordsNothing()
+{
+    EventLog log(m_project, m_simulation);
+    const QString bv1 = partNamed(m_project, u"BV1"_s);
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    log.setReplaying(true);
+    QVERIFY(m_simulation.setOpen(bv1, 0, false));
+    QCOMPARE(logTable(log).rowCount(), 1);
+    log.setReplaying(false);
+    QCOMPARE(logTable(log).rowCount(), 0);
+    QVERIFY(m_simulation.setOpen(bv1, 0, true));
+    QCOMPARE(linesOf(log), QStringList{ u"0:00:00 BV1 opened"_s });
+}
+
+void TestResultsGui::panelHasTwoTabs()
+{
+    threeOn();
+    ResultsPanel panel(m_project, m_simulation);
+    panel.resize(900, 300);
+    panel.show();
+    auto *tabs = panel.findChild<QTabWidget *>(u"resultsTabs"_s);
+    QVERIFY(tabs);
+    QCOMPARE(tabs->count(), 2);
+    QCOMPARE(tabs->tabText(0), u"Table"_s);
+    QCOMPARE(tabs->tabText(1), u"Log"_s);
+    QCOMPARE(tabs->currentIndex(), 0);
+    auto *table = panel.findChild<ResultsTable *>(u"resultsTable"_s);
+    QVERIFY(table);
+    QVERIFY(tabs->widget(0)->isAncestorOf(table));
+    QVERIFY(tabs->widget(1)->isAncestorOf(&panel.log()));
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QTRY_VERIFY(rowOf(*table, dishwasher) >= 0);
+    QSignalSpy spy(&panel, &ResultsPanel::objectClicked);
+    QTest::mouseClick(table->viewport(), Qt::LeftButton, {},
+                      table->visualItemRect(table->item(rowOf(*table, dishwasher), 2)).center());
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.takeFirst().at(0).toString(), dishwasher);
+    QTest::mouseClick(tabs->tabBar(), Qt::LeftButton, {}, tabs->tabBar()->tabRect(1).center());
+    QCOMPARE(tabs->currentIndex(), 1);
+    QTableWidget &logList = logTable(panel.log());
+    QTRY_VERIFY(logList.rowCount() == 0); // threeOn() came before the log
+    QVERIFY(m_simulation.setOn(dishwasher, false));
+    QTRY_VERIFY(logList.rowCount() > 0);
+    QTest::mouseClick(logList.viewport(), Qt::LeftButton, {},
+                      logList.visualItemRect(logList.item(0, 1)).center());
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.takeFirst().at(0).toString(), dishwasher);
+    installLanguage(Language::Russian);
+    QTRY_COMPARE(tabs->tabText(0), u"Таблица"_s);
+    QCOMPARE(tabs->tabText(1), u"Журнал"_s);
+}
+
+void TestResultsGui::panelFitsSevenRows()
+{
+    ResultsPanel panel(m_project, m_simulation);
+    auto *table = panel.findChild<ResultsTable *>(u"resultsTable"_s);
+    QVERIFY(table);
+    const int tableHeight = table->horizontalHeader()->sizeHint().height()
+            + 7 * table->verticalHeader()->defaultSectionSize();
+    QVERIFY(panel.sizeHint().height() > tableHeight);
+    QVERIFY(panel.sizeHint().height() < tableHeight + 60);
+}
+
+void TestResultsGui::logScreenshots()
+{
+    ResultsPanel panel(m_project, m_simulation);
+    panel.resize(900, 220);
+    panel.show();
+    openEverything(m_project, m_simulation);
+    m_simulation.step(12);
+    for (const QString &type : { u"bath-mixer"_s, u"washing-machine"_s, u"dishwasher"_s })
+        QVERIFY(m_simulation.setOn(fixtureOf(m_project, type), true));
+    m_simulation.step(270);
+    QVERIFY(m_simulation.setOn(fixtureOf(m_project, u"dishwasher"_s), false));
+    QVERIFY(m_project.setValue(partNamed(m_project, u"M1"_s), EngineeringValue::RatedPressure,
+                               1.5));
+    auto *tabs = panel.findChild<QTabWidget *>(u"resultsTabs"_s);
+    QVERIFY(tabs);
+    tabs->setCurrentIndex(1);
+    QTest::qWait(100);
+    QVERIFY(saveScreenshot(panel, u"f15"_s, u"log"_s));
+    installLanguage(Language::Russian);
+    QTest::qWait(100);
+    QVERIFY(saveScreenshot(panel, u"f15"_s, u"log-ru"_s));
+    installLanguage(Language::Kazakh);
+    QTest::qWait(100);
+    QVERIFY(saveScreenshot(panel, u"f15"_s, u"log-kk"_s));
+    tabs->setCurrentIndex(0);
+    QTest::qWait(100);
+    QVERIFY(saveScreenshot(panel, u"f15"_s, u"panel-table"_s));
 }
 
 QTEST_MAIN(TestResultsGui)
