@@ -3,9 +3,11 @@
 
 #include "core/catalog.h"
 #include "core/project.h"
+#include "core/projectfile.h"
 #include "core/simulation.h"
 #include "core/tutorial.h"
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 #include <QtLogging>
@@ -44,12 +46,13 @@ inline void openEverything(const Project &project, Simulation &simulation)
 
 // The tutorial's finished unit (page 23), built once: page 13's, with the leaking joint between
 // PRV2 and T4 given the gasket the page asks for. Replaying the script up to page 23 would take
-// seconds in every test process.
+// seconds in every test process. Each call reads it afresh from its file, so that it shares no
+// list with a project a test changed: Project::replace() shares them, and moveFixture(),
+// updatePart() and updatePipe() write into them.
 inline const Project &tutorialUnit()
 {
     using namespace Qt::StringLiterals;
-    static Project unit(embeddedCatalog());
-    static const bool built = [] {
+    static const QByteArray file = [] {
         Project scratch(embeddedCatalog());
         Simulation simulation(scratch);
         Tutorial tutorial(embeddedTutorial(), scratch, simulation);
@@ -64,9 +67,12 @@ inline const Project &tutorialUnit()
             sealings << (seal.kind == SealKind::Nut ? u"gasket"_s : seal.sealing);
         if (!scratch.setJointChoice(key, { joint->way, sealings }))
             qFatal("the joint between PRV2 and T4 doesn't take a gasket");
-        unit.replace(scratch);
-        return true;
+        return writeProject(scratch);
     }();
-    Q_UNUSED(built)
+    static Project unit(embeddedCatalog());
+    Project fresh(embeddedCatalog());
+    if (readProject(file, fresh).status != OpenResult::Status::Opened)
+        qFatal("the tutorial's unit doesn't read back");
+    unit.replace(fresh);
     return unit;
 }

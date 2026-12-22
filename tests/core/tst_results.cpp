@@ -409,6 +409,15 @@ private slots:
         QCOMPARE(fixtures, 6);
     }
 
+    // What a test changes in its unit stays in that test.
+    void tutorialUnitSharesNothing()
+    {
+        const QString mixer = fixtureOf(m_project, u"kitchen-mixer"_s);
+        QCOMPARE(m_project.fixture(mixer)->x, -250.0);
+        QVERIFY(m_project.moveFixture(mixer, 850));
+        QCOMPARE(tutorialUnit().fixture(mixer)->x, -250.0);
+    }
+
 private:
     QStringList objectsOf(Group group) const
     {
