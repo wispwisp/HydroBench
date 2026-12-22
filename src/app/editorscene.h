@@ -64,8 +64,9 @@ public:
     // "" clears; anything but a riser's id is ignored. Like selectPipe: one thing is selected at a
     // time.
     void selectRiser(const QString &id);
-    // Selects the part, fixture, pipe, joint or riser, a riser only while risers are selectable;
-    // anything else changes nothing.
+    // Selects the part, fixture, pipe, joint or riser, a riser only while risers are selectable,
+    // as a click on it on the board does: nothing while the pipe tool is on. Anything else changes
+    // nothing.
     void selectObject(const QString &object);
     void retranslate(); // riser labels, and the readings, whose units are in the UI language
     void setFlowArrowsShown(bool shown);

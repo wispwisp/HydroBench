@@ -319,6 +319,8 @@ void EditorScene::selectRiser(const QString &id)
 
 void EditorScene::selectObject(const QString &object)
 {
+    if (m_pipeTool)
+        return;
     if (m_parts.contains(object))
         select(object);
     else if (m_pipes.contains(object))

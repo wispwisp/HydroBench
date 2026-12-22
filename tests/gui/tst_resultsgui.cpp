@@ -408,6 +408,7 @@ private slots:
     void opensHighEnough();
     void aRowSelectsItsObject();
     void aLineSelectsItsObject();
+    void thePipeToolOwnsAClick();
     void otherIdsSelectNothing();
     void recordsWhileHidden();
     void newEmptiesTheLog();
@@ -1972,6 +1973,80 @@ void TestResultsGui::aLineSelectsItsObject()
     clickLine(u"Floor mopped"_s);
     QCOMPARE(scene->selectedJointKey(), key);
     QCOMPARE(shownText(u"jointTitle"_s), u"Joint WM1 – CV1"_s);
+}
+
+// With the pipe tool on, a click on an object on the board is the tool's: it selects nothing and
+// leaves a pipe in progress as it is. A click on the object's row or line does the same (R27).
+void TestResultsGui::thePipeToolOwnsAClick()
+{
+    Settings::saveEngineeringDetails(true);
+    openWindow();
+    Project &project = m_window->project();
+    auto *scene = m_window->findChild<EditorScene *>();
+    auto *table = named<ResultsTable>(u"resultsTable"_s);
+    QVERIFY(table);
+    const QString dishwasher = fixtureOf(project, u"dishwasher"_s);
+    const QString machine = fixtureOf(project, u"washing-machine"_s);
+    const QString machinePipe = project.pipeOn({ machine, u"cold"_s })->id;
+    const QString reducer = partNamed(project, u"PRV1"_s);
+    const QString bv1 = partNamed(project, u"BV1"_s);
+    // The dishwasher's inlet is freed, for a pipe to start from.
+    QVERIFY(project.removePipe(project.pipeOn({ dishwasher, u"cold"_s })->id));
+    const QList<QPointF> route = project.pipeRoutes().value(machinePipe);
+    QVERIFY(route.size() >= 2);
+    qsizetype longest = 0;
+    for (qsizetype i = 1; i + 1 < route.size(); ++i) {
+        if (QLineF(route[i], route[i + 1]).length()
+            > QLineF(route[longest], route[longest + 1]).length())
+            longest = i;
+    }
+    const QRectF machineRect = project.fixtureRect(machine);
+    // Where a click selects each object while no tool is on, away from every port.
+    const QList<std::pair<QString, QPointF>> targets{
+        { machine, { machineRect.center().x(), machineRect.bottom() - 10 } },
+        { machinePipe, (route[longest] + route[longest + 1]) / 2 },
+        { reducer, project.partRect(reducer).center() },
+        { riserId(Line::Hot), { Board::HotAxis, Board::RiserBottom / 2 } },
+    };
+    for (const auto &[object, point] : targets) {
+        QVERIFY2(!project.portNear(point, 20), qPrintable(object));
+        clickAt(point);
+        QCOMPARE(scene->selectedPartId() + scene->selectedPipeId() + scene->selectedRiserId(),
+                 object);
+    }
+    clickHandle(bv1); // a line for the log
+    QTRY_VERIFY(!windowLog().isEmpty());
+    const QString cv1 = partNamed(project, u"CV1"_s);
+    clickAt(project.partRect(cv1).center());
+    // Selecting one thing clears the others.
+    const auto unchanged = [&](const std::optional<PortRef> &start) {
+        return scene->selectedPartId() == cv1 && shownText(u"propertiesDesignation"_s) == u"CV1"_s
+                && scene->pipeStart() == start && scene->pipeTool();
+    };
+    QCOMPARE(scene->selectedPartId(), cv1);
+
+    auto *pipe = named<QAction>(u"pipeAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"mainToolBar"_s)->widgetForAction(pipe), Qt::LeftButton);
+    QVERIFY(scene->pipeTool());
+    for (const bool inProgress : { false, true }) {
+        std::optional<PortRef> start;
+        if (inProgress) {
+            start = PortRef{ dishwasher, u"cold"_s };
+            clickAt(project.portPosition(start->id, start->port));
+            QCOMPARE(scene->pipeStart(), start);
+        }
+        for (const auto &[object, point] : targets) {
+            clickAt(point);
+            QVERIFY2(unchanged(start), qPrintable(u"board "_s + object));
+            clickRow(*table, object);
+            QVERIFY2(unchanged(start), qPrintable(u"row "_s + object));
+        }
+        clickTab(1);
+        clickLine(u"BV1"_s);
+        QVERIFY(unchanged(start));
+        clickTab(0);
+    }
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"pipe-tool-row-click"_s));
 }
 
 // A riser is selected only while details are on, and anything that isn't an object changes
