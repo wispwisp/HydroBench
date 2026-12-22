@@ -151,13 +151,12 @@ MainWindow::MainWindow(QWidget *parent)
     tabifyDockWidget(m_properties, m_testDock);
     m_testDock->hide();
 
-    // Under the board only: the side docks keep their full height.
-    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
-    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
     m_resultsDock = new QDockWidget(this);
     m_resultsDock->setObjectName(QStringLiteral("resultsDock"));
     m_resultsDock->setFeatures(QDockWidget::DockWidgetClosable);
     m_resultsDock->setAllowedAreas(Qt::BottomDockWidgetArea);
+    // Out of the window's right-click menu: View → Results is the only way in.
+    m_resultsDock->toggleViewAction()->setVisible(false);
     m_results = new ResultsPanel(*m_project, *m_simulation);
     m_resultsDock->setWidget(m_results);
     m_resultsDock->installEventFilter(this);
@@ -943,6 +942,10 @@ void MainWindow::updateResults()
     const bool shown = details && m_resultsAction->isChecked();
     if (shown != m_resultsDock->isHidden())
         return;
+    // Under the board only, so the side docks keep their full height; only while it shows, so
+    // that without it the corners are Qt's own, as before the panel.
+    setCorner(Qt::BottomLeftCorner, shown ? Qt::LeftDockWidgetArea : Qt::BottomDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, shown ? Qt::RightDockWidgetArea : Qt::BottomDockWidgetArea);
     // Sized first: showing it lays the window out at once, at the height it had before.
     if (shown)
         resizeDocks({ m_resultsDock }, { m_resultsDock->sizeHint().height() }, Qt::Vertical);

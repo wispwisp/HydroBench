@@ -82,7 +82,10 @@ current row stay with their objects.
 
 **The panel** is a dock along the bottom of the board only; the component list
 and Properties keep their full height. It exists only while "Show engineering
-details" is on, can be closed, and View → Results brings it back. Whether it is
+details" is on, can be closed, and View → Results brings it back; the dock's
+own item in the window's right-click menu is hidden, so View → Results is the
+only way in. The side docks own the board's bottom corners only while it
+shows, so with details off the window is laid out as before. Whether it is
 open is remembered, between launches and when details go off and on; its height
 and its tab are not, and the Table tab is in front. It opens high enough for
 the table's header, the "Fixtures" heading and six fixture rows with the

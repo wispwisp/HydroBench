@@ -383,6 +383,8 @@ private slots:
     void panelFollowsTheSetting();
     void closesAndComesBack();
     void closedStaysClosed();
+    void onlyViewResultsOpensIt();
+    void cornersFollowThePanel();
     void opensHighEnough();
     void aRowSelectsItsObject();
     void aLineSelectsItsObject();
@@ -437,6 +439,9 @@ private:
     // scrolling sideways.
     void checkTableFits();
     [[nodiscard]] QString shownText(const QString &label) const; // "" while it is hidden
+    // Each item of the window's right-click menu (on the menu bar or a toolbar) leaves the panel
+    // as it is: shown or not.
+    void checkWindowMenu(bool shown);
 
     Project m_project{ embeddedCatalog() };
     Simulation m_simulation{ m_project };
@@ -1772,6 +1777,57 @@ void TestResultsGui::closedStaysClosed()
     QVERIFY(!resultsShown());
     action = named<QAction>(u"resultsAction"_s);
     QVERIFY(action && action->isVisible() && !action->isChecked());
+}
+
+void TestResultsGui::checkWindowMenu(bool shown)
+{
+    QCOMPARE(resultsShown(), shown);
+    const std::unique_ptr<QMenu> menu(m_window->createPopupMenu());
+    QVERIFY(menu);
+    for (QAction *action : menu->actions()) {
+        if (action->isSeparator() || !action->isVisible() || !action->isEnabled())
+            continue;
+        action->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY2(resultsShown() == shown, qPrintable(action->text()));
+        if (action->isCheckable()) // a toolbar's item: the toolbar back
+            action->trigger();
+    }
+}
+
+// View → Results is the only way in, so with details off the window is as it was before.
+void TestResultsGui::onlyViewResultsOpensIt()
+{
+    openWindow();
+    checkWindowMenu(false);
+    toggleDetails();
+    checkWindowMenu(true);
+    closeResults();
+    checkWindowMenu(false);
+    QVERIFY(!named<QAction>(u"resultsAction"_s)->isChecked());
+}
+
+// The side docks own the bottom corners only while the panel shows; otherwise the corners are Qt's,
+// as they were before.
+void TestResultsGui::cornersFollowThePanel()
+{
+    const auto checkCorners = [this](Qt::DockWidgetArea left, Qt::DockWidgetArea right) {
+        QCOMPARE(m_window->corner(Qt::BottomLeftCorner), left);
+        QCOMPARE(m_window->corner(Qt::BottomRightCorner), right);
+    };
+    openWindow();
+    checkCorners(Qt::BottomDockWidgetArea, Qt::BottomDockWidgetArea);
+    toggleDetails();
+    QVERIFY(resultsShown());
+    checkCorners(Qt::LeftDockWidgetArea, Qt::RightDockWidgetArea);
+    closeResults();
+    checkCorners(Qt::BottomDockWidgetArea, Qt::BottomDockWidgetArea);
+    chooseResults();
+    QVERIFY(resultsShown());
+    checkCorners(Qt::LeftDockWidgetArea, Qt::RightDockWidgetArea);
+    toggleDetails();
+    QVERIFY(!resultsShown());
+    checkCorners(Qt::BottomDockWidgetArea, Qt::BottomDockWidgetArea);
 }
 
 void TestResultsGui::opensHighEnough()
