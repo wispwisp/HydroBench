@@ -257,6 +257,7 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             errors << u"%1: mount is missing or unknown"_s.arg(where);
         }
         part.softensKnock = o.value("softensKnock").toBool();
+        part.leakProtection = o.value("leakProtection").toBool();
         if (part.softensKnock && part.mount != Mount::Side)
             errors << u"%1: softensKnock needs mount side"_s.arg(where);
         if (o.contains("setPoint")) {
@@ -298,6 +299,54 @@ void loadFixtures(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids,
             errors << u"%1: needs a cold port"_s.arg(where);
         catalog.fixtures << fixture;
     }
+}
+
+// A source's URL and the date it was accessed; the caller checks its host.
+ProductSource parseSource(const QJsonObject &o, const QString &where, QStringList &errors)
+{
+    ProductSource source;
+    source.url = o.value("url").toString();
+    // Qt::ISODate accepts trailing text and times; only YYYY-MM-DD is allowed here.
+    const QString accessed = o.value("accessed").toString();
+    source.accessed = QDate::fromString(accessed, u"yyyy-MM-dd"_s);
+    if (source.accessed.toString(u"yyyy-MM-dd"_s) != accessed)
+        source.accessed = QDate();
+    if (QUrl(source.url, QUrl::StrictMode).scheme() != u"https")
+        errors << u"%1: source %2 must be https://"_s.arg(where, source.url);
+    if (!source.accessed.isValid())
+        errors << u"%1: source %2 needs an accessed date"_s.arg(where, source.url);
+    return source;
+}
+
+// The products, and with them the brands, load later: checkUseSources checks the hosts.
+SealingUse parseUse(const QJsonObject &o, const QString &sealingWhere, QStringList &errors)
+{
+    SealingUse use;
+    use.material = o.value("material").toString();
+    use.name = o.value("name").toString();
+    use.unit = o.value("unit").toString();
+    use.practical = o.value("practical").toBool();
+    const QString where = u"%1 use %2"_s.arg(sealingWhere, use.material);
+    requireText(use.material, u"material"_s, where, errors);
+    requireText(use.name, u"name"_s, where, errors);
+    if (use.unit != u"g" && use.unit != u"m" && use.unit != u"ml")
+        errors << u"%1: unknown unit %2"_s.arg(where, use.unit);
+    const QJsonObject perSeal = o.value("perSeal").toObject();
+    for (const QString &thread : { u"1/4"_s, u"1/2"_s, u"3/4"_s }) {
+        if (!perSeal.contains(thread)) {
+            errors << u"%1: missing amount for %2"_s.arg(where, thread);
+            continue;
+        }
+        const double amount = perSeal.value(thread).toDouble();
+        if (!isPositive(amount))
+            errors << u"%1: amount for %2 must be positive"_s.arg(where, thread);
+        use.perSeal.insert(thread, amount);
+    }
+    for (const auto &sv : o.value("sources").toArray())
+        use.sources << parseSource(sv.toObject(), where, errors);
+    if (use.practical == !use.sources.isEmpty())
+        errors << u"%1: a figure is either sourced or practical"_s.arg(where);
+    return use;
 }
 
 void loadConnections(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids,
@@ -370,6 +419,8 @@ void loadConnections(const QJsonObject &root, Catalog &catalog, QSet<QString> &i
         requireText(sealing.id, u"id"_s, where, errors);
         requireText(sealing.name, u"name"_s, where, errors);
         requireText(sealing.description, u"description"_s, where, errors);
+        for (const auto &uv : o.value("uses").toArray())
+            sealing.uses << parseUse(uv.toObject(), where, errors);
         catalog.sealings << sealing;
     }
 }
@@ -445,6 +496,29 @@ bool onDomain(const QString &host, const QStringList &domains)
                        [&](const QString &d) { return host == d || host.endsWith(u'.' + d); });
 }
 
+// A product of a sealing with uses comes in a pack of one of them; nothing else has a pack.
+void parsePack(const Catalog &catalog, const QJsonObject &o, Product &product, const QString &where,
+               QStringList &errors)
+{
+    product.material = o.value("material").toString();
+    product.packAmount = o.value("packAmount").toDouble();
+    const auto sealing = std::find_if(catalog.sealings.cbegin(), catalog.sealings.cend(),
+                                      [&](const SealingType &s) { return s.id == product.item; });
+    const bool hasUses = sealing != catalog.sealings.cend() && !sealing->uses.isEmpty();
+    if (hasUses && (!o.contains("material") || !o.contains("packAmount"))) {
+        errors << u"%1: a sealing product needs a pack: material and packAmount"_s.arg(where);
+    } else if (o.contains("material") || o.contains("packAmount")) {
+        const bool isUse = hasUses
+                && std::any_of(sealing->uses.cbegin(), sealing->uses.cend(),
+                               [&](const SealingUse &u) { return u.material == product.material; });
+        if (!isUse)
+            errors << u"%1: pack material %2 is not one of its item's uses"_s.arg(where,
+                                                                                  product.material);
+        if (!isPositive(product.packAmount))
+            errors << u"%1: packAmount must be positive"_s.arg(where);
+    }
+}
+
 // Products refer to every item kind, so they load last.
 void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors)
 {
@@ -487,24 +561,13 @@ void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors
 
         QList<ProductSource> sources;
         for (const auto &uv : so.value("sources").toArray()) {
-            const QJsonObject uo = uv.toObject();
-            ProductSource source;
-            source.url = uo.value("url").toString();
-            // Qt::ISODate accepts trailing text and times; only YYYY-MM-DD is allowed here.
-            const QString accessed = uo.value("accessed").toString();
-            source.accessed = QDate::fromString(accessed, u"yyyy-MM-dd"_s);
-            if (source.accessed.toString(u"yyyy-MM-dd"_s) != accessed)
-                source.accessed = QDate();
+            const ProductSource source = parseSource(uv.toObject(), where, errors);
             const QUrl url(source.url, QUrl::StrictMode);
-            if (url.scheme() != u"https")
-                errors << u"%1: source %2 must be https://"_s.arg(where, source.url);
             // Without a known brand or any domain, every source would be reported as well.
-            else if (brandKnown && !brand->domains.isEmpty()
-                     && !onDomain(url.host().toLower(), brand->domains))
+            if (url.scheme() == u"https" && brandKnown && !brand->domains.isEmpty()
+                && !onDomain(url.host().toLower(), brand->domains))
                 errors << u"%1: source %2 is not on the brand's own domain"_s.arg(where,
                                                                                   source.url);
-            if (!source.accessed.isValid())
-                errors << u"%1: source %2 needs an accessed date"_s.arg(where, source.url);
             sources << source;
         }
         if (sources.isEmpty())
@@ -537,7 +600,42 @@ void loadProducts(const QJsonObject &root, Catalog &catalog, QStringList &errors
                 if (!isPositive(*product.ratedPressure))
                     errors << u"%1: rated pressure must be positive"_s.arg(productWhere);
             }
+            parsePack(catalog, po, product, productWhere, errors);
+            if (po.contains("line")) {
+                product.line = po.value("line").toString();
+                if (product.line != u"cold" && product.line != u"hot")
+                    errors << u"%1: line must be cold or hot"_s.arg(productWhere);
+                const PartType *part = catalog.part(product.item);
+                if (!part || part->mount != Mount::Manifold)
+                    errors << u"%1: line needs a manifold item"_s.arg(productWhere);
+            }
             catalog.products << product;
+        }
+    }
+}
+
+// A use's figure counts only on the own site of a brand that sells that material, as a product's
+// source does (ADR 0013); the products name the materials, so this runs after them.
+void checkUseSources(const Catalog &catalog, QStringList &errors)
+{
+    for (const SealingType &sealing : catalog.sealings) {
+        for (const SealingUse &use : sealing.uses) {
+            QStringList domains;
+            for (const Product &product : catalog.products) {
+                const auto brand
+                        = std::find_if(catalog.brands.cbegin(), catalog.brands.cend(),
+                                       [&](const Brand &b) { return b.name == product.brand; });
+                if (product.material == use.material && brand != catalog.brands.cend())
+                    domains << brand->domains;
+            }
+            const QString where = u"sealing %1 use %2"_s.arg(sealing.id, use.material);
+            for (const ProductSource &source : use.sources) {
+                const QUrl url(source.url, QUrl::StrictMode);
+                // An http:// source has its error already.
+                if (url.scheme() == u"https" && !onDomain(url.host().toLower(), domains))
+                    errors << u"%1: source %2 is not on the domain of a brand that sells it"_s.arg(
+                            where, source.url);
+            }
         }
     }
 }
@@ -558,8 +656,10 @@ CatalogLoad loadCatalog(const CatalogSources &sources)
         loadConnections(*root, load.catalog, ids, load.errors);
     if (const auto root = parseFile(sources.palette, u"palette.json"_s, load.errors))
         loadPalette(*root, load.catalog, parts && fixtures, load.errors);
-    if (const auto root = parseFile(sources.products, u"products.json"_s, load.errors))
+    if (const auto root = parseFile(sources.products, u"products.json"_s, load.errors)) {
         loadProducts(*root, load.catalog, load.errors);
+        checkUseSources(load.catalog, load.errors);
+    }
     return load;
 }
 

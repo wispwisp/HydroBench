@@ -325,6 +325,7 @@
             "picture": "motorized-valve.svg",
             "mount": "line",
             "designation": "MV",
+            "leakProtection": true,
             "width": 85,
             "height": 60,
             "ratedPressure": 40,
@@ -343,6 +344,7 @@
             "picture": "leak-controller.svg",
             "mount": "board",
             "designation": "LC",
+            "leakProtection": true,
             "width": 100,
             "height": 76,
             "ports": []
@@ -354,6 +356,7 @@
             "picture": "floor-sensor.svg",
             "mount": "floor",
             "designation": "LS",
+            "leakProtection": true,
             "width": 70,
             "height": 36,
             "ports": []

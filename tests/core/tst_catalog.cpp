@@ -91,6 +91,38 @@ void replace(QByteArray &file, const char *from, const char *to)
     file.replace(from, to);
 }
 
+// withProducts() plus a flagged part, a manifold whose product names its line, and two uses of
+// the sealing, one practical and one sourced, each with a pack.
+CatalogSources withPacks()
+{
+    CatalogSources s = withProducts();
+    replace(s.parts, R"("designation": "BV",)", R"("designation": "BV", "leakProtection": true,)");
+    replace(s.parts, R"("parts": [)",
+            R"("parts": [{"id": "m", "name": "Manifold", "description": "Shares.", )"
+            R"("picture": "m.svg", "width": 40, "height": 20, "mount": "manifold", )"
+            R"("designation": "M", "ratedPressure": 10, "ports": [)"
+            R"({"name": "in", "x": 0, "y": 10, "thread": "3/4", "gender": "female"},)"
+            R"({"name": "out", "x": 40, "y": 10, "thread": "3/4", "gender": "male"},)"
+            R"({"name": "outlet-1", "x": 20, "y": 20, "thread": "1/2", "gender": "male"}]},)");
+    replace(s.connections, R"("description": "Seals a thread.")",
+            R"("description": "Seals a thread.", "uses": [)"
+            R"({"material": "flax", "name": "Flax", "unit": "g", )"
+            R"("perSeal": {"1/4": 0.5, "1/2": 1, "3/4": 1.5}, "practical": true},)"
+            R"({"material": "paste", "name": "Paste", "unit": "ml", )"
+            R"("perSeal": {"1/4": 0.2, "1/2": 0.4, "3/4": 0.6}, )"
+            R"("sources": [{"url": "https:SLASHESvaltec.ru/paste.pdf", "accessed": "2026-12-20"}]}])");
+    // moc misreads a literal double slash inside a raw string.
+    replace(s.connections, "SLASHES", "//");
+    replace(s.products, R"({"model": "VT.2", "article": "A-2", "item": "s"})",
+            R"({"model": "VT.2", "article": "A-2", "item": "s", "material": "flax", )"
+            R"("packAmount": 100},)"
+            R"({"model": "VT.3", "article": "A-3", "item": "s", "material": "paste", )"
+            R"("packAmount": 50},)"
+            R"({"model": "VT.4", "article": "A-4", "item": "m", "ratedPressure": 10, )"
+            R"("line": "cold"})");
+    return s;
+}
+
 } // namespace
 
 class TestCatalog : public QObject
@@ -105,6 +137,9 @@ private slots:
     void acceptsSubdomainOfBrandDomain();
     void rejectsInvalidProducts_data();
     void rejectsInvalidProducts();
+    void loadsUsesPacksAndLines();
+    void rejectsInvalidUsesPacksAndLines_data();
+    void rejectsInvalidUsesPacksAndLines();
     void embeddedCatalogLoadsWithoutErrors();
     void simulationDataMatchesSpec();
     void leakDataMatchesSpec();
@@ -121,6 +156,12 @@ private slots:
     void sealingHasProducts();
     void premiumPicksArePresentOrRecorded();
     void noProductIsRatedBelowItsItem();
+    void everySealingButTheGasketHasUses();
+    void useNamesAreRegisteredForTranslation();
+    void everySealingProductHasAPack();
+    void stoutManifoldsNameTheirLine();
+    void onlyLeakProtectionPartsAreFlagged();
+    void figuresAreSourcedOrPractical();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -653,6 +694,187 @@ void TestCatalog::rejectsInvalidProducts()
     CatalogSources sources = valid;
     edit(sources);
     QVERIFY2(sources.products != valid.products, "the edit changed nothing");
+    const CatalogLoad load = loadCatalog(sources);
+    QCOMPARE(load.errors.size(), 1);
+    QVERIFY2(load.errors.first().contains(expected),
+             qPrintable(u"expected \"%1\" in:\n%2"_s.arg(expected, load.errors.join(u'\n'))));
+}
+
+void TestCatalog::loadsUsesPacksAndLines()
+{
+    const CatalogLoad load = loadCatalog(withPacks());
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    const Catalog &c = load.catalog;
+    QVERIFY(c.part(u"x"_s)->leakProtection);
+    QVERIFY(!c.part(u"m"_s)->leakProtection);
+
+    QCOMPARE(c.sealings.size(), 1);
+    const QList<SealingUse> &uses = c.sealings.first().uses;
+    QCOMPARE(uses.size(), 2);
+    const SealingUse &flax = uses.at(0);
+    QCOMPARE(flax.material, u"flax"_s);
+    QCOMPARE(flax.name, u"Flax"_s);
+    QCOMPARE(flax.unit, u"g"_s);
+    QCOMPARE(flax.perSeal,
+             (QMap<QString, double>{ { u"1/4"_s, 0.5 }, { u"1/2"_s, 1.0 }, { u"3/4"_s, 1.5 } }));
+    QVERIFY(flax.practical);
+    QVERIFY(flax.sources.isEmpty());
+    const SealingUse &paste = uses.at(1);
+    QCOMPARE(paste.material, u"paste"_s);
+    QCOMPARE(paste.unit, u"ml"_s);
+    QCOMPARE(paste.perSeal.value(u"3/4"_s), 0.6);
+    QVERIFY(!paste.practical);
+    QCOMPARE(paste.sources.size(), 1);
+    QCOMPARE(paste.sources.first().url, u"https://valtec.ru/paste.pdf"_s);
+    QCOMPARE(paste.sources.first().accessed, QDate(2026, 12, 20));
+
+    QCOMPARE(c.products.size(), 4);
+    const Product &valve = c.products.at(0);
+    QVERIFY(valve.material.isEmpty());
+    QCOMPARE(valve.packAmount, 0.0);
+    QVERIFY(valve.line.isEmpty());
+    QCOMPARE(c.products.at(1).material, u"flax"_s);
+    QCOMPARE(c.products.at(1).packAmount, 100.0);
+    QCOMPARE(c.products.at(2).material, u"paste"_s);
+    QCOMPARE(c.products.at(2).packAmount, 50.0);
+    QCOMPARE(c.products.at(3).line, u"cold"_s);
+    QVERIFY(c.products.at(3).material.isEmpty());
+}
+
+void TestCatalog::rejectsInvalidUsesPacksAndLines_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::addColumn<QString>("expected");
+
+    const auto row = [](const char *name, const Edit &edit, const QString &expected) {
+        QTest::newRow(name) << edit << expected;
+    };
+    row(
+            "sealing product without a pack",
+            [](CatalogSources &s) {
+                replace(s.products, R"(, "material": "flax", "packAmount": 100)", "");
+            },
+            u"needs a pack"_s);
+    row(
+            "pack without its amount",
+            [](CatalogSources &s) { replace(s.products, R"(, "packAmount": 100)", ""); },
+            u"needs a pack"_s);
+    row(
+            "pack material not one of the item's uses",
+            [](CatalogSources &s) {
+                replace(s.products, R"("material": "flax")", R"("material": "hemp")");
+            },
+            u"not one of its item's uses"_s);
+    row(
+            "pack on a non-sealing",
+            [](CatalogSources &s) {
+                replace(s.products, R"("item": "x", "ratedPressure": 16)",
+                        R"("item": "x", "ratedPressure": 16, "material": "flax", "packAmount": 1)");
+            },
+            u"not one of its item's uses"_s);
+    row(
+            "pack not positive",
+            [](CatalogSources &s) {
+                replace(s.products, R"("packAmount": 100)", R"("packAmount": 0)");
+            },
+            u"packAmount must be positive"_s);
+    row(
+            "line on a non-manifold",
+            [](CatalogSources &s) {
+                replace(s.products, R"("item": "x", "ratedPressure": 16)",
+                        R"("item": "x", "ratedPressure": 16, "line": "hot")");
+            },
+            u"line needs a manifold"_s);
+    row(
+            "unknown line",
+            [](CatalogSources &s) {
+                replace(s.products, R"("line": "cold")", R"("line": "warm")");
+            },
+            u"line must be cold or hot"_s);
+    row(
+            "use missing a thread",
+            [](CatalogSources &s) { replace(s.connections, R"("1/4": 0.5, )", ""); },
+            u"missing amount for 1/4"_s);
+    row(
+            "use amount zero",
+            [](CatalogSources &s) { replace(s.connections, R"("1/2": 1,)", R"("1/2": 0,)"); },
+            u"amount for 1/2 must be positive"_s);
+    row(
+            "use amount negative",
+            [](CatalogSources &s) { replace(s.connections, R"("3/4": 0.6)", R"("3/4": -0.6)"); },
+            u"amount for 3/4 must be positive"_s);
+    row(
+            "use neither sourced nor practical",
+            [](CatalogSources &s) { replace(s.connections, R"(, "practical": true)", ""); },
+            u"sourced or practical"_s);
+    row(
+            "use both sourced and practical",
+            [](CatalogSources &s) {
+                replace(s.connections, R"("unit": "ml", )", R"("unit": "ml", "practical": true, )");
+            },
+            u"sourced or practical"_s);
+    row(
+            "use with an unknown unit",
+            [](CatalogSources &s) { replace(s.connections, R"("unit": "g")", R"("unit": "kg")"); },
+            u"unknown unit kg"_s);
+    row(
+            "use without a name",
+            [](CatalogSources &s) {
+                replace(s.connections, R"("name": "Paste")", R"("name": "")");
+            },
+            u"missing name"_s);
+    row(
+            "use without a material",
+            [](CatalogSources &s) {
+                // The paste's product goes too, or its pack would be reported as well.
+                replace(s.connections, R"("material": "paste")", R"("material": "")");
+                replace(s.products,
+                        R"({"model": "VT.3", "article": "A-3", "item": "s", "material": "paste", )"
+                        R"("packAmount": 50},)",
+                        "");
+            },
+            u"missing material"_s);
+    row(
+            "use source off every brand's domain",
+            [](CatalogSources &s) {
+                replace(s.connections, "https://valtec.ru/paste.pdf",
+                        "https://market.yandex.ru/paste");
+            },
+            u"not on the domain of a brand that sells it"_s);
+    row(
+            "use source on a brand that doesn't sell it",
+            [](CatalogSources &s) {
+                replace(s.products, R"("brands": [)",
+                        R"("brands": [{"name": "Stout", "domains": ["stout.ru"]},)");
+                replace(s.connections, "https://valtec.ru/paste.pdf", "https://stout.ru/paste");
+            },
+            u"not on the domain of a brand that sells it"_s);
+    row(
+            "use source over http",
+            [](CatalogSources &s) {
+                replace(s.connections, "https://valtec.ru/paste.pdf", "http://valtec.ru/paste.pdf");
+            },
+            u"https://"_s);
+    row(
+            "use source without a date",
+            [](CatalogSources &s) {
+                replace(s.connections, R"("accessed": "2026-12-20")", R"("accessed": "")");
+            },
+            u"accessed date"_s);
+}
+
+void TestCatalog::rejectsInvalidUsesPacksAndLines()
+{
+    QFETCH(Edit, edit);
+    QFETCH(QString, expected);
+    const CatalogSources valid = withPacks();
+    QVERIFY2(loadCatalog(valid).errors.isEmpty(),
+             qPrintable(loadCatalog(valid).errors.join(u'\n')));
+    CatalogSources sources = valid;
+    edit(sources);
+    QVERIFY2(sources.parts != valid.parts || sources.connections != valid.connections
+                     || sources.products != valid.products,
+             "the edit changed nothing");
     const CatalogLoad load = loadCatalog(sources);
     QCOMPARE(load.errors.size(), 1);
     QVERIFY2(load.errors.first().contains(expected),
@@ -1229,6 +1451,153 @@ void TestCatalog::noProductIsRatedBelowItsItem()
                              && *product.ratedPressure >= itemRating.value(product.item),
                      qPrintable(product.brand + u' ' + product.model));
     }
+}
+
+void TestCatalog::everySealingButTheGasketHasUses()
+{
+    const QHash<QString, QStringList> materials{
+        { u"flax-paste"_s, { u"flax"_s, u"paste"_s } },
+        { u"sealing-thread"_s, { u"sealing-thread"_s } },
+        { u"ptfe-tape"_s, { u"ptfe-tape"_s } },
+        { u"anaerobic-gel"_s, { u"anaerobic-gel"_s } },
+        { u"gasket"_s, {} },
+    };
+    const QHash<QString, std::pair<QString, QString>> nameAndUnit{
+        { u"flax"_s, { u"Flax"_s, u"g"_s } },
+        { u"paste"_s, { u"Sealing paste"_s, u"g"_s } },
+        { u"sealing-thread"_s, { u"Sealing thread"_s, u"m"_s } },
+        { u"ptfe-tape"_s, { u"PTFE tape"_s, u"m"_s } },
+        { u"anaerobic-gel"_s, { u"Anaerobic gel"_s, u"ml"_s } },
+    };
+    const QList<SealingType> &sealings = embeddedCatalog().sealings;
+    QCOMPARE(sealings.size(), materials.size());
+    for (const SealingType &sealing : sealings) {
+        QStringList found;
+        for (const SealingUse &use : sealing.uses) {
+            found << use.material;
+            const QByteArray where = (sealing.id + u' ' + use.material).toUtf8();
+            QVERIFY2(use.name == nameAndUnit.value(use.material).first, where);
+            QVERIFY2(use.unit == nameAndUnit.value(use.material).second, where);
+            const double quarter = use.perSeal.value(u"1/4"_s);
+            const double half = use.perSeal.value(u"1/2"_s);
+            const double threeQuarters = use.perSeal.value(u"3/4"_s);
+            QVERIFY2(quarter > 0 && half > 0 && threeQuarters > 0, where);
+            // A bigger thread takes more.
+            QVERIFY2(quarter < half && half < threeQuarters, where);
+        }
+        QVERIFY2(found == materials.value(sealing.id), qPrintable(sealing.id));
+    }
+}
+
+void TestCatalog::useNamesAreRegisteredForTranslation()
+{
+    const QStringList sources = catalogTranslationSources();
+    qsizetype checked = 0;
+    for (const SealingType &sealing : embeddedCatalog().sealings) {
+        for (const SealingUse &use : sealing.uses) {
+            QVERIFY2(sources.contains(use.name), qPrintable(use.name));
+            ++checked;
+        }
+    }
+    QVERIFY(checked > 0);
+}
+
+void TestCatalog::everySealingProductHasAPack()
+{
+    // Each pack is in its model's name (F04); Unigarn is flax alone and Multipak paste alone.
+    const QHash<QString, std::pair<QString, double>> packs{
+        { u"Unigarn 100 g"_s, { u"flax"_s, 100 } },
+        { u"Multipak 50 g tube"_s, { u"paste"_s, 50 } },
+        { u"Multipak 200 g tube"_s, { u"paste"_s, 200 } },
+        { u"P.T.F.E. Tape 10 m x 12 mm"_s, { u"ptfe-tape"_s, 10 } },
+        { u"Uni-Lock 160 m"_s, { u"sealing-thread"_s, 160 } },
+        { u"LOCTITE 55 160 m"_s, { u"sealing-thread"_s, 160 } },
+        { u"LOCTITE 577 50 ml"_s, { u"anaerobic-gel"_s, 50 } },
+    };
+    const Catalog &c = embeddedCatalog();
+    qsizetype sealed = 0;
+    for (const Product &product : c.products) {
+        const QByteArray where = (product.brand + u' ' + product.model).toUtf8();
+        const auto sealing = std::ranges::find(c.sealings, product.item, &SealingType::id);
+        if (sealing == c.sealings.cend()) {
+            QVERIFY2(product.material.isEmpty() && product.packAmount == 0, where);
+            continue;
+        }
+        ++sealed;
+        QVERIFY2(packs.contains(product.model), where);
+        QVERIFY2(std::ranges::any_of(
+                         sealing->uses,
+                         [&](const SealingUse &use) { return use.material == product.material; }),
+                 where);
+        QVERIFY2(product.material == packs.value(product.model).first, where);
+        QVERIFY2(product.packAmount == packs.value(product.model).second, where);
+    }
+    QCOMPARE(sealed, packs.size());
+}
+
+void TestCatalog::stoutManifoldsNameTheirLine()
+{
+    int cold = 0, hot = 0;
+    for (const Product &product : embeddedCatalog().products) {
+        const bool blue = product.model.contains(u"синие ручки"_s);
+        const bool red = product.model.contains(u"красные ручки"_s);
+        const QString expected = blue ? u"cold"_s : red ? u"hot"_s : QString();
+        QVERIFY2(product.line == expected, qPrintable(product.brand + u' ' + product.model));
+        cold += blue;
+        hot += red;
+    }
+    // Stout's SMB-6201 (blue) and SMB-6200 (red), each with 2, 3 and 4 outlets.
+    QCOMPARE(cold, 3);
+    QCOMPARE(hot, 3);
+}
+
+void TestCatalog::onlyLeakProtectionPartsAreFlagged()
+{
+    const QStringList flagged{ u"motorized-valve"_s, u"leak-controller"_s, u"floor-sensor"_s };
+    const Catalog &c = embeddedCatalog();
+    for (const PartType &part : c.parts)
+        QVERIFY2(part.leakProtection == flagged.contains(part.id), qPrintable(part.id));
+    // The same parts as the palette's Leak protection group.
+    const auto group = std::ranges::find(c.palette, u"Leak protection"_s, &PaletteGroup::name);
+    QVERIFY(group != c.palette.cend());
+    QStringList grouped;
+    for (const PaletteEntry &entry : group->entries)
+        grouped << entry.part;
+    QCOMPARE(grouped, flagged);
+}
+
+void TestCatalog::figuresAreSourcedOrPractical()
+{
+    const Catalog &c = embeddedCatalog();
+    qsizetype checked = 0;
+    for (const SealingType &sealing : c.sealings) {
+        for (const SealingUse &use : sealing.uses) {
+            ++checked;
+            const QByteArray where = use.material.toUtf8();
+            QVERIFY2(use.practical == use.sources.isEmpty(), where);
+            // A maker's figure is on the site of a brand that sells this material.
+            QStringList domains;
+            for (const Product &product : c.products) {
+                if (product.material != use.material)
+                    continue;
+                const auto brand = std::ranges::find(c.brands, product.brand, &Brand::name);
+                if (brand != c.brands.cend())
+                    domains << brand->domains;
+            }
+            for (const ProductSource &source : use.sources) {
+                const QUrl url(source.url);
+                const QString host = url.host().toLower();
+                QVERIFY2(url.scheme() == u"https", where);
+                QVERIFY2(std::ranges::any_of(domains,
+                                             [&](const QString &d) {
+                                                 return host == d || host.endsWith(u'.' + d);
+                                             }),
+                         where + ' ' + source.url.toUtf8());
+                QVERIFY2(source.accessed.isValid(), where);
+            }
+        }
+    }
+    QVERIFY(checked > 0);
 }
 
 QTEST_APPLESS_MAIN(TestCatalog)

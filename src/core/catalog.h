@@ -4,6 +4,7 @@
 #include <QByteArray>
 #include <QDate>
 #include <QList>
+#include <QMap>
 #include <QPointF>
 #include <QSizeF>
 #include <QString>
@@ -58,7 +59,8 @@ struct PartType
     double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
     double driveTime = 0;  // s, a motorized valve's: shut this long after the alarm
     Mesh mesh = Mesh::None;
-    bool softensKnock = false;                                  // an arrestor
+    bool softensKnock = false;   // an arrestor
+    bool leakProtection = false; // the palette's Leak protection group: its own brand selector
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 
@@ -82,9 +84,27 @@ struct FittingType
     double ratedPressure = 0; // bar
 };
 
+struct ProductSource
+{
+    QString url; // https:// on one of the brand's domains or a subdomain of one
+    QDate accessed;
+};
+
+// How much of one material a seal takes, by thread size.
+struct SealingUse
+{
+    QString material; // "flax", "paste", "ptfe-tape", "sealing-thread", "anaerobic-gel"
+    QString name;     // shown, translated in context "Catalog": "Flax", "Sealing paste"
+    QString unit;     // "g", "m" or "ml"
+    QMap<QString, double> perSeal; // "1/4", "1/2", "3/4" → amount one wound thread takes
+    bool practical = false;        // no maker publishes it: a practice value
+    QList<ProductSource> sources;  // the maker's figure; empty when practical
+};
+
 struct SealingType
 {
     QString id, name, description;
+    QList<SealingUse> uses; // empty for the gasket
 };
 
 enum class PipeJoining : std::uint8_t { Welded, Compression, AxialSleeve };
@@ -115,18 +135,15 @@ struct Brand
     QStringList domains; // the maker's own sites, e.g. "valtec.ru"
 };
 
-struct ProductSource
-{
-    QString url; // https:// on one of the brand's domains or a subdomain of one
-    QDate accessed;
-};
-
 struct Product
 {
     QString brand, series, model, article;
     QString item;                        // a part, fitting, pipe or sealing id
     std::optional<double> ratedPressure; // bar, as its source states
     QList<ProductSource> sources;        // its series' sources
+    QString material;                    // a sealing product's use; "" otherwise
+    double packAmount = 0;               // a sealing product's pack, in the use's unit
+    QString line;                        // a manifold product's "cold" or "hot"; "" for either
 };
 
 struct Catalog

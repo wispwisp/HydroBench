@@ -153,6 +153,8 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Flax fibre worked into a thread with a sealing paste. Seals "
                           "metal threads and can be adjusted after tightening."),
+        QT_TRANSLATE_NOOP("Catalog", "Flax"),
+        QT_TRANSLATE_NOOP("Catalog", "Sealing paste"),
         QT_TRANSLATE_NOOP("Catalog", "Sealing thread"),
         QT_TRANSLATE_NOOP("Catalog",
                           "A strong synthetic thread wound onto a thread. Seals without "

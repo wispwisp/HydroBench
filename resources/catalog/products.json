@@ -859,7 +859,9 @@
                 {
                     "model": "Unigarn 100 g",
                     "article": "1500950",
-                    "item": "flax-paste"
+                    "item": "flax-paste",
+                    "material": "flax",
+                    "packAmount": 100
                 }
             ]
         },
@@ -876,12 +878,16 @@
                 {
                     "model": "Multipak 50 g tube",
                     "article": "5520005",
-                    "item": "flax-paste"
+                    "item": "flax-paste",
+                    "material": "paste",
+                    "packAmount": 50
                 },
                 {
                     "model": "Multipak 200 g tube",
                     "article": "5520020",
-                    "item": "flax-paste"
+                    "item": "flax-paste",
+                    "material": "paste",
+                    "packAmount": 200
                 }
             ]
         },
@@ -898,7 +904,9 @@
                 {
                     "model": "P.T.F.E. Tape 10 m x 12 mm",
                     "article": "1000202",
-                    "item": "ptfe-tape"
+                    "item": "ptfe-tape",
+                    "material": "ptfe-tape",
+                    "packAmount": 10
                 }
             ]
         },
@@ -915,7 +923,9 @@
                 {
                     "model": "Uni-Lock 160 m",
                     "article": "2959278",
-                    "item": "sealing-thread"
+                    "item": "sealing-thread",
+                    "material": "sealing-thread",
+                    "packAmount": 160
                 }
             ]
         },
@@ -936,12 +946,16 @@
                 {
                     "model": "LOCTITE 55 160 m",
                     "article": "2959421",
-                    "item": "sealing-thread"
+                    "item": "sealing-thread",
+                    "material": "sealing-thread",
+                    "packAmount": 160
                 },
                 {
                     "model": "LOCTITE 577 50 ml",
                     "article": "2068749",
-                    "item": "anaerobic-gel"
+                    "item": "anaerobic-gel",
+                    "material": "anaerobic-gel",
+                    "packAmount": 50
                 }
             ]
         },
@@ -1271,37 +1285,43 @@
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 2 отвода 1/2 (красные ручки)",
                     "article": "SMB-6200-341202",
                     "item": "manifold-2",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "hot"
                 },
                 {
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 2 отвода 1/2 (синие ручки)",
                     "article": "SMB-6201-341202",
                     "item": "manifold-2",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "cold"
                 },
                 {
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 3 отвода 1/2 (красные ручки)",
                     "article": "SMB-6200-341203",
                     "item": "manifold-3",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "hot"
                 },
                 {
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 3 отвода 1/2 (синие ручки)",
                     "article": "SMB-6201-341203",
                     "item": "manifold-3",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "cold"
                 },
                 {
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 4 отвода 1/2 (красные ручки)",
                     "article": "SMB-6200-341204",
                     "item": "manifold-4",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "hot"
                 },
                 {
                     "model": "Коллектор с шаровыми кранами STOUT 3/4, 4 отвода 1/2 (синие ручки)",
                     "article": "SMB-6201-341204",
                     "item": "manifold-4",
-                    "ratedPressure": 10
+                    "ratedPressure": 10,
+                    "line": "cold"
                 }
             ]
         }
