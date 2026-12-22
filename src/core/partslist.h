@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "core/catalog.h"
+#include "core/project.h"
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+#include <cstdint>
+#include <optional>
+
+// The maker groups of the three brand selectors.
+enum class BrandGroup : std::uint8_t { Plumbing, LeakProtection, Sealing };
+
+struct Brands
+{
+    QString plumbing, leakProtection, sealing; // "" is any brand
+};
+
+// A row of the parts list, as data; the app makes its text.
+struct PartsRow
+{
+    enum class Kind : std::uint8_t { Part, Fitting, Hookup, Pipe, Sealing, Gasket };
+    Kind kind = Kind::Part;
+    QString item{};             // catalog id: part, fitting, pipe or sealing
+    QString material{};         // Sealing: the use's material
+    QString thread{};           // Gasket: its size
+    std::optional<Line> line{}; // Part: a manifold section's line
+    QStringList designations{}; // Part, in board order
+    int quantity = 0;           // pieces; Sealing: packs, 0 without a product
+    double amount = 0;          // Pipe: m, the exact sum; Sealing: needed, in the use's unit
+    std::optional<Product> product{};
+};
+
+// The rows in the order of PartsRow::Kind.
+[[nodiscard]] QList<PartsRow> partsList(const Project &project, const Brands &brands);
