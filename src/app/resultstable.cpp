@@ -68,8 +68,8 @@ ResultsTable::ResultsTable(const Project &project, const Simulation &simulation,
     setSelectionMode(SingleSelection);
     setSortingEnabled(false);
     setHorizontalScrollMode(ScrollPerPixel);
+    // Not even the last column is stretched: in the room left it would cut its text short.
     horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    horizontalHeader()->setStretchLastSection(true);
     horizontalHeader()->setHighlightSections(false);
     retranslate();
 

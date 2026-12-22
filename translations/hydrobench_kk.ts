@@ -1271,7 +1271,7 @@
     <message>
         <location filename="../src/app/eventtext.cpp" line="152"/>
         <source>%1 is weak: %2, needs %3</source>
-        <translation>%1: қысым жеткіліксіз — %2, керегі %3</translation>
+        <translation>%1: қысым әлсіз — %2, керегі %3</translation>
     </message>
     <message>
         <location filename="../src/app/eventtext.cpp" line="155"/>
@@ -2548,7 +2548,7 @@ Do you want to delete it anyway?</source>
     <message>
         <location filename="../src/app/resultstext.cpp" line="56"/>
         <source>weak</source>
-        <translation>қысым жеткіліксіз</translation>
+        <translation>қысым әлсіз</translation>
     </message>
     <message>
         <location filename="../src/app/resultstext.cpp" line="58"/>
@@ -2618,12 +2618,12 @@ Do you want to delete it anyway?</source>
     <message>
         <location filename="../src/app/resultstext.cpp" line="101"/>
         <source>to %1, cold</source>
-        <translation>«%1» құбыры, суық су</translation>
+        <translation>«%1», суық су</translation>
     </message>
     <message>
         <location filename="../src/app/resultstext.cpp" line="102"/>
         <source>to %1, hot</source>
-        <translation>«%1» құбыры, ыстық су</translation>
+        <translation>«%1», ыстық су</translation>
     </message>
     <message>
         <location filename="../src/app/resultstext.cpp" line="125"/>

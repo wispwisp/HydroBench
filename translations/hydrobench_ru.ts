@@ -2553,7 +2553,7 @@ Do you want to delete it anyway?</source>
     <message>
         <location filename="../src/app/resultstext.cpp" line="58"/>
         <source>flows back</source>
-        <translation>вода идёт обратно</translation>
+        <translation>уходит обратно</translation>
     </message>
     <message>
         <location filename="../src/app/resultstext.cpp" line="60"/>

@@ -28,6 +28,8 @@ signals:
 
 protected:
     void changeEvent(QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private:
     void append(const SimulationEvent &event);
@@ -44,5 +46,6 @@ private:
     QHash<QString, ObjectLabel> m_labels;
     QTimer m_followTimer;
     bool m_following = false; // the user was at the end when the first of the latest lines came
+    bool m_wasAtEnd = true;   // when it was hidden last
     bool m_replaying = false;
 };

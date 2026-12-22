@@ -354,6 +354,7 @@ private slots:
     void stateTexts();
     void numbersFollowTheLanguage();
     void tableShowsTheRows();
+    void longStatesAreNotCutShort();
     void marksColourTheRow();
     void keepsRowAndScroll();
     void aVanishedCurrentRowLeavesNone();
@@ -391,6 +392,7 @@ private slots:
     void aTutorialPageStartsEmpty();
     void statusBarSaysNoMore();
     void fitsASmallWindow();
+    void scenario();
 
 private:
     void threeOn();
@@ -418,7 +420,11 @@ private:
     void closeResults(); // the dock's close button
     void clickTab(int index);
     void clickAt(QPointF scenePos);
-    void clickHandle(const QString &id); // a valve's own handle
+    void clickHandle(const QString &id, int outlet = 0); // a valve's or an outlet's handle
+    void clickButton(const QString &fixture);            // a fixture's own button
+    void clickRiserButton(const QString &action);        // on the Risers toolbar
+    void chooseFault(const QString &fixture, const QString &action); // its menu's Fault ▸ item
+    void chooseTheme(Theme::Mode mode);                              // Settings → Theme
     // Scrolls the table to the object's row and clicks it.
     void clickRow(QTableWidget &table, const QString &object);
     void clickLine(const QString &start);        // the first line of the log that starts with it
@@ -427,6 +433,9 @@ private:
     [[nodiscard]] int boardHeight() const; // the canvas viewport's
     // Every fixture's row in the window's table is whole in view.
     void checkFixturesShow();
+    // No cell of the window's table is cut short, and every fixture's State is in view without
+    // scrolling sideways.
+    void checkTableFits();
     [[nodiscard]] QString shownText(const QString &label) const; // "" while it is hidden
 
     Project m_project{ embeddedCatalog() };
@@ -881,6 +890,26 @@ void TestResultsGui::tableShowsTheRows()
     QVERIFY(table.item(row, 1)->textAlignment() & Qt::AlignRight);
     QVERIFY(table.item(row, 4)->textAlignment() & Qt::AlignRight);
     QVERIFY(table.item(row, 5)->textAlignment() & Qt::AlignLeft);
+}
+
+// A State wider than the room the other columns leave is scrolled to, not cut short.
+void TestResultsGui::longStatesAreNotCutShort()
+{
+    openEverything(m_project, m_simulation);
+    const QString m1 = partNamed(m_project, u"M1"_s);
+    QVERIFY(m_project.setValue(m1, EngineeringValue::RatedPressure, 1.5));
+    QVERIFY(m_simulation.breakOf(m1));
+    ResultsTable table(m_project, m_simulation);
+    table.resize(500, 300);
+    table.show();
+    QTRY_VERIFY(textAt(table, m1, 5).startsWith(u"broken at "_s));
+    table.resize(520, 300);                // the header lays its sections out again
+    QTest::qWait(30);                      // on the event loop
+    const QAbstractItemView &view = table; // the widest cell's width is protected in a table
+    QVERIFY2(
+            table.columnWidth(5) >= view.sizeHintForColumn(5),
+            qPrintable(u"%1 px for %2"_s.arg(table.columnWidth(5)).arg(view.sizeHintForColumn(5))));
+    QVERIFY(table.horizontalScrollBar()->maximum() > 0);
 }
 
 void TestResultsGui::marksColourTheRow()
@@ -1482,11 +1511,59 @@ void TestResultsGui::clickAt(QPointF scenePos)
     QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, point);
 }
 
-void TestResultsGui::clickHandle(const QString &id)
+void TestResultsGui::clickHandle(const QString &id, int outlet)
 {
     const PartItem *item = m_window->findChild<EditorScene *>()->partItem(id);
     QVERIFY(item);
-    clickAt(item->mapToScene(item->handleTarget(0).center()));
+    clickAt(item->mapToScene(item->handleTarget(outlet).center()));
+}
+
+void TestResultsGui::clickButton(const QString &fixture)
+{
+    const PartItem *item = m_window->findChild<EditorScene *>()->partItem(fixture);
+    QVERIFY(item);
+    clickAt(item->mapToScene(item->buttonTarget().center()));
+}
+
+void TestResultsGui::clickRiserButton(const QString &action)
+{
+    auto *bar = named<QToolBar>(u"riserToolBar"_s);
+    QVERIFY(bar && named<QAction>(action));
+    QTest::mouseClick(bar->widgetForAction(named<QAction>(action)), Qt::LeftButton);
+}
+
+void TestResultsGui::chooseFault(const QString &fixture, const QString &action)
+{
+    // The pointer goes there first: a menu ignores a click where the pointer was when it opened.
+    auto *canvas = named<CanvasView>(u"canvasView"_s);
+    const QPoint point = viewportPoint(canvas, m_window->project().fixtureRect(fixture).center());
+    QTest::mouseMove(canvas->viewport(), point);
+    QTest::mouseClick(canvas->viewport(), Qt::RightButton, {}, point);
+    auto *menu = named<QMenu>(u"partContextMenu"_s);
+    auto *faults = named<QMenu>(u"faultMenu"_s);
+    QVERIFY(menu && faults);
+    QTRY_VERIFY(menu->isVisible());
+    openSubmenu(menu, faults);
+    QVERIFY(faults->isVisible());
+    auto *item = named<QAction>(action);
+    QVERIFY(item && faults->actions().contains(item));
+    clickMenuItem(faults, item);
+}
+
+void TestResultsGui::chooseTheme(Theme::Mode mode)
+{
+    auto *settings = named<QMenu>(u"settingsMenu"_s);
+    auto *themes = named<QMenu>(u"themeMenu"_s);
+    auto *action = named<QAction>(mode == Theme::Mode::Dark ? u"themeAction_dark"_s
+                                                            : u"themeAction_light"_s);
+    QVERIFY(settings && themes && action);
+    QTest::mouseMove(m_window.get(), { 1, 1 });
+    clickMenuBarItem(*m_window, settings);
+    openSubmenu(settings, themes);
+    clickMenuItem(themes, action);
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    QCOMPARE(Theme::currentMode(), mode);
 }
 
 void TestResultsGui::clickRow(QTableWidget &table, const QString &object)
@@ -1547,6 +1624,34 @@ void TestResultsGui::checkFixturesShow()
                                     .arg(top)
                                     .arg(top + table->rowHeight(row))
                                     .arg(table->viewport()->height())));
+    }
+}
+
+void TestResultsGui::checkTableFits()
+{
+    auto *table = named<ResultsTable>(u"resultsTable"_s);
+    QVERIFY(table && table->isVisible());
+    const QAbstractItemView &view = *table; // the widest cell's width is protected in a table
+    for (int column = 0; column < table->columnCount(); ++column) {
+        const int width = table->columnWidth(column);
+        const int cells = view.sizeHintForColumn(column);
+        const int header = table->horizontalHeader()->sectionSizeHint(column);
+        QVERIFY2(cells <= width && header <= width,
+                 qPrintable(u"column %1 is %2 px for cells of %3 and a header of %4"_s.arg(column)
+                                    .arg(width)
+                                    .arg(cells)
+                                    .arg(header)));
+    }
+    QCOMPARE(table->horizontalScrollBar()->value(), 0);
+    for (const PlacedFixture &fixture : m_window->project().fixtures()) {
+        const QTableWidgetItem *state = table->item(rowOf(*table, fixture.id), 5);
+        QVERIFY(state);
+        const QRect rect = table->visualItemRect(state);
+        QVERIFY2(table->viewport()->rect().contains(rect),
+                 qPrintable(u"%1: State from %2 to %3 of %4 px"_s.arg(fixture.type)
+                                    .arg(rect.left())
+                                    .arg(rect.right())
+                                    .arg(table->viewport()->width())));
     }
 }
 
@@ -1884,6 +1989,292 @@ void TestResultsGui::fitsASmallWindow()
     Theme::apply(Theme::Mode::Light);
     QTest::qWait(50);
     QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"small-en-light"_s));
+}
+
+// The spec's scenario, by clicks: the tutorial's finished unit with a leak controller and a sensor
+// by the washing machine, the clock paused and stepped by hand so that the times are exact.
+void TestResultsGui::scenario()
+{
+    openWindow();
+    Project &project = m_window->project();
+    Simulation &simulation = m_window->simulation();
+    const auto place = [&](const QString &type, const Spot &spot) {
+        return project.addPart(partFromType(*project.catalog().part(type)), spot);
+    };
+    QVERIFY(!place(u"leak-controller"_s, {}).isEmpty());
+    QVERIFY(!place(u"floor-sensor"_s, { .x = 510 }).isEmpty());
+    const QString controller = partNamed(project, u"LC1"_s);
+    const QString sensor = partNamed(project, u"LS1"_s);
+    QVERIFY(!controller.isEmpty() && !sensor.isEmpty());
+    const QString dishwasher = fixtureOf(project, u"dishwasher"_s);
+    const QString machine = fixtureOf(project, u"washing-machine"_s);
+    const QString reducer = partNamed(project, u"PRV1"_s);
+    const QString dishwasherPipe = project.pipeOn({ dishwasher, u"cold"_s })->id;
+    const QString coldRiser = riserId(Line::Cold);
+    const auto *scene = m_window->findChild<EditorScene *>();
+    QVERIFY(scene);
+
+    // 1. Details off: no panel, and no View → Results.
+    QVERIFY(!resultsShown());
+    QVERIFY(!named<QAction>(u"resultsAction"_s)->isVisible());
+    const int fullBoard = boardHeight();
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-1-details-off"_s));
+
+    // 2. Settings → Show engineering details: the panel, with the Table in front.
+    toggleDetails();
+    QVERIFY(resultsShown());
+    QVERIFY(named<QAction>(u"resultsAction"_s)->isVisible());
+    auto *tabs = named<QTabWidget>(u"resultsTabs"_s);
+    QVERIFY(tabs);
+    QCOMPARE(tabs->count(), 2);
+    QCOMPARE(tabs->tabText(0), u"Table"_s);
+    QCOMPARE(tabs->tabText(1), u"Log"_s);
+    QCOMPARE(tabs->currentIndex(), 0);
+    const int panelBoard = boardHeight();
+    QVERIFY(panelBoard < fullBoard);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-2-details-on"_s));
+    QTableWidget &logList = logTable(*m_window->findChild<EventLog *>());
+    // Lines that came while the Table was in front: the list still follows its newest line.
+    const auto newestShows = [&] {
+        const QTableWidgetItem *newest = logList.item(logList.rowCount() - 1, 1);
+        return newest
+                && logList.viewport()->rect().contains(logList.visualItemRect(newest).center());
+    };
+
+    // 3. The water on by the valves' handles, then three fixtures by their buttons.
+    QStringList lines;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        for (const PlacedPart &part : project.lineParts(line)) {
+            if (!simulation.hasValve(part.id) || simulation.isOpen(part.id))
+                continue;
+            clickHandle(part.id);
+            QVERIFY(simulation.isOpen(part.id));
+            lines << u"0:00:00 %1 opened"_s.arg(project.designation(part.id));
+        }
+    }
+    for (const Pipe &pipe : project.pipes()) {
+        const int outlet = pipe.outlet.port.last(1).toInt(); // "outlet-<n>"
+        if (simulation.isOpen(pipe.outlet.id, outlet))
+            continue;
+        clickHandle(pipe.outlet.id, outlet);
+        QVERIFY(simulation.isOpen(pipe.outlet.id, outlet));
+        lines << u"0:00:00 %1 outlet %2 opened"_s.arg(project.designation(pipe.outlet.id))
+                         .arg(outlet);
+    }
+    QVERIFY(!lines.isEmpty());
+    simulation.step(12);
+    for (const auto &[type, name] : { std::pair{ u"bath-mixer"_s, u"Bath and shower mixer"_s },
+                                      std::pair{ u"washing-machine"_s, u"Washing machine"_s },
+                                      std::pair{ u"dishwasher"_s, u"Dishwasher"_s } }) {
+        clickButton(fixtureOf(project, type));
+        QVERIFY(simulation.isOn(fixtureOf(project, type)));
+        lines << u"0:00:12 %1 switched on"_s.arg(name);
+    }
+    auto *table = named<ResultsTable>(u"resultsTable"_s);
+    QVERIFY(table);
+    const auto cells = [&](const QString &object) {
+        QStringList texts;
+        for (int column = 0; column < table->columnCount(); ++column)
+            texts << textAt(*table, object, column);
+        return texts;
+    };
+    QTRY_COMPARE(cells(dishwasher),
+                 (QStringList{ u"Dishwasher"_s,
+                               u"1.89 bar"_s,
+                               {},
+                               u"min 1.96"_s,
+                               u"11.8 of 12 L/min"_s,
+                               u"weak"_s }));
+    const int dishwasherRow = rowOf(*table, dishwasher);
+    QCOMPARE(table->item(dishwasherRow, 0)->foreground().color(), Theme::warningColor());
+    QCOMPARE(table->item(dishwasherRow, 5)->foreground().color(), Theme::warningColor());
+    checkFixturesShow();
+    checkTableFits();
+    // The reducer loses more than the dishwasher's own 8 m pipe.
+    QCOMPARE(textAt(*table, reducer, 2), u"1.46"_s);
+    QCOMPARE(textAt(*table, dishwasherPipe, 2), u"0.12"_s);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-3-weak"_s));
+
+    // 4. The log: the openings in the order clicked, then the weak fixture.
+    lines << u"0:00:12 Dishwasher is weak: 1.89 bar, needs 1.96"_s;
+    clickTab(1);
+    QCOMPARE(windowLog(), lines);
+    QTRY_VERIFY(newestShows());
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-4-log"_s));
+
+    // 5. Night pressure: its line, and the rows follow. The reducer holds the dishwasher's 1.89.
+    simulation.step(258);
+    clickRiserButton(u"nightPressureAction"_s);
+    QVERIFY(simulation.isNightPressure());
+    lines << u"0:04:30 Night pressure: the risers are at 7.5 bar"_s;
+    QCOMPARE(windowLog(), lines);
+    clickTab(0);
+    QTRY_COMPARE(textAt(*table, reducer, 1), u"7.05 → 2.09"_s);
+    QCOMPARE(textAt(*table, dishwasher, 1), u"1.89 bar"_s);
+    QCOMPARE(textAt(*table, coldRiser, 1), u"7.50 bar"_s);
+    QCOMPARE(textAt(*table, coldRiser, 5), u"night pressure"_s);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-5-night"_s));
+    simulation.step(10);
+    clickRiserButton(u"nightPressureAction"_s);
+    QVERIFY(!simulation.isNightPressure());
+    lines << u"0:04:40 Night pressure over: the risers are at 4.0 bar"_s;
+    QTRY_COMPARE(textAt(*table, reducer, 1), u"3.55 → 2.09"_s);
+
+    // 6. The washing machine's hose bursts: the fault, the leak and what it weakens, the wet
+    // sensor, the alarm, and 10 s later the shut valves and what they leave dry.
+    simulation.step(22);
+    chooseFault(machine, u"burstHoseAction"_s);
+    QCOMPARE(simulation.fault(machine), FixtureFault::BurstHose);
+    simulation.step(20);
+    QCOMPARE(simulation.alarmState(), AlarmState::Shut);
+    clickTab(1);
+    lines << u"0:05:02 Washing machine: burst hose set"_s
+          << u"0:05:02 Washing machine: burst hose"_s
+          << u"0:05:02 Bath and shower mixer is weak: 1.25 bar, needs 1.96"_s
+          << u"0:05:02 Washing machine is weak: 0.12 bar, needs 1.96"_s << u"0:05:02 LS1 is wet"_s
+          << u"0:05:02 LC1: leak alarm"_s << u"0:05:12 LC1 has shut MV1, MV2"_s
+          << u"0:05:12 Washing machine no longer leaks"_s
+          << u"0:05:12 Bath and shower mixer has no water"_s
+          << u"0:05:12 Washing machine has no water"_s << u"0:05:12 Dishwasher has no water"_s;
+    QCOMPARE(windowLog(), lines);
+    QTRY_VERIFY(newestShows());
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-6-burst"_s));
+
+    // The hose mended, the floor mopped by a click on the sensor, the controller reset by a click:
+    // the water is back, and the dishwasher is weak again.
+    chooseFault(machine, u"noFaultAction"_s);
+    QCOMPARE(simulation.fault(machine), FixtureFault::None);
+    clickAt(project.partRect(sensor).center());
+    QVERIFY(!simulation.isWet(sensor));
+    clickAt(project.partRect(controller).center());
+    QCOMPARE(simulation.alarmState(), AlarmState::Watching);
+    const QString weakAgain = u"0:05:22 Dishwasher is weak: 1.89 bar, needs 1.96"_s;
+    lines << u"0:05:22 Washing machine: fault removed"_s << u"0:05:22 Floor mopped"_s
+          << u"0:05:22 LS1 is dry"_s << u"0:05:22 LC1 opened MV1, MV2"_s
+          << u"0:05:22 Bath and shower mixer has enough pressure again: 2.09 bar"_s
+          << u"0:05:22 Washing machine has enough pressure again: 1.96 bar"_s << weakAgain;
+    QCOMPARE(windowLog(), lines);
+
+    // 7. A click on the dishwasher's row, on the leak's line and on the cold riser's row: each is
+    // selected on the board and in Properties.
+    clickTab(0);
+    clickRow(*table, dishwasher);
+    QCOMPARE(scene->selectedPartId(), dishwasher);
+    QCOMPARE(shownText(u"propertiesName"_s), u"Dishwasher"_s);
+    clickTab(1);
+    QTRY_VERIFY(newestShows());
+    const int leakLine = static_cast<int>(lines.indexOf(u"0:05:02 Washing machine: burst hose"_s));
+    logList.scrollToItem(logList.item(leakLine, 1));
+    QTest::mouseClick(logList.viewport(), Qt::LeftButton, {},
+                      logList.visualItemRect(logList.item(leakLine, 1)).center());
+    QCOMPARE(scene->selectedPartId(), machine);
+    QCOMPARE(shownText(u"propertiesName"_s), u"Washing machine"_s);
+    clickTab(0);
+    clickRow(*table, coldRiser);
+    QCOMPARE(scene->selectedRiserId(), coldRiser);
+    QCOMPARE(scene->selectedPartId(), QString());
+    QCOMPARE(shownText(u"riserTitle"_s), u"Cold riser"_s);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-7-riser"_s));
+
+    // 8. Closed, the board gets its height back, and View → Results brings the panel back.
+    // Closed, it stays closed after a restart, and after details go off and on.
+    closeResults();
+    QVERIFY(!resultsShown());
+    QCOMPARE(boardHeight(), fullBoard);
+    chooseResults();
+    QVERIFY(resultsShown());
+    QCOMPARE(boardHeight(), panelBoard);
+    closeResults();
+    {
+        MainWindow restarted; // reads the settings as the next launch does
+        restarted.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&restarted));
+        const auto *details = restarted.findChild<QAction *>(u"engineeringDetailsAction"_s);
+        const auto *results = restarted.findChild<QAction *>(u"resultsAction"_s);
+        const auto *dock = restarted.findChild<QDockWidget *>(u"resultsDock"_s);
+        QVERIFY(details && results && dock);
+        QVERIFY(details->isChecked());
+        QVERIFY(results->isVisible() && !results->isChecked());
+        QVERIFY(!dock->isVisible());
+    }
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+    toggleDetails();
+    toggleDetails();
+    QVERIFY(!resultsShown());
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-8-closed"_s));
+    chooseResults();
+    QVERIFY(resultsShown());
+    QCOMPARE(boardHeight(), panelBoard);
+
+    // 9. Russian and Kazakh, on both themes: nothing in the table cut off and every fixture's
+    // State in view at the window's default size, and every line of the log rewritten.
+    QCOMPARE(m_window->size(), QSize(1280, 800));
+    const qsizetype weakLine = lines.indexOf(weakAgain);
+    for (const auto &[language, weak] :
+         { std::pair{ Language::Russian,
+                      u"0:05:22 Посудомоечная машина: слабый напор — 1,89 бар, нужно 1,96"_s },
+           std::pair{ Language::Kazakh,
+                      u"0:05:22 Ыдыс жуғыш машина: қысым әлсіз — 1,89 бар, керегі 1,96"_s } }) {
+        chooseLanguage(language);
+        for (const Theme::Mode mode : { Theme::Mode::Dark, Theme::Mode::Light }) {
+            chooseTheme(mode);
+            clickTab(0);
+            table->verticalScrollBar()->setValue(0);
+            QTRY_COMPARE(textAt(*table, dishwasher, 1), u"1,89 бар"_s);
+            QTRY_COMPARE(table->item(rowOf(*table, dishwasher), 5)->foreground().color(),
+                         Theme::warningColor());
+            checkFixturesShow();
+            checkTableFits();
+            const QString name = u"scenario-9-%1-%2"_s.arg(
+                    languageCode(language), mode == Theme::Mode::Dark ? u"dark"_s : u"light"_s);
+            QVERIFY(saveScreenshot(*m_window, u"f15"_s, name + u"-table"_s));
+            clickTab(1);
+            QTest::qWait(30); // the list follows its end, if at all, on the event loop
+            // Where step 7 left it: a reader who scrolled up keeps the place.
+            QVERIFY(logList.viewport()->rect().contains(
+                    logList.visualItemRect(logList.item(leakLine, 1)).center()));
+            QVERIFY(!newestShows());
+            QVERIFY(saveScreenshot(*m_window, u"f15"_s, name + u"-log"_s));
+        }
+        const QStringList rewritten = windowLog();
+        QCOMPARE(rewritten.size(), lines.size());
+        for (qsizetype i = 0; i < lines.size(); ++i)
+            QVERIFY2(rewritten[i] != lines[i], qPrintable(rewritten[i]));
+        QCOMPARE(rewritten.at(weakLine), weak);
+    }
+    chooseLanguage(Language::English);
+    chooseTheme(Theme::Mode::Dark);
+
+    // 10. Clear empties the log, and the time goes on. New empties it, and the time starts over.
+    clickTab(1);
+    QTest::mouseClick(named<QPushButton>(u"clearLogButton"_s), Qt::LeftButton);
+    QCOMPARE(windowLog(), QStringList());
+    simulation.step(8);
+    clickRiserButton(u"nightPressureAction"_s);
+    QCOMPARE(windowLog(), QStringList{ u"0:05:30 Night pressure: the risers are at 7.5 bar"_s });
+    chooseFromMenu(u"fileMenu"_s, u"newAction"_s);
+    QCOMPARE(windowLog(), QStringList());
+    QCOMPARE(simulation.elapsed(), 0.0);
+    // A valve before a manifold whose outlets are shut, so that opening it is all that happens.
+    const auto add = [&](const QString &type, int index) {
+        return project.addPart(partFromType(*project.catalog().part(type)),
+                               { .line = Line::Cold, .index = index });
+    };
+    const QString valve = add(u"ball-valve"_s, 0);
+    QVERIFY(!add(u"manifold-3"_s, 0).isEmpty());
+    QVERIFY(!project.addPart(partFromType(*project.catalog().part(u"manifold-cap"_s)),
+                             { .line = Line::Cold })
+                     .isEmpty());
+    clickHandle(valve);
+    QCOMPARE(windowLog(), QStringList{ u"0:00:00 BV1 opened"_s });
+
+    // 11. Details off: the panel and View → Results are gone.
+    toggleDetails();
+    QVERIFY(!resultsShown());
+    QVERIFY(!named<QAction>(u"resultsAction"_s)->isVisible());
+    QCOMPARE(boardHeight(), fullBoard);
+    QVERIFY(saveScreenshot(*m_window, u"f15"_s, u"scenario-11-details-off"_s));
 }
 
 QTEST_MAIN(TestResultsGui)

@@ -89,6 +89,21 @@ void EventLog::changeEvent(QEvent *event)
     QWidget::changeEvent(event);
 }
 
+// Lines that came while it was hidden weren't scrolled to, as the list wasn't laid out.
+void EventLog::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    m_following = m_wasAtEnd;
+    m_followTimer.start();
+}
+
+void EventLog::hideEvent(QHideEvent *event)
+{
+    const QScrollBar *bar = m_table->verticalScrollBar();
+    m_wasAtEnd = bar->value() >= bar->maximum();
+    QWidget::hideEvent(event);
+}
+
 void EventLog::append(const SimulationEvent &event)
 {
     if (m_replaying)
