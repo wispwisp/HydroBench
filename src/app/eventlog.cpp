@@ -32,7 +32,7 @@ EventLog::EventLog(const Project &project, const Simulation &simulation, QWidget
     m_table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     // The longest time, so that appending a line never has to measure the column.
     m_table->setColumnWidth(
-            0, fontMetrics().horizontalAdvance(logTime(10 * 3600 + 59 * 60 + 59)) + 16);
+            0, fontMetrics().horizontalAdvance(logTime(999 * 3600 + 59 * 60 + 59)) + 16);
     // A line is cut at the panel's edge, not wrapped: a row's height stays the same, so that
     // the list is easy to run down in the panel's low height. The tooltip has the whole line.
     m_table->setTextElideMode(Qt::ElideRight);
