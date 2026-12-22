@@ -509,7 +509,8 @@ bool Project::updatePart(const PlacedPart &update)
     const PlacedPart *current = part(update.id);
     if (update.flipped == current->flipped && update.setPoint == current->setPoint)
         return true;
-    auto *stored = const_cast<PlacedPart *>(current); // part() only finds what we own
+    unshare();
+    auto *stored = const_cast<PlacedPart *>(part(update.id)); // part() only finds what we own
     stored->flipped = update.flipped;
     stored->setPoint = update.setPoint;
     notifyChanged();
@@ -554,6 +555,15 @@ void Project::copyStateFrom(const Project &other)
     m_nextPipeId = other.m_nextPipeId;
     m_jointChoices = other.m_jointChoices;
     m_unitValues = other.m_unitValues;
+}
+
+void Project::unshare()
+{
+    for (Parts *parts : { &m_lines[0], &m_lines[1], &m_manifolds[0], &m_manifolds[1], &m_sensors })
+        parts->detach();
+    m_sides.detach();
+    m_fixtures.detach();
+    m_pipes.detach();
 }
 
 void Project::replace(const Project &other)
@@ -1032,13 +1042,7 @@ bool Project::setOwnValues(const QString &object, const EngineeringValues &value
         return false;
     if (*own == ownValues(object))
         return true;
-    // part(), fixture() and pipe() only find what we own, but after replace() the other project may
-    // share the lists.
-    for (Parts *parts : { &m_lines[0], &m_lines[1], &m_manifolds[0], &m_manifolds[1], &m_sensors })
-        parts->detach();
-    m_sides.detach();
-    m_fixtures.detach();
-    m_pipes.detach();
+    unshare();
     if (const PlacedPart *foundPart = part(object)) {
         const_cast<PlacedPart *>(foundPart)->values = *own;
     } else if (const PlacedFixture *foundFixture = fixture(object)) {
@@ -1131,7 +1135,8 @@ bool Project::moveFixture(QStringView id, double x)
     const PlacedFixture *found = fixture(id);
     if (!found || fixturePlacement(found->type, x, id) != Placement::Fits)
         return false;
-    const_cast<PlacedFixture *>(found)->x = x; // fixture() only finds what we own
+    unshare();
+    const_cast<PlacedFixture *>(fixture(id))->x = x; // fixture() only finds what we own
     notifyChanged();
     return true;
 }
@@ -1240,7 +1245,8 @@ bool Project::updatePipe(const Pipe &update)
         return false;
     if (*found == update)
         return true;
-    *const_cast<Pipe *>(found) = update; // pipe() only finds what we own
+    unshare();
+    *const_cast<Pipe *>(pipe(update.id)) = update; // pipe() only finds what we own
     notifyChanged();
     return true;
 }

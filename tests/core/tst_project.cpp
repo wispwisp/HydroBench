@@ -5,6 +5,7 @@
 
 #include <QtTest>
 
+#include <algorithm>
 #include <array>
 
 using namespace Qt::StringLiterals;
@@ -209,6 +210,9 @@ private slots:
     void replaceEmitsChangedOnce();
     void replaceTakesTheIdCounters();
     void replaceWithAnEmptyProjectEmpties();
+    void aMovedFixtureStaysInItsProject();
+    void anUpdatedPartStaysInItsProject();
+    void anUpdatedPipeStaysInItsProject();
 };
 
 void TstProject::insertsInOrderAndPushesDown()
@@ -1401,6 +1405,50 @@ void TstProject::replaceWithAnEmptyProjectEmpties()
     QVERIFY(project.pipes().isEmpty());
     QVERIFY(project.jointChoices().isEmpty());
     QCOMPARE(add(project, u"meter"_s, Line::Cold, 0), u"p1"_s);
+}
+
+void TstProject::aMovedFixtureStaysInItsProject()
+{
+    Project other(embeddedCatalog());
+    fullDesign(other);
+    Project project(embeddedCatalog());
+    project.replace(other);
+    const PlacedFixture before = other.fixtures().first();
+    QVERIFY(project.moveFixture(before.id, before.x + 100));
+    QCOMPARE(project.fixture(before.id)->x, before.x + 100);
+    QCOMPARE(other.fixture(before.id)->x, before.x);
+}
+
+void TstProject::anUpdatedPartStaysInItsProject()
+{
+    Project other(embeddedCatalog());
+    fullDesign(other);
+    Project project(embeddedCatalog());
+    project.replace(other);
+    const auto reducer
+            = std::ranges::find(other.lineParts(Line::Cold), u"reducer"_s, &PlacedPart::type);
+    QVERIFY(reducer != other.lineParts(Line::Cold).end());
+    const double setPoint = reducer->setPoint; // a copy: the list may be shared
+    PlacedPart update = *reducer;
+    update.setPoint = setPoint - 0.5;
+    QVERIFY(project.updatePart(update));
+    QCOMPARE(project.part(update.id)->setPoint, update.setPoint);
+    QCOMPARE(other.part(update.id)->setPoint, setPoint);
+}
+
+// The other way round: the project replaced from keeps an edit of its own.
+void TstProject::anUpdatedPipeStaysInItsProject()
+{
+    Project other(embeddedCatalog());
+    fullDesign(other);
+    Project project(embeddedCatalog());
+    project.replace(other);
+    const Pipe before = other.pipes().first();
+    Pipe update = before;
+    update.length = before.length + 4;
+    QVERIFY(other.updatePipe(update));
+    QCOMPARE(other.pipe(before.id)->length, update.length);
+    QCOMPARE(project.pipe(before.id)->length, before.length);
 }
 
 QTEST_APPLESS_MAIN(TstProject)

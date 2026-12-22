@@ -265,6 +265,9 @@ private:
     void insert(PlacedPart part, const Spot &spot);
     void take(QStringView id, const Spot &from); // removes without cascades
     void copyStateFrom(const Project &other);    // for the scratch copies of the layoutIf functions
+    // part(), fixture() and pipe() only find what we own, but after copyStateFrom() another
+    // project may share the lists: call this, then find what to write through.
+    void unshare();
     [[nodiscard]] QHash<QString, QRectF> layout() const; // partRect of every part
     void dropOrphanedEnds();                             // a cap goes with its line's last section
     // Forgets the choices of joints whose two sides are no longer neighbours.
