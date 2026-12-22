@@ -128,6 +128,7 @@ newest problem going.
 - A new kind of object needs its `ObjectLabel` and its rows.
 - The log has no limit on its length within a session.
 - The table costs nothing while the panel is closed or shows the log. With
-  the table in front, it works its rows out after every solve: on the
-  tutorial's unit at ×60, about 3 ms a tick against 0.3 ms, well inside the
-  50 ms tick.
+  the table in front, it works its rows out only after a solve or an edit:
+  a step that solves nothing, and a mop, change nothing it shows. A refresh
+  takes about 4 ms on the tutorial's unit; a tick at ×60 that solves nothing
+  costs about 0.2 ms, as with details off.

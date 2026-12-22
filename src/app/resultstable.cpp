@@ -76,8 +76,8 @@ ResultsTable::ResultsTable(const Project &project, const Simulation &simulation,
     m_timer.setSingleShot(true);
     m_timer.setInterval(0);
     connect(&m_timer, &QTimer::timeout, this, &ResultsTable::refresh);
+    // Not on advanced(): a step without a solve, or a mop, changes nothing the table shows.
     connect(&simulation, &Simulation::solved, this, &ResultsTable::markStale);
-    connect(&simulation, &Simulation::advanced, this, &ResultsTable::markStale);
     connect(&project, &Project::changed, this, &ResultsTable::markStale);
     connect(this, &QTableWidget::cellClicked, this, [this](int row) {
         const QString object = item(row, 0)->data(Qt::UserRole).toString();

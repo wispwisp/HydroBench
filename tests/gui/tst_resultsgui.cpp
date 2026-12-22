@@ -324,6 +324,25 @@ protected:
 private:
     QList<int> m_heights;
 };
+
+// The paint events a widget gets.
+class Paints : public QObject
+{
+public:
+    explicit Paints(QWidget *widget) { widget->installEventFilter(this); }
+    [[nodiscard]] int count() const { return m_paints; }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Paint)
+            ++m_paints;
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    int m_paints = 0;
+};
 } // namespace
 
 class TestResultsGui : public QObject
@@ -362,6 +381,7 @@ private slots:
     void aMovedRowKeepsItsHighlight();
     void hiddenTableStandsStill();
     void changesAreCoalesced();
+    void aStepWithoutASolveLeavesIt();
     void marksReadOnBothThemes();
     void marksFollowTheTheme();
     void clicksNameTheObject();
@@ -1073,6 +1093,31 @@ void TestResultsGui::changesAreCoalesced()
     QVERIFY(m_simulation.setOn(dishwasher, true));
     QCOMPARE(textAt(table, dishwasher, 5), u"off"_s); // not before the event loop
     QTRY_COMPARE(textAt(table, dishwasher, 5), u"on"_s);
+}
+
+// A step that solves nothing changes nothing the table shows, so the table isn't worked out again:
+// it isn't even repainted.
+void TestResultsGui::aStepWithoutASolveLeavesIt()
+{
+    threeOn();
+    ResultsTable table(m_project, m_simulation);
+    table.resize(900, 400);
+    table.show();
+    const QString dishwasher = fixtureOf(m_project, u"dishwasher"_s);
+    QTRY_VERIFY(rowOf(table, dishwasher) >= 0);
+    QTest::qWait(50);
+    Paints paints(table.viewport());
+    QSignalSpy solved(&m_simulation, &Simulation::solved);
+    QSignalSpy advanced(&m_simulation, &Simulation::advanced);
+    m_simulation.step(3);
+    QCOMPARE(solved.count(), 0);
+    QCOMPARE(advanced.count(), 1);
+    QTest::qWait(100);
+    QCOMPARE(paints.count(), 0);
+
+    QVERIFY(m_simulation.setOn(dishwasher, false));
+    QTRY_COMPARE(textAt(table, dishwasher, 5), u"off"_s);
+    QTRY_VERIFY(paints.count() > 0); // a change is painted, on the event loop
 }
 
 void TestResultsGui::marksReadOnBothThemes()
