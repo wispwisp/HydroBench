@@ -38,13 +38,15 @@ class CabinetPrint
 void paintTitleBlock(QPainter &painter, const QRectF &frame, const QStringList &lines, qreal unit);
 
 // The table measured for one paint device: 8 pt text, the header bold, 1 mm cell padding, a
-// 0.2 mm black grid. Columns No. 8 mm, Line 16 mm, Length 18 mm; Fixture and Pipe share the rest
-// equally. Cells wrap at word boundaries.
+// 0.2 mm black grid. The No., Line and Length columns are as wide as their widest text with the
+// padding; Fixture and Pipe share the rest equally. Cells wrap at word boundaries.
 class FixtureTable
 {
 public:
     FixtureTable(QList<FixtureRow> rows, const QPaintDevice &device);
     [[nodiscard]] qreal height(qreal width) const; // device units; 0 without rows
+    // The five columns' widths in a table that wide, device units.
+    [[nodiscard]] QList<qreal> columnWidths(qreal width) const;
     void paint(QPainter &painter,
                const QRectF &rect) const; // rect.height() == height(rect.width())
 

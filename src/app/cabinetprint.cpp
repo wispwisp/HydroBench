@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <tuple>
 
 using namespace Qt::StringLiterals;
@@ -23,9 +24,6 @@ constexpr qreal kLineHeightMm = 6;
 constexpr qreal kBlockPaddingMm = 4;
 constexpr qreal kInnerPaddingMm = 3;
 constexpr qreal kFrameMm = 0.3;
-constexpr qreal kNumberColumnMm = 8;
-constexpr qreal kLineColumnMm = 16;
-constexpr qreal kLengthColumnMm = 18;
 constexpr qreal kCellPaddingMm = 1;
 constexpr qreal kGridMm = 0.2;
 constexpr qreal kTableFontPt = 8;
@@ -67,12 +65,6 @@ QFont tableFont(bool header)
     return font;
 }
 
-std::array<qreal, kColumns> columnWidths(qreal width, qreal unit)
-{
-    const qreal shared = (width - (kNumberColumnMm + kLineColumnMm + kLengthColumnMm) * unit) / 2;
-    return { kNumberColumnMm * unit, shared, kLineColumnMm * unit, shared, kLengthColumnMm * unit };
-}
-
 // The header's cells, then each row's.
 QList<Cells> tableCells(const QList<FixtureRow> &rows)
 {
@@ -84,8 +76,8 @@ QList<Cells> tableCells(const QList<FixtureRow> &rows)
 }
 
 // As tall as the tallest cell's wrapped text, with the padding.
-qreal rowHeight(const Cells &cells, const std::array<qreal, kColumns> &widths,
-                const QFontMetricsF &metrics, qreal unit)
+qreal rowHeight(const Cells &cells, const QList<qreal> &widths, const QFontMetricsF &metrics,
+                qreal unit)
 {
     const qreal padding = kCellPaddingMm * unit;
     qreal text = metrics.height();
@@ -96,6 +88,27 @@ qreal rowHeight(const Cells &cells, const std::array<qreal, kColumns> &widths,
     return text + 2 * padding;
 }
 } // namespace
+
+QList<qreal> FixtureTable::columnWidths(qreal width) const
+{
+    const qreal unit = m_device.logicalDpiX() / kMmPerInch;
+    const QList<Cells> cells = tableCells(m_rows);
+    // No., Line and Length hold their widest text: a single word can't wrap.
+    QList<qreal> widths(kColumns, 0);
+    qreal shared = width;
+    for (const int column : { 0, 2, 4 }) {
+        qreal text = 0;
+        for (qsizetype i = 0; i < cells.size(); ++i) {
+            const QFontMetricsF metrics(tableFont(i == 0), &m_device);
+            text = std::max(text, metrics.horizontalAdvance(cells.at(i)[column]));
+        }
+        // Rounded up, so that "8,0 м" never wraps at its space.
+        widths[column] = std::ceil(text) + 2 * kCellPaddingMm * unit;
+        shared -= widths[column];
+    }
+    widths[1] = widths[3] = shared / 2;
+    return widths;
+}
 
 QList<FixtureRow> fixtureRows(const Project &project)
 {
@@ -172,7 +185,7 @@ qreal FixtureTable::height(qreal width) const
     if (m_rows.isEmpty())
         return 0;
     const qreal unit = m_device.logicalDpiX() / kMmPerInch;
-    const std::array<qreal, kColumns> widths = columnWidths(width, unit);
+    const QList<qreal> widths = columnWidths(width);
     const QList<Cells> cells = tableCells(m_rows);
     qreal height = 0;
     for (qsizetype i = 0; i < cells.size(); ++i) {
@@ -188,7 +201,7 @@ void FixtureTable::paint(QPainter &painter, const QRectF &rect) const
         return;
     const qreal unit = m_device.logicalDpiX() / kMmPerInch;
     const qreal padding = kCellPaddingMm * unit;
-    const std::array<qreal, kColumns> widths = columnWidths(rect.width(), unit);
+    const QList<qreal> widths = columnWidths(rect.width());
     const QList<Cells> cells = tableCells(m_rows);
 
     painter.save();

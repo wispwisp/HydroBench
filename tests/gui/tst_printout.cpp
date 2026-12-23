@@ -115,6 +115,7 @@ private slots:
     void tableWrapsLongCells();
     void tableStaysInsideItsRect();
     void tableCutsNoHeading();
+    void narrowColumnsFitTheirWords();
 
 private:
     [[nodiscard]] std::unique_ptr<EditorScene> sceneOf(SceneLook look)
@@ -463,14 +464,14 @@ void TestPrintout::tableStaysInsideItsRect()
 
     // Each header cell, clear of the grid lines.
     double left = rect.left();
-    for (const double width : { 8.0, 26.5, 16.0, 26.5, 18.0 }) {
-        const QRectF cell(left + 0.5 * unit, rect.top() + 0.5 * unit, (width - 1) * unit, 4 * unit);
+    for (const qreal width : table.columnWidths(rect.width())) {
+        const QRectF cell(left + 0.5 * unit, rect.top() + 0.5 * unit, width - unit, 4 * unit);
         QVERIFY2(hasDarkPixel(page, cell.toRect()), qPrintable(QString::number(left / unit)));
-        left += width * unit;
+        left += width;
     }
 }
 
-// "Ұзындық" in bold is the widest word that can't wrap: it sets the Length column's width.
+// "Ұзындық" in bold is the widest word that can't wrap: it sets the kk Length column's width.
 void TestPrintout::tableCutsNoHeading()
 {
     installLanguage(Language::Kazakh);
@@ -487,20 +488,21 @@ void TestPrintout::tableCutsNoHeading()
     font.setBold(true);
     const qreal word = QFontMetricsF(font, &page).tightBoundingRect(u"Ұзындық"_s).width();
 
-    // Above the text only grid lines are dark: the column's left one is 18 mm from the right,
-    // and none cuts into it.
+    // The Length column's width, mm; above the text only grid lines are dark: its left one is
+    // there, and none cuts into it.
+    const qreal column = table.columnWidths(rect.width()).last() / unit;
     const auto strip = [&](qreal from, qreal to) {
         return QRectF(rect.right() - from * unit, rect.top() + 0.3 * unit, (from - to) * unit,
                       0.5 * unit)
                 .toRect();
     };
-    QVERIFY(hasDarkPixel(page, strip(18.2, 17.8)));
-    QVERIFY(!hasDarkPixel(page, strip(17.7, 0.3)));
+    QVERIFY(hasDarkPixel(page, strip(column + 0.2, column - 0.2)));
+    QVERIFY(!hasDarkPixel(page, strip(column - 0.3, 0.3)));
 
     // The ink's width in the Length heading, between the grid lines.
-    const QRect cell
-            = QRectF(rect.right() - 17.7 * unit, rect.top() + 0.5 * unit, 17.4 * unit, 3.5 * unit)
-                      .toRect();
+    const QRect cell = QRectF(rect.right() - (column - 0.3) * unit, rect.top() + 0.5 * unit,
+                              (column - 0.6) * unit, 3.5 * unit)
+                               .toRect();
     int first = cell.right();
     int last = cell.left();
     for (int x = cell.left(); x <= cell.right(); ++x) {
@@ -509,15 +511,62 @@ void TestPrintout::tableCutsNoHeading()
             last = std::max(last, x);
         }
     }
-    // Whole, and inside the 18 mm column's padding.
+    // Whole, and inside the column's padding.
     const QString measured = u"ink %1..%2, word %3, padded %4..%5 px"_s.arg(first)
                                      .arg(last)
                                      .arg(word)
-                                     .arg(rect.right() - 17 * unit)
+                                     .arg(rect.right() - (column - 1) * unit)
                                      .arg(rect.right() - unit);
     QVERIFY2(last - first + 1 >= word - 0.5 * unit, qPrintable(measured));
-    QVERIFY2(first >= std::floor(rect.right() - 17 * unit) && last < std::ceil(rect.right() - unit),
+    QVERIFY2(first >= std::floor(rect.right() - (column - 1) * unit)
+                     && last < std::ceil(rect.right() - unit),
              qPrintable(measured));
+}
+
+// A single word can't wrap, so No., Line and Length must hold their widest text.
+void TestPrintout::narrowColumnsFitTheirWords()
+{
+    for (const Language language : kAllLanguages) {
+        installLanguage(language);
+        QImage page = paper({ 115, 250 });
+        const qreal unit = page.logicalDpiX() / 25.4;
+        const QList<FixtureRow> rows = fixtureRows(*m_project);
+        const FixtureTable table(rows, page);
+        const QList<qreal> widths = table.columnWidths(95 * unit);
+        QCOMPARE(widths.size(), 5);
+        QCOMPARE(widths[1], widths[3]);
+        QVERIFY(near(widths[0] + widths[1] + widths[2] + widths[3] + widths[4], 95 * unit));
+
+        const auto fits = [&](int column, const QString &text, bool header) {
+            QFont font = QApplication::font();
+            font.setPointSizeF(8);
+            font.setBold(header);
+            const qreal advance = QFontMetricsF(font, &page).horizontalAdvance(text);
+            const qreal room = widths[column] - 2 * unit;
+            if (advance > room)
+                qWarning() << languageCode(language) << text << advance / unit << "mm in"
+                           << room / unit;
+            return advance <= room;
+        };
+        const QStringList header = fixtureTableHeader();
+        bool all = true;
+        for (const int column : { 0, 2, 4 })
+            all = fits(column, header[column], true) && all;
+        for (const FixtureRow &row : rows) {
+            all = fits(0, row.number, false) && all;
+            all = fits(2, row.line, false) && all;
+            all = fits(4, row.length, false) && all;
+        }
+        QVERIFY2(all, qPrintable(languageCode(language)));
+
+        QPainter painter(&page);
+        table.paint(painter, QRectF(10 * unit, 10 * unit, 95 * unit, table.height(95 * unit)));
+        painter.end();
+        QLabel preview;
+        preview.setPixmap(QPixmap::fromImage(page));
+        preview.resize(page.size());
+        QVERIFY(saveScreenshot(preview, u"f17"_s, u"columns-"_s + languageCode(language)));
+    }
 }
 
 QTEST_MAIN(TestPrintout)
