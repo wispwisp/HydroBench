@@ -20,8 +20,8 @@ Builds on:
 - [ADR 0026](../../adr/0026-project-files.md): the last folder, the project
   name;
 - [ADR 0029](../../adr/0029-tutorial.md): what the tutorial filters;
-- [ADR 0035](../../adr/0035-parts-list.md): the parts list's A4 PDF and its
-  error box.
+- [ADR 0035](../../adr/0035-parts-list.md): the parts list's A4 PDF, its
+  suggested names and the suffix rule.
 
 Ported from: Electricity's panel printout (`panelprint.*`, the print look of
 its scene, `tst_printout`), per
@@ -210,7 +210,8 @@ export date in the language's short date format.
   dialog leaves. Cancelling prints nothing.
 - The File menu becomes: New, Open…, Open Recent, —, Save, Save As…, —,
   Export cabinet picture…, Print…, —, Quit.
-- A failed write shows the parts list's error box ("Can't save %1: %2").
+- A failed write shows the window's file error box with the text Save uses
+  ("Can't save %1: %2").
 - **Not tutorial actions:** they change nothing in the design, so they work
   on every tutorial page, during the pressure test and while time runs,
   without asking the gate (ADR 0018).
