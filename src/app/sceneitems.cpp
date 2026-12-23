@@ -50,7 +50,6 @@ constexpr qreal kGuideWidth = 3;
 constexpr int kGuideAlpha = 110;
 constexpr qreal kFloorWidth = 3;
 constexpr qreal kHatchStep = 20;
-constexpr qreal kHatchDepth = 12;
 constexpr qreal kHatchWidth = 1.5;
 constexpr QColor kPrintedEdgeColor(0x40, 0x40, 0x40); // the printed board's edge
 constexpr qreal kPrintedEdgeWidth = 2;
@@ -568,7 +567,7 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
     painter->setPen(QPen(ink, kHatchWidth));
     for (qreal x = Board::FloorLeft + kHatchStep; x < Board::FloorRight; x += kHatchStep)
         painter->drawLine(QPointF(x, Board::FloorY),
-                          QPointF(x - kHatchDepth, Board::FloorY + kHatchDepth));
+                          QPointF(x - HatchDepth, Board::FloorY + HatchDepth));
     painter->setPen(QPen(ink, kFloorWidth, Qt::SolidLine, Qt::FlatCap));
     painter->drawLine(QPointF(Board::FloorLeft, Board::FloorY),
                       QPointF(Board::FloorRight, Board::FloorY));

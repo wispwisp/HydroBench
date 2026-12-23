@@ -226,7 +226,7 @@ void TestPrintout::printSceneNumbersFixtures()
         const QRectF rect = number->sceneBoundingRect();
         QVERIFY(near(rect.center().x(),
                      print->partItem(order[i])->sceneBoundingRect().center().x()));
-        QVERIFY(rect.top() >= Board::FloorY);
+        QVERIFY(rect.top() >= Board::FloorY + BoardItem::HatchDepth);
     }
     QCOMPARE(idsStartingWith(*sceneOf(SceneLook::Screen), u"number:"_s), QStringList());
 

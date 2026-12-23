@@ -802,7 +802,7 @@ void EditorScene::showPrintTexts()
     for (qsizetype i = 0; i < order.size(); ++i) {
         TextItem *number = add(u"number:"_s + order[i], QString::number(i + 1));
         number->setPos(modelRect(order[i]).center().x() - number->boundingRect().width() / 2,
-                       Board::FloorY + PartItem::ReadingGap);
+                       Board::FloorY + BoardItem::HatchDepth + PartItem::ReadingGap);
     }
     for (const QString &id : m_project.partIds()) {
         const double bar = m_project.part(id)->setPoint;

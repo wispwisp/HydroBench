@@ -126,6 +126,7 @@ private:
 class BoardItem : public QGraphicsItem
 {
 public:
+    static constexpr qreal HatchDepth = 12; // mm, the floor hatch below Board::FloorY
     BoardItem();
     void setPrinted(bool printed); // a white board with a dark edge; labels, floor and hatch black
     void setRiserLabels(const QString &cold, const QString &hot);
