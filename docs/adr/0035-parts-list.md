@@ -87,8 +87,9 @@ wraps more could push it to two pages. Both leave out Brand, Model and Article
 only when all three selectors are on "Any brand".
 
 **The tutorial** ([ADR 0029](0029-tutorial.md)) has a new action,
-`openPartsList`, on a page "The parts list" before the last one. The app ticks
-it off when the list opens, from the panel's button or the View menu. Opening a
+`openPartsList`, on a page "The parts list" between "Running water" and "Your
+water unit is ready". The app ticks it off when the list opens, from the panel's
+button or the View menu. Opening a
 panel isn't a `UserAction`, so the gate doesn't see it.
 
 ## Rejected alternatives
