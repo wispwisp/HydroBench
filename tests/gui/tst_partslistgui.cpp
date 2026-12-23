@@ -169,6 +169,7 @@ private slots:
     void kazakhAndRussianFit();
     void csvHasHeadingThenTable();
     void noProductColumnsWithAnyBrand();
+    void sealingAmountsRoundUp();
     void pdfIsA4();
     void longListBreaksOntoPages();
     void quotedNameAndAddedSuffix();
@@ -648,6 +649,18 @@ void TestPartsListGui::noProductColumnsWithAnyBrand()
     QVERIFY(lines.contains(u"Ball valve ½″;BV1, BV2;2;pcs;;;"_s));
 }
 
+void TestPartsListGui::sealingAmountsRoundUp()
+{
+    openWindow();
+    // One 1/4" seal of anaerobic gel: 0.1 ml would be less than it takes.
+    const PartsRow gel{ .kind = PartsRow::Kind::Sealing,
+                        .item = u"anaerobic-gel"_s,
+                        .material = u"anaerobic-gel"_s,
+                        .amount = 0.15 };
+    const PartsTable table = partsTable(m_window->project(), { gel }, false);
+    QCOMPARE(table.rows.value(0).value(QtyColumn), u"0.2"_s);
+}
+
 void TestPartsListGui::pdfIsA4()
 {
     Theme::apply(Theme::Mode::Dark);
@@ -678,12 +691,15 @@ void TestPartsListGui::pdfIsA4()
            u"Article"_s, u"Ball valve ½″"_s })
         QVERIFY2(text.contains(part), qPrintable(part));
 
+    QCOMPARE(pdfPages(pdf), 1);
+
     // Each language's page as laid out, to look at.
     for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
         chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
         const auto page = partsListDocument(u"Flat 12"_s, brands,
                                             partsTable(project, partsList(project, brands), true));
         QVERIFY(writePartsListPdf(path, *page).isEmpty());
+        QCOMPARE(pdfPages(readAll(path)), 1);
         QVERIFY(savePages(*page, u"pdf-page-"_s + languageCode(language)));
     }
 }

@@ -15,6 +15,7 @@
 #include <QTextDocument>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -89,7 +90,9 @@ QStringList cells(const Project &project, const PartsRow &row)
         if (row.product) {
             unit = PartsListText::tr("pack", nullptr, row.quantity);
         } else {
-            quantity = decimalText(row.amount);
+            // Up to the next tenth, so the amount shown is never less than needed; less a hair, so
+            // floating error doesn't add one.
+            quantity = decimalText(std::ceil(row.amount * 10 - 1e-9) / 10);
             unit = unitText(use->unit);
         }
         break;
@@ -184,8 +187,9 @@ std::unique_ptr<QTextDocument> partsListDocument(const QString &projectName, con
         details << line.join(u": "_s).toHtmlEscaped();
     QString html = u"<h2>%1</h2><p>%2</p>"_s.arg(lines.first().first().toHtmlEscaped(),
                                                  details.join(u"<br>"_s));
-    html += u"<table width=\"100%\" border=\"1\" cellspacing=\"0\" cellpadding=\"2\" "
-            u"style=\"border-collapse:collapse; border-color:#000000\">"_s;
+    // clang-format off
+    html += u"<table width=\"100%\" border=\"1\" cellspacing=\"0\" cellpadding=\"2\" style=\"border-collapse:collapse; border-color:#000000\">"_s;
+    // clang-format on
     // A thead repeats on every page.
     html += htmlHead(table.header);
     for (const QStringList &row : table.rows)
