@@ -202,6 +202,12 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
         m_gaugeJump.clear();
         showWater();
     });
+    // A knock's peak belongs to the water before: a new or opened unit, whose ids may be the old
+    // ones, starts without it.
+    connect(&m_project, &Project::replaced, this, [this] {
+        m_gaugeJump.clear();
+        m_gaugeJumpTimer->stop();
+    });
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
     connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
     connect(&m_simulation, &Simulation::advanced, this, &EditorScene::showWater);

@@ -125,6 +125,7 @@ private slots:
     void theArrestorIsNamed();
     void theGaugeJumpsToThePeakForASecond();
     void knockWhilePaused();
+    void aNewUnitShowsNoEarlierPeak();
     void aMixerNamesBothLines();
     void noWaterNoHint();
     void theDamageStaysNamedAfterTheHint();
@@ -534,6 +535,28 @@ void TestWaterEvents::knockWhilePaused()
     QVERIFY(!window->simulation().leaks().isEmpty());
     QVERIFY(message().contains(u"water hammer"_s));
     QCOMPARE(readingOf(partItem(line.gauge)), u"6.0 bar"_s);
+}
+
+void TestWaterEvents::aNewUnitShowsNoEarlierPeak()
+{
+    QVERIFY(pause(*window));
+    double flow = 0;
+    const MachineLine line = runningMachine(u"plug-1-2"_s, &flow);
+    auto *timer = window->findChild<EditorScene *>()->findChild<QTimer *>(u"gaugeJumpTimer"_s);
+    QVERIFY(timer);
+    timer->setInterval(60000); // the peak still held at the end, however slowly the test runs
+    clickButton(line.machine);
+    QCOMPARE(readingOf(partItem(line.gauge)), u"6.0 bar"_s);
+
+    // File > New and the same unit again: its gauge gets the old gauge's id.
+    auto *canvas = window->findChild<CanvasView *>(u"canvasView"_s);
+    QTest::keyClick(canvas, Qt::Key_N, Qt::ControlModifier);
+    QVERIFY(window->project().partIds().isEmpty());
+    const MachineLine again = runningMachine(u"plug-1-2"_s, &flow);
+    QCOMPARE(again.gauge, line.gauge);
+    QCOMPARE(readingOf(partItem(again.gauge)),
+             pressureText(window->simulation().gaugeReading(again.gauge)));
+    QVERIFY(!timer->isActive());
 }
 
 void TestWaterEvents::aMixerNamesBothLines()
