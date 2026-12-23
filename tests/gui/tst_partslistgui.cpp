@@ -179,6 +179,7 @@ private slots:
     void viewMenuTicksTheTutorialPage();
     void tutorialButtonTicksWithTheListAlreadyOpen();
     void tutorialNextOpensTheList();
+    void scenario();
 
 private:
     template<typename T>
@@ -864,6 +865,135 @@ void TestPartsListGui::tutorialNextOpensTheList()
     QCOMPARE(tutorial().step(), page);
     QVERIFY(tutorial().isStepDone());
     QVERIFY(shown(u"partsListDock"_s));
+}
+
+// The design's scenario, its five steps in order.
+void TestPartsListGui::scenario()
+{
+    openWindow();
+    openPartsList();
+    const auto *table = named<QTableWidget>(u"partsTable"_s);
+    QVERIFY(table);
+
+    // 1. The unit's list, any brand.
+    QStringList parts;
+    for (int r = 0; r < qMin(table->rowCount(), 13); ++r) {
+        QStringList cells;
+        for (int column = 0; column < table->columnCount(); ++column)
+            cells << table->item(r, column)->text();
+        parts << cells.join(u'|');
+    }
+    QCOMPARE(
+            parts,
+            (QStringList{
+                    u"Ball valve ½″|BV1, BV2|2|pcs|||"_s, u"Motorized valve ½″|MV1, MV2|2|pcs|||"_s,
+                    u"Y-strainer ½″|F1, F2|2|pcs|||"_s, u"Water meter ¾″|WM1, WM2|2|pcs|||"_s,
+                    u"Check valve ½″|CV1, CV2|2|pcs|||"_s, u"Tee ½″|T1, T2, T3, T4|4|pcs|||"_s,
+                    u"Pressure gauge 0–10 bar ¼″|PG1, PG2, PG3, PG4|4|pcs|||"_s,
+                    u"Pressure reducer ½″|PRV1, PRV2|2|pcs|||"_s,
+                    u"Water-hammer arrestor ½″|WA1, WA2|2|pcs|||"_s,
+                    u"Manifold, 3 outlets ¾″|M1, M2|2|pcs|||"_s,
+                    u"Manifold, 3 outlets ¾″|M3|1|pcs|||"_s, u"Manifold cap ¾″|C1, C2|2|pcs|||"_s,
+                    u"Nipple ½″||10|pcs|||"_s }));
+    QCOMPARE(row(u"Union ½″"_s).value(QtyColumn), u"8"_s);
+    QCOMPARE(row(u"Meter nut connector ¾″"_s).value(QtyColumn), u"4"_s);
+    QCOMPARE(row(u"Gasket ¾″"_s).value(QtyColumn), u"4"_s);
+    QCOMPARE(row(u"Gasket ½″"_s), QStringList());
+    QCOMPARE(row(u"PPR 20 × ½″ F"_s).value(QtyColumn), u"9"_s);
+    QCOMPARE(row(u"PPR 20 × ½″ M"_s).value(QtyColumn), u"9"_s);
+    QCOMPARE(row(u"PPR pipe 20 (welded)"_s).mid(QtyColumn, 2), (QStringList{ u"38.5"_s, u"m"_s }));
+    QCOMPARE(row(u"Flax"_s).mid(QtyColumn, 2), (QStringList{ u"62.5"_s, u"g"_s }));
+    QCOMPARE(row(u"Sealing paste"_s).mid(QtyColumn, 2), (QStringList{ u"62.5"_s, u"g"_s }));
+
+    // 2. Two brands.
+    chooseBrand(u"plumbingBrandCombo"_s, u"Valtec"_s);
+    chooseBrand(u"sealingBrandCombo"_s, u"Unipak"_s);
+    QCOMPARE(row(u"Ball valve ½″"_s).mid(BrandColumn),
+             (QStringList{ u"Valtec"_s, u"VT.123.N"_s, u"VT.123.N.04"_s }));
+    QCOMPARE(row(u"Union ½″"_s).mid(BrandColumn), (QStringList{ {}, {}, {} }));
+    QCOMPARE(row(u"PPR pipe 20 (welded)"_s).mid(BrandColumn),
+             (QStringList{ u"Valtec"_s, u"VTp.700.FB20"_s, u"VTp.700.FB20.20"_s }));
+    QCOMPARE(row(u"Flax"_s).mid(QtyColumn),
+             (QStringList{ u"1"_s, u"pack"_s, u"Unipak"_s, u"Unigarn 100 g"_s, u"1500950"_s }));
+    QCOMPARE(row(u"Sealing paste"_s).mid(QtyColumn),
+             (QStringList{ u"2"_s, u"packs"_s, u"Unipak"_s, u"Multipak 50 g tube"_s,
+                           u"5520005"_s }));
+
+    // 3. A fixture goes, and its pipe's metres and end fittings with it.
+    Project &project = m_window->project();
+    const QString machine = fixtureOf(project, u"washing-machine"_s);
+    const Pipe *pipe = project.pipeOn({ machine, u"cold"_s });
+    QVERIFY(pipe);
+    const QString left = QString::number(38.5 - pipe->length, 'f', 1);
+    chooseFromMenu(u"viewMenu"_s, u"fitAction"_s);
+    auto *canvas = named<CanvasView>(u"canvasView"_s);
+    const PartItem *item = m_window->findChild<EditorScene *>()->partItem(machine);
+    QVERIFY(item);
+    const QRectF rect = item->sceneBoundingRect();
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      viewportPoint(canvas, { rect.left() + 15, rect.center().y() }));
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!project.fixture(machine));
+    QCOMPARE(row(u"PPR pipe 20 (welded)"_s).value(QtyColumn), left);
+    QCOMPARE(row(u"PPR 20 × ½″ F"_s).value(QtyColumn).toInt()
+                     + row(u"PPR 20 × ½″ M"_s).value(QtyColumn).toInt(),
+             16);
+    QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"scenario-deleted"_s));
+
+    // 4. Both files by the dialogs, then a folder that isn't there.
+    const QTemporaryDir folder;
+    Settings::saveFileFolder(folder.path());
+    for (const auto &[button, file] : { std::pair{ u"saveCsvButton"_s, u"unit.csv"_s },
+                                        std::pair{ u"savePdfButton"_s, u"unit.pdf"_s } }) {
+        QVERIFY(onModal<QFileDialog>(
+                [&](QFileDialog &dialog) { typeInFileDialog(dialog, folder.filePath(file)); },
+                [&] { click(button); }));
+    }
+    const QStringList lines = csvRead(folder.filePath(u"unit.csv"_s));
+    QCOMPARE(lines.mid(0, 8),
+             (QStringList{ u"Parts list"_s, u"Project;Untitled"_s,
+                           u"Date;"_s + today(Language::English), u"Plumbing;Valtec"_s,
+                           u"Leak protection;Any brand"_s, u"Sealing;Unipak"_s, QString(),
+                           u"Item;Designation;Qty;Unit;Brand;Model;Article"_s }));
+    QCOMPARE(lines.size(), 8 + table->rowCount() + 1); // the last CRLF
+    QVERIFY(lines.contains(u"Ball valve ½″;BV1, BV2;2;pcs;Valtec;VT.123.N;VT.123.N.04"_s));
+    QVERIFY(lines.contains(u"Union ½″;;8;pcs;;;"_s));
+    QVERIFY(lines.contains(u"PPR pipe 20 (welded);;"_s + left
+                           + u";m;Valtec;VTp.700.FB20;VTp.700.FB20.20"_s));
+    const QByteArray pdf = readAll(folder.filePath(u"unit.pdf"_s));
+    QVERIFY(pdf.startsWith("%PDF"));
+    QVERIFY(pdf.contains("/MediaBox [0 0 595"));
+    QVERIFY(pdfPages(pdf) >= 1);
+    // The PDF's text is stored as glyphs, so its title is read from the document it is made from.
+    const Brands brands = panel()->brands();
+    const auto document = partsListDocument(u"Untitled"_s, brands,
+                                            partsTable(project, partsList(project, brands), true));
+    QVERIFY(document->toPlainText().startsWith(u"Parts list"_s));
+
+    bool saved = true;
+    QString error;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &message) {
+                error = message.text();
+                QTest::keyClick(&message, Qt::Key_Return);
+            },
+            [&] { saved = panel()->saveCsv(folder.filePath(u"missing/unit.csv"_s)); }));
+    QVERIFY(!saved);
+    QVERIFY2(error.startsWith(u"Can't save unit.csv: "_s), qPrintable(error));
+
+    // 5. The panel in each language, and the tutorial's page with its ring.
+    for (const Language language : { Language::Russian, Language::Kazakh, Language::English }) {
+        chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
+        QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"scenario-"_s + languageCode(language)));
+    }
+    closeDock(u"partsListDock"_s);
+    startPartsListPage();
+    auto *button = named<QPushButton>(u"tutorialPartsListButton"_s);
+    QVERIFY(button && button->isVisible());
+    QCOMPARE(m_window->findChild<TutorialController *>()->ringTargets().widgets,
+             QList<QWidget *>{ button });
+    checkWidgetRingsShow(*m_window);
+    QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"scenario-tutorial"_s));
 }
 
 QTEST_MAIN(TestPartsListGui)

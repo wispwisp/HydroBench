@@ -49,7 +49,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F13 | Tutorial: the apartment water unit | ☑ |
 | F14 | Engineering values | ☑ |
 | F15 | Reading the results | ☑ |
-| F16 | Parts list | ☐ |
+| F16 | Parts list | ☑ |
 | F17 | Cabinet printout | ☐ |
 | F18 | Unit schematic | ☐ |
 | F19 | Catalog extension | ☐ |
@@ -626,14 +626,19 @@ view. Clear and New empty the log.
 
 ## F16. Parts list
 
+Design: [docs/superpowers/specs/2026-12-22-f16-parts-list-design.md](superpowers/specs/2026-12-22-f16-parts-list-design.md). Plan: [docs/superpowers/plans/2026-12-22-f16-parts-list.md](superpowers/plans/2026-12-22-f16-parts-list.md).
+
 **Goal:** a parts list generated from the design, exported to PDF and CSV,
 with no prices.
 
 - **The rows:** parts, fittings with the joints' choices, sealing materials
   in packs, metres of pipe per system and diameter, and fixture hookups.
-- **Export:** one brand per list. CSV uses `;` and a BOM. PDF is A4.
+- **Export:** three brands for Plumbing, Leak protection and Sealing. CSV uses
+  `;` and a BOM. PDF is A4.
 - The tutorial's parts-list step is added.
-- **ADR:** parts list.
+- **ADR:** [0035](adr/0035-parts-list.md), the parts list; it amends
+  [0013](adr/0013-component-catalog.md) (new catalog keys) and
+  [0034](adr/0034-reading-the-results.md) (the bottom area).
 - **Ports:** `partslist.*`, `partslistpanel.*`, `partslisttext.*`,
   `tst_partslist` (core and GUI).
 
