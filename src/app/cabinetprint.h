@@ -98,6 +98,9 @@ public:
     // coordinates of printable.
     [[nodiscard]] PageLayout layout(const QPaintDevice &device, const QRectF &printable) const;
     void paint(QPainter &painter, const QRectF &printable);
+    // The A4 page, in the orientation of printable's shape, scaled by a4FitScale to fit printable
+    // (device units) and centred in it.
+    void paintFitted(QPainter &painter, const QRectF &printable);
     // "" on success, else the reason.
     [[nodiscard]] QString writePdf(const QString &path);
     [[nodiscard]] QString writePng(const QString &path);

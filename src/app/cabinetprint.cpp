@@ -391,6 +391,22 @@ void CabinetPrint::paint(QPainter &painter, const QRectF &printable)
     painter.restore();
 }
 
+void CabinetPrint::paintFitted(QPainter &painter, const QRectF &printable)
+{
+    // Laid out as A4 and scaled, so that the table and the picture stay in proportion on any paper.
+    const qreal unit = painter.device()->logicalDpiX() / kMmPerInch;
+    const QSizeF paper = printable.size() / unit;
+    const QSizeF a4 = printableMm(paper.width() > paper.height() ? QPageLayout::Landscape
+                                                                 : QPageLayout::Portrait);
+    const qreal scale = a4FitScale(paper);
+    const QSizeF margin = (paper - a4 * scale) / 2;
+    painter.save();
+    painter.translate(printable.topLeft() + QPointF(margin.width(), margin.height()) * unit);
+    painter.scale(scale, scale);
+    paint(painter, QRectF(QPointF(0, 0), a4 * unit));
+    painter.restore();
+}
+
 QString CabinetPrint::writePdf(const QString &path)
 {
     return writeA4Pdf(path, orientation(), [this](QPainter &painter, const QRectF &printable) {
@@ -410,16 +426,8 @@ bool CabinetPrint::print(QPrinter &printer)
     QPainter painter;
     if (!painter.begin(&printer))
         return false;
-    // Laid out as A4 and scaled, so that the table and the picture stay in proportion on any paper.
-    const qreal unit = printer.logicalDpiX() / kMmPerInch;
-    const QSizeF paper
-            = printer.pageLayout().paintRectPixels(printer.resolution()).size().toSizeF() / unit;
-    const QSizeF a4 = printableMm(paper.width() > paper.height() ? QPageLayout::Landscape
-                                                                 : QPageLayout::Portrait);
-    const qreal scale = a4FitScale(paper);
-    const QSizeF margin = (paper - a4 * scale) / 2;
-    painter.translate(margin.width() * unit, margin.height() * unit);
-    painter.scale(scale, scale);
-    paint(painter, QRectF(QPointF(0, 0), a4 * unit));
+    paintFitted(painter,
+                QRectF(QPointF(0, 0),
+                       printer.pageLayout().paintRectPixels(printer.resolution()).size()));
     return painter.end();
 }

@@ -177,6 +177,7 @@ private slots:
     void printPaintsThePage();
     void a4PageScalesToThePaper();
     void printOnA5ScalesTheA4Page();
+    void paintFittedScalesTheA4Page();
     void writeFailureReturnsError();
     void emptyProjectExports();
     void manyFixturesFitOnePage();
@@ -742,6 +743,39 @@ void TestPrintout::printOnA5ScalesTheA4Page()
     CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
     QVERIFY(print.print(printer));
     QVERIFY(isPdf(path));
+}
+
+void TestPrintout::paintFittedScalesTheA4Page()
+{
+    // A5 at 200 dpi.
+    QImage image(1165, 1654, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    image.setDotsPerMeterX(7874);
+    image.setDotsPerMeterY(7874);
+    const QRectF printable = pngPrintable(image);
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QPainter painter(&image);
+    print.paintFitted(painter, printable);
+    painter.end();
+    QVERIFY(showImage(image, u"page-a5"_s));
+
+    // The A4 page's title block, scaled and centred into the A5 printable rect.
+    const qreal unit = image.logicalDpiX() / 25.4;
+    const QRectF a4(0, 0, 180 * unit, 267 * unit);
+    const qreal scale = a4FitScale(printable.size() / unit);
+    const QPointF origin = printable.center() - QPointF(a4.width(), a4.height()) * scale / 2;
+    const QRectF block = print.layout(image, a4).titleBlock;
+    const QRect expected
+            = QRectF(origin + block.topLeft() * scale, block.size() * scale).toAlignedRect();
+
+    int dark = 0;
+    for (int y = expected.top(); y <= expected.bottom(); ++y)
+        dark += darkPixels(image, QRect(expected.left() - 2, y, 5, 1)) > 0 ? 1 : 0;
+    QVERIFY2(dark >= 0.8 * expected.height(),
+             qPrintable(u"%1 of %2 rows at x %3"_s.arg(dark)
+                                .arg(expected.height())
+                                .arg(expected.left())));
+    QVERIFY(darkPixels(image, expected) >= 100);
 }
 
 void TestPrintout::writeFailureReturnsError()
