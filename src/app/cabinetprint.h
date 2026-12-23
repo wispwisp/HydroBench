@@ -38,7 +38,7 @@ class CabinetPrint
 void paintTitleBlock(QPainter &painter, const QRectF &frame, const QStringList &lines, qreal unit);
 
 // The table measured for one paint device: 8 pt text, the header bold, 1 mm cell padding, a
-// 0.2 mm black grid. Columns No. 8 mm, Line 16 mm, Length 16 mm; Fixture and Pipe share the rest
+// 0.2 mm black grid. Columns No. 8 mm, Line 16 mm, Length 18 mm; Fixture and Pipe share the rest
 // equally. Cells wrap at word boundaries.
 class FixtureTable
 {

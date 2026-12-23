@@ -25,7 +25,7 @@ constexpr qreal kInnerPaddingMm = 3;
 constexpr qreal kFrameMm = 0.3;
 constexpr qreal kNumberColumnMm = 8;
 constexpr qreal kLineColumnMm = 16;
-constexpr qreal kLengthColumnMm = 16;
+constexpr qreal kLengthColumnMm = 18;
 constexpr qreal kCellPaddingMm = 1;
 constexpr qreal kGridMm = 0.2;
 constexpr qreal kTableFontPt = 8;
@@ -203,10 +203,8 @@ void FixtureTable::paint(QPainter &painter, const QRectF &rect) const
         for (int column = 0; column < kColumns; ++column) {
             const QRectF cell(left, top, widths[column], height);
             painter.drawRect(cell);
-            // Unclipped: a word a little wider than the text area, as the kk "Length" heading
-            // is, runs into the padding instead of losing its end.
-            painter.drawText(cell.adjusted(padding, padding, -padding, -padding),
-                             kCellFlags | Qt::TextDontClip, cells.at(i)[column]);
+            painter.drawText(cell.adjusted(padding, padding, -padding, -padding), kCellFlags,
+                             cells.at(i)[column]);
             left += widths[column];
         }
         top += height;

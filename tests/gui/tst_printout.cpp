@@ -463,14 +463,14 @@ void TestPrintout::tableStaysInsideItsRect()
 
     // Each header cell, clear of the grid lines.
     double left = rect.left();
-    for (const double width : { 8.0, 27.5, 16.0, 27.5, 16.0 }) {
+    for (const double width : { 8.0, 26.5, 16.0, 26.5, 18.0 }) {
         const QRectF cell(left + 0.5 * unit, rect.top() + 0.5 * unit, (width - 1) * unit, 4 * unit);
         QVERIFY2(hasDarkPixel(page, cell.toRect()), qPrintable(QString::number(left / unit)));
         left += width * unit;
     }
 }
 
-// "Ұзындық" in bold is wider than the Length column less its padding.
+// "Ұзындық" in bold is the widest word that can't wrap: it sets the Length column's width.
 void TestPrintout::tableCutsNoHeading()
 {
     installLanguage(Language::Kazakh);
@@ -487,9 +487,19 @@ void TestPrintout::tableCutsNoHeading()
     font.setBold(true);
     const qreal word = QFontMetricsF(font, &page).tightBoundingRect(u"Ұзындық"_s).width();
 
+    // Above the text only grid lines are dark: the column's left one is 18 mm from the right,
+    // and none cuts into it.
+    const auto strip = [&](qreal from, qreal to) {
+        return QRectF(rect.right() - from * unit, rect.top() + 0.3 * unit, (from - to) * unit,
+                      0.5 * unit)
+                .toRect();
+    };
+    QVERIFY(hasDarkPixel(page, strip(18.2, 17.8)));
+    QVERIFY(!hasDarkPixel(page, strip(17.7, 0.3)));
+
     // The ink's width in the Length heading, between the grid lines.
     const QRect cell
-            = QRectF(rect.right() - 15.7 * unit, rect.top() + 0.5 * unit, 15.4 * unit, 3.5 * unit)
+            = QRectF(rect.right() - 17.7 * unit, rect.top() + 0.5 * unit, 17.4 * unit, 3.5 * unit)
                       .toRect();
     int first = cell.right();
     int last = cell.left();
@@ -499,10 +509,15 @@ void TestPrintout::tableCutsNoHeading()
             last = std::max(last, x);
         }
     }
-    QVERIFY2(last - first + 1 >= word - 0.5 * unit,
-             qPrintable(u"ink %1, word %2, column %3 px"_s.arg(last - first + 1)
-                                .arg(word)
-                                .arg(16 * unit)));
+    // Whole, and inside the 18 mm column's padding.
+    const QString measured = u"ink %1..%2, word %3, padded %4..%5 px"_s.arg(first)
+                                     .arg(last)
+                                     .arg(word)
+                                     .arg(rect.right() - 17 * unit)
+                                     .arg(rect.right() - unit);
+    QVERIFY2(last - first + 1 >= word - 0.5 * unit, qPrintable(measured));
+    QVERIFY2(first >= std::floor(rect.right() - 17 * unit) && last < std::ceil(rect.right() - unit),
+             qPrintable(measured));
 }
 
 QTEST_MAIN(TestPrintout)
