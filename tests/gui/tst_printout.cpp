@@ -175,6 +175,8 @@ private slots:
     void pngIsA4At200Dpi();
     void pdfIsA4();
     void printPaintsThePage();
+    void a4PageScalesToThePaper();
+    void printOnA5ScalesTheA4Page();
     void writeFailureReturnsError();
     void emptyProjectExports();
     void manyFixturesFitOnePage();
@@ -715,6 +717,28 @@ void TestPrintout::printPaintsThePage()
     QPrinter printer(QPrinter::HighResolution);
     printer.setOutputFormat(QPrinter::PdfFormat);
     printer.setOutputFileName(path);
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QVERIFY(print.print(printer));
+    QVERIFY(isPdf(path));
+}
+
+void TestPrintout::a4PageScalesToThePaper()
+{
+    QCOMPARE(a4FitScale({ 180, 267 }), 1.0);
+    QVERIFY(std::abs(a4FitScale({ 118, 180 }) - 0.6556) <= 0.001); // A5
+    QCOMPARE(a4FitScale({ 267, 180 }), 1.0);
+    QVERIFY(std::abs(a4FitScale({ 185.9, 249.4 }) - 0.9341) <= 0.001); // Letter
+}
+
+void TestPrintout::printOnA5ScalesTheA4Page()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"a5.pdf"_s);
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    printer.setOutputFileName(path);
+    QVERIFY(printer.setPageSize(QPageSize(QPageSize::A5)));
+    QVERIFY(printer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter));
     CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
     QVERIFY(print.print(printer));
     QVERIFY(isPdf(path));

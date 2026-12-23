@@ -312,6 +312,13 @@ QString writeA4Png(const QString &path, QPageLayout::Orientation orientation,
     return {};
 }
 
+qreal a4FitScale(QSizeF printable)
+{
+    const QSizeF a4 = printableMm(printable.width() > printable.height() ? QPageLayout::Landscape
+                                                                         : QPageLayout::Portrait);
+    return std::min(printable.width() / a4.width(), printable.height() / a4.height());
+}
+
 CabinetPrint::CabinetPrint(Project &project, QString projectName, QDate date)
     : m_project(project)
     , m_editor(project, m_undoStack)
@@ -403,7 +410,16 @@ bool CabinetPrint::print(QPrinter &printer)
     QPainter painter;
     if (!painter.begin(&printer))
         return false;
-    paint(painter,
-          QRectF(QPointF(0, 0), printer.pageLayout().paintRectPixels(printer.resolution()).size()));
+    // Laid out as A4 and scaled, so that the table and the picture stay in proportion on any paper.
+    const qreal unit = printer.logicalDpiX() / kMmPerInch;
+    const QSizeF paper
+            = printer.pageLayout().paintRectPixels(printer.resolution()).size().toSizeF() / unit;
+    const QSizeF a4 = printableMm(paper.width() > paper.height() ? QPageLayout::Landscape
+                                                                 : QPageLayout::Portrait);
+    const qreal scale = a4FitScale(paper);
+    const QSizeF margin = (paper - a4 * scale) / 2;
+    painter.translate(margin.width() * unit, margin.height() * unit);
+    painter.scale(scale, scale);
+    paint(painter, QRectF(QPointF(0, 0), a4 * unit));
     return painter.end();
 }

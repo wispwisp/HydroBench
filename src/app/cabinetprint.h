@@ -77,6 +77,9 @@ using PagePainter = std::function<void(QPainter &painter, const QRectF &printabl
 // 200 dpi, white, RGB32, 7874 dots per metre, printable = the image less 118 px a side.
 [[nodiscard]] QString writeA4Png(const QString &path, QPageLayout::Orientation orientation,
                                  const PagePainter &paint);
+// The scale that fits the A4 page (15 mm margins, in the orientation of printableMm's shape) into
+// printableMm.
+[[nodiscard]] qreal a4FitScale(QSizeF printableMm);
 
 // The cabinet drawn for paper (ADR 0036): a print scene of the project, never the live one.
 class CabinetPrint
@@ -98,7 +101,8 @@ public:
     // "" on success, else the reason.
     [[nodiscard]] QString writePdf(const QString &path);
     [[nodiscard]] QString writePng(const QString &path);
-    bool print(QPrinter &printer); // on the printer's page as it is set now
+    // The A4 page scaled to fit the printer's page as it is set now, centred.
+    bool print(QPrinter &printer);
 
 private:
     Project &m_project;
