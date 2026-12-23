@@ -963,7 +963,7 @@ void TestPartsListGui::scenario()
     const QByteArray pdf = readAll(folder.filePath(u"unit.pdf"_s));
     QVERIFY(pdf.startsWith("%PDF"));
     QVERIFY(pdf.contains("/MediaBox [0 0 595"));
-    QVERIFY(pdfPages(pdf) >= 1);
+    QCOMPARE(pdfPages(pdf), 1);
     // The PDF's text is stored as glyphs, so its title is read from the document it is made from.
     const Brands brands = panel()->brands();
     const auto document = partsListDocument(u"Untitled"_s, brands,

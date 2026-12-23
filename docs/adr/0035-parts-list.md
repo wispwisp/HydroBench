@@ -80,9 +80,11 @@ the board only. This amends ADR 0034.
 current language. The CSV is UTF-8 with a BOM, `;` and CRLF. The PDF is a
 `QTextDocument` written to `QPdfWriter` (Qt Gui, no new module): A4 portrait,
 black on white, 7 pt with set column shares, as the automatic layout squeezed
-the item column. A long list breaks onto further pages; nothing guarantees that
-a list fits on one. Both leave out Brand, Model and Article only when all three
-selectors are on "Any brand".
+the item column. The tutorial unit's list fits one A4 page, and the scenario
+test pins that; longer lists continue onto further pages. The 7 pt table and its
+column shares leave about two rows of slack on that page, so a font set that
+wraps more could push it to two pages. Both leave out Brand, Model and Article
+only when all three selectors are on "Any brand".
 
 **The tutorial** ([ADR 0029](0029-tutorial.md)) has a new action,
 `openPartsList`, on a page "The parts list" before the last one. The app ticks
