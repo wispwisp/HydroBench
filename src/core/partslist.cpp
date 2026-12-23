@@ -137,6 +137,16 @@ void chooseProduct(const Catalog &catalog, const Brands &brands, PartsRow &row)
     }
 }
 
+QString csvField(const QString &field)
+{
+    if (!field.contains(u';') && !field.contains(u'"') && !field.contains(u'\r')
+        && !field.contains(u'\n'))
+        return field;
+    QString quoted = field;
+    quoted.replace(u'"', u"\"\""_s);
+    return u'"' + quoted + u'"';
+}
+
 } // namespace
 
 BrandGroup brandGroup(const Catalog &catalog, const QString &item)
@@ -156,6 +166,18 @@ QStringList productBrands(const Catalog &catalog, BrandGroup group)
     }
     brands.sort(Qt::CaseInsensitive);
     return brands;
+}
+
+QByteArray csvText(const QList<QStringList> &rows)
+{
+    QString text;
+    for (const QStringList &row : rows) {
+        QStringList fields;
+        for (const QString &field : row)
+            fields << csvField(field);
+        text += fields.join(u';') + u"\r\n"_s;
+    }
+    return QByteArray("\xEF\xBB\xBF") + text.toUtf8();
 }
 
 QList<PartsRow> partsList(const Project &project, const Brands &brands)

@@ -102,6 +102,17 @@ class TstPartsList : public QObject
 private slots:
     void init() { m_project.replace(tutorialUnit()); }
 
+    void csvTextFormat()
+    {
+        QCOMPARE(csvText({ { u"a"_s, u"b;c"_s },
+                           { u"x\"y"_s, u"line\nbreak"_s },
+                           {},
+                           { u"0,3"_s, QString() },
+                           { u"c\rr"_s } }),
+                 QByteArray("\xEF\xBB\xBF"
+                            "a;\"b;c\"\r\n\"x\"\"y\";\"line\nbreak\"\r\n\r\n0,3;\r\n\"c\rr\"\r\n"));
+    }
+
     void rowsInGroupOrder()
     {
         QList<Kind> groups;

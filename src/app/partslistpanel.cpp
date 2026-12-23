@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/partslistpanel.h"
 
+#include "app/filesuffix.h"
 #include "app/partslisttext.h"
 #include "app/settings.h"
 #include "core/project.h"
 
 #include <QComboBox>
 #include <QEvent>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSaveFile>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -46,6 +52,14 @@ PartsListPanel::PartsListPanel(const Project &project, QWidget *parent)
         top->addSpacing(12);
     }
     top->addStretch();
+    m_savePdf = new QPushButton(this);
+    m_savePdf->setObjectName(u"savePdfButton"_s);
+    connect(m_savePdf, &QPushButton::clicked, this, [this] { chooseAndSave(true); });
+    top->addWidget(m_savePdf);
+    m_saveCsv = new QPushButton(this);
+    m_saveCsv->setObjectName(u"saveCsvButton"_s);
+    connect(m_saveCsv, &QPushButton::clicked, this, [this] { chooseAndSave(false); });
+    top->addWidget(m_saveCsv);
 
     m_table = new QTableWidget(this);
     m_table->setObjectName(u"partsTable"_s);
@@ -75,6 +89,26 @@ Brands PartsListPanel::brands() const
     return { .plumbing = chosen(0), .leakProtection = chosen(1), .sealing = chosen(2) };
 }
 
+bool PartsListPanel::savePdf(const QString &path)
+{
+    const auto document = partsListDocument(exportName(), brands(), exportTable());
+    const QString error = writePartsListPdf(path, *document);
+    if (!error.isEmpty())
+        showError(path, error);
+    return error.isEmpty();
+}
+
+bool PartsListPanel::saveCsv(const QString &path)
+{
+    QSaveFile file(path);
+    const QByteArray text = csvText(csvLines(exportName(), brands(), exportTable()));
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) < 0 || !file.commit()) {
+        showError(path, file.errorString());
+        return false;
+    }
+    return true;
+}
+
 void PartsListPanel::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange)
@@ -97,6 +131,8 @@ void PartsListPanel::retranslateUi()
     m_selectors[2].label->setText(tr("Sealing:"));
     for (const Selector &selector : m_selectors)
         selector.combo->setItemText(0, tr("Any brand"));
+    m_savePdf->setText(tr("Save as PDF…"));
+    m_saveCsv->setText(tr("Save as CSV…"));
     rebuild();
 }
 
@@ -133,4 +169,46 @@ void PartsListPanel::fitColumns()
     m_table->setColumnWidth(0, qMax(m_table->viewport()->width() - others, character * 24));
     m_table->resizeRowsToContents();
     m_fitting = false;
+}
+
+void PartsListPanel::chooseAndSave(bool pdf)
+{
+    const QString suffix = pdf ? u"pdf"_s : u"csv"_s;
+    QFileDialog dialog(this, pdf ? tr("Save as PDF") : tr("Save as CSV"),
+                       Settings::savedFileFolder() + u'/' + tr("%1 - parts list").arg(exportName())
+                               + u'.' + suffix,
+                       pdf ? tr("PDF files (*.pdf)") : tr("CSV files (*.csv)"));
+    dialog.setObjectName(pdf ? u"exportPdfDialog"_s : u"exportCsvDialog"_s);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDefaultSuffix(suffix);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString path = withSuffix(this, dialog.selectedFiles().value(0), suffix);
+    if (path.isEmpty())
+        return;
+    if (pdf ? savePdf(path) : saveCsv(path))
+        Settings::saveFileFolder(QFileInfo(path).absolutePath());
+}
+
+PartsTable PartsListPanel::exportTable() const
+{
+    const Brands chosen = brands();
+    const bool anyBrand = chosen.plumbing.isEmpty() && chosen.leakProtection.isEmpty()
+            && chosen.sealing.isEmpty();
+    return partsTable(m_project, partsList(m_project, chosen), !anyBrand);
+}
+
+QString PartsListPanel::exportName() const
+{
+    return m_name.isEmpty() ? tr("Untitled") : m_name;
+}
+
+void PartsListPanel::showError(const QString &path, const QString &error)
+{
+    QMessageBox box(QMessageBox::Warning, u"HydroBench"_s,
+                    tr("Can't save %1: %2").arg(QFileInfo(path).fileName(), error), QMessageBox::Ok,
+                    this);
+    box.setObjectName(u"exportErrorBox"_s);
+    box.setTextFormat(Qt::PlainText); // the text holds a file name
+    box.exec();
 }

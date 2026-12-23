@@ -4,6 +4,7 @@
 #include "core/catalog.h"
 #include "core/project.h"
 
+#include <QByteArray>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -39,6 +40,10 @@ struct PartsRow
 
 // Every brand with a product in that group, sorted case-insensitively.
 [[nodiscard]] QStringList productBrands(const Catalog &catalog, BrandGroup group);
+
+// UTF-8 with a BOM, ';' between fields, "\r\n" after each row; a field with ';', '"', CR or LF is
+// quoted, its '"' doubled.
+[[nodiscard]] QByteArray csvText(const QList<QStringList> &rows);
 
 // The rows in the order of PartsRow::Kind.
 [[nodiscard]] QList<PartsRow> partsList(const Project &project, const Brands &brands);

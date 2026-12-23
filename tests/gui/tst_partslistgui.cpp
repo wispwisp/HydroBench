@@ -4,6 +4,8 @@
 #include "app/editorscene.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
+#include "app/partslistpanel.h"
+#include "app/partslisttext.h"
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
@@ -19,15 +21,31 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDate>
+#include <QDeadlineTimer>
 #include <QDockWidget>
+#include <QFile>
+#include <QFileDialog>
 #include <QHeaderView>
+#include <QImage>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QStyle>
 #include <QTableWidget>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QTextDocument>
+#include <QTimer>
 #include <QToolBar>
+#include <QUndoStack>
 
+#include <functional>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -42,6 +60,90 @@ enum Column : std::uint8_t {
     ModelColumn,
     ArticleColumn
 };
+
+// Runs trigger, and callback on the first modal T that shows meanwhile. Returns whether one showed.
+// A modal left open is closed, and after 5 s whatever is modal, so a failed check can't hang.
+template<typename T>
+bool onModal(const std::function<void(T &)> &callback, const std::function<void()> &trigger)
+{
+    bool found = false;
+    QTimer timer;
+    const QDeadlineTimer deadline(5000);
+    QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
+        QWidget *modal = QApplication::activeModalWidget();
+        auto *dialog = qobject_cast<T *>(modal);
+        if (dialog) {
+            timer.stop();
+            found = true;
+            callback(*dialog);
+            if (dialog->isVisible())
+                dialog->close();
+        } else if (deadline.hasExpired()) {
+            timer.stop();
+            if (modal)
+                modal->close();
+        }
+    });
+    timer.start(10);
+    trigger();
+    return found;
+}
+
+// Replaces the dialog's file name by path and presses Return, once the name field has the focus
+// (docs/windows-ci.md). shown gets the name the dialog proposed.
+void typeInFileDialog(QFileDialog &dialog, const QString &path, QString *shown = nullptr)
+{
+    QVERIFY(QTest::qWaitForWindowActive(&dialog));
+    auto *edit = dialog.findChild<QLineEdit *>(u"fileNameEdit"_s);
+    QVERIFY(edit && QTest::qWaitFor([&] { return edit->hasFocus(); }));
+    if (shown)
+        *shown = edit->text();
+    QTest::keySequence(edit, QKeySequence::SelectAll);
+    QTest::keyClicks(edit, path);
+    QTest::keyClick(edit, Qt::Key_Return);
+}
+
+QByteArray readAll(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// The CSV's lines without the BOM; empty if there is no BOM.
+QStringList csvRead(const QString &path)
+{
+    const QByteArray bytes = readAll(path);
+    if (!bytes.startsWith("\xEF\xBB\xBF"))
+        return {};
+    return QString::fromUtf8(bytes.mid(3)).split(u"\r\n"_s);
+}
+
+int pdfPages(const QByteArray &pdf)
+{
+    static const QRegularExpression page(u"/Type /Page\\b"_s);
+    return static_cast<int>(QString::fromLatin1(pdf).count(page));
+}
+
+// The document's pages one below another, at twice their size.
+bool savePages(QTextDocument &document, const QString &step)
+{
+    const QSize all(document.pageSize().toSize().width(), document.size().toSize().height());
+    QImage image(all * 2, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QPainter painter(&image);
+    painter.scale(2, 2);
+    document.drawContents(&painter, QRectF(QPointF(), all));
+    painter.end();
+    QLabel preview;
+    preview.setPixmap(QPixmap::fromImage(image));
+    preview.resize(image.size());
+    return saveScreenshot(preview, u"f16"_s, step);
+}
+
+QString today(Language language)
+{
+    return languageLocale(language).toString(QDate::currentDate(), QLocale::ShortFormat);
+}
 } // namespace
 
 class TestPartsListGui : public QObject
@@ -62,6 +164,14 @@ private slots:
     void unknownSavedBrandFallsBack();
     void languageSwitchKeepsBrands();
     void kazakhAndRussianFit();
+    void csvHasHeadingThenTable();
+    void noProductColumnsWithAnyBrand();
+    void pdfIsA4();
+    void longListBreaksOntoPages();
+    void quotedNameAndAddedSuffix();
+    void emptyBoardExports();
+    void savesByTheDialogs();
+    void missingFolderShowsTheError();
 
 private:
     template<typename T>
@@ -81,6 +191,8 @@ private:
     [[nodiscard]] QStringList row(const QString &item) const;
     [[nodiscard]] QStringList items(const QString &combo) const;
     void checkNothingElided();
+    [[nodiscard]] PartsListPanel *panel() const;
+    void click(const QString &button);
 
     std::unique_ptr<MainWindow> m_window;
 };
@@ -454,6 +566,219 @@ void TestPartsListGui::kazakhAndRussianFit()
             QVERIFY(saveScreenshot(*m_window, u"f16"_s, name + u"-end"_s));
             table->scrollToTop();
         }
+    }
+}
+
+PartsListPanel *TestPartsListGui::panel() const
+{
+    return m_window->findChild<PartsListPanel *>();
+}
+
+void TestPartsListGui::click(const QString &button)
+{
+    auto *box = named<QPushButton>(button);
+    QVERIFY(box && box->isVisible());
+    QTest::mouseClick(box, Qt::LeftButton);
+}
+
+void TestPartsListGui::csvHasHeadingThenTable()
+{
+    openWindow();
+    openPartsList();
+    chooseBrand(u"sealingBrandCombo"_s, u"Unipak"_s);
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"list.csv"_s);
+    QVERIFY(panel()->saveCsv(path));
+    QStringList lines = csvRead(path);
+    QCOMPARE(lines.mid(0, 8),
+             (QStringList{ u"Parts list"_s, u"Project;Untitled"_s,
+                           u"Date;"_s + today(Language::English), u"Plumbing;Any brand"_s,
+                           u"Leak protection;Any brand"_s, u"Sealing;Unipak"_s, QString(),
+                           u"Item;Designation;Qty;Unit;Brand;Model;Article"_s }));
+    const auto *table = named<QTableWidget>(u"partsTable"_s);
+    QCOMPARE(lines.size(), 8 + table->rowCount() + 1); // the last CRLF
+    QVERIFY(lines.contains(u"Ball valve ½″;BV1, BV2;2;pcs;;;"_s));
+    QVERIFY(lines.contains(u"PPR pipe 20 (welded);;38.5;m;;;"_s));
+
+    chooseFromMenu(u"languageMenu"_s, u"languageAction_ru"_s);
+    QVERIFY(panel()->saveCsv(path));
+    lines = csvRead(path);
+    QCOMPARE(lines.mid(0, 4),
+             (QStringList{ u"Список деталей"_s, u"Проект;Без имени"_s,
+                           u"Дата;"_s + today(Language::Russian), u"Сантехника;Любой бренд"_s }));
+    QVERIFY(lines.contains(u"Труба PPR 20 (сварка);;38,5;м;;;"_s));
+}
+
+void TestPartsListGui::noProductColumnsWithAnyBrand()
+{
+    openWindow();
+    openPartsList();
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"list.csv"_s);
+    QVERIFY(panel()->saveCsv(path));
+    QStringList lines = csvRead(path);
+    QCOMPARE(lines.value(7), u"Item;Designation;Qty;Unit"_s);
+    QVERIFY(lines.contains(u"Ball valve ½″;BV1, BV2;2;pcs"_s));
+
+    chooseBrand(u"leakProtectionBrandCombo"_s, u"Neptun"_s);
+    QVERIFY(panel()->saveCsv(path));
+    lines = csvRead(path);
+    QCOMPARE(lines.value(7), u"Item;Designation;Qty;Unit;Brand;Model;Article"_s);
+    QVERIFY(lines.contains(u"Ball valve ½″;BV1, BV2;2;pcs;;;"_s));
+}
+
+void TestPartsListGui::pdfIsA4()
+{
+    Theme::apply(Theme::Mode::Dark);
+    openWindow();
+    openPartsList();
+    chooseBrand(u"plumbingBrandCombo"_s, u"Valtec"_s);
+    chooseBrand(u"leakProtectionBrandCombo"_s, u"Gidrolock"_s);
+    chooseBrand(u"sealingBrandCombo"_s, u"Unipak"_s);
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"list.pdf"_s);
+    QVERIFY(panel()->savePdf(path));
+    const QByteArray pdf = readAll(path);
+    QVERIFY(pdf.startsWith("%PDF"));
+    static const QRegularExpression box(uR"(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\])"_s);
+    const auto match = box.match(QString::fromLatin1(pdf));
+    QVERIFY(match.hasMatch());
+    QVERIFY(qAbs(match.captured(1).toDouble() - 595) <= 1);
+    QVERIFY(qAbs(match.captured(2).toDouble() - 842) <= 1);
+
+    const Project &project = m_window->project();
+    const Brands brands = panel()->brands();
+    const auto document = partsListDocument(u"Flat 12"_s, brands,
+                                            partsTable(project, partsList(project, brands), true));
+    const QString text = document->toPlainText();
+    for (const QString &part :
+         { u"Parts list"_s, u"Project: Flat 12"_s, u"Date: "_s + today(Language::English),
+           u"Plumbing: Valtec"_s, u"Leak protection: Gidrolock"_s, u"Sealing: Unipak"_s,
+           u"Article"_s, u"Ball valve ½″"_s })
+        QVERIFY2(text.contains(part), qPrintable(part));
+
+    QCOMPARE(pdfPages(pdf), 1);
+
+    // Each language's page as laid out, to look at.
+    for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
+        chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
+        const auto page = partsListDocument(u"Flat 12"_s, brands,
+                                            partsTable(project, partsList(project, brands), true));
+        QVERIFY(writePartsListPdf(path, *page).isEmpty());
+        QCOMPARE(pdfPages(readAll(path)), 1);
+        QVERIFY(savePages(*page, u"pdf-page-"_s + languageCode(language)));
+    }
+}
+
+void TestPartsListGui::longListBreaksOntoPages()
+{
+    PartsTable table{ .header = { u"Item"_s, u"Qty"_s }, .rows = {} };
+    for (int i = 1; i <= 60; ++i)
+        table.rows.append({ u"Row %1"_s.arg(i), u"1"_s });
+    const auto document = partsListDocument(u"Long"_s, {}, table);
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"long.pdf"_s);
+    QCOMPARE(writePartsListPdf(path, *document), QString());
+    QCOMPARE(document->pageCount(), 2);
+    QCOMPARE(pdfPages(readAll(path)), 2);
+    QVERIFY(document->toPlainText().contains(u"Row 60"_s));
+}
+
+void TestPartsListGui::quotedNameAndAddedSuffix()
+{
+    openWindow();
+    openPartsList();
+    panel()->setProjectName(u"Flat; \"A\""_s);
+    const QTemporaryDir folder;
+    Settings::saveFileFolder(folder.path());
+    for (const auto &[button, typed, file] :
+         { std::tuple{ u"saveCsvButton"_s, u"list.v2"_s, u"list.v2.csv"_s },
+           std::tuple{ u"savePdfButton"_s, u"list"_s, u"list.pdf"_s } }) {
+        QVERIFY(onModal<QFileDialog>(
+                [&](QFileDialog &dialog) { typeInFileDialog(dialog, folder.filePath(typed)); },
+                [&] { click(button); }));
+        QVERIFY2(QFile::exists(folder.filePath(file)), qPrintable(file));
+    }
+    QCOMPARE(csvRead(folder.filePath(u"list.v2.csv"_s)).value(1), u"Project;\"Flat; \"\"A\"\"\""_s);
+}
+
+void TestPartsListGui::emptyBoardExports()
+{
+    openWindow();
+    openPartsList();
+    chooseFromMenu(u"fileMenu"_s, u"newAction"_s);
+    QCOMPARE(named<QTableWidget>(u"partsTable"_s)->rowCount(), 0);
+    const QTemporaryDir folder;
+    QVERIFY(panel()->saveCsv(folder.filePath(u"empty.csv"_s)));
+    const QStringList lines = csvRead(folder.filePath(u"empty.csv"_s));
+    QCOMPARE(lines.size(), 9);
+    QCOMPARE(lines.value(7), u"Item;Designation;Qty;Unit"_s);
+    QVERIFY(panel()->savePdf(folder.filePath(u"empty.pdf"_s)));
+    QCOMPARE(pdfPages(readAll(folder.filePath(u"empty.pdf"_s))), 1);
+}
+
+void TestPartsListGui::savesByTheDialogs()
+{
+    openWindow();
+    openPartsList();
+    const auto *stack = m_window->findChild<QUndoStack *>();
+    QVERIFY(stack);
+    const int commands = stack->count();
+    const bool clean = stack->isClean();
+    const QString title = m_window->windowTitle();
+    const QTemporaryDir start;
+    const QTemporaryDir target;
+
+    for (const auto &[button, name, proposed] :
+         { std::tuple{ u"saveCsvButton"_s, u"exportCsvDialog"_s, u"Untitled - parts list.csv"_s },
+           std::tuple{ u"savePdfButton"_s, u"exportPdfDialog"_s,
+                       u"Untitled - parts list.pdf"_s } }) {
+        Settings::saveFileFolder(start.path());
+        QString objectName;
+        QString directory;
+        QString offered;
+        QVERIFY(onModal<QFileDialog>(
+                [&](QFileDialog &dialog) {
+                    objectName = dialog.objectName();
+                    directory = dialog.directory().absolutePath();
+                    typeInFileDialog(dialog, target.filePath(proposed), &offered);
+                },
+                [&] { click(button); }));
+        QCOMPARE(objectName, name);
+        QCOMPARE(directory, QDir(start.path()).absolutePath());
+        QCOMPARE(offered, proposed);
+        QVERIFY(QFile::exists(target.filePath(proposed)));
+        QCOMPARE(Settings::savedFileFolder(), QDir(target.path()).absolutePath());
+    }
+    QCOMPARE(csvRead(target.filePath(u"Untitled - parts list.csv"_s)).value(0), u"Parts list"_s);
+    QVERIFY(readAll(target.filePath(u"Untitled - parts list.pdf"_s)).startsWith("%PDF"));
+    QCOMPARE(stack->count(), commands);
+    QCOMPARE(stack->isClean(), clean);
+    QCOMPARE(m_window->windowTitle(), title);
+}
+
+void TestPartsListGui::missingFolderShowsTheError()
+{
+    openWindow();
+    openPartsList();
+    const QTemporaryDir folder;
+    for (const bool pdf : { false, true }) {
+        const QString name = pdf ? u"list.pdf"_s : u"list.csv"_s;
+        const QString path = folder.filePath(u"missing/"_s + name);
+        bool saved = true;
+        QString box;
+        QString text;
+        QVERIFY(onModal<QMessageBox>(
+                [&](QMessageBox &message) {
+                    box = message.objectName();
+                    text = message.text();
+                    QTest::keyClick(&message, Qt::Key_Return);
+                },
+                [&] { saved = pdf ? panel()->savePdf(path) : panel()->saveCsv(path); }));
+        QVERIFY(!saved);
+        QCOMPARE(box, u"exportErrorBox"_s);
+        const QString start = u"Can't save "_s + name + u": "_s;
+        QVERIFY2(text.startsWith(start) && text.size() > start.size(), qPrintable(text));
     }
 }
 
