@@ -73,6 +73,27 @@ QMap<QString, double> amountsOf(const Project &project)
     return amounts;
 }
 
+// "article" of the product in each row of that item; "" for a row without one.
+QStringList articlesOf(const QList<PartsRow> &rows, const QString &item)
+{
+    QStringList articles;
+    for (const PartsRow &row : rows) {
+        if (row.item == item)
+            articles << (row.product ? row.product->article : QString());
+    }
+    return articles;
+}
+
+// The only Sealing row of that material; an empty row if there is none.
+PartsRow materialRow(const QList<PartsRow> &rows, const QString &material)
+{
+    for (const PartsRow &row : rows) {
+        if (row.material == material)
+            return row;
+    }
+    return {};
+}
+
 } // namespace
 
 class TstPartsList : public QObject
@@ -332,6 +353,132 @@ private slots:
         QCOMPARE(amountsOf(m_project),
                  (QMap<QString, double>{ { u"flax"_s, before.value(u"flax"_s) - 1 },
                                          { u"paste"_s, before.value(u"paste"_s) - 1 } }));
+    }
+
+    void itemsFallIntoGroups()
+    {
+        const Catalog &catalog = embeddedCatalog();
+        for (const QString &item :
+             { u"motorized-valve"_s, u"leak-controller"_s, u"floor-sensor"_s }) {
+            QCOMPARE(brandGroup(catalog, item), BrandGroup::LeakProtection);
+        }
+        for (const SealingType &sealing : catalog.sealings)
+            QCOMPARE(brandGroup(catalog, sealing.id), BrandGroup::Sealing);
+        for (const QString &item : { u"ball-valve"_s, u"nipple"_s, u"ppr-20"_s })
+            QCOMPARE(brandGroup(catalog, item), BrandGroup::Plumbing);
+    }
+
+    void brandsByGroup()
+    {
+        const Catalog &catalog = embeddedCatalog();
+        QCOMPARE(productBrands(catalog, BrandGroup::Plumbing),
+                 (QStringList{ u"Caleffi"_s, u"Giacomini"_s, u"Itap"_s, u"Stout"_s, u"Valtec"_s }));
+        QCOMPARE(productBrands(catalog, BrandGroup::LeakProtection),
+                 (QStringList{ u"Gidrolock"_s, u"Neptun"_s, u"Аквасторож"_s }));
+        QCOMPARE(productBrands(catalog, BrandGroup::Sealing),
+                 (QStringList{ u"Loctite"_s, u"Tangit"_s, u"Unipak"_s }));
+    }
+
+    void valtecPlumbing()
+    {
+        const QList<PartsRow> rows = partsList(m_project, { .plumbing = u"Valtec"_s });
+        QCOMPARE(articlesOf(rows, u"ball-valve"_s), QStringList{ u"VT.123.N.04"_s });
+        for (const QString &item : { u"union"_s, u"nut-connector"_s, u"motorized-valve"_s })
+            QCOMPARE(articlesOf(rows, item), QStringList{ QString() });
+        QCOMPARE(articlesOf(rows, u"ppr-20"_s), QStringList{ u"VTp.700.FB20.20"_s });
+        QCOMPARE(articlesOf(rows, u"ppr-20-female"_s), QStringList{ u"VTp.702.0.02004"_s });
+        QCOMPARE(articlesOf(rows, u"manifold-3"_s),
+                 (QStringList{ u"VTc.580.N.0503"_s, u"VTc.580.N.0503"_s }));
+    }
+
+    void stoutManifoldsByLine()
+    {
+        const QList<PartsRow> rows = partsList(m_project, { .plumbing = u"Stout"_s });
+        // The cold row comes first.
+        QCOMPARE(articlesOf(rows, u"manifold-3"_s),
+                 (QStringList{ u"SMB-6201-341203"_s, u"SMB-6200-341203"_s }));
+        QCOMPARE(articlesOf(rows, u"meter"_s), QStringList{ QString() });
+    }
+
+    void gidrolockLeakProtection()
+    {
+        QVERIFY(!m_project.addPart(partOf(u"leak-controller"_s), {}).isEmpty());
+        bool sensor = false;
+        for (double x = -3000; x < 6000 && !sensor; x += 10) {
+            const Spot spot{ .x = x };
+            if (m_project.placement(u"floor-sensor"_s, spot) == Placement::Fits)
+                sensor = !m_project.addPart(partOf(u"floor-sensor"_s), spot).isEmpty();
+        }
+        QVERIFY(sensor);
+        const QList<PartsRow> rows = partsList(
+                m_project, { .plumbing = u"Valtec"_s, .leakProtection = u"Gidrolock"_s });
+        QCOMPARE(articlesOf(rows, u"motorized-valve"_s), QStringList{ u"11011021"_s });
+        QCOMPARE(articlesOf(rows, u"leak-controller"_s), QStringList{ u"20500132"_s });
+        QCOMPARE(articlesOf(rows, u"floor-sensor"_s), QStringList{ u"40100111"_s });
+
+        const QList<PartsRow> plumbingOnly = partsList(m_project, { .plumbing = u"Valtec"_s });
+        QCOMPARE(rows.size(), plumbingOnly.size());
+        for (qsizetype i = 0; i < rows.size(); ++i) {
+            if (brandGroup(embeddedCatalog(), rows.at(i).item) == BrandGroup::Plumbing) {
+                QCOMPARE(articlesOf({ rows.at(i) }, rows.at(i).item),
+                         articlesOf({ plumbingOnly.at(i) }, rows.at(i).item));
+            }
+        }
+    }
+
+    void unipakPacks()
+    {
+        const QList<PartsRow> rows = partsList(m_project, { .sealing = u"Unipak"_s });
+        const PartsRow flax = materialRow(rows, u"flax"_s);
+        QVERIFY(flax.product);
+        QCOMPARE(flax.product->model, u"Unigarn 100 g"_s);
+        QCOMPARE(flax.quantity, 1); // 62.5 g
+        QCOMPARE(flax.amount, 62.5);
+        const PartsRow paste = materialRow(rows, u"paste"_s);
+        QVERIFY(paste.product);
+        QCOMPARE(paste.product->model, u"Multipak 50 g tube"_s);
+        QCOMPARE(paste.quantity, 2);
+        QCOMPARE(paste.amount, 62.5);
+    }
+
+    void ptfePacksRoundUp()
+    {
+        QCOMPARE(reseal(m_project, SealKind::Thread, u"1/2"_s, u"flax-paste"_s, u"ptfe-tape"_s, 13),
+                 13);
+        const PartsRow row
+                = materialRow(partsList(m_project, { .sealing = u"Unipak"_s }), u"ptfe-tape"_s);
+        QVERIFY(row.product);
+        QCOMPARE(row.amount, 10.4); // a roll is 10 m
+        QCOMPARE(row.quantity, 2);
+    }
+
+    void sealingBrandWithoutThatMaterial()
+    {
+        const PartsRow row
+                = materialRow(partsList(m_project, { .sealing = u"Loctite"_s }), u"paste"_s);
+        QVERIFY(!row.product);
+        QCOMPARE(row.quantity, 0);
+        QCOMPARE(row.amount, 62.5);
+    }
+
+    void gasketsNeverBranded()
+    {
+        for (const QString &brand : productBrands(embeddedCatalog(), BrandGroup::Sealing)) {
+            const QList<PartsRow> rows
+                    = rowsOf(partsList(m_project, { .sealing = brand }), Kind::Gasket);
+            QCOMPARE(rows.size(), 1);
+            QVERIFY(!rows.first().product);
+            QCOMPARE(rows.first().quantity, 4);
+        }
+    }
+
+    void neverBorrowsABrand()
+    {
+        // Stout sells a union, Valtec none.
+        QCOMPARE(articlesOf(partsList(m_project, { .plumbing = u"Stout"_s }), u"union"_s),
+                 QStringList{ u"SFT-0041-000012"_s });
+        QCOMPARE(articlesOf(partsList(m_project, { .plumbing = u"Valtec"_s }), u"union"_s),
+                 QStringList{ QString() });
     }
 
 private:

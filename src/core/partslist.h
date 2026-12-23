@@ -16,7 +16,7 @@ enum class BrandGroup : std::uint8_t { Plumbing, LeakProtection, Sealing };
 
 struct Brands
 {
-    QString plumbing, leakProtection, sealing; // "" is any brand
+    QString plumbing{}, leakProtection{}, sealing{}; // "" is any brand
 };
 
 // A row of the parts list, as data; the app makes its text.
@@ -33,6 +33,12 @@ struct PartsRow
     double amount = 0;          // Pipe: m, the exact sum; Sealing: needed, in the use's unit
     std::optional<Product> product{};
 };
+
+// The selector an item's product is chosen by.
+[[nodiscard]] BrandGroup brandGroup(const Catalog &catalog, const QString &item);
+
+// Every brand with a product in that group, sorted case-insensitively.
+[[nodiscard]] QStringList productBrands(const Catalog &catalog, BrandGroup group);
 
 // The rows in the order of PartsRow::Kind.
 [[nodiscard]] QList<PartsRow> partsList(const Project &project, const Brands &brands);

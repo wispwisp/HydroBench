@@ -4,6 +4,7 @@
 #include <QHash>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -103,11 +104,61 @@ void addGasketRows(const Project &project, const QHash<QString, int> &fittings,
     }
 }
 
+// The first product in catalog order that fits the row, of its group's chosen brand only.
+void chooseProduct(const Catalog &catalog, const Brands &brands, PartsRow &row)
+{
+    if (row.kind == PartsRow::Kind::Gasket)
+        return;
+    QString brand;
+    switch (brandGroup(catalog, row.item)) {
+    case BrandGroup::Plumbing:
+        brand = brands.plumbing;
+        break;
+    case BrandGroup::LeakProtection:
+        brand = brands.leakProtection;
+        break;
+    case BrandGroup::Sealing:
+        brand = brands.sealing;
+        break;
+    }
+    // No product has an empty brand, so "any brand" finds none.
+    const QString line = !row.line ? QString() : *row.line == Line::Cold ? u"cold"_s : u"hot"_s;
+    const auto product = std::ranges::find_if(catalog.products, [&](const Product &p) {
+        return p.brand == brand && p.item == row.item && p.material == row.material
+                && (p.line.isEmpty() || p.line == line);
+    });
+    if (product == catalog.products.end())
+        return;
+    row.product = *product;
+    if (row.kind == PartsRow::Kind::Sealing) {
+        // Less a hair, so floating error doesn't add a pack to an exact multiple.
+        row.quantity = static_cast<int>(std::ceil(row.amount / product->packAmount - 1e-9));
+    }
+}
+
 } // namespace
+
+BrandGroup brandGroup(const Catalog &catalog, const QString &item)
+{
+    if (std::ranges::find(catalog.sealings, item, &SealingType::id) != catalog.sealings.end())
+        return BrandGroup::Sealing;
+    const PartType *part = catalog.part(item);
+    return part && part->leakProtection ? BrandGroup::LeakProtection : BrandGroup::Plumbing;
+}
+
+QStringList productBrands(const Catalog &catalog, BrandGroup group)
+{
+    QStringList brands;
+    for (const Product &product : catalog.products) {
+        if (brandGroup(catalog, product.item) == group && !brands.contains(product.brand))
+            brands << product.brand;
+    }
+    brands.sort(Qt::CaseInsensitive);
+    return brands;
+}
 
 QList<PartsRow> partsList(const Project &project, const Brands &brands)
 {
-    Q_UNUSED(brands)
     QList<PartsRow> rows;
     addPartRows(project, rows);
 
@@ -137,5 +188,7 @@ QList<PartsRow> partsList(const Project &project, const Brands &brands)
 
     addSealingRows(project, rows);
     addGasketRows(project, fittings, rows);
+    for (PartsRow &row : rows)
+        chooseProduct(project.catalog(), brands, row);
     return rows;
 }
