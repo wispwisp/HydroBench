@@ -4,7 +4,7 @@
 <context>
     <name>PartsListText</name>
     <message numerus="yes">
-        <location filename="../src/app/partslisttext.cpp" line="90"/>
+        <location filename="../src/app/partslisttext.cpp" line="91"/>
         <source>pack</source>
         <translation>
             <numerusform>pack</numerusform>

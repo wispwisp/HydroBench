@@ -2,6 +2,49 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru" sourcelanguage="en">
 <context>
+    <name>CabinetPrint</name>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="114"/>
+        <source>Cold</source>
+        <translation>Холодная</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="115"/>
+        <source>Hot</source>
+        <translation>Горячая</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="117"/>
+        <source>%1 m</source>
+        <translation>%1 м</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <source>No.</source>
+        <translation>№</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <source>Fixture</source>
+        <translation>Сантехприбор</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <source>Line</source>
+        <translation>Линия</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="126"/>
+        <source>Pipe</source>
+        <translation>Труба</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="126"/>
+        <source>Length</source>
+        <translation>Длина</translation>
+    </message>
+</context>
+<context>
     <name>Catalog</name>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="10"/>
@@ -658,12 +701,12 @@
 <context>
     <name>Conditions</name>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="48"/>
+        <location filename="../src/app/objectlabel.cpp" line="60"/>
         <source>cold riser</source>
         <translation>холодный стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="50"/>
+        <location filename="../src/app/objectlabel.cpp" line="62"/>
         <source>hot riser</source>
         <translation>горячий стояк</translation>
     </message>
@@ -723,17 +766,17 @@
         <translation>%1: тревога, протечка</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="77"/>
+        <location filename="../src/app/objectlabel.cpp" line="89"/>
         <source>joint %1 – %2</source>
         <translation>соединение %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="73"/>
+        <location filename="../src/app/objectlabel.cpp" line="85"/>
         <source>pipe to %1, cold</source>
         <translation>подводка к прибору «%1», холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="74"/>
+        <location filename="../src/app/objectlabel.cpp" line="86"/>
         <source>pipe to %1, hot</source>
         <translation>подводка к прибору «%1», горячая</translation>
     </message>
@@ -904,77 +947,77 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="442"/>
+        <location filename="../src/app/editorscene.cpp" line="460"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Щёлкните выход коллектора или вход прибора, чтобы начать трубу.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="490"/>
+        <location filename="../src/app/editorscene.cpp" line="508"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="490"/>
+        <location filename="../src/app/editorscene.cpp" line="508"/>
         <source>Hot</source>
         <translation>Горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="443"/>
+        <location filename="../src/app/editorscene.cpp" line="461"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Щёлкните вход прибора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="444"/>
+        <location filename="../src/app/editorscene.cpp" line="462"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="485"/>
+        <location filename="../src/app/editorscene.cpp" line="503"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Щёлкните подсвеченный отвод, чтобы подключить насос</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="492"/>
+        <location filename="../src/app/editorscene.cpp" line="510"/>
         <location filename="../src/app/tutorialtext.cpp" line="80"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="493"/>
+        <location filename="../src/app/editorscene.cpp" line="511"/>
         <location filename="../src/app/tutorialtext.cpp" line="74"/>
         <source>Burst hose</source>
         <translation>Разрыв шланга</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="494"/>
+        <location filename="../src/app/editorscene.cpp" line="512"/>
         <location filename="../src/app/tutorialtext.cpp" line="76"/>
         <source>Drip</source>
         <translation>Подтекание</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="496"/>
-        <location filename="../src/app/editorscene.cpp" line="1043"/>
+        <location filename="../src/app/editorscene.cpp" line="514"/>
+        <location filename="../src/app/editorscene.cpp" line="1099"/>
         <location filename="../src/app/tutorialtext.cpp" line="238"/>
         <source>Fault</source>
         <translation>Неисправность</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="497"/>
+        <location filename="../src/app/editorscene.cpp" line="515"/>
         <source>Clean strainer</source>
         <translation>Очистить фильтр</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="498"/>
+        <location filename="../src/app/editorscene.cpp" line="516"/>
         <source>Replace with a new one</source>
         <translation>Заменить на новое</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="499"/>
+        <location filename="../src/app/editorscene.cpp" line="517"/>
         <source>Replace everything broken</source>
         <translation>Заменить всё сломанное</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1259"/>
+        <location filename="../src/app/editorscene.cpp" line="1315"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>
@@ -1681,28 +1724,28 @@
 <context>
     <name>PartsListText</name>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="50"/>
+        <location filename="../src/app/partslisttext.cpp" line="51"/>
         <source>g</source>
         <translation>г</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="52"/>
+        <location filename="../src/app/partslisttext.cpp" line="53"/>
         <source>ml</source>
         <translation>мл</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="53"/>
-        <location filename="../src/app/partslisttext.cpp" line="83"/>
+        <location filename="../src/app/partslisttext.cpp" line="54"/>
+        <location filename="../src/app/partslisttext.cpp" line="84"/>
         <source>m</source>
         <translation>м</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="69"/>
+        <location filename="../src/app/partslisttext.cpp" line="70"/>
         <source>pcs</source>
         <translation>шт.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/partslisttext.cpp" line="90"/>
+        <location filename="../src/app/partslisttext.cpp" line="91"/>
         <source>pack</source>
         <translation>
             <numerusform>упаковка</numerusform>
@@ -1711,72 +1754,72 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="116"/>
+        <location filename="../src/app/partslisttext.cpp" line="119"/>
         <source>Any brand</source>
         <translation>Любой бренд</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="120"/>
+        <location filename="../src/app/partslisttext.cpp" line="123"/>
         <source>Parts list</source>
         <translation>Список деталей</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="121"/>
+        <location filename="../src/app/partslisttext.cpp" line="124"/>
         <source>Project</source>
         <translation>Проект</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="122"/>
+        <location filename="../src/app/partslisttext.cpp" line="125"/>
         <source>Date</source>
         <translation>Дата</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="123"/>
+        <location filename="../src/app/partslisttext.cpp" line="126"/>
         <source>Plumbing</source>
         <translation>Сантехника</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="124"/>
+        <location filename="../src/app/partslisttext.cpp" line="127"/>
         <source>Leak protection</source>
         <translation>Защита от протечек</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="125"/>
+        <location filename="../src/app/partslisttext.cpp" line="128"/>
         <source>Sealing</source>
         <translation>Уплотнение</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="155"/>
+        <location filename="../src/app/partslisttext.cpp" line="158"/>
         <source>Item</source>
         <translation>Наименование</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="155"/>
+        <location filename="../src/app/partslisttext.cpp" line="158"/>
         <source>Designation</source>
         <translation>Обозначение</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="156"/>
+        <location filename="../src/app/partslisttext.cpp" line="159"/>
         <source>Qty</source>
         <translation>Кол-во</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="156"/>
+        <location filename="../src/app/partslisttext.cpp" line="159"/>
         <source>Unit</source>
         <translation>Ед.</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="157"/>
+        <location filename="../src/app/partslisttext.cpp" line="160"/>
         <source>Brand</source>
         <translation>Бренд</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="157"/>
+        <location filename="../src/app/partslisttext.cpp" line="160"/>
         <source>Model</source>
         <translation>Модель</translation>
     </message>
     <message>
-        <location filename="../src/app/partslisttext.cpp" line="158"/>
+        <location filename="../src/app/partslisttext.cpp" line="161"/>
         <source>Article</source>
         <translation>Артикул</translation>
     </message>

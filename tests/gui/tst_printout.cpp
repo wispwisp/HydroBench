@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/cabinetprint.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
 #include "app/language.h"
@@ -63,6 +64,31 @@ bool near(qreal a, qreal b)
 {
     return std::abs(a - b) <= 0.5;
 }
+
+const QString kPpr = u"PPR pipe 20 (welded)"_s;
+const QString kDash = u"—"_s;
+
+// A white page of the given size in mm at 300 dpi.
+QImage paper(QSizeF mm)
+{
+    constexpr qreal dotsPerMm = 300 / 25.4;
+    QImage image((mm * dotsPerMm).toSize(), QImage::Format_RGB32);
+    image.fill(Qt::white);
+    image.setDotsPerMeterX(qRound(dotsPerMm * 1000));
+    image.setDotsPerMeterY(qRound(dotsPerMm * 1000));
+    return image;
+}
+
+bool hasDarkPixel(const QImage &image, const QRect &rect)
+{
+    for (int y = rect.top(); y <= rect.bottom(); ++y) {
+        for (int x = rect.left(); x <= rect.right(); ++x) {
+            if (qGray(image.pixel(x, y)) < 128)
+                return true;
+        }
+    }
+    return false;
+}
 } // namespace
 
 class TestPrintout : public QObject
@@ -80,6 +106,15 @@ private slots:
     void printSceneShowsSetPoints();
     void printLookIsBlackOnWhite();
     void printSceneIsTheSameInBothThemes();
+    void fixtureRowsForTheTutorialUnit();
+    void unpipedFixtureGetsDashes();
+    void twoOfATypeAreNumberedByName();
+    void noFixturesNoRows();
+    void rowsInRussianAndKazakh();
+    void titleBlockLinesFollowTheLanguage();
+    void tableWrapsLongCells();
+    void tableStaysInsideItsRect();
+    void tableCutsNoHeading();
 
 private:
     [[nodiscard]] std::unique_ptr<EditorScene> sceneOf(SceneLook look)
@@ -292,6 +327,182 @@ void TestPrintout::printSceneIsTheSameInBothThemes()
     Theme::apply(Theme::Mode::Light);
     QVERIFY(shot(SceneLook::Screen) != darkScreen);
     QVERIFY(shot(SceneLook::Print) == darkPrint);
+}
+
+void TestPrintout::fixtureRowsForTheTutorialUnit()
+{
+    const QList<FixtureRow> expected{
+        { u"1"_s, u"Kitchen mixer"_s, u"Cold"_s, kPpr, u"8.0 m"_s },
+        { {}, {}, u"Hot"_s, kPpr, u"8.0 m"_s },
+        { u"2"_s, u"Washbasin mixer"_s, u"Cold"_s, kPpr, u"2.0 m"_s },
+        { {}, {}, u"Hot"_s, kPpr, u"2.0 m"_s },
+        { u"3"_s, u"Bath and shower mixer"_s, u"Cold"_s, kPpr, u"3.0 m"_s },
+        { {}, {}, u"Hot"_s, kPpr, u"3.0 m"_s },
+        { u"4"_s, u"Toilet cistern"_s, u"Cold"_s, kPpr, u"1.5 m"_s },
+        { u"5"_s, u"Washing machine"_s, u"Cold"_s, kPpr, u"3.0 m"_s },
+        { u"6"_s, u"Dishwasher"_s, u"Cold"_s, kPpr, u"8.0 m"_s },
+    };
+    QCOMPARE(fixtureRows(*m_project), expected);
+    QCOMPARE(fixtureTableHeader(),
+             (QStringList{ u"No."_s, u"Fixture"_s, u"Line"_s, u"Pipe"_s, u"Length"_s }));
+}
+
+void TestPrintout::unpipedFixtureGetsDashes()
+{
+    const QString dishwasher = fixtureOf(*m_project, u"dishwasher"_s);
+    QString pipeId;
+    for (const Pipe &pipe : m_project->pipes()) {
+        if (pipe.inlet.id == dishwasher)
+            pipeId = pipe.id;
+    }
+    QVERIFY(m_project->removePipe(pipeId));
+    const QList<FixtureRow> rows = fixtureRows(*m_project);
+    QCOMPARE(rows.size(), 9);
+    QCOMPARE(rows.last(), (FixtureRow{ u"6"_s, u"Dishwasher"_s, kDash, kDash, kDash }));
+}
+
+void TestPrintout::twoOfATypeAreNumberedByName()
+{
+    const double x = m_project->fixtureRect(fixtureOf(*m_project, u"dishwasher"_s)).right() + 50;
+    QVERIFY(!m_project->addFixture({ .id = {}, .type = u"kitchen-mixer"_s, .x = x }).isEmpty());
+    const QList<FixtureRow> rows = fixtureRows(*m_project);
+    QCOMPARE(rows.size(), 10);
+    QCOMPARE(rows.first().fixture, u"Kitchen mixer 1"_s);
+    QCOMPARE(rows.last(), (FixtureRow{ u"7"_s, u"Kitchen mixer 2"_s, kDash, kDash, kDash }));
+}
+
+void TestPrintout::noFixturesNoRows()
+{
+    const Project empty(embeddedCatalog());
+    QCOMPARE(fixtureRows(empty), QList<FixtureRow>());
+    const QImage device = paper({ 10, 10 });
+    QCOMPARE(FixtureTable(fixtureRows(empty), device).height(1000), 0.0);
+}
+
+void TestPrintout::rowsInRussianAndKazakh()
+{
+    installLanguage(Language::Russian);
+    QCOMPARE(fixtureTableHeader(),
+             (QStringList{ u"№"_s, u"Сантехприбор"_s, u"Линия"_s, u"Труба"_s, u"Длина"_s }));
+    QCOMPARE(fixtureRows(*m_project).value(0),
+             (FixtureRow{ u"1"_s, u"Смеситель для кухни"_s, u"Холодная"_s,
+                          u"Труба PPR 20 (сварка)"_s, u"8,0 м"_s }));
+    QCOMPARE(fixtureRows(*m_project).value(1).line, u"Горячая"_s);
+
+    installLanguage(Language::Kazakh);
+    QCOMPARE(fixtureTableHeader(),
+             (QStringList{ u"№"_s, u"Құрал"_s, u"Желі"_s, u"Құбыр"_s, u"Ұзындық"_s }));
+    QCOMPARE(fixtureRows(*m_project).value(0),
+             (FixtureRow{ u"1"_s, u"Ас үй араластырғышы"_s, u"Суық"_s,
+                          u"PPR құбыры 20 (дәнекерлеу)"_s, u"8,0 м"_s }));
+    QCOMPARE(fixtureRows(*m_project).value(1).line, u"Ыстық"_s);
+}
+
+void TestPrintout::titleBlockLinesFollowTheLanguage()
+{
+    const QDate date(2026, 12, 23);
+    QCOMPARE(titleBlockLines(u"Flat 12"_s, date),
+             (QStringList{ u"Flat 12"_s, QLocale(u"en"_s).toString(date, QLocale::ShortFormat) }));
+    installLanguage(Language::Russian);
+    QCOMPARE(titleBlockLines(u"Flat 12"_s, date), (QStringList{ u"Flat 12"_s, u"23.12.2026"_s }));
+    installLanguage(Language::Kazakh);
+    const QStringList kazakh = titleBlockLines(u"Flat 12"_s, date);
+    QCOMPARE(kazakh,
+             (QStringList{ u"Flat 12"_s, QLocale(u"kk"_s).toString(date, QLocale::ShortFormat) }));
+    QCOMPARE(titleBlockSize(kazakh), QSizeF(80, 16));
+
+    QImage page = paper({ 90, 26 });
+    const qreal unit = page.logicalDpiX() / 25.4;
+    QPainter painter(&page);
+    paintTitleBlock(painter, QRectF(QPointF(5, 5) * unit, titleBlockSize(kazakh) * unit), kazakh,
+                    unit);
+    painter.end();
+    QLabel preview;
+    preview.setPixmap(QPixmap::fromImage(page));
+    preview.resize(page.size());
+    QVERIFY(saveScreenshot(preview, u"f17"_s, u"title-kk"_s));
+    QVERIFY(hasDarkPixel(page, QRectF(8 * unit, 8 * unit, 60 * unit, 10 * unit).toRect()));
+}
+
+void TestPrintout::tableWrapsLongCells()
+{
+    installLanguage(Language::Kazakh);
+    const QImage device = paper({ 10, 10 });
+    const qreal unit = device.logicalDpiX() / 25.4;
+    const FixtureTable table(fixtureRows(*m_project), device);
+    QVERIFY2(table.height(95 * unit) > table.height(180 * unit),
+             qPrintable(u"%1 %2"_s.arg(table.height(95 * unit)).arg(table.height(180 * unit))));
+}
+
+void TestPrintout::tableStaysInsideItsRect()
+{
+    installLanguage(Language::Kazakh);
+    QImage page = paper({ 115, 250 });
+    const qreal unit = page.logicalDpiX() / 25.4;
+    const FixtureTable table(fixtureRows(*m_project), page);
+    const QRectF rect(10 * unit, 10 * unit, 95 * unit, table.height(95 * unit));
+    QVERIFY(rect.bottom() + 10 * unit < page.height());
+    page = page.copy(0, 0, page.width(), qRound(rect.bottom() + 10 * unit));
+    QPainter painter(&page);
+    table.paint(painter, rect);
+    painter.end();
+
+    QLabel preview;
+    preview.setPixmap(QPixmap::fromImage(page));
+    preview.resize(page.size());
+    QVERIFY(saveScreenshot(preview, u"f17"_s, u"table-kk"_s));
+
+    const QRectF allowed = rect.adjusted(-0.5 * unit, -0.5 * unit, 0.5 * unit, 0.5 * unit);
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            if (page.pixel(x, y) != qRgb(255, 255, 255))
+                QVERIFY2(allowed.contains(QPointF(x + 0.5, y + 0.5)),
+                         qPrintable(u"%1 %2"_s.arg(x).arg(y)));
+        }
+    }
+
+    // Each header cell, clear of the grid lines.
+    double left = rect.left();
+    for (const double width : { 8.0, 27.5, 16.0, 27.5, 16.0 }) {
+        const QRectF cell(left + 0.5 * unit, rect.top() + 0.5 * unit, (width - 1) * unit, 4 * unit);
+        QVERIFY2(hasDarkPixel(page, cell.toRect()), qPrintable(QString::number(left / unit)));
+        left += width * unit;
+    }
+}
+
+// "Ұзындық" in bold is wider than the Length column less its padding.
+void TestPrintout::tableCutsNoHeading()
+{
+    installLanguage(Language::Kazakh);
+    QImage page = paper({ 115, 250 });
+    const qreal unit = page.logicalDpiX() / 25.4;
+    const FixtureTable table(fixtureRows(*m_project), page);
+    const QRectF rect(10 * unit, 10 * unit, 95 * unit, table.height(95 * unit));
+    QPainter painter(&page);
+    table.paint(painter, rect);
+    painter.end();
+
+    QFont font = QApplication::font();
+    font.setPointSizeF(8);
+    font.setBold(true);
+    const qreal word = QFontMetricsF(font, &page).tightBoundingRect(u"Ұзындық"_s).width();
+
+    // The ink's width in the Length heading, between the grid lines.
+    const QRect cell
+            = QRectF(rect.right() - 15.7 * unit, rect.top() + 0.5 * unit, 15.4 * unit, 3.5 * unit)
+                      .toRect();
+    int first = cell.right();
+    int last = cell.left();
+    for (int x = cell.left(); x <= cell.right(); ++x) {
+        if (hasDarkPixel(page, QRect(x, cell.top(), 1, cell.height()))) {
+            first = std::min(first, x);
+            last = std::max(last, x);
+        }
+    }
+    QVERIFY2(last - first + 1 >= word - 0.5 * unit,
+             qPrintable(u"ink %1, word %2, column %3 px"_s.arg(last - first + 1)
+                                .arg(word)
+                                .arg(16 * unit)));
 }
 
 QTEST_MAIN(TestPrintout)
