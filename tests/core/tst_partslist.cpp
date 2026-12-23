@@ -196,13 +196,15 @@ private slots:
             }
         }
         QVERIFY(plain);
+        const Joint before = plain.value_or(Joint{});
         Counts expected = countsOf(m_project, Kind::Fitting);
-        QVERIFY(m_project.setJointChoice(plain->key, { FittingWay::Union, {} }));
-        for (const LinkedFitting &linked : plain->fittings)
+        QVERIFY(m_project.setJointChoice(before.key, { FittingWay::Union, {} }));
+        for (const LinkedFitting &linked : before.fittings)
             --expected[linked.fitting];
-        const std::optional<Joint> joined = m_project.joint(plain->key);
+        const std::optional<Joint> joined = m_project.joint(before.key);
         QVERIFY(joined);
-        for (const LinkedFitting &linked : joined->fittings)
+        const Joint after = joined.value_or(Joint{});
+        for (const LinkedFitting &linked : after.fittings)
             ++expected[linked.fitting];
         expected.removeIf([](const auto &entry) { return entry.value() == 0; });
         QCOMPARE(countsOf(m_project, Kind::Fitting), expected);
@@ -431,12 +433,12 @@ private slots:
         const QList<PartsRow> rows = partsList(m_project, { .sealing = u"Unipak"_s });
         const PartsRow flax = materialRow(rows, u"flax"_s);
         QVERIFY(flax.product);
-        QCOMPARE(flax.product->model, u"Unigarn 100 g"_s);
+        QCOMPARE(flax.product.value_or(Product{}).model, u"Unigarn 100 g"_s);
         QCOMPARE(flax.quantity, 1); // 62.5 g
         QCOMPARE(flax.amount, 62.5);
         const PartsRow paste = materialRow(rows, u"paste"_s);
         QVERIFY(paste.product);
-        QCOMPARE(paste.product->model, u"Multipak 50 g tube"_s);
+        QCOMPARE(paste.product.value_or(Product{}).model, u"Multipak 50 g tube"_s);
         QCOMPARE(paste.quantity, 2);
         QCOMPARE(paste.amount, 62.5);
     }
@@ -492,7 +494,7 @@ private:
         const std::optional<Spot> spot = m_project.spot(id);
         QVERIFY(spot);
         QVERIFY(m_project.removePart(id));
-        QVERIFY(!m_project.addPart(partOf(type), *spot).isEmpty());
+        QVERIFY(!m_project.addPart(partOf(type), spot.value_or(Spot{})).isEmpty());
     }
 
     Project m_project{ embeddedCatalog() };

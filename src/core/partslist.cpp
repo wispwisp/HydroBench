@@ -16,8 +16,9 @@ void addPartRows(const Project &project, QList<PartsRow> &rows)
     for (const QString &id : project.partIds()) {
         const QString &type = project.part(id)->type;
         std::optional<Line> line;
-        if (project.catalog().part(type)->mount == Mount::Manifold)
-            line = project.spot(id)->line;
+        const std::optional<Spot> spot = project.spot(id);
+        if (spot && project.catalog().part(type)->mount == Mount::Manifold)
+            line = spot->line;
         auto row = std::ranges::find_if(
                 rows, [&](const PartsRow &r) { return r.item == type && r.line == line; });
         if (row == rows.end()) {
