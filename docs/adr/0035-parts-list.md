@@ -57,8 +57,10 @@ maker's figure. No maker states a use per seal on a domain listed for its brand
 
 **Nut connectors and their gaskets are listed** (the owner's choice). The
 catalog's meter, Valtec VLF-15U-L, is sold without nut connectors, so they are
-a fitting row, and each gets a gasket row of its nut's size. A union's gasket
-comes with the union.
+a fitting row, and the gaskets are one row per thread size, with one gasket per
+nut connector of that size. A union's gasket comes with the union. A gasket
+chosen as the sealing on any other seal is not a row, and gasket rows never take
+a brand's product.
 
 **New catalog keys,** which amend ADR 0013:
 
@@ -80,17 +82,20 @@ the board only. This amends ADR 0034.
 current language. The CSV is UTF-8 with a BOM, `;` and CRLF. The PDF is a
 `QTextDocument` written to `QPdfWriter` (Qt Gui, no new module): A4 portrait,
 black on white, 7 pt with set column shares, as the automatic layout squeezed
-the item column. The tutorial unit's list fits one A4 page, and the scenario
-test pins that; longer lists continue onto further pages. The 7 pt table and its
-column shares leave about two rows of slack on that page, so a font set that
-wraps more could push it to two pages. Both leave out Brand, Model and Article
-only when all three selectors are on "Any brand".
+the item column. The tutorial unit's full list fits one A4 page in en, ru and kk
+with all three brands chosen (pinned by `pdfIsA4`) and in the scenario's export
+(pinned by the scenario); longer lists or longer translations continue onto
+further pages, the header repeating. The app embeds DejaVu Sans
+(`setupApplication`), so the layout does not depend on the system's fonts; the
+7 pt table leaves roughly 30 pt of slack in ru. Both exports leave out Brand,
+Model and Article only when all three selectors are on "Any brand".
 
 **The tutorial** ([ADR 0029](0029-tutorial.md)) has a new action,
 `openPartsList`, on a page "The parts list" between "Running water" and "Your
-water unit is ready". The app ticks it off when the list opens, from the panel's
-button or the View menu. Opening a
-panel isn't a `UserAction`, so the gate doesn't see it.
+water unit is ready". The app ticks it off when the list opens, from the
+tutorial panel's "Parts list" button or View → Parts list; Next on that page
+opens the list. Opening a panel isn't a `UserAction`, so the gate doesn't see
+it.
 
 ## Rejected alternatives
 
