@@ -3,6 +3,7 @@
 
 #include "app/language.h"
 #include "app/theme.h"
+#include "core/partslist.h"
 
 #include <QString>
 #include <QStringList>
@@ -34,5 +35,8 @@ bool savedTutorialEnded();                      // false when unset
 void saveTutorialEnded(bool ended);
 QStringList savedRecentFiles(); // absolute paths, newest first
 void saveRecentFiles(const QStringList &files);
+// The brand chosen for one of the parts list's groups; "" (any brand) when unset.
+QString savedBrand(BrandGroup group);
+void saveBrand(BrandGroup group, const QString &brand);
 
 } // namespace Settings

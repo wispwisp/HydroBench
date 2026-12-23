@@ -14,6 +14,19 @@ QSettings open()
     return { QSettings::IniFormat, QSettings::UserScope, QStringLiteral("hydrobench"),
              QStringLiteral("hydrobench") };
 }
+
+QString brandKey(BrandGroup group)
+{
+    switch (group) {
+    case BrandGroup::Plumbing:
+        return QStringLiteral("partsList/plumbingBrand");
+    case BrandGroup::LeakProtection:
+        return QStringLiteral("partsList/leakProtectionBrand");
+    case BrandGroup::Sealing:
+        break;
+    }
+    return QStringLiteral("partsList/sealingBrand");
+}
 } // namespace
 
 std::optional<Language> savedLanguage()
@@ -117,6 +130,16 @@ QStringList savedRecentFiles()
 void saveRecentFiles(const QStringList &files)
 {
     open().setValue(QStringLiteral("recentFiles"), files);
+}
+
+QString savedBrand(BrandGroup group)
+{
+    return open().value(brandKey(group)).toString();
+}
+
+void saveBrand(BrandGroup group, const QString &brand)
+{
+    open().setValue(brandKey(group), brand);
 }
 
 } // namespace Settings

@@ -9,6 +9,7 @@
 #include "app/filesuffix.h"
 #include "app/language.h"
 #include "app/palettewidget.h"
+#include "app/partslistpanel.h"
 #include "app/pressuretestpanel.h"
 #include "app/pressuretesttext.h"
 #include "app/propertiespanel.h"
@@ -164,6 +165,18 @@ MainWindow::MainWindow(QWidget *parent)
     m_resultsDock->hide();
     connect(m_results, &ResultsPanel::objectClicked, m_scene, &EditorScene::selectObject);
 
+    m_partsListDock = new QDockWidget(this);
+    m_partsListDock->setObjectName(QStringLiteral("partsListDock"));
+    m_partsListDock->setFeatures(QDockWidget::DockWidgetClosable);
+    m_partsListDock->setAllowedAreas(Qt::BottomDockWidgetArea);
+    m_partsListDock->toggleViewAction()->setVisible(false);
+    m_partsList = new PartsListPanel(*m_project);
+    m_partsListDock->setWidget(m_partsList);
+    m_partsListDock->installEventFilter(this);
+    addDockWidget(Qt::BottomDockWidgetArea, m_partsListDock);
+    tabifyDockWidget(m_resultsDock, m_partsListDock);
+    m_partsListDock->hide();
+
     m_undoAction = new QAction(this);
     m_undoAction->setObjectName(QStringLiteral("undoAction"));
     m_undoAction->setShortcut(QKeySequence::Undo);
@@ -291,6 +304,15 @@ MainWindow::MainWindow(QWidget *parent)
         updateResults();
     });
     m_viewMenu->addAction(m_resultsAction);
+    m_partsListAction = new QAction(this);
+    m_partsListAction->setObjectName(QStringLiteral("partsListAction"));
+    m_partsListAction->setCheckable(true);
+    connect(m_partsListAction, &QAction::toggled, this, [this](bool shown) {
+        m_partsListDock->setVisible(shown);
+        if (shown)
+            m_partsListDock->raise();
+    });
+    m_viewMenu->addAction(m_partsListAction);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_settingsMenu->setObjectName(QStringLiteral("settingsMenu"));
@@ -550,7 +572,8 @@ MainWindow::MainWindow(QWidget *parent)
 // The commands, the editor and the scene refer to the project, which as the older child would
 // otherwise be deleted first. The properties panel holds the editor and reacts to focus loss, so
 // it goes before them, as do the pressure test panel, which holds the editor and the simulation,
-// and the results panel, which holds the project and the simulation.
+// the results panel, which holds the project and the simulation, and the parts list, which holds
+// the project.
 MainWindow::~MainWindow()
 {
     // Clearing the undo stack clears the status bar, whose idle text reads what is deleted first.
@@ -558,6 +581,7 @@ MainWindow::~MainWindow()
     delete m_properties;
     delete m_testDock;
     delete m_resultsDock;
+    delete m_partsListDock;
     delete m_scene;
     delete m_simulation;
     delete m_editor;
@@ -610,6 +634,8 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     // Only the close button closes it: details going off or the window minimised only hide it.
     if (watched == m_resultsDock && event->type() == QEvent::Close)
         m_resultsAction->setChecked(false);
+    if (watched == m_partsListDock && event->type() == QEvent::Close)
+        m_partsListAction->setChecked(false);
     return QMainWindow::eventFilter(watched, event);
 }
 
@@ -686,6 +712,7 @@ void MainWindow::retranslateUi()
     m_fitAction->setText(tr("Fit to window"));
     m_flowArrowsAction->setText(tr("Show flow arrows"));
     m_resultsAction->setText(tr("Results"));
+    m_partsListAction->setText(tr("Parts list"));
     m_settingsMenu->setTitle(tr("Settings"));
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
@@ -719,6 +746,7 @@ void MainWindow::retranslateUi()
     m_properties->setWindowTitle(tr("Properties"));
     m_testDock->setWindowTitle(tr("Pressure test"));
     m_resultsDock->setWindowTitle(tr("Results"));
+    m_partsListDock->setWindowTitle(tr("Parts list"));
     m_scene->retranslate();
     refreshIdleMessage();
 }
@@ -816,6 +844,7 @@ bool MainWindow::maybeSave()
 void MainWindow::setFilePath(const QString &path)
 {
     m_filePath = path;
+    m_partsList->setProjectName(QFileInfo(path).completeBaseName());
     updateTitle();
 }
 
@@ -950,6 +979,8 @@ void MainWindow::updateResults()
     if (shown)
         resizeDocks({ m_resultsDock }, { m_resultsDock->sizeHint().height() }, Qt::Vertical);
     m_resultsDock->setVisible(shown);
+    if (shown)
+        m_resultsDock->raise(); // in front of the parts list's tab
 }
 
 // Each page starts with the tutorial's dock at its height, above Properties and the test's dock.

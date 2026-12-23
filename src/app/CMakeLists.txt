@@ -3,7 +3,8 @@ qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp langu
     svgpixmap.cpp readings.cpp palettewidget.cpp editcommands.cpp editor.cpp editorscene.cpp canvasview.cpp
     sceneitems.cpp propertiespanel.cpp objectlabel.cpp conditiontext.cpp eventtext.cpp filesuffix.cpp pressuretesttext.cpp pressuretestpanel.cpp
     tutorialtext.cpp tutorialpanel.cpp tutorialcontroller.cpp ringoverlay.cpp
-    engineeringtext.cpp valuerow.cpp resultstext.cpp resultstable.cpp eventlog.cpp resultspanel.cpp)
+    engineeringtext.cpp valuerow.cpp resultstext.cpp resultstable.cpp eventlog.cpp resultspanel.cpp
+    partslisttext.cpp partslistpanel.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
