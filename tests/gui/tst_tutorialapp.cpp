@@ -393,7 +393,7 @@ void TestTutorialApp::startShowsPageOne()
     QVERIFY(!(dock->features() & QDockWidget::DockWidgetClosable));
     QCOMPARE(window->dockWidgetArea(dock), Qt::RightDockWidgetArea);
     QVERIFY(dock->geometry().bottom() <= named<QDockWidget>("propertiesDock")->geometry().top());
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
     QCOMPARE(text("tutorialTitleLabel"), embeddedTutorial().at(0).title);
     QCOMPARE(text("tutorialTextLabel"), embeddedTutorial().at(0).text);
     QCOMPARE(text("tutorialInstructionLabel"), u"Done. Press Next to go on."_s);
@@ -460,7 +460,7 @@ void TestTutorialApp::nextDoesThePageThenGoesOn()
     QVERIFY(start(page));
     QVERIFY(project.partIds().isEmpty());
     QVERIFY(!tutorial().isStepDone());
-    QCOMPARE(text("tutorialStepLabel"), u"Page 2 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 2 of 25"_s);
     QVERIFY(named<QPushButton>("tutorialBackButton")->isEnabled());
 
     click("tutorialNextButton");
@@ -472,7 +472,7 @@ void TestTutorialApp::nextDoesThePageThenGoesOn()
 
     click("tutorialNextButton");
     QCOMPARE(tutorial().step(), pageOf(u"cold-motorized-valve"_s));
-    QCOMPARE(text("tutorialStepLabel"), u"Page 3 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 3 of 25"_s);
     QCOMPARE(text("tutorialTitleLabel"), embeddedTutorial().at(page + 1).title);
     QVERIFY(text("tutorialInstructionLabel").contains(u"BV1"_s)); // below it
 }
@@ -595,7 +595,7 @@ void TestTutorialApp::finishOnTheStoppingPage()
 {
     Project &project = window->project();
     QVERIFY(start(pageOf(u"stop"_s)));
-    QCOMPARE(text("tutorialStepLabel"), u"Page 24 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 25 of 25"_s);
     // The replay showed the test's dock and hid it again; the tutorial's dock keeps the most room.
     QVERIFY(named<QDockWidget>("tutorialDock")->height()
             > named<QDockWidget>("propertiesDock")->height());
@@ -669,7 +669,7 @@ void TestTutorialApp::helpTutorialAsksFirst()
     controller = window->findChild<TutorialController *>();
     QVERIFY(controller);
     QCOMPARE(tutorial().step(), 0);
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
     QVERIFY(project.partIds().isEmpty());
 }
 
@@ -682,7 +682,7 @@ void TestTutorialApp::helpTutorialRestartsWhileRunning()
     QVERIFY(!opensDialog([this] { chooseTutorial(); }));
     QVERIFY(window->tutorialRunning());
     QCOMPARE(tutorial().step(), 0);
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
     QVERIFY(project.partIds().isEmpty());
 }
 
@@ -711,7 +711,7 @@ void TestTutorialApp::languageSwitchKeepsThePage()
     QCOMPARE(text("tutorialTitleLabel"),
              QCoreApplication::translate("Tutorial", step.title.toUtf8().constData()));
     QVERIFY(text("tutorialTitleLabel") != step.title);
-    QCOMPARE(text("tutorialStepLabel"), u"Страница 5 из 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Страница 5 из 25"_s);
     QCOMPARE(named<QPushButton>("tutorialNextButton")->text(), u"Далее"_s);
     QVERIFY2(text("tutorialInstructionLabel").startsWith(u"Перетащите"_s),
              qPrintable(text("tutorialInstructionLabel")));

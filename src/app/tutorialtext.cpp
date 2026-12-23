@@ -265,6 +265,8 @@ QString instructionText(const Tutorial &tutorial, const Project &project,
         return TutorialText::tr("Press %1 until the needle falls to %2.")
                 .arg(QCoreApplication::translate("PressureTestPanel", "Release"),
                      pressureText(action.value));
+    case Kind::OpenPartsList:
+        return TutorialText::tr("Open the parts list.");
     case Kind::Wait:
         return waitText(action.until);
     }

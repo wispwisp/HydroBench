@@ -31,6 +31,7 @@ TutorialPanel::TutorialPanel(QWidget *parent)
     , m_title(namedLabel("tutorialTitleLabel", this))
     , m_text(namedLabel("tutorialTextLabel", this))
     , m_instruction(namedLabel("tutorialInstructionLabel", this))
+    , m_partsList(namedButton("tutorialPartsListButton", this))
     , m_back(namedButton("tutorialBackButton", this))
     , m_next(namedButton("tutorialNextButton", this))
     , m_save(namedButton("tutorialSaveButton", this))
@@ -46,6 +47,7 @@ TutorialPanel::TutorialPanel(QWidget *parent)
     bold.setBold(true);
     m_instruction->setFont(bold);
     m_skip->setFlat(true);
+    m_partsList->hide();
     m_save->hide();
     m_finish->hide();
 
@@ -68,6 +70,7 @@ TutorialPanel::TutorialPanel(QWidget *parent)
     layout->addWidget(scroll, 1);
     layout->addSpacing(layout->spacing());
     layout->addWidget(m_instruction);
+    layout->addWidget(m_partsList);
     auto *buttons = new QHBoxLayout;
     buttons->addWidget(m_back);
     buttons->addWidget(m_next, 1);
@@ -82,6 +85,7 @@ TutorialPanel::TutorialPanel(QWidget *parent)
     connect(m_next, &QPushButton::clicked, this, &TutorialPanel::nextClicked);
     connect(m_save, &QPushButton::clicked, this, &TutorialPanel::saveClicked);
     connect(m_finish, &QPushButton::clicked, this, &TutorialPanel::finishClicked);
+    connect(m_partsList, &QPushButton::clicked, this, &TutorialPanel::partsListClicked);
     connect(m_skip, &QPushButton::clicked, this, &TutorialPanel::skipClicked);
 }
 
@@ -96,6 +100,7 @@ void TutorialPanel::setStep(int step, int count, const QString &title, const QSt
     m_back->setEnabled(step > 0);
     m_next->setText(ending ? tr("See what can go wrong") : tr("Next"));
     m_next->setVisible(!last);
+    m_partsList->setText(tr("Parts list"));
     m_save->setText(tr("Save…"));
     m_save->setVisible(ending);
     m_finish->setText(tr("Finish"));
@@ -116,4 +121,14 @@ QPushButton *TutorialPanel::finishButton() const
 QPushButton *TutorialPanel::saveButton() const
 {
     return m_save;
+}
+
+QPushButton *TutorialPanel::partsListButton() const
+{
+    return m_partsList;
+}
+
+void TutorialPanel::showPartsListButton(bool shown)
+{
+    m_partsList->setVisible(shown);
 }

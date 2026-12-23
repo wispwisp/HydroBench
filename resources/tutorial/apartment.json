@@ -264,6 +264,14 @@
       ]
     },
     {
+      "id": "parts-list",
+      "title": "The parts list",
+      "text": "Before you go shopping, look at the parts list. It shows what to buy for this unit: parts, fittings, pipe and sealing. The three brand selectors at the top fill in real models, and you can save the list as PDF or CSV.",
+      "actions": [
+        {"do": "openPartsList"}
+      ]
+    },
+    {
       "id": "stop",
       "title": "Your water unit is ready",
       "text": "You have built a flat's water unit: on each line a ball valve, a motorized valve, a strainer, a meter, a check valve, a reducer between two gauges and a water-hammer arrestor, then the manifolds and six fixtures. You tested the hot line, found the badly sealed joint, fixed it and turned the water on.\n\nSave your unit to keep it. Go on to see what can go wrong, or finish the tutorial here.",

@@ -69,6 +69,7 @@ signals:
     void skipRequested();
     void finishRequested();
     void saveRequested();
+    void partsListRequested();      // the tutorial panel's Parts list button, or Next on its page
     void hint(const QString &text); // for the status bar
 
 protected:

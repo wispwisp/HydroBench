@@ -252,6 +252,8 @@ TutorialAction parseAction(const QJsonObject &o, const Catalog &catalog, const Q
         a.value = o.value("value").toDouble(-1); // 0 lets all the pressure out
         if (!(a.value >= 0))
             errors << u"%1: needs a value of 0 or more"_s.arg(where);
+    } else if (kind == u"openPartsList") {
+        a.kind = Kind::OpenPartsList;
     } else if (kind == u"wait") {
         a.kind = Kind::Wait;
         const QString until = o.value("until").toString();
@@ -567,6 +569,20 @@ Refusal Tutorial::check(const UserAction &action) const
     return { Reason::NotNow };
 }
 
+bool Tutorial::partsListOpened()
+{
+    const TutorialAction *action = nextAction();
+    if (!action || action->kind != TutorialAction::Kind::OpenPartsList)
+        return false;
+    const bool wasBusy = std::exchange(m_busy, true);
+    ++m_done;
+    noteWait();
+    tickOff();
+    m_busy = wasBusy;
+    emit progressed();
+    return true;
+}
+
 int Tutorial::step() const
 {
     return m_step;
@@ -750,6 +766,8 @@ bool Tutorial::happened(const TutorialAction &action) const
         return m_simulation.needle() >= action.value - 1e-9;
     case Kind::Release:
         return m_simulation.needle() <= action.value + 1e-9;
+    case Kind::OpenPartsList:
+        return false;
     case Kind::Wait:
         switch (action.until) {
         case Until::Seconds:
@@ -863,6 +881,8 @@ bool Tutorial::perform(const TutorialAction &action)
         }
         return happened(action);
     }
+    case Kind::OpenPartsList:
+        return true; // the list is the app's: the model has nothing to do
     case Kind::Wait:
         break;
     }

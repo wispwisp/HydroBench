@@ -110,6 +110,8 @@ TutorialController::TutorialController(const TutorialParts &parts, QObject *pare
     connect(&parts.panel, &TutorialPanel::finishClicked, this,
             &TutorialController::finishRequested);
     connect(&parts.panel, &TutorialPanel::saveClicked, this, &TutorialController::saveRequested);
+    connect(&parts.panel, &TutorialPanel::partsListClicked, this,
+            &TutorialController::partsListRequested);
     parts.panel.installEventFilter(this); // its LanguageChange
 }
 
@@ -283,6 +285,9 @@ RingTargets TutorialController::ringTargets() const
     case Kind::Release:
         targets.widgets = { widget(u"releaseButton"_s) };
         break;
+    case Kind::OpenPartsList:
+        targets.widgets = { m_parts.panel.partsListButton() };
+        break;
     case Kind::Wait:
         break;
     }
@@ -349,6 +354,9 @@ void TutorialController::refresh()
     m_parts.panel.setStep(step, static_cast<int>(ending - steps.begin()) + 1,
                           tutorialText(current.title), tutorialText(current.text), instruction(),
                           current.ending, step == steps.size() - 1);
+    const TutorialAction *action = m_tutorial->nextAction();
+    m_parts.panel.showPartsListButton(action
+                                      && action->kind == TutorialAction::Kind::OpenPartsList);
     layRings();
 }
 
@@ -448,7 +456,10 @@ void TutorialController::dropGestures()
 void TutorialController::next()
 {
     dropGestures();
-    if (!m_tutorial->isStepDone()) {
+    const TutorialAction *action = m_tutorial->nextAction();
+    if (action && action->kind == TutorialAction::Kind::OpenPartsList) {
+        emit partsListRequested(); // only the app can do it
+    } else if (action) {
         m_waitTimer->stop();
         m_tutorial->finishStep();
     } else {

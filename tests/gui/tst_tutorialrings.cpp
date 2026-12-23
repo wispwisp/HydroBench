@@ -255,6 +255,9 @@ TestTutorialRings::Expected TestTutorialRings::expected() const
     case Kind::Release:
         want.widget = named<QWidget>("releaseButton");
         break;
+    case Kind::OpenPartsList:
+        want.widget = named<QWidget>("tutorialPartsListButton");
+        break;
     case Kind::Wait:
         break;
     }

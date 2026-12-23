@@ -19,12 +19,15 @@ public:
     [[nodiscard]] QPushButton *nextButton() const;
     [[nodiscard]] QPushButton *finishButton() const;
     [[nodiscard]] QPushButton *saveButton() const;
+    [[nodiscard]] QPushButton *partsListButton() const;
+    void showPartsListButton(bool shown);
 
 signals:
     void backClicked();
     void nextClicked();
     void finishClicked();
     void saveClicked();
+    void partsListClicked();
     void skipClicked();
 
 private:
@@ -32,6 +35,7 @@ private:
     QLabel *m_title;
     QLabel *m_text;
     QLabel *m_instruction;
+    QPushButton *m_partsList;
     QPushButton *m_back;
     QPushButton *m_next;
     QPushButton *m_save;

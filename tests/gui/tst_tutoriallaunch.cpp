@@ -177,7 +177,7 @@ void TestTutorialLaunch::launchResumesAtTheSavedPage()
     startTutorialOnLaunch(*window, launchArguments());
     QVERIFY(window->tutorialRunning());
     QCOMPARE(window->findChild<TutorialController *>()->tutorial().step(), page);
-    QCOMPARE(text("tutorialStepLabel"), u"Page 5 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 5 of 25"_s);
     screenshot(u"resume"_s);
 }
 
@@ -199,7 +199,7 @@ void TestTutorialLaunch::launchStartsWhenNeverEnded()
     makeWindow();
     startTutorialOnLaunch(*window, launchArguments());
     QVERIFY(window->tutorialRunning());
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
 }
 
 void TestTutorialLaunch::launchDoesNothingWhenEnded()
@@ -239,7 +239,7 @@ void TestTutorialLaunch::anEmptyArgumentIsNoFile()
     openFileOnLaunch(*window, arguments);
     startTutorialOnLaunch(*window, arguments);
     QVERIFY(window->tutorialRunning());
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
 }
 
 void TestTutorialLaunch::firstLaunchOpensTheTutorial()
@@ -257,7 +257,7 @@ void TestTutorialLaunch::firstLaunchOpensTheTutorial()
     makeWindow();
     startTutorialOnLaunch(*window, launchArguments());
     QVERIFY(window->tutorialRunning());
-    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 24"_s);
+    QCOMPARE(text("tutorialStepLabel"), u"Page 1 of 25"_s);
     screenshot(u"first-launch"_s);
 }
 

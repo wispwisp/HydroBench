@@ -59,7 +59,7 @@ add_gui_test(tst_engineering gui/tst_engineering.cpp gui/editorhelpers.cpp gui/t
 target_include_directories(tst_engineering PRIVATE core) # designcompare.h
 add_gui_test(tst_resultsgui gui/tst_resultsgui.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
 target_include_directories(tst_resultsgui PRIVATE core) # tutorialunit.h
-add_gui_test(tst_partslistgui gui/tst_partslistgui.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+add_gui_test(tst_partslistgui gui/tst_partslistgui.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
 target_include_directories(tst_partslistgui PRIVATE core) # tutorialunit.h
 add_gui_test(tst_gate gui/tst_gate.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_jointing gui/tst_jointing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)

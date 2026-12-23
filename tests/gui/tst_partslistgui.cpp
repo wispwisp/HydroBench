@@ -9,12 +9,15 @@
 #include "app/sceneitems.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "app/tutorialcontroller.h"
 #include "core/partslist.h"
 #include "core/project.h"
+#include "core/tutorial.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
+#include "tutorialhelpers.h"
 #include "tutorialunit.h"
 
 #include <QAbstractButton>
@@ -172,6 +175,10 @@ private slots:
     void emptyBoardExports();
     void savesByTheDialogs();
     void missingFolderShowsTheError();
+    void tutorialButtonOpensTheList();
+    void viewMenuTicksTheTutorialPage();
+    void tutorialButtonTicksWithTheListAlreadyOpen();
+    void tutorialNextOpensTheList();
 
 private:
     template<typename T>
@@ -182,6 +189,8 @@ private:
     void openWindow();
     void chooseFromMenu(const QString &menu, const QString &action);
     void openPartsList();
+    void startPartsListPage();
+    [[nodiscard]] Tutorial &tutorial() const;
     void closeDock(const QString &dockName);
     void chooseBrand(const QString &combo, const QString &brand);
     [[nodiscard]] bool shown(const QString &dockName) const;
@@ -244,6 +253,17 @@ void TestPartsListGui::openPartsList()
 {
     chooseFromMenu(u"viewMenu"_s, u"partsListAction"_s);
     QVERIFY(shown(u"partsListDock"_s));
+}
+
+void TestPartsListGui::startPartsListPage()
+{
+    m_window->startTutorial(pageOf(u"parts-list"_s));
+    QCoreApplication::processEvents(); // the dock's layout is posted
+}
+
+Tutorial &TestPartsListGui::tutorial() const
+{
+    return m_window->findChild<TutorialController *>()->tutorial();
 }
 
 void TestPartsListGui::closeDock(const QString &dockName)
@@ -777,6 +797,73 @@ void TestPartsListGui::missingFolderShowsTheError()
         const QString start = u"Can't save "_s + name + u": "_s;
         QVERIFY2(text.startsWith(start) && text.size() > start.size(), qPrintable(text));
     }
+}
+
+// The page's ringed button opens the list, in each language.
+void TestPartsListGui::tutorialButtonOpensTheList()
+{
+    openWindow();
+    const int page = pageOf(u"parts-list"_s);
+    QVERIFY(page >= 0);
+    for (const Language language : { Language::Russian, Language::Kazakh, Language::English }) {
+        installLanguage(language);
+        startPartsListPage();
+        auto *button = named<QPushButton>(u"tutorialPartsListButton"_s);
+        QVERIFY(button && button->isVisible());
+        QCOMPARE(m_window->findChild<TutorialController *>()->ringTargets().widgets,
+                 QList<QWidget *>{ button });
+        QVERIFY(!shown(u"partsListDock"_s));
+        checkWidgetRingsShow(*m_window);
+        const QString code = languageCode(language);
+        QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"tutorial-"_s + code));
+
+        gestureOnRing(*m_window);
+        QCoreApplication::processEvents();
+        QVERIFY(shown(u"partsListDock"_s));
+        QVERIFY(named<QAction>(u"partsListAction"_s)->isChecked());
+        QVERIFY(tutorial().isStepDone());
+        QVERIFY(!button->isVisible());
+        QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"tutorial-done-"_s + code));
+        closeDock(u"partsListDock"_s);
+    }
+    QCOMPARE(named<QLabel>(u"tutorialTitleLabel"_s)->text(), u"The parts list"_s);
+    goOn(*m_window, page);
+    QCOMPARE(tutorial().steps().at(tutorial().step()).id, u"stop"_s);
+}
+
+void TestPartsListGui::viewMenuTicksTheTutorialPage()
+{
+    openWindow();
+    startPartsListPage();
+    QCOMPARE(named<QLabel>(u"tutorialInstructionLabel"_s)->text(), u"Open the parts list."_s);
+    openPartsList();
+    QVERIFY(tutorial().isStepDone());
+    auto *button = named<QPushButton>(u"tutorialPartsListButton"_s);
+    QVERIFY(button && !button->isVisible());
+}
+
+// Back to the page with the list left open: the button still ticks it off.
+void TestPartsListGui::tutorialButtonTicksWithTheListAlreadyOpen()
+{
+    openWindow();
+    openPartsList();
+    startPartsListPage();
+    QVERIFY(!tutorial().isStepDone());
+    gestureOnRing(*m_window);
+    QVERIFY(shown(u"partsListDock"_s));
+    QVERIFY(tutorial().isStepDone());
+}
+
+// Next does what is left of a page: here it opens the list.
+void TestPartsListGui::tutorialNextOpensTheList()
+{
+    openWindow();
+    startPartsListPage();
+    const int page = tutorial().step();
+    click(u"tutorialNextButton"_s);
+    QCOMPARE(tutorial().step(), page);
+    QVERIFY(tutorial().isStepDone());
+    QVERIFY(shown(u"partsListDock"_s));
 }
 
 QTEST_MAIN(TestPartsListGui)

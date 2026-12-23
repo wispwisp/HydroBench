@@ -171,6 +171,12 @@ QStringList tutorialTranslationSources()
                           "minute pass, and the meters count the water.\n\nThe tutorial then opens "
                           "the other outlets. Turn on two more mixers and watch the kitchen "
                           "mixer's flow drop: they share the same pipes. Then turn all three off."),
+        QT_TRANSLATE_NOOP("Tutorial", "The parts list"),
+        QT_TRANSLATE_NOOP("Tutorial",
+                          "Before you go shopping, look at the parts list. It shows what to buy "
+                          "for this unit: parts, fittings, pipe and sealing. The three brand "
+                          "selectors at the top fill in real models, and you can save the list as "
+                          "PDF or CSV."),
         QT_TRANSLATE_NOOP("Tutorial", "Your water unit is ready"),
         QT_TRANSLATE_NOOP("Tutorial",
                           "You have built a flat's water unit: on each line a ball valve, a "

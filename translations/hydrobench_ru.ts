@@ -1302,310 +1302,310 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="645"/>
+        <location filename="../src/app/mainwindow.cpp" line="649"/>
         <source>Risers:</source>
         <translation>Стояки:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="647"/>
+        <location filename="../src/app/mainwindow.cpp" line="651"/>
         <source>cold %1</source>
         <translation>холодный %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="649"/>
+        <location filename="../src/app/mainwindow.cpp" line="653"/>
         <source>hot %1</source>
         <translation>горячий %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="666"/>
+        <location filename="../src/app/mainwindow.cpp" line="670"/>
         <source>Raises the cold riser to %1 and the hot one to %2, as at night when the building uses little water.</source>
         <translation>Поднимает давление в холодном стояке до %1, в горячем — до %2, как ночью, когда в доме почти не расходуют воду.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="699"/>
+        <location filename="../src/app/mainwindow.cpp" line="703"/>
         <source>File</source>
         <translation>Файл</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="700"/>
+        <location filename="../src/app/mainwindow.cpp" line="704"/>
         <source>New</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="701"/>
+        <location filename="../src/app/mainwindow.cpp" line="705"/>
         <source>Open…</source>
         <translation>Открыть…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="702"/>
+        <location filename="../src/app/mainwindow.cpp" line="706"/>
         <source>Open Recent</source>
         <translation>Недавние файлы</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="703"/>
-        <location filename="../src/app/mainwindow.cpp" line="831"/>
+        <location filename="../src/app/mainwindow.cpp" line="707"/>
+        <location filename="../src/app/mainwindow.cpp" line="835"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="704"/>
+        <location filename="../src/app/mainwindow.cpp" line="708"/>
         <source>Save As…</source>
         <translation>Сохранить как…</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="705"/>
+        <location filename="../src/app/mainwindow.cpp" line="709"/>
         <source>Quit</source>
         <translation>Выход</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="707"/>
+        <location filename="../src/app/mainwindow.cpp" line="711"/>
         <source>Edit</source>
         <translation>Правка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="708"/>
+        <location filename="../src/app/mainwindow.cpp" line="712"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="709"/>
+        <location filename="../src/app/mainwindow.cpp" line="713"/>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="710"/>
+        <location filename="../src/app/mainwindow.cpp" line="714"/>
         <source>Flip</source>
         <translation>Перевернуть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="711"/>
+        <location filename="../src/app/mainwindow.cpp" line="715"/>
         <location filename="../src/app/tutorialtext.cpp" line="208"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="712"/>
+        <location filename="../src/app/mainwindow.cpp" line="716"/>
         <source>View</source>
         <translation>Вид</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="713"/>
+        <location filename="../src/app/mainwindow.cpp" line="717"/>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="714"/>
+        <location filename="../src/app/mainwindow.cpp" line="718"/>
         <source>Show flow arrows</source>
         <translation>Показывать стрелки потока</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="715"/>
-        <location filename="../src/app/mainwindow.cpp" line="749"/>
+        <location filename="../src/app/mainwindow.cpp" line="719"/>
+        <location filename="../src/app/mainwindow.cpp" line="753"/>
         <source>Results</source>
         <translation>Результаты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="716"/>
-        <location filename="../src/app/mainwindow.cpp" line="750"/>
+        <location filename="../src/app/mainwindow.cpp" line="720"/>
+        <location filename="../src/app/mainwindow.cpp" line="754"/>
         <source>Parts list</source>
         <translation>Список деталей</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="717"/>
+        <location filename="../src/app/mainwindow.cpp" line="721"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="718"/>
+        <location filename="../src/app/mainwindow.cpp" line="722"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="719"/>
+        <location filename="../src/app/mainwindow.cpp" line="723"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="720"/>
+        <location filename="../src/app/mainwindow.cpp" line="724"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="721"/>
+        <location filename="../src/app/mainwindow.cpp" line="725"/>
         <source>Show engineering details</source>
         <translation>Показывать инженерные параметры</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="722"/>
+        <location filename="../src/app/mainwindow.cpp" line="726"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="723"/>
+        <location filename="../src/app/mainwindow.cpp" line="727"/>
         <source>Help</source>
         <translation>Справка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="724"/>
-        <location filename="../src/app/mainwindow.cpp" line="726"/>
-        <location filename="../src/app/mainwindow.cpp" line="916"/>
+        <location filename="../src/app/mainwindow.cpp" line="728"/>
+        <location filename="../src/app/mainwindow.cpp" line="730"/>
+        <location filename="../src/app/mainwindow.cpp" line="920"/>
         <source>Tutorial</source>
         <translation>Обучение</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="727"/>
+        <location filename="../src/app/mainwindow.cpp" line="731"/>
         <source>Tools</source>
         <translation>Инструменты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="728"/>
+        <location filename="../src/app/mainwindow.cpp" line="732"/>
         <source>Simulation</source>
         <translation>Моделирование</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="729"/>
+        <location filename="../src/app/mainwindow.cpp" line="733"/>
         <source>Time</source>
         <translation>Время</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="730"/>
+        <location filename="../src/app/mainwindow.cpp" line="734"/>
         <source>Pause</source>
         <translation>Пауза</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="731"/>
+        <location filename="../src/app/mainwindow.cpp" line="735"/>
         <source>Risers</source>
         <translation>Стояки</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="732"/>
+        <location filename="../src/app/mainwindow.cpp" line="736"/>
         <location filename="../src/app/tutorialtext.cpp" line="244"/>
         <source>Night pressure</source>
         <translation>Ночное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="663"/>
+        <location filename="../src/app/mainwindow.cpp" line="667"/>
         <source>Raises both risers to %1, as at night when the building uses little water.</source>
         <translation>Поднимает давление в обоих стояках до %1, как ночью, когда в доме почти не расходуют воду.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="733"/>
+        <location filename="../src/app/mainwindow.cpp" line="737"/>
         <location filename="../src/app/tutorialtext.cpp" line="246"/>
         <source>Pressure drop</source>
         <translation>Падение давления</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="670"/>
+        <location filename="../src/app/mainwindow.cpp" line="674"/>
         <source>Lowers the cold riser to %1, as when the building draws a lot of cold water.</source>
         <translation>Снижает давление в холодном стояке до %1, как когда в доме разбирают много холодной воды.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="735"/>
-        <location filename="../src/app/mainwindow.cpp" line="736"/>
-        <location filename="../src/app/mainwindow.cpp" line="748"/>
+        <location filename="../src/app/mainwindow.cpp" line="739"/>
+        <location filename="../src/app/mainwindow.cpp" line="740"/>
+        <location filename="../src/app/mainwindow.cpp" line="752"/>
         <location filename="../src/app/tutorialtext.cpp" line="248"/>
         <source>Pressure test</source>
         <translation>Опрессовка</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="674"/>
+        <location filename="../src/app/mainwindow.cpp" line="678"/>
         <source>Prepares the unit and tests it with a hand pump at %1, as plumbers do before the water goes on.</source>
         <translation>Подготовка узла и испытание ручным насосом при %1 — так сантехники проверяют узел перед пуском воды.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="738"/>
+        <location filename="../src/app/mainwindow.cpp" line="742"/>
         <location filename="../src/app/tutorialtext.cpp" line="135"/>
         <source>Pipe</source>
         <translation>Труба</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="739"/>
+        <location filename="../src/app/mainwindow.cpp" line="743"/>
         <source>Run pipes: click a manifold outlet, then a fixture inlet.</source>
         <translation>Прокладка труб: щёлкните выход коллектора, затем вход прибора.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="740"/>
+        <location filename="../src/app/mainwindow.cpp" line="744"/>
         <source>The system of new pipes</source>
         <translation>Система новых труб</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="746"/>
+        <location filename="../src/app/mainwindow.cpp" line="750"/>
         <source>Components</source>
         <translation>Компоненты</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="747"/>
+        <location filename="../src/app/mainwindow.cpp" line="751"/>
         <source>Properties</source>
         <translation>Свойства</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="765"/>
+        <location filename="../src/app/mainwindow.cpp" line="769"/>
         <source>Ready</source>
         <translation>Готово</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="805"/>
+        <location filename="../src/app/mainwindow.cpp" line="809"/>
         <source>Can&apos;t save %1: %2</source>
         <translation>Не удалось сохранить %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="825"/>
+        <location filename="../src/app/mainwindow.cpp" line="829"/>
         <source>Save changes to the new project?</source>
         <translation>Сохранить изменения в новом проекте?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="826"/>
+        <location filename="../src/app/mainwindow.cpp" line="830"/>
         <source>Save changes to %1?</source>
         <translation>Сохранить изменения в %1?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="833"/>
+        <location filename="../src/app/mainwindow.cpp" line="837"/>
         <source>Don&apos;t Save</source>
         <translation>Не сохранять</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="835"/>
+        <location filename="../src/app/mainwindow.cpp" line="839"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="856"/>
+        <location filename="../src/app/mainwindow.cpp" line="860"/>
         <source>Untitled</source>
         <translation>Без имени</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="865"/>
+        <location filename="../src/app/mainwindow.cpp" line="869"/>
         <source>Save As</source>
         <translation>Сохранить как</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="865"/>
+        <location filename="../src/app/mainwindow.cpp" line="869"/>
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="866"/>
+        <location filename="../src/app/mainwindow.cpp" line="870"/>
         <source>HydroBench projects (*.hydro)</source>
         <translation>Проекты HydroBench (*.hydro)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="885"/>
-        <location filename="../src/app/mainwindow.cpp" line="1075"/>
+        <location filename="../src/app/mainwindow.cpp" line="889"/>
+        <location filename="../src/app/mainwindow.cpp" line="1085"/>
         <source>Can&apos;t find %1; it was moved or deleted.</source>
         <translation>Не удаётся найти %1: файл перемещён или удалён.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="894"/>
+        <location filename="../src/app/mainwindow.cpp" line="898"/>
         <source>%1 was saved by a newer version of HydroBench. Update the app to open it.</source>
         <translation>%1 сохранён более новой версией HydroBench. Обновите программу, чтобы открыть его.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="899"/>
+        <location filename="../src/app/mainwindow.cpp" line="903"/>
         <source>%1 is not a HydroBench project file, or it is damaged.</source>
         <translation>%1 — не файл проекта HydroBench, или он повреждён.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="945"/>
+        <location filename="../src/app/mainwindow.cpp" line="949"/>
         <source>Skip the tutorial? You can start it again from Help → Tutorial.</source>
         <translation>Пропустить обучение? Его можно начать снова: Справка → Обучение.</translation>
     </message>
@@ -3230,11 +3230,21 @@ The tutorial then opens the other outlets. Turn on two more mixers and watch the
     </message>
     <message>
         <location filename="../src/core/tutorialstrings.cpp" line="174"/>
+        <source>The parts list</source>
+        <translation>Список деталей</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="175"/>
+        <source>Before you go shopping, look at the parts list. It shows what to buy for this unit: parts, fittings, pipe and sealing. The three brand selectors at the top fill in real models, and you can save the list as PDF or CSV.</source>
+        <translation>Прежде чем идти в магазин, загляните в список деталей. В нём всё, что нужно купить для этого узла: детали, фитинги, труба и уплотнение. Три списка брендов вверху подставляют настоящие модели, а сам список можно сохранить в PDF или CSV.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/tutorialstrings.cpp" line="180"/>
         <source>Your water unit is ready</source>
         <translation>Ваш узел готов</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="175"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="181"/>
         <source>You have built a flat&apos;s water unit: on each line a ball valve, a motorized valve, a strainer, a meter, a check valve, a reducer between two gauges and a water-hammer arrestor, then the manifolds and six fixtures. You tested the hot line, found the badly sealed joint, fixed it and turned the water on.
 
 Save your unit to keep it. Go on to see what can go wrong, or finish the tutorial here.</source>
@@ -3243,12 +3253,12 @@ Save your unit to keep it. Go on to see what can go wrong, or finish the tutoria
 Сохраните узел, если хотите оставить его себе. Дальше можно посмотреть, что может пойти не так, или закончить обучение здесь.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="182"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="188"/>
         <source>Pressure at night</source>
         <translation>Давление ночью</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="183"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="189"/>
         <source>At night the building uses little water, so the pressure in the risers rises, here to 7.5 bar: night pressure. Without the reducers, the taps, the hoses and the appliances would get all of it.
 
 Turn the night pressure on and look at the two gauges on the cold line. Then turn it off.</source>
@@ -3257,17 +3267,17 @@ Turn the night pressure on and look at the two gauges on the cold line. Then tur
 Включите ночное давление и посмотрите на два манометра холодной линии. Затем выключите его.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="189"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="195"/>
         <source>The gauge before the reducer shows 7.5 bar, and the one after it still 3 bar: the reducer holds.</source>
         <translation>Манометр до редуктора показывает 7,5 бар, а после него — по-прежнему 3 бар: редуктор держит давление.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="193"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="199"/>
         <source>Water hammer</source>
         <translation>Гидроудар</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="194"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="200"/>
         <source>A washing machine takes its water through a valve that shuts in an instant. The moving water stops all at once, and the pressure in the pipes jumps for a moment: water hammer. On the cold line, the arrestor takes most of the jump.
 
 Turn the washing machine on, then off. The gauge after the cold reducer jumps, and the status bar says how high the pressure went.</source>
@@ -3276,12 +3286,12 @@ Turn the washing machine on, then off. The gauge after the cold reducer jumps, a
 Включите стиральную машину, затем выключите её. Манометр после холодного редуктора дёрнется, а строка состояния покажет, до скольких поднялось давление.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="201"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="207"/>
         <source>Without the arrestor</source>
         <translation>Без гасителя</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="202"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="208"/>
         <source>Now the same knock without the arrestor. A part comes off a line only with its water shut off, or the open port would pour. So shut the cold ball valve, take the arrestor off its tee, close the port with a ½″ plug and open the valve again.
 
 Run the washing machine again: the knock is much bigger, nearly the 10 bar the manifolds are made for. Nothing breaks this time.
@@ -3294,12 +3304,12 @@ Then shut the valve, put the arrestor back in place of the plug, and open the va
 Затем закройте кран, поставьте гаситель обратно вместо пробки и откройте кран.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="210"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="216"/>
         <source>A burst hose</source>
         <translation>Разрыв шланга</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="211"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="217"/>
         <source>A washing machine&apos;s hose can burst while nobody is home. The tutorial has laid a sensor on the floor beside the machine and put a box on the wall that shuts the motorized valves when the sensor gets wet: the leak controller.
 
 Burst the hose and watch: the water spreads, the sensor gets wet, and seconds later both motorized valves are shut.
@@ -3312,12 +3322,12 @@ Then fix the hose, mop the floor and reset the controller: the valves open again
 Затем почините шланг, вытрите пол и сбросьте контроллер: краны снова откроются. Если сбросить его, пока шланг разорван, он просто закроет их снова.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="220"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="226"/>
         <source>Without the check valve</source>
         <translation>Без обратного клапана</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="221"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="227"/>
         <source>Sometimes the cold riser&apos;s pressure falls, during repairs in the building for example: a pressure drop. Hot water can then push through a running mixer into the cold pipes and back into the riser. The check valve stops that.
 
 Shut the cold ball valve, take the cold check valve out and open the valve again. Turn on the pressure drop and the kitchen mixer: the tutorial lets a minute pass, and the cold meter counts down.
@@ -3330,12 +3340,12 @@ Then turn the mixer off, shut the valve, put the check valve back, open the valv
 Затем выключите смеситель, закройте кран, поставьте обратный клапан на место, откройте кран и выключите падение давления.</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="230"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="236"/>
         <source>The end</source>
         <translation>Конец обучения</translation>
     </message>
     <message>
-        <location filename="../src/core/tutorialstrings.cpp" line="231"/>
+        <location filename="../src/core/tutorialstrings.cpp" line="237"/>
         <source>That is the end of the tutorial. You have seen the reducer hold at night, the arrestor soften water hammer, the leak controller stop a burst hose and the check valve keep water from running back.
 
 Save your unit to keep it, then finish the tutorial and go on building on your own.</source>
@@ -3347,37 +3357,42 @@ Save your unit to keep it, then finish the tutorial and go on building on your o
 <context>
     <name>TutorialPanel</name>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="91"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="95"/>
         <source>Page %1 of %2</source>
         <translation>Страница %1 из %2</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="95"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="99"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="97"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="101"/>
         <source>See what can go wrong</source>
         <translation>Что может пойти не так</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="97"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="101"/>
         <source>Next</source>
         <translation>Далее</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="99"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="103"/>
+        <source>Parts list</source>
+        <translation>Список деталей</translation>
+    </message>
+    <message>
+        <location filename="../src/app/tutorialpanel.cpp" line="104"/>
         <source>Save…</source>
         <translation>Сохранить…</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="101"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="106"/>
         <source>Finish</source>
         <translation>Завершить</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialpanel.cpp" line="103"/>
+        <location filename="../src/app/tutorialpanel.cpp" line="108"/>
         <source>Skip tutorial</source>
         <translation>Пропустить обучение</translation>
     </message>
@@ -3565,47 +3580,52 @@ Save your unit to keep it, then finish the tutorial and go on building on your o
         <translation>Нажимайте «%1», пока стрелка не опустится до %2.</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="277"/>
+        <location filename="../src/app/tutorialtext.cpp" line="269"/>
+        <source>Open the parts list.</source>
+        <translation>Откройте список деталей.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/tutorialtext.cpp" line="279"/>
         <source>Done. Save the unit if you like, then press Finish.</source>
         <translation>Готово. Если хотите, сохраните узел, затем нажмите «Завершить».</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="279"/>
+        <location filename="../src/app/tutorialtext.cpp" line="281"/>
         <source>Done. Save the unit if you like, then press Finish, or go on to see what can go wrong.</source>
         <translation>Готово. Если хотите, сохраните узел, затем нажмите «Завершить» — или идите дальше и посмотрите, что может пойти не так.</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="282"/>
+        <location filename="../src/app/tutorialtext.cpp" line="284"/>
         <source>Done. Press Next to go on.</source>
         <translation>Готово. Нажмите «Далее».</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="292"/>
+        <location filename="../src/app/tutorialtext.cpp" line="294"/>
         <source>Not now: %1</source>
         <translation>Сейчас нельзя: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="294"/>
+        <location filename="../src/app/tutorialtext.cpp" line="296"/>
         <source>Not during the tutorial: finish or skip it first.</source>
         <translation>Не во время обучения: сначала завершите или пропустите его.</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="296"/>
+        <location filename="../src/app/tutorialtext.cpp" line="298"/>
         <source>The tutorial runs the clock itself: time moves only while a page waits.</source>
         <translation>Временем управляет само обучение: время идёт, только пока страница ждёт.</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="299"/>
+        <location filename="../src/app/tutorialtext.cpp" line="301"/>
         <source>Not while time runs: wait a moment, or press Next.</source>
         <translation>Не сейчас, пока идёт время: подождите немного или нажмите «Далее».</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="301"/>
+        <location filename="../src/app/tutorialtext.cpp" line="303"/>
         <source>Not there, or not that part: %1</source>
         <translation>Не туда или не та деталь: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/tutorialtext.cpp" line="304"/>
+        <location filename="../src/app/tutorialtext.cpp" line="306"/>
         <source>Choose “%1” in the toolbar first.</source>
         <translation>Сначала выберите «%1» на панели инструментов.</translation>
     </message>

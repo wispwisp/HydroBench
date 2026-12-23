@@ -219,10 +219,11 @@ private slots:
             u"kitchen-mixer"_s,  u"test-mode"_s,       u"test-pump"_s,
             u"test-spacer"_s,    u"test-plugs"_s,      u"test-outlets"_s,
             u"test-failed"_s,    u"test-fix"_s,        u"test-put-back"_s,
-            u"water-on"_s,       u"water-running"_s,   u"stop"_s,
+            u"water-on"_s,       u"water-running"_s,   u"parts-list"_s,
+            u"stop"_s,
         };
         QCOMPARE(ids.mid(0, mainPath.size()), mainPath);
-        QCOMPARE(pageOf(u"stop"_s), 23);
+        QCOMPARE(pageOf(u"stop"_s), 24);
         QVERIFY(embeddedTutorial().at(pageOf(u"stop"_s)).ending);
     }
 

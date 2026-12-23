@@ -1205,6 +1205,51 @@ private slots:
         QVERIFY(!addPart(project, u"floor-sensor"_s, { .x = x }).isEmpty());
         QVERIFY(tutorial.isStepDone());
     }
+
+    void openPartsListParses()
+    {
+        const TutorialLoad load = loadTutorial(script(step(action(u"\"do\":\"openPartsList\""_s))),
+                                               embeddedCatalog());
+        QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+        QCOMPARE(load.steps.first().actions.first().kind, Kind::OpenPartsList);
+    }
+
+    // The app tells the tutorial the list was opened; it counts only when that is next.
+    void partsListOpenedTicksOff()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString both = action(placeBall) + u","_s + action(u"\"do\":\"openPartsList\""_s);
+        Tutorial tutorial(loadSteps(step(both)), project, simulation);
+        QVERIFY(!tutorial.partsListOpened());
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->kind, Kind::Place);
+
+        addPart(project, u"ball-valve"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(!tutorial.isStepDone());
+        QSignalSpy spy(&tutorial, &Tutorial::progressed);
+        QVERIFY(tutorial.partsListOpened());
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(tutorial.isStepDone());
+        QVERIFY(!tutorial.partsListOpened());
+    }
+
+    void replayPassesIt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const QString steps = step(action(u"\"do\":\"openPartsList\""_s), u"a"_s,
+                                   u"\"title\": \"T\", \"text\": \"X\","_s, false)
+                + u","_s + step(action(placeBall), u"b"_s);
+        Tutorial tutorial(loadSteps(steps), project, simulation);
+        QVERIFY(tutorial.goTo(1));
+        QCOMPARE(tutorial.step(), 1);
+        QVERIFY(tutorial.nextAction());
+        QCOMPARE(tutorial.nextAction()->kind, Kind::Place);
+        QVERIFY(tutorial.goTo(0));
+        QVERIFY(tutorial.finishStep());
+        QVERIFY(tutorial.isStepDone());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestTutorial)

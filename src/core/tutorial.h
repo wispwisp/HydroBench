@@ -42,6 +42,7 @@ struct TutorialAction
         DetachPump,
         Stroke,
         Release,
+        OpenPartsList,
         Wait
     };
     enum class Until : std::uint8_t { None, Seconds, FirstHoldOver, TestDone, ControllerShut };
@@ -127,6 +128,9 @@ public:
     // Runs the next action, a Wait, for up to that many simulated s in TutorialWaitStep steps;
     // false only if it gave up (TutorialMaxWait from where the wait began).
     bool runWait(double seconds);
+    // Ticks off the next action when it is OpenPartsList, which only the app sees happen; true if
+    // it did.
+    bool partsListOpened();
     // Whether the attempt is the next action (ADR 0029).
     [[nodiscard]] Refusal check(const UserAction &action) const;
 signals:

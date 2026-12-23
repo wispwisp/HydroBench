@@ -24,6 +24,7 @@
 #include "core/project.h"
 #include "core/projectfile.h"
 #include "core/simulation.h"
+#include "core/tutorial.h"
 #include "core/useraction.h"
 
 #include <QActionGroup>
@@ -310,8 +311,11 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_partsListAction, &QAction::toggled, this, [this](bool shown) {
         updateBottomCorners(!m_resultsDock->isHidden(), shown);
         m_partsListDock->setVisible(shown);
-        if (shown)
+        if (shown) {
             m_partsListDock->raise();
+            if (m_tutorial)
+                m_tutorial->tutorial().partsListOpened();
+        }
     });
     m_viewMenu->addAction(m_partsListAction);
 
@@ -957,6 +961,12 @@ void MainWindow::startTutorial(int step)
         });
         // As File > Save: through the gate, which lets it through on an ending page.
         connect(m_tutorial, &TutorialController::saveRequested, m_saveAction, &QAction::trigger);
+        // The list may be open already, so the toggle alone doesn't tick the page off.
+        connect(m_tutorial, &TutorialController::partsListRequested, this, [this] {
+            m_partsListAction->setChecked(true);
+            m_partsListDock->raise();
+            m_tutorial->tutorial().partsListOpened();
+        });
         connect(m_tutorial, &TutorialController::hint, this,
                 [this](const QString &text) { statusBar()->showMessage(text, kHintTimeout); });
     }
