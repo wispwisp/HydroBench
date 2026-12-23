@@ -22,6 +22,7 @@
 #include <QDockWidget>
 #include <QHeaderView>
 #include <QMenu>
+#include <QScrollBar>
 #include <QStyle>
 #include <QTableWidget>
 #include <QTest>
@@ -53,6 +54,7 @@ private slots:
     void notOpenAtLaunch();
     void menuOpensAndClosesIt();
     void tabbedWithResults();
+    void spansTheWindowWhileShown();
     void rowsFollowTheBoard();
     void selectorsListTheirBrands();
     void brandFillsItsRows();
@@ -282,6 +284,38 @@ void TestPartsListGui::tabbedWithResults()
     QVERIFY(named<QAction>(u"resultsAction"_s)->isChecked());
 }
 
+// While the list shows, the bottom area is the window's width; without it Results is under the
+// board.
+void TestPartsListGui::spansTheWindowWhileShown()
+{
+    openWindow();
+    chooseFromMenu(u"settingsMenu"_s, u"engineeringDetailsAction"_s);
+    const auto *results = named<QDockWidget>(u"resultsDock"_s);
+    const auto *parts = named<QDockWidget>(u"partsListDock"_s);
+    QVERIFY(results && parts && shown(u"resultsDock"_s));
+    QVERIFY(results->width() < m_window->width());
+
+    openPartsList();
+    QCOMPARE(parts->width(), m_window->width());
+    closeDock(u"partsListDock"_s);
+    QVERIFY(results->width() < m_window->width());
+    QCOMPARE(m_window->corner(Qt::BottomLeftCorner), Qt::LeftDockWidgetArea);
+    QCOMPARE(m_window->corner(Qt::BottomRightCorner), Qt::RightDockWidgetArea);
+
+    // Results coming while the list shows leaves the list its width.
+    chooseFromMenu(u"settingsMenu"_s, u"engineeringDetailsAction"_s);
+    openPartsList();
+    chooseFromMenu(u"settingsMenu"_s, u"engineeringDetailsAction"_s);
+    QVERIFY(shown(u"resultsDock"_s));
+    QCOMPARE(results->width(), m_window->width());
+    chooseFromMenu(u"viewMenu"_s, u"resultsAction"_s);
+    QVERIFY(!shown(u"resultsDock"_s));
+    QCOMPARE(parts->width(), m_window->width());
+    chooseFromMenu(u"viewMenu"_s, u"partsListAction"_s);
+    QCOMPARE(m_window->corner(Qt::BottomLeftCorner), Qt::BottomDockWidgetArea);
+    QCOMPARE(m_window->corner(Qt::BottomRightCorner), Qt::BottomDockWidgetArea);
+}
+
 void TestPartsListGui::rowsFollowTheBoard()
 {
     openWindow();
@@ -401,13 +435,25 @@ void TestPartsListGui::kazakhAndRussianFit()
     chooseBrand(u"plumbingBrandCombo"_s, u"Valtec"_s);
     chooseBrand(u"leakProtectionBrandCombo"_s, u"Gidrolock"_s);
     chooseBrand(u"sealingBrandCombo"_s, u"Unipak"_s);
-    for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
-        chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
-        QCOMPARE(m_window->size(), QSize(1280, 800));
-        QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"panel-"_s + languageCode(language)));
-        checkNothingElided();
-        named<QTableWidget>(u"partsTable"_s)->scrollToBottom();
-        QVERIFY(saveScreenshot(*m_window, u"f16"_s, u"panel-end-"_s + languageCode(language)));
+    for (const bool tabbed : { false, true }) {
+        if (tabbed) {
+            chooseFromMenu(u"settingsMenu"_s, u"engineeringDetailsAction"_s);
+            chooseFromMenu(u"viewMenu"_s, u"partsListAction"_s);
+            openPartsList(); // in front of Results' tab
+            QVERIFY(shown(u"resultsDock"_s) && inFront(u"partsListDock"_s));
+        }
+        for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
+            chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
+            QCOMPARE(m_window->size(), QSize(1280, 800));
+            const QString name = (tabbed ? u"tabbed-"_s : u"panel-"_s) + languageCode(language);
+            QVERIFY(saveScreenshot(*m_window, u"f16"_s, name));
+            checkNothingElided();
+            auto *table = named<QTableWidget>(u"partsTable"_s);
+            QVERIFY2(!table->horizontalScrollBar()->isVisible(), qPrintable(name));
+            table->scrollToBottom();
+            QVERIFY(saveScreenshot(*m_window, u"f16"_s, name + u"-end"_s));
+            table->scrollToTop();
+        }
     }
 }
 

@@ -308,6 +308,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_partsListAction->setObjectName(QStringLiteral("partsListAction"));
     m_partsListAction->setCheckable(true);
     connect(m_partsListAction, &QAction::toggled, this, [this](bool shown) {
+        updateBottomCorners(!m_resultsDock->isHidden(), shown);
         m_partsListDock->setVisible(shown);
         if (shown)
             m_partsListDock->raise();
@@ -844,6 +845,7 @@ bool MainWindow::maybeSave()
 void MainWindow::setFilePath(const QString &path)
 {
     m_filePath = path;
+    // Not in updateTitle: that runs during teardown too, after the parts list is deleted.
     m_partsList->setProjectName(QFileInfo(path).completeBaseName());
     updateTitle();
 }
@@ -971,16 +973,23 @@ void MainWindow::updateResults()
     const bool shown = details && m_resultsAction->isChecked();
     if (shown != m_resultsDock->isHidden())
         return;
-    // Under the board only, so the side docks keep their full height; only while it shows, so
-    // that without it the corners are Qt's own, as before the panel.
-    setCorner(Qt::BottomLeftCorner, shown ? Qt::LeftDockWidgetArea : Qt::BottomDockWidgetArea);
-    setCorner(Qt::BottomRightCorner, shown ? Qt::RightDockWidgetArea : Qt::BottomDockWidgetArea);
+    updateBottomCorners(shown, !m_partsListDock->isHidden());
     // Sized first: showing it lays the window out at once, at the height it had before.
     if (shown)
         resizeDocks({ m_resultsDock }, { m_resultsDock->sizeHint().height() }, Qt::Vertical);
     m_resultsDock->setVisible(shown);
     if (shown)
         m_resultsDock->raise(); // in front of the parts list's tab
+}
+
+// Results alone sits under the board only, so the side docks keep their full height. The parts
+// list's columns need the window's width; without either dock the corners are Qt's own.
+void MainWindow::updateBottomCorners(bool results, bool partsList)
+{
+    const bool underBoard = results && !partsList;
+    setCorner(Qt::BottomLeftCorner, underBoard ? Qt::LeftDockWidgetArea : Qt::BottomDockWidgetArea);
+    setCorner(Qt::BottomRightCorner,
+              underBoard ? Qt::RightDockWidgetArea : Qt::BottomDockWidgetArea);
 }
 
 // Each page starts with the tutorial's dock at its height, above Properties and the test's dock.

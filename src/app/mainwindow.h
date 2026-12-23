@@ -77,6 +77,8 @@ private:
     // View → Results shown while details are on; its dock shown while it is checked too, opening at
     // its own height each time.
     void updateResults();
+    // Who owns the bottom corners, from which of the bottom docks are to show.
+    void updateBottomCorners(bool results, bool partsList);
     // The pipe tool's instruction while it is on, else the newest condition still going, else
     // "Ready".
     [[nodiscard]] QString idleText() const;
