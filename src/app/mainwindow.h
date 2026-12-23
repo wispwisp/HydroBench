@@ -44,6 +44,8 @@ public:
     // The dock and the gate go; the unit stays, marked unsaved unless it was saved on the page.
     void endTutorial();
     [[nodiscard]] bool tutorialRunning() const;
+    // PNG when the path ends ".png" (any case), else PDF; the file error box on failure.
+    bool exportCabinetPicture(const QString &path);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -55,6 +57,9 @@ private:
     bool save();   // Save As when the unit has no file yet; whether it was saved
     bool saveAs(); // asks for a file; whether it was saved
     bool saveTo(const QString &path);
+    [[nodiscard]] QString projectName() const; // the file's completeBaseName(), or tr("Untitled")
+    void chooseAndExportPicture(); // the dialog, then exportCabinetPicture; remembers the folder
+    void printCabinet();           // QPrinter(HighResolution), A4, the orientation, QPrintDialog
     void addRecentFile(const QString &path); // puts the file at the top of Open Recent
     void rebuildRecentMenu();
     bool maybeSave(); // false if the user cancelled, or chose Save and it didn't happen
@@ -102,6 +107,8 @@ private:
     QMenu *m_recentMenu = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_saveAsAction = nullptr;
+    QAction *m_exportPictureAction = nullptr;
+    QAction *m_printAction = nullptr;
     QAction *m_quitAction = nullptr;
     QMenu *m_editMenu = nullptr;
     QAction *m_undoAction = nullptr;

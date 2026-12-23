@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/mainwindow.h"
 
+#include "app/cabinetprint.h"
 #include "app/canvasview.h"
 #include "app/conditiontext.h"
 #include "app/editor.h"
@@ -30,6 +31,7 @@
 #include <QActionGroup>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QDate>
 #include <QDir>
 #include <QDockWidget>
 #include <QFileDialog>
@@ -38,6 +40,8 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPrintDialog>
+#include <QPrinter>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -268,6 +272,13 @@ MainWindow::MainWindow(QWidget *parent)
         if (m_editor->allowed({ .kind = UserAction::Kind::Save }))
             saveAs();
     });
+    m_fileMenu->addSeparator();
+    // Neither changes the design, so neither asks the gate.
+    m_exportPictureAction = addFileAction(QStringLiteral("exportPictureAction"), QKeySequence());
+    connect(m_exportPictureAction, &QAction::triggered, this, &MainWindow::chooseAndExportPicture);
+    m_printAction
+            = addFileAction(QStringLiteral("printAction"), QKeySequence(Qt::CTRL | Qt::Key_P));
+    connect(m_printAction, &QAction::triggered, this, &MainWindow::printCabinet);
     m_fileMenu->addSeparator();
     m_quitAction = addFileAction(QStringLiteral("quitAction"), QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(m_quitAction, &QAction::triggered, this, &QWidget::close);
@@ -706,6 +717,8 @@ void MainWindow::retranslateUi()
     m_recentMenu->setTitle(tr("Open Recent"));
     m_saveAction->setText(tr("Save"));
     m_saveAsAction->setText(tr("Save As…"));
+    m_exportPictureAction->setText(tr("Export cabinet picture…"));
+    m_printAction->setText(tr("Print…"));
     m_quitAction->setText(tr("Quit"));
     updateTitle();
     m_editMenu->setTitle(tr("Edit"));
@@ -844,6 +857,63 @@ bool MainWindow::maybeSave()
     if (box.clickedButton() == saveButton)
         return save();
     return box.clickedButton() == discardButton;
+}
+
+bool MainWindow::exportCabinetPicture(const QString &path)
+{
+    CabinetPrint print(*m_project, projectName(), QDate::currentDate());
+    const QString error = path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)
+            ? print.writePng(path)
+            : print.writePdf(path);
+    if (!error.isEmpty())
+        showFileError(tr("Can't save %1: %2").arg(QFileInfo(path).fileName(), error));
+    return error.isEmpty();
+}
+
+void MainWindow::chooseAndExportPicture()
+{
+    const QString pdfFilter = tr("PDF files (*.pdf)");
+    const QString pngFilter = tr("PNG images (*.png)");
+    QFileDialog dialog(this, tr("Export cabinet picture"),
+                       Settings::savedFileFolder() + QLatin1Char('/')
+                               + tr("%1 - cabinet").arg(projectName()) + QStringLiteral(".pdf"));
+    dialog.setObjectName(QStringLiteral("exportPictureDialog"));
+    dialog.setNameFilters({ pdfFilter, pngFilter });
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    // No default suffix: it is settled below, from the typed name and the selected filter.
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString typed = dialog.selectedFiles().value(0);
+    // A typed .pdf or .png decides; anything else takes the selected filter's.
+    const QString typedSuffix = QFileInfo(typed).suffix().toLower();
+    const QString suffix
+            = typedSuffix == QStringLiteral("pdf") || typedSuffix == QStringLiteral("png")
+            ? typedSuffix
+            : (dialog.selectedNameFilter() == pngFilter ? QStringLiteral("png")
+                                                        : QStringLiteral("pdf"));
+    const QString path = withSuffix(this, typed, suffix);
+    if (path.isEmpty())
+        return;
+    if (exportCabinetPicture(path))
+        Settings::saveFileFolder(QFileInfo(path).absolutePath());
+}
+
+void MainWindow::printCabinet()
+{
+    CabinetPrint print(*m_project, projectName(), QDate::currentDate());
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4), print.orientation(),
+                                      QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter));
+    printer.setDocName(tr("%1 - cabinet").arg(projectName()));
+    QPrintDialog dialog(&printer, this);
+    dialog.setObjectName(QStringLiteral("printDialog"));
+    if (dialog.exec() == QDialog::Accepted && !print.print(printer))
+        showFileError(tr("Couldn't print the cabinet."));
+}
+
+QString MainWindow::projectName() const
+{
+    return m_filePath.isEmpty() ? tr("Untitled") : QFileInfo(m_filePath).completeBaseName();
 }
 
 void MainWindow::setFilePath(const QString &path)

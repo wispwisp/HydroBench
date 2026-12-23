@@ -1223,7 +1223,8 @@ void TestFiles::fileMenuItemsInOrder()
     }
     QCOMPARE(items,
              (QStringList{ "newAction", "openAction", "recentMenu", "-", "saveAction",
-                           "saveAsAction", "-", "quitAction" }));
+                           "saveAsAction", "-", "exportPictureAction", "printAction", "-",
+                           "quitAction" }));
     QCOMPARE(named<QMenu>("recentMenu")->title(), u"Open Recent"_s);
     struct Item
     {
@@ -1236,6 +1237,8 @@ void TestFiles::fileMenuItemsInOrder()
            Item{ "openAction", u"Open…"_s, QKeySequence(Qt::CTRL | Qt::Key_O) },
            Item{ "saveAction", u"Save"_s, QKeySequence(Qt::CTRL | Qt::Key_S) },
            Item{ "saveAsAction", u"Save As…"_s, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S) },
+           Item{ "exportPictureAction", u"Export cabinet picture…"_s, QKeySequence() },
+           Item{ "printAction", u"Print…"_s, QKeySequence(Qt::CTRL | Qt::Key_P) },
            Item{ "quitAction", u"Quit"_s, QKeySequence(Qt::CTRL | Qt::Key_Q) } }) {
         auto *action = named<QAction>(item.name);
         QVERIFY2(action, item.name);
