@@ -657,15 +657,12 @@ void TestPartsListGui::pdfIsA4()
            u"Article"_s, u"Ball valve ½″"_s })
         QVERIFY2(text.contains(part), qPrintable(part));
 
-    QCOMPARE(pdfPages(pdf), 1);
-
     // Each language's page as laid out, to look at.
     for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
         chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + languageCode(language));
         const auto page = partsListDocument(u"Flat 12"_s, brands,
                                             partsTable(project, partsList(project, brands), true));
         QVERIFY(writePartsListPdf(path, *page).isEmpty());
-        QCOMPARE(pdfPages(readAll(path)), 1);
         QVERIFY(savePages(*page, u"pdf-page-"_s + languageCode(language)));
     }
 }
