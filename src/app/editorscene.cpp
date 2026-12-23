@@ -3,6 +3,7 @@
 
 #include "app/conditiontext.h"
 #include "app/editor.h"
+#include "app/objectlabel.h"
 #include "app/palettewidget.h"
 #include "app/readings.h"
 #include "app/sceneitems.h"
@@ -129,13 +130,16 @@ QString takenSideHostNear(const Project &project, QPointF point)
 }
 } // namespace
 
-EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulation, QObject *parent)
+EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulation, QObject *parent,
+                         SceneLook look)
     : QGraphicsScene(parent)
     , m_project(project)
     , m_editor(editor)
     , m_simulation(simulation)
     , m_board(new BoardItem)
+    , m_look(look)
 {
+    m_board->setPrinted(look == SceneLook::Print);
     m_board->setZValue(-1);
     addItem(m_board);
     setSceneRect(boardRect().adjusted(-kSceneMargin, -kSceneMargin, kSceneMargin, kSceneMargin));
@@ -209,10 +213,18 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
         m_gaugeJumpTimer->stop();
     });
     connect(&m_project, &Project::changed, this, &EditorScene::sync);
-    connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
-    connect(&m_simulation, &Simulation::advanced, this, &EditorScene::showWater);
+    // The page is the design: the print look never shows the water.
+    if (look == SceneLook::Screen) {
+        connect(&m_simulation, &Simulation::solved, this, &EditorScene::showWater);
+        connect(&m_simulation, &Simulation::advanced, this, &EditorScene::showWater);
+    }
     retranslate();
     sync();
+}
+
+SceneLook EditorScene::look() const
+{
+    return m_look;
 }
 
 QRectF EditorScene::boardRect() const
@@ -519,6 +531,8 @@ bool EditorScene::flowArrowsShown() const
 
 void EditorScene::showWater()
 {
+    if (m_look == SceneLook::Print)
+        return;
     // A failed test's leaks: joints by key, pipes, parts and fixtures by id.
     QSet<QString> flagged;
     if (m_simulation.testStage() == TestStage::Done) {
@@ -690,6 +704,7 @@ void EditorScene::sync()
         }
         if (!item) {
             item = new PartItem(path, id);
+            item->setPrinted(m_look == SceneLook::Print);
             addItem(item);
         }
         item->setPos(m_project.partRect(id).topLeft());
@@ -706,6 +721,7 @@ void EditorScene::sync()
         }
         if (!item) {
             item = new PartItem(path, fixture.id);
+            item->setPrinted(m_look == SceneLook::Print);
             addItem(item);
         }
         item->setPos(m_project.fixtureRect(fixture.id).topLeft());
@@ -718,6 +734,7 @@ void EditorScene::sync()
         if (!item) {
             item = new JointItem(joint.key);
             item->setZValue(JointItem::JointZ);
+            item->setPrinted(m_look == SceneLook::Print);
             addItem(item);
         }
         item->setJoint(joint.from, joint.to, joint.kind == JointKind::Drop, joint.fits,
@@ -763,6 +780,39 @@ void EditorScene::sync()
         updatePipeOverlays();
     lightPumpPorts(); // the ports that take the pump may have changed
     showWater();
+    if (m_look == SceneLook::Print)
+        showPrintTexts();
+}
+
+void EditorScene::showPrintTexts()
+{
+    qDeleteAll(m_printTexts);
+    m_printTexts.clear();
+    const auto add = [this](const QString &key, const QString &text) {
+        auto *item = new TextItem(PartItem::ReadingPixelSize);
+        item->setText(text);
+        item->setColor(Qt::black);
+        item->setData(PartItem::IdKey, key);
+        item->setAcceptedMouseButtons(Qt::NoButton);
+        addItem(item);
+        m_printTexts << item;
+        return item;
+    };
+    const QStringList order = fixturesLeftToRight(m_project);
+    for (qsizetype i = 0; i < order.size(); ++i) {
+        TextItem *number = add(u"number:"_s + order[i], QString::number(i + 1));
+        number->setPos(modelRect(order[i]).center().x() - number->boundingRect().width() / 2,
+                       Board::FloorY + PartItem::ReadingGap);
+    }
+    for (const QString &id : m_project.partIds()) {
+        const double bar = m_project.part(id)->setPoint;
+        if (bar <= 0)
+            continue;
+        TextItem *setPoint = add(u"setPoint:"_s + id, pressureText(bar));
+        const QRectF designation = m_parts.value(id)->designationItem()->sceneBoundingRect();
+        setPoint->setPos(designation.right() - setPoint->boundingRect().width(),
+                         designation.bottom());
+    }
 }
 
 void EditorScene::placeItems(const QHash<QString, QRectF> &layout)

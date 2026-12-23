@@ -5,9 +5,21 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <optional>
+#include <utility>
 
 using namespace Qt::StringLiterals;
+
+QStringList fixturesLeftToRight(const Project &project)
+{
+    QList<PlacedFixture> fixtures = project.fixtures();
+    std::ranges::sort(fixtures, {}, &PlacedFixture::x);
+    QStringList ids;
+    for (const PlacedFixture &fixture : std::as_const(fixtures))
+        ids << fixture.id;
+    return ids;
+}
 
 ObjectLabel jointLabel(const Project &project, const Joint &joint)
 {

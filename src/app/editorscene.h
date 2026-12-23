@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QString>
 
+#include <cstdint>
 #include <optional>
 
 class BoardItem;
@@ -28,6 +29,10 @@ class QTimer;
 class Simulation;
 class TextItem;
 
+// Print: black on white in either theme, the design without its water, with a number under each
+// fixture and the set point under each reducer (F17).
+enum class SceneLook : std::uint8_t { Screen, Print };
+
 // The cabinet: the board, one item per placed part with its designation, one per fixture standing
 // on the floor, one per joint and one per pipe, kept in sync with the project. Scene units are
 // millimetres, with the board's top-left at (0, 0). At most one part, fixture, joint or pipe is
@@ -41,8 +46,9 @@ class EditorScene : public QGraphicsScene
 public:
     static constexpr qreal PortRingRadius = 11; // mm, the pipe tool's and the pump pick's rings
 
-    EditorScene(Project &project, Editor &editor, Simulation &simulation,
-                QObject *parent = nullptr);
+    EditorScene(Project &project, Editor &editor, Simulation &simulation, QObject *parent = nullptr,
+                SceneLook look = SceneLook::Screen);
+    [[nodiscard]] SceneLook look() const;
     // The board, the risers and the floor under it without its side overhang, with every fixture:
     // what Fit shows.
     [[nodiscard]] QRectF boardRect() const;
@@ -136,6 +142,9 @@ private:
     // And the pipes, the leaks' labels and drops and the pump, unless a part is dragged over the
     // scene or lifted.
     void showJoints();
+    // The print look's own texts, made anew: a number under each fixture and the set point under
+    // each reducer.
+    void showPrintTexts();
     // The simulation's water: handles, needles, readings, buttons, the pipes' flow, the leaks, the
     // puddles with their litres, the wet sensors and the controller's alarm; in the pressure test,
     // the plugged fixtures dimmed and their pipes capped, a failed test's leaks flagged, and the
@@ -191,6 +200,8 @@ private:
     Editor &m_editor;
     Simulation &m_simulation;
     BoardItem *m_board;
+    SceneLook m_look;
+    QList<TextItem *> m_printTexts;     // the print look's numbers and set points
     QHash<QString, PartItem *> m_parts; // parts and fixtures, by id
     QString m_selectedId;
     QHash<QString, JointItem *> m_joints; // by key

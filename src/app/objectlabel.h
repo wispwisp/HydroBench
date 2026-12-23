@@ -4,6 +4,7 @@
 #include "core/project.h"
 
 #include <QString>
+#include <QStringList>
 
 #include <cstdint>
 
@@ -21,6 +22,8 @@ struct ObjectLabel
     friend bool operator==(const ObjectLabel &, const ObjectLabel &) = default;
 };
 
+// Placed fixtures' ids by floor x, left to right (fixtures never overlap there).
+[[nodiscard]] QStringList fixturesLeftToRight(const Project &project);
 // The label of a joint the project has, without working the joint out again.
 [[nodiscard]] ObjectLabel jointLabel(const Project &project, const Joint &joint);
 // Kind::None if the project has no such object.

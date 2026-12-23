@@ -52,6 +52,8 @@ constexpr qreal kFloorWidth = 3;
 constexpr qreal kHatchStep = 20;
 constexpr qreal kHatchDepth = 12;
 constexpr qreal kHatchWidth = 1.5;
+constexpr QColor kPrintedEdgeColor(0x40, 0x40, 0x40); // the printed board's edge
+constexpr qreal kPrintedEdgeWidth = 2;
 constexpr QColor kNoFitColor(0xE0, 0x40, 0x40); // a joint no fitting can make
 constexpr qreal kBreakLength = 8;               // the gap in the middle of such a joint
 constexpr qreal kNutAcross = 16;
@@ -121,6 +123,11 @@ void TextItem::setColor(const QColor &color)
     update();
 }
 
+QColor TextItem::color() const
+{
+    return m_color;
+}
+
 QRectF TextItem::boundingRect() const
 {
     const QFontMetricsF metrics(m_font);
@@ -167,6 +174,11 @@ void PartItem::setSelectedLook(bool selected)
     update();
 }
 
+void PartItem::setPrinted(bool printed)
+{
+    m_designation->setColor(printed ? QColor(Qt::black) : QColor());
+}
+
 void PartItem::setRefused(bool refused)
 {
     if (refused == m_refused)
@@ -203,6 +215,11 @@ void PartItem::setDesignation(const QString &text, bool beside)
                               (m_size.height() - label.height()) / 2);
     else
         m_designation->setPos((m_size.width() - label.width()) / 2, -label.height());
+}
+
+const TextItem *PartItem::designationItem() const
+{
+    return m_designation;
 }
 
 QSvgRenderer &PartItem::renderer() const
@@ -473,6 +490,14 @@ void BoardItem::setRiserLabels(const QString &cold, const QString &hot)
     placeRiserLabel(m_hotLabel, Board::HotAxis);
 }
 
+void BoardItem::setPrinted(bool printed)
+{
+    m_printed = printed;
+    for (TextItem *label : { m_coldLabel, m_hotLabel })
+        label->setColor(printed ? QColor(Qt::black) : QColor());
+    update();
+}
+
 void BoardItem::setEmptyLines(bool cold, bool hot)
 {
     m_coldEmpty = cold;
@@ -508,8 +533,14 @@ QRectF BoardItem::boundingRect() const
 void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
 {
     const QPalette palette = QApplication::palette();
-    painter->fillRect(QRectF(0, 0, Board::Width, Board::Height),
-                      towardMidTone(palette.color(QPalette::Base)));
+    const QRectF board(0, 0, Board::Width, Board::Height);
+    if (m_printed) {
+        painter->setPen(QPen(kPrintedEdgeColor, kPrintedEdgeWidth));
+        painter->setBrush(Qt::white);
+        painter->drawRect(board);
+    } else {
+        painter->fillRect(board, towardMidTone(palette.color(QPalette::Base)));
+    }
 
     for (const auto &[line, axis, color, empty] :
          { std::tuple{ Line::Cold, Board::ColdAxis, Theme::coldWaterColor(), m_coldEmpty },
@@ -533,7 +564,7 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
         }
     }
 
-    const QColor ink = palette.color(QPalette::Text);
+    const QColor ink = m_printed ? QColor(Qt::black) : palette.color(QPalette::Text);
     painter->setPen(QPen(ink, kHatchWidth));
     for (qreal x = Board::FloorLeft + kHatchStep; x < Board::FloorRight; x += kHatchStep)
         painter->drawLine(QPointF(x, Board::FloorY),
@@ -566,6 +597,12 @@ void JointItem::setJoint(QPointF from, QPointF to, bool drop, bool fits, bool co
     stroker.setJoinStyle(Qt::MiterJoin);
     // Simplified, so that the drop's corner leaves no inner edge for the selection outline.
     m_shape = stroker.createStroke(centre).simplified();
+}
+
+void JointItem::setPrinted(bool printed)
+{
+    m_printed = printed;
+    update();
 }
 
 void JointItem::setSelectedLook(bool selected)
@@ -615,7 +652,7 @@ QPainterPath JointItem::shape() const
 void JointItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
 {
     const QPalette palette = QApplication::palette();
-    const QColor ink = palette.color(QPalette::Text);
+    const QColor ink = m_printed ? QColor(Qt::black) : palette.color(QPalette::Text);
     const QColor pipe = towardMidTone(ink);
     const QList<QPointF> points = corners();
     const QLineF first = firstLeg();

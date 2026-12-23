@@ -29,6 +29,7 @@ public:
     void setText(const QString &text);
     [[nodiscard]] QString text() const;
     void setColor(const QColor &color); // an invalid colour: the palette's Text colour
+    [[nodiscard]] QColor color() const; // invalid: the palette's Text colour
 
     [[nodiscard]] QRectF boundingRect() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
@@ -58,6 +59,7 @@ public:
     void setFlipped(bool flipped);
     [[nodiscard]] bool isFlipped() const;
     void setSelectedLook(bool selected); // an outline in the palette's Highlight colour
+    void setPrinted(bool printed);       // the designation in Qt::black
     void setRefused(bool refused);       // a red tint: the part can't go where it is shown
     [[nodiscard]] bool isRefused() const;
     void setFlagged(bool flagged); // an outline in the no-fit red: it leaked in a failed test
@@ -90,6 +92,7 @@ public:
     void setReading(const QString &text, bool below);
     [[nodiscard]] const TextItem *readingItem() const; // nullptr until a reading is first set
 
+    [[nodiscard]] const TextItem *designationItem() const;
     [[nodiscard]] QRectF boundingRect() const override; // the picture
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
@@ -124,6 +127,7 @@ class BoardItem : public QGraphicsItem
 {
 public:
     BoardItem();
+    void setPrinted(bool printed); // a white board with a dark edge; labels, floor and hatch black
     void setRiserLabels(const QString &cold, const QString &hot);
     void setEmptyLines(bool cold, bool hot); // which lines show the guide
     // Whether the point is on the line's riser, its click area 14 mm wide, or on its label.
@@ -140,6 +144,7 @@ private:
     bool m_coldEmpty = true;
     bool m_hotEmpty = true;
     std::optional<Line> m_selectedRiser;
+    bool m_printed = false;
 };
 
 // A joint in its gap (F06): a pipe piece from one port to the other, an L turning at
@@ -154,6 +159,7 @@ public:
     static constexpr qreal ClickWidth = 24; // mm, across the piece
     explicit JointItem(const QString &key); // data(PartItem::IdKey) is the key
     void setJoint(QPointF from, QPointF to, bool drop, bool fits, bool comesApart);
+    void setPrinted(bool printed); // ink Qt::black instead of the palette's Text
     void setSelectedLook(bool selected);
     void setFlagged(bool flagged); // an outline in the no-fit red: it leaked in a failed test
     [[nodiscard]] bool fits() const;
@@ -176,6 +182,7 @@ private:
     bool m_comesApart = false;
     bool m_selected = false;
     bool m_flagged = false;
+    bool m_printed = false;
     QPainterPath m_shape;
 };
 
