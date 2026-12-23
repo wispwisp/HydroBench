@@ -4,11 +4,17 @@
 #include "app/language.h"
 #include "app/objectlabel.h"
 #include "app/readings.h"
+#include "app/sceneitems.h"
 #include "core/catalog.h"
 
 #include <QFontMetricsF>
 #include <QGuiApplication>
+#include <QImage>
+#include <QPageSize>
 #include <QPainter>
+#include <QPdfWriter>
+#include <QPrinter>
+#include <QSaveFile>
 
 #include <algorithm>
 #include <array>
@@ -29,6 +35,11 @@ constexpr qreal kGridMm = 0.2;
 constexpr qreal kTableFontPt = 8;
 constexpr int kColumns = 5;
 constexpr int kCellFlags = Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap;
+constexpr qreal kMarginMm = 15;
+constexpr qreal kGapMm = 5;
+constexpr qreal kPictureMarginMm = 20; // scene units are mm
+constexpr int kPdfDpi = 300;
+constexpr int kPngDpi = 200;
 
 using Cells = std::array<QString, kColumns>;
 
@@ -86,6 +97,12 @@ qreal rowHeight(const Cells &cells, const QList<qreal> &widths, const QFontMetri
         text = std::max(text, metrics.boundingRect(bounds, kCellFlags, cells[i]).height());
     }
     return text + 2 * padding;
+}
+QSizeF printableMm(QPageLayout::Orientation orientation)
+{
+    const QSizeF page = QPageSize(QPageSize::A4).size(QPageSize::Millimeter);
+    const QSizeF size = orientation == QPageLayout::Portrait ? page : page.transposed();
+    return size - QSizeF(2 * kMarginMm, 2 * kMarginMm);
 }
 } // namespace
 
@@ -223,4 +240,170 @@ void FixtureTable::paint(QPainter &painter, const QRectF &rect) const
         top += height;
     }
     painter.restore();
+}
+
+PageLayout layoutPage(QSizeF printable, QSizeF picture, qreal tableHeight, QSizeF titleBlock,
+                      qreal gap)
+{
+    const qreal band = std::max(tableHeight, titleBlock.height());
+    const qreal scale = std::min(printable.width() / picture.width(),
+                                 (printable.height() - band - gap) / picture.height());
+    const QSizeF size = picture * scale;
+
+    PageLayout layout;
+    layout.picture = QRectF(QPointF((printable.width() - size.width()) / 2, 0), size);
+    if (tableHeight > 0)
+        layout.table = QRectF(0, printable.height() - band,
+                              printable.width() - titleBlock.width() - gap, tableHeight);
+    layout.titleBlock = QRectF(QPointF(printable.width() - titleBlock.width(),
+                                       printable.height() - titleBlock.height()),
+                               titleBlock);
+    return layout;
+}
+
+QString writeA4Pdf(const QString &path, QPageLayout::Orientation orientation,
+                   const PagePainter &paint)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return file.errorString();
+    QPdfWriter writer(&file);
+    writer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4), orientation,
+                                     QMarginsF(kMarginMm, kMarginMm, kMarginMm, kMarginMm),
+                                     QPageLayout::Millimeter));
+    writer.setResolution(kPdfDpi);
+    QPainter painter;
+    if (!painter.begin(&writer))
+        return file.error() != QFileDevice::NoError
+                ? file.errorString()
+                : CabinetPrint::tr("the page couldn't be drawn");
+    paint(painter, QRectF(QPointF(0, 0), writer.pageLayout().paintRectPixels(kPdfDpi).size()));
+    painter.end();
+    if (!file.commit())
+        return file.errorString();
+    return {};
+}
+
+QString writeA4Png(const QString &path, QPageLayout::Orientation orientation,
+                   const PagePainter &paint)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return file.errorString();
+    const QSizeF page = QPageSize(QPageSize::A4).size(QPageSize::Millimeter);
+    const QSize portrait(qRound(page.width() / kMmPerInch * kPngDpi),
+                         qRound(page.height() / kMmPerInch * kPngDpi));
+    QImage image(orientation == QPageLayout::Portrait ? portrait : portrait.transposed(),
+                 QImage::Format_RGB32);
+    image.fill(Qt::white);
+    const int dotsPerMeter = qRound(kPngDpi / kMmPerInch * 1000);
+    image.setDotsPerMeterX(dotsPerMeter);
+    image.setDotsPerMeterY(dotsPerMeter);
+    const int margin = qRound(kMarginMm / kMmPerInch * kPngDpi);
+    QPainter painter(&image);
+    paint(painter, QRectF(image.rect()).adjusted(margin, margin, -margin, -margin));
+    painter.end();
+    if (!image.save(&file, "PNG"))
+        return file.error() != QFileDevice::NoError
+                ? file.errorString()
+                : CabinetPrint::tr("the image couldn't be written");
+    if (!file.commit())
+        return file.errorString();
+    return {};
+}
+
+CabinetPrint::CabinetPrint(Project &project, QString projectName, QDate date)
+    : m_project(project)
+    , m_editor(project, m_undoStack)
+    , m_simulation(project)
+    , m_scene(project, m_editor, m_simulation, nullptr, SceneLook::Print)
+    , m_projectName(std::move(projectName))
+    , m_date(date)
+{
+}
+
+const EditorScene &CabinetPrint::scene() const
+{
+    return m_scene;
+}
+
+QRectF CabinetPrint::pictureRect() const
+{
+    // The board's item reaches past boardRect() with its floor's overhang.
+    QRectF bounds = m_scene.boardRect();
+    for (const QGraphicsItem *item : m_scene.items()) {
+        if (item->isVisible() && !dynamic_cast<const BoardItem *>(item))
+            bounds = bounds.united(item->sceneBoundingRect());
+    }
+    return bounds.adjusted(-kPictureMarginMm, -kPictureMarginMm, kPictureMarginMm,
+                           kPictureMarginMm);
+}
+
+QPageLayout::Orientation CabinetPrint::orientation() const
+{
+    QImage device(1, 1, QImage::Format_RGB32);
+    const int dotsPerMeter = qRound(kPdfDpi / kMmPerInch * 1000);
+    device.setDotsPerMeterX(dotsPerMeter);
+    device.setDotsPerMeterY(dotsPerMeter);
+    const qreal unit = device.logicalDpiX() / kMmPerInch;
+    const auto pictureWidth = [&](QPageLayout::Orientation orientation) {
+        return layout(device, QRectF(QPointF(0, 0), printableMm(orientation) * unit))
+                .picture.width();
+    };
+    return pictureWidth(QPageLayout::Landscape) > pictureWidth(QPageLayout::Portrait)
+            ? QPageLayout::Landscape
+            : QPageLayout::Portrait;
+}
+
+PageLayout CabinetPrint::layout(const QPaintDevice &device, const QRectF &printable) const
+{
+    const qreal unit = device.logicalDpiX() / kMmPerInch; // device units per mm
+    const QSizeF block = titleBlockSize(titleBlockLines(m_projectName, m_date)) * unit;
+    const qreal gap = kGapMm * unit;
+    const FixtureTable table(fixtureRows(m_project), device);
+    PageLayout layout
+            = layoutPage(printable.size(), pictureRect().size(),
+                         table.height(printable.width() - block.width() - gap), block, gap);
+    layout.picture.translate(printable.topLeft());
+    layout.table.translate(printable.topLeft());
+    layout.titleBlock.translate(printable.topLeft());
+    return layout;
+}
+
+void CabinetPrint::paint(QPainter &painter, const QRectF &printable)
+{
+    const QPaintDevice &device = *painter.device();
+    const PageLayout page = layout(device, printable);
+    painter.save();
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing
+                           | QPainter::SmoothPixmapTransform);
+    m_scene.render(&painter, page.picture, pictureRect(), Qt::KeepAspectRatio);
+    FixtureTable(fixtureRows(m_project), device).paint(painter, page.table);
+    paintTitleBlock(painter, page.titleBlock, titleBlockLines(m_projectName, m_date),
+                    device.logicalDpiX() / kMmPerInch);
+    painter.restore();
+}
+
+QString CabinetPrint::writePdf(const QString &path)
+{
+    return writeA4Pdf(path, orientation(), [this](QPainter &painter, const QRectF &printable) {
+        paint(painter, printable);
+    });
+}
+
+QString CabinetPrint::writePng(const QString &path)
+{
+    return writeA4Png(path, orientation(), [this](QPainter &painter, const QRectF &printable) {
+        paint(painter, printable);
+    });
+}
+
+bool CabinetPrint::print(QPrinter &printer)
+{
+    QPainter painter;
+    if (!painter.begin(&printer))
+        return false;
+    paint(painter,
+          QRectF(QPointF(0, 0), printer.pageLayout().paintRectPixels(printer.resolution()).size()));
+    return painter.end();
 }

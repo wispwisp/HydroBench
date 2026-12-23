@@ -16,9 +16,13 @@
 #include "tutorialunit.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QImage>
 #include <QLabel>
 #include <QPainter>
+#include <QPrinter>
+#include <QRegularExpression>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QUndoStack>
 
@@ -65,6 +69,12 @@ bool near(qreal a, qreal b)
     return std::abs(a - b) <= 0.5;
 }
 
+bool near(const QRectF &a, const QRectF &b)
+{
+    return std::abs(a.x() - b.x()) <= 0.01 && std::abs(a.y() - b.y()) <= 0.01
+            && std::abs(a.width() - b.width()) <= 0.01 && std::abs(a.height() - b.height()) <= 0.01;
+}
+
 const QString kPpr = u"PPR pipe 20 (welded)"_s;
 const QString kDash = u"—"_s;
 
@@ -88,6 +98,49 @@ bool hasDarkPixel(const QImage &image, const QRect &rect)
         }
     }
     return false;
+}
+int darkPixels(const QImage &image, const QRect &rect)
+{
+    int count = 0;
+    const QRect inside = rect.intersected(image.rect());
+    for (int y = inside.top(); y <= inside.bottom(); ++y) {
+        for (int x = inside.left(); x <= inside.right(); ++x)
+            count += qGray(image.pixel(x, y)) < 128 ? 1 : 0;
+    }
+    return count;
+}
+
+// The PNG page's printable rect: the image less 118 px a side.
+QRectF pngPrintable(const QImage &image)
+{
+    return QRectF(image.rect()).adjusted(118, 118, -118, -118);
+}
+
+bool showImage(const QImage &image, const QString &step)
+{
+    QLabel preview;
+    preview.setPixmap(QPixmap::fromImage(image));
+    preview.resize(image.size());
+    return saveScreenshot(preview, u"f17"_s, step);
+}
+
+// The first /MediaBox's size in points; empty if there is none.
+QSizeF mediaBox(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray bytes = file.readAll();
+    static const QRegularExpression box(u"/MediaBox \\[0 0 ([0-9.]+) ([0-9.]+)\\]"_s);
+    const auto match = box.match(QString::fromLatin1(bytes));
+    return match.hasMatch() ? QSizeF(match.captured(1).toDouble(), match.captured(2).toDouble())
+                            : QSizeF();
+}
+
+bool isPdf(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) && file.read(4) == "%PDF";
 }
 } // namespace
 
@@ -116,6 +169,16 @@ private slots:
     void tableStaysInsideItsRect();
     void tableCutsNoHeading();
     void narrowColumnsFitTheirWords();
+    void layoutPutsThePictureAboveTheBand();
+    void layoutWithoutTable();
+    void tutorialUnitPrintsPortraitAndReadable();
+    void pngIsA4At200Dpi();
+    void pdfIsA4();
+    void printPaintsThePage();
+    void writeFailureReturnsError();
+    void emptyProjectExports();
+    void manyFixturesFitOnePage();
+    void pageIsTheSameInBothThemes();
 
 private:
     [[nodiscard]] std::unique_ptr<EditorScene> sceneOf(SceneLook look)
@@ -567,6 +630,174 @@ void TestPrintout::narrowColumnsFitTheirWords()
         preview.resize(page.size());
         QVERIFY(saveScreenshot(preview, u"f17"_s, u"columns-"_s + languageCode(language)));
     }
+}
+
+void TestPrintout::layoutPutsThePictureAboveTheBand()
+{
+    const PageLayout layout = layoutPage({ 180, 267 }, { 1400, 1300 }, 50, { 80, 16 }, 5);
+    QVERIFY(near(layout.picture, QRectF(0, 0, 180, 167.1429)));
+    QVERIFY(near(layout.table, QRectF(0, 217, 95, 50)));
+    QVERIFY(near(layout.titleBlock, QRectF(100, 251, 80, 16)));
+}
+
+void TestPrintout::layoutWithoutTable()
+{
+    const PageLayout layout = layoutPage({ 180, 267 }, { 900, 1230 }, 0, { 80, 16 }, 5);
+    QVERIFY(layout.table.isEmpty());
+    QVERIFY(near(layout.picture, QRectF(0, 0, 180, 246)));
+    QVERIFY(near(layout.titleBlock, QRectF(100, 251, 80, 16)));
+}
+
+void TestPrintout::tutorialUnitPrintsPortraitAndReadable()
+{
+    const CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QCOMPARE(print.orientation(), QPageLayout::Portrait);
+
+    const QRectF picture = print.pictureRect();
+    const QImage device = paper({ 10, 10 });
+    const qreal unit = device.logicalDpiX() / 25.4;
+    const PageLayout layout = print.layout(device, QRectF(0, 0, 180 * unit, 267 * unit));
+    const qreal scale = layout.picture.width() / unit / picture.width();
+    QVERIFY2(scale >= 0.114, qPrintable(QString::number(scale)));
+
+    QStringList ids = m_project->partIds();
+    for (const PlacedFixture &fixture : m_project->fixtures())
+        ids << fixture.id;
+    for (const QString &id : std::as_const(ids))
+        QVERIFY2(picture.contains(print.scene().partItem(id)->sceneBoundingRect()), qPrintable(id));
+    int numbers = 0;
+    for (const QGraphicsItem *item : print.scene().items()) {
+        if (!item->data(PartItem::IdKey).toString().startsWith(u"number:"_s))
+            continue;
+        QVERIFY(picture.contains(item->sceneBoundingRect()));
+        ++numbers;
+    }
+    QCOMPARE(numbers, 6);
+}
+
+void TestPrintout::pngIsA4At200Dpi()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"page.png"_s);
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QCOMPARE(print.writePng(path), QString());
+
+    const QImage image(path);
+    QCOMPARE(image.size(), QSize(1654, 2339));
+    QCOMPARE(image.pixelColor(0, 0), QColor(Qt::white));
+    QCOMPARE(image.dotsPerMeterX(), 7874);
+    QVERIFY(showImage(image, u"page-en"_s));
+    const PageLayout layout = print.layout(image, pngPrintable(image));
+    QVERIFY(darkPixels(image, layout.titleBlock.toAlignedRect()) >= 100);
+    QVERIFY(darkPixels(image, layout.table.toAlignedRect()) >= 100);
+}
+
+void TestPrintout::pdfIsA4()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"page.pdf"_s);
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QCOMPARE(print.writePdf(path), QString());
+    QVERIFY(isPdf(path));
+
+    QSizeF a4(595.28, 841.89);
+    if (print.orientation() == QPageLayout::Landscape)
+        a4.transpose();
+    const QSizeF box = mediaBox(path);
+    QVERIFY2(std::abs(box.width() - a4.width()) <= 1 && std::abs(box.height() - a4.height()) <= 1,
+             qPrintable(u"%1 x %2"_s.arg(box.width()).arg(box.height())));
+}
+
+void TestPrintout::printPaintsThePage()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"printed.pdf"_s);
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    printer.setOutputFileName(path);
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QVERIFY(print.print(printer));
+    QVERIFY(isPdf(path));
+}
+
+void TestPrintout::writeFailureReturnsError()
+{
+    const QTemporaryDir folder;
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    QVERIFY(!print.writePng(folder.filePath(u"missing/x.png"_s)).isEmpty());
+    QVERIFY(!print.writePdf(folder.filePath(u"missing/x.pdf"_s)).isEmpty());
+}
+
+void TestPrintout::emptyProjectExports()
+{
+    const QTemporaryDir folder;
+    Project empty(embeddedCatalog());
+    CabinetPrint print(empty, u"Empty"_s, QDate(2026, 12, 23));
+    const QString path = folder.filePath(u"empty.png"_s);
+    QCOMPARE(print.writePng(path), QString());
+    QCOMPARE(print.writePdf(folder.filePath(u"empty.pdf"_s)), QString());
+
+    const QImage image(path);
+    QVERIFY(!image.isNull());
+    QCOMPARE(image.pixelColor(0, 0), QColor(Qt::white));
+    const PageLayout layout = print.layout(image, pngPrintable(image));
+    QVERIFY(layout.table.isEmpty());
+    QVERIFY(darkPixels(image, layout.titleBlock.toAlignedRect()) > 0);
+    QVERIFY(showImage(image, u"page-empty"_s));
+}
+
+void TestPrintout::manyFixturesFitOnePage()
+{
+    const QStringList types{ u"kitchen-mixer"_s,  u"washbasin-mixer"_s, u"bath-mixer"_s,
+                             u"toilet-cistern"_s, u"washing-machine"_s, u"dishwasher"_s };
+    Project project(embeddedCatalog());
+    double x = -300;
+    for (;;) {
+        const QString &type = types.at(project.fixtures().size() % types.size());
+        const QString id = project.addFixture({ .id = {}, .type = type, .x = x });
+        if (id.isEmpty())
+            break;
+        x = project.fixtureRect(id).right() + 1;
+    }
+    QVERIFY2(project.fixtures().size() >= 10,
+             qPrintable(QString::number(project.fixtures().size())));
+
+    CabinetPrint print(project, u"Many"_s, QDate(2026, 12, 23));
+    const QImage device = paper({ 10, 10 });
+    const qreal unit = device.logicalDpiX() / 25.4;
+    for (const QSizeF size : { QSizeF(180, 267), QSizeF(267, 180) }) {
+        const QRectF printable(QPointF(0, 0), size * unit);
+        const PageLayout layout = print.layout(device, printable);
+        const QRectF allowed = printable.adjusted(-0.01, -0.01, 0.01, 0.01);
+        for (const QRectF &rect : { layout.picture, layout.table, layout.titleBlock }) {
+            QVERIFY(!rect.isEmpty());
+            QVERIFY(allowed.contains(rect));
+        }
+        QVERIFY(!layout.picture.intersects(layout.table));
+        QVERIFY(!layout.picture.intersects(layout.titleBlock));
+        QVERIFY(!layout.table.intersects(layout.titleBlock));
+    }
+    const QTemporaryDir folder;
+    const QString path = folder.filePath(u"many.png"_s);
+    QCOMPARE(print.writePng(path), QString());
+    const QImage image(path);
+    QVERIFY(!image.isNull());
+    QVERIFY(showImage(image, u"page-many"_s));
+}
+
+void TestPrintout::pageIsTheSameInBothThemes()
+{
+    const QTemporaryDir folder;
+    const auto page = [&](const QString &name) {
+        CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+        const QString path = folder.filePath(name);
+        return print.writePng(path).isEmpty() ? QImage(path) : QImage();
+    };
+    const QImage dark = page(u"dark.png"_s);
+    Theme::apply(Theme::Mode::Light);
+    const QImage light = page(u"light.png"_s);
+    QVERIFY(!dark.isNull());
+    QVERIFY(dark == light);
 }
 
 QTEST_MAIN(TestPrintout)

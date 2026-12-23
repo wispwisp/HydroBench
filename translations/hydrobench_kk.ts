@@ -4,44 +4,54 @@
 <context>
     <name>CabinetPrint</name>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="114"/>
+        <location filename="../src/app/cabinetprint.cpp" line="144"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="115"/>
+        <location filename="../src/app/cabinetprint.cpp" line="145"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="117"/>
+        <location filename="../src/app/cabinetprint.cpp" line="147"/>
         <source>%1 m</source>
         <translation>%1 м</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <location filename="../src/app/cabinetprint.cpp" line="155"/>
         <source>No.</source>
         <translation>№</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <location filename="../src/app/cabinetprint.cpp" line="155"/>
         <source>Fixture</source>
         <translation>Құрал</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="125"/>
+        <location filename="../src/app/cabinetprint.cpp" line="155"/>
         <source>Line</source>
         <translation>Желі</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="126"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Pipe</source>
         <translation>Құбыр</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="126"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Length</source>
         <translation>Ұзындық</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="279"/>
+        <source>the page couldn&apos;t be drawn</source>
+        <translation>бетті салу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../src/app/cabinetprint.cpp" line="309"/>
+        <source>the image couldn&apos;t be written</source>
+        <translation>суретті жазу мүмкін болмады</translation>
     </message>
 </context>
 <context>
