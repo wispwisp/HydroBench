@@ -44,6 +44,35 @@ PartsRow rowOf(const Project &project, const QString &item)
     return found.size() == 1 ? found.first() : PartsRow{};
 }
 
+// Changes the sealing of the first seals of that kind and size that are wound with `from`.
+int reseal(Project &project, SealKind kind, const QString &thread, const QString &from,
+           const QString &to, int count)
+{
+    int changed = 0;
+    for (const Joint &joint : project.joints()) {
+        QStringList sealings;
+        const int before = changed;
+        for (const Seal &seal : joint.seals) {
+            const bool matches = changed < count && seal.kind == kind && seal.thread == thread
+                    && seal.sealing == from;
+            changed += matches;
+            sealings << (matches ? to : seal.sealing);
+        }
+        if (changed != before && !project.setJointChoice(joint.key, { joint.way, sealings }))
+            return 0;
+    }
+    return changed;
+}
+
+// The amounts needed by material.
+QMap<QString, double> amountsOf(const Project &project)
+{
+    QMap<QString, double> amounts;
+    for (const PartsRow &row : rowsOf(partsList(project, {}), Kind::Sealing))
+        amounts[row.material] += row.amount;
+    return amounts;
+}
+
 } // namespace
 
 class TstPartsList : public QObject
@@ -59,7 +88,9 @@ private slots:
             if (groups.isEmpty() || groups.last() != row.kind)
                 groups << row.kind;
         }
-        QCOMPARE(groups, (QList<Kind>{ Kind::Part, Kind::Fitting, Kind::Hookup, Kind::Pipe }));
+        QCOMPARE(groups,
+                 (QList<Kind>{ Kind::Part, Kind::Fitting, Kind::Hookup, Kind::Pipe, Kind::Sealing,
+                               Kind::Gasket }));
     }
 
     void partsInBoardOrder()
@@ -228,6 +259,79 @@ private slots:
     {
         const Project empty(embeddedCatalog());
         QVERIFY(partsList(empty, {}).isEmpty());
+    }
+
+    // 32 joint seals and 18 hookup threads at ½″, 7 at ¾″ and 4 at ¼″.
+    void sealsCounted()
+    {
+        const QList<PartsRow> rows = rowsOf(partsList(m_project, {}), Kind::Sealing);
+        QCOMPARE(rows.size(), 2);
+        const double needed = 50 * 1.0 + 7 * 1.5 + 4 * 0.5;
+        const QStringList materials{ u"flax"_s, u"paste"_s };
+        for (qsizetype i = 0; i < rows.size(); ++i) {
+            QCOMPARE(rows.at(i).item, u"flax-paste"_s);
+            QCOMPARE(rows.at(i).material, materials.at(i));
+            QCOMPARE(rows.at(i).amount, needed);
+            QCOMPARE(rows.at(i).quantity, 0);
+            QVERIFY(!rows.at(i).product);
+        }
+    }
+
+    void chosenSealingCounts()
+    {
+        const QMap<QString, double> before = amountsOf(m_project);
+        QCOMPARE(reseal(m_project, SealKind::Thread, u"1/2"_s, u"flax-paste"_s, u"ptfe-tape"_s, 2),
+                 2);
+        QCOMPARE(amountsOf(m_project),
+                 (QMap<QString, double>{ { u"flax"_s, before.value(u"flax"_s) - 2 },
+                                         { u"paste"_s, before.value(u"paste"_s) - 2 },
+                                         { u"ptfe-tape"_s, 1.6 } }));
+    }
+
+    void rowsInSealingOrder()
+    {
+        for (const QString &sealing : { u"anaerobic-gel"_s, u"ptfe-tape"_s, u"sealing-thread"_s }) {
+            QCOMPARE(reseal(m_project, SealKind::Thread, u"1/2"_s, u"flax-paste"_s, sealing, 1), 1);
+        }
+        QStringList materials;
+        for (const PartsRow &row : rowsOf(partsList(m_project, {}), Kind::Sealing))
+            materials << row.material;
+        QCOMPARE(materials,
+                 (QStringList{ u"flax"_s, u"paste"_s, u"sealing-thread"_s, u"ptfe-tape"_s,
+                               u"anaerobic-gel"_s }));
+    }
+
+    void gasketsPerNutConnector()
+    {
+        const QList<PartsRow> rows = rowsOf(partsList(m_project, {}), Kind::Gasket);
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().item, u"gasket"_s);
+        QCOMPARE(rows.first().thread, u"3/4"_s);
+        QCOMPARE(rows.first().quantity, 4);
+        QVERIFY(!rows.first().product);
+    }
+
+    void flaxOnANutStillListsItsGasket()
+    {
+        const QMap<QString, double> before = amountsOf(m_project);
+        QCOMPARE(reseal(m_project, SealKind::Nut, u"3/4"_s, u"gasket"_s, u"flax-paste"_s, 1), 1);
+        QCOMPARE(rowOf(m_project, u"gasket"_s).quantity, 4);
+        QCOMPARE(amountsOf(m_project),
+                 (QMap<QString, double>{ { u"flax"_s, before.value(u"flax"_s) + 1.5 },
+                                         { u"paste"_s, before.value(u"paste"_s) + 1.5 } }));
+    }
+
+    void gasketOnAThreadIsNoRow()
+    {
+        const QMap<QString, double> before = amountsOf(m_project);
+        QCOMPARE(reseal(m_project, SealKind::Thread, u"1/2"_s, u"flax-paste"_s, u"gasket"_s, 1), 1);
+        const QList<PartsRow> rows = rowsOf(partsList(m_project, {}), Kind::Gasket);
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().thread, u"3/4"_s);
+        QCOMPARE(rows.first().quantity, 4);
+        QCOMPARE(amountsOf(m_project),
+                 (QMap<QString, double>{ { u"flax"_s, before.value(u"flax"_s) - 1 },
+                                         { u"paste"_s, before.value(u"paste"_s) - 1 } }));
     }
 
 private:

@@ -5,6 +5,8 @@
 
 #include <algorithm>
 
+using namespace Qt::StringLiterals;
+
 namespace {
 
 // One row per part type, manifold sections per line too, in the order the board first shows each.
@@ -35,6 +37,69 @@ void addFittingRows(const Catalog &catalog, PartsRow::Kind kind, const QHash<QSt
     for (const FittingType &fitting : catalog.fittings) {
         if (const int quantity = counts.value(fitting.id))
             rows.append({ .kind = kind, .item = fitting.id, .quantity = quantity });
+    }
+}
+
+// The wound threads by sealing id and thread size: every joint's seals, and one where each pipe end
+// fitting screws onto its port.
+QHash<QString, QMap<QString, int>> sealCounts(const Project &project)
+{
+    QHash<QString, QMap<QString, int>> counts;
+    for (const Joint &joint : project.joints()) {
+        for (const Seal &seal : joint.seals)
+            ++counts[seal.sealing][seal.thread];
+    }
+    const QString winding = defaultSealing(SealKind::Thread);
+    for (const Pipe &pipe : project.pipes()) {
+        for (const QString &id : project.pipeEndFittings(pipe.id)) {
+            // The fitting mates the port, so its thread is the port's.
+            const auto fitting
+                    = std::ranges::find(project.catalog().fittings, id, &FittingType::id);
+            if (fitting != project.catalog().fittings.end())
+                ++counts[winding][fitting->ends.first().thread];
+        }
+    }
+    return counts;
+}
+
+// The amount each material needs, in the catalog order of the sealings and of their uses.
+void addSealingRows(const Project &project, QList<PartsRow> &rows)
+{
+    const QHash<QString, QMap<QString, int>> counts = sealCounts(project);
+    for (const SealingType &sealing : project.catalog().sealings) {
+        const QMap<QString, int> threads = counts.value(sealing.id);
+        if (threads.isEmpty())
+            continue;
+        for (const SealingUse &use : sealing.uses) {
+            double amount = 0;
+            for (const auto &[thread, seals] : threads.asKeyValueRange())
+                amount += seals * use.perSeal.value(thread);
+            rows.append({ .kind = PartsRow::Kind::Sealing,
+                          .item = sealing.id,
+                          .material = use.material,
+                          .amount = amount });
+        }
+    }
+}
+
+// One gasket per meter nut connector, by its nut's thread size; a union brings its own.
+void addGasketRows(const Project &project, const QHash<QString, int> &fittings,
+                   QList<PartsRow> &rows)
+{
+    QMap<QString, int> threads;
+    for (const FittingType &fitting : project.catalog().fittings) {
+        if (fitting.id != u"nut-connector"_s || !fittings.contains(fitting.id))
+            continue;
+        for (const EndSpec &end : fitting.ends) {
+            if (end.nut)
+                threads[end.thread] += fittings.value(fitting.id);
+        }
+    }
+    for (const auto &[thread, quantity] : threads.asKeyValueRange()) {
+        rows.append({ .kind = PartsRow::Kind::Gasket,
+                      .item = u"gasket"_s,
+                      .thread = thread,
+                      .quantity = quantity });
     }
 }
 
@@ -69,5 +134,8 @@ QList<PartsRow> partsList(const Project &project, const Brands &brands)
         if (length > 0)
             rows.append({ .kind = PartsRow::Kind::Pipe, .item = type.id, .amount = length });
     }
+
+    addSealingRows(project, rows);
+    addGasketRows(project, fittings, rows);
     return rows;
 }
