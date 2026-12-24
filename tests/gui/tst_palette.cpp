@@ -83,7 +83,7 @@ const QList<ExpectedGroup> &expectedGroups()
         { "Leak protection", { "motorized-valve", "leak-controller", "floor-sensor" } },
         { "Fixtures",
           { "kitchen-mixer", "washbasin-mixer", "bath-mixer", "toilet-cistern", "washing-machine",
-            "dishwasher" } },
+            "dishwasher", "bidet", "shower" } },
     };
     return groups;
 }

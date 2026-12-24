@@ -160,6 +160,46 @@
             ],
             "pipe": "pex-16",
             "ratedPressure": 16
+        },
+        {
+            "id": "ppr-25-male",
+            "name": "PPR 25 × ½″ M",
+            "description": "Joins a PPR 25 pipe by welding to a ½″ male thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "pipe": "ppr-25",
+            "ratedPressure": 20
+        },
+        {
+            "id": "ppr-25-female",
+            "name": "PPR 25 × ½″ F",
+            "description": "Joins a PPR 25 pipe by welding to a ½″ female thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "pipe": "ppr-25",
+            "ratedPressure": 20
+        },
+        {
+            "id": "mp-20-male",
+            "name": "Metal-plastic 20 × ½″ M",
+            "description": "Joins a 20 mm metal-plastic pipe by compression to a ½″ male thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "male"}
+            ],
+            "pipe": "mp-20",
+            "ratedPressure": 10
+        },
+        {
+            "id": "mp-20-female",
+            "name": "Metal-plastic 20 × ½″ F",
+            "description": "Joins a 20 mm metal-plastic pipe by compression to a ½″ female thread.",
+            "ends": [
+                {"thread": "1/2", "gender": "female"}
+            ],
+            "pipe": "mp-20",
+            "ratedPressure": 10
         }
     ],
     "sealings": [
@@ -259,6 +299,24 @@
             "wall": 2.2,
             "joining": "axial-sleeve",
             "ratedPressure": 16
+        },
+        {
+            "id": "ppr-25",
+            "name": "PPR pipe 25 (welded)",
+            "description": "Polypropylene pipe, 25 mm across. Joined by welding.",
+            "outerDiameter": 25,
+            "wall": 3.5,
+            "joining": "welded",
+            "ratedPressure": 20
+        },
+        {
+            "id": "mp-20",
+            "name": "Metal-plastic pipe 20 (compression)",
+            "description": "Plastic pipe with an aluminium layer, 20 mm across. Joined by a compression fitting.",
+            "outerDiameter": 20,
+            "wall": 2.0,
+            "joining": "compression",
+            "ratedPressure": 10
         }
     ]
 }

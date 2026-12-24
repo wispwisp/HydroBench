@@ -93,6 +93,38 @@
             "ports": [
                 {"name": "cold", "x": 88, "y": 0, "thread": "1/2", "gender": "female"}
             ]
+        },
+        {
+            "id": "bidet",
+            "fastClosing": true,
+            "name": "Bidet or hygienic shower",
+            "description": "A bidet's tap, or a hygienic shower by the toilet. One lever mixes hot and cold water. It takes a hot and a cold pipe.",
+            "picture": "bidet.svg",
+            "width": 100,
+            "height": 100,
+            "flow": 4.8,
+            "minPressure": 1.96,
+            "pipeLength": 2,
+            "ports": [
+                {"name": "hot", "x": 14, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "cold", "x": 60, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "shower",
+            "fastClosing": true,
+            "name": "Shower cabin",
+            "description": "A shower cabin with its own mixer and an overhead shower. One lever mixes hot and cold water. It takes a hot and a cold pipe.",
+            "picture": "shower.svg",
+            "width": 110,
+            "height": 130,
+            "flow": 7.2,
+            "minPressure": 1.96,
+            "pipeLength": 3,
+            "ports": [
+                {"name": "hot", "x": 24, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "cold", "x": 86, "y": 0, "thread": "1/2", "gender": "female"}
+            ]
         }
     ]
 }

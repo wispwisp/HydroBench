@@ -169,6 +169,9 @@ private slots:
     void stoutManifoldsNameTheirLine();
     void onlyLeakProtectionPartsAreFlagged();
     void figuresAreSourcedOrPractical();
+    void newPartsMatchSpec();
+    void pistonProductsMoved();
+    void newItemsHaveProducts();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -622,6 +625,9 @@ void TestCatalog::symbolDataMatchesSpec()
         { u"plug-1-4"_s, Symbol::Plug },
         { u"leak-controller"_s, Symbol::None },
         { u"floor-sensor"_s, Symbol::None },
+        { u"piston-reducer"_s, Symbol::PistonReducer },
+        { u"self-cleaning-strainer"_s, Symbol::Strainer },
+        { u"pulse-meter"_s, Symbol::Meter },
     };
     QCOMPARE(embeddedCatalog().parts.size(), expected.size());
     for (const PartType &part : embeddedCatalog().parts) {
@@ -997,7 +1003,7 @@ void TestCatalog::simulationDataMatchesSpec()
                                                         : Valve::None;
         QVERIFY2(part.valve == expected, qPrintable(part.id));
         QCOMPARE(part.oneWay, part.id == u"check-valve");
-        QCOMPARE(part.counts, part.id == u"meter");
+        QCOMPARE(part.counts, part.id == u"meter" || part.id == u"pulse-meter");
         QCOMPARE(part.outletLoss,
                  part.id.startsWith(u"manifold-") && part.id != u"manifold-cap" ? 11.0 : 0.0);
     }
@@ -1015,14 +1021,16 @@ void TestCatalog::knockAndMeshDataMatchesSpec()
 {
     const Catalog &c = embeddedCatalog();
     for (const PartType &part : c.parts) {
-        const Mesh expected = part.id == u"y-strainer" ? Mesh::Cleanable
-                : part.id == u"meter"                  ? Mesh::Sealed
-                                                       : Mesh::None;
+        const Mesh expected = part.id == u"y-strainer"             ? Mesh::Cleanable
+                : part.id == u"self-cleaning-strainer"             ? Mesh::Flushable
+                : part.id == u"meter" || part.id == u"pulse-meter" ? Mesh::Sealed
+                                                                   : Mesh::None;
         QVERIFY2(part.mesh == expected, qPrintable(part.id));
         QCOMPARE(part.softensKnock, part.id == u"arrestor");
     }
-    const QStringList fast{ u"kitchen-mixer"_s, u"washbasin-mixer"_s, u"bath-mixer"_s,
-                            u"washing-machine"_s, u"dishwasher"_s };
+    const QStringList fast{ u"kitchen-mixer"_s,   u"washbasin-mixer"_s, u"bath-mixer"_s,
+                            u"washing-machine"_s, u"dishwasher"_s,      u"bidet"_s,
+                            u"shower"_s };
     for (const FixtureType &fixture : c.fixtures)
         QCOMPARE(fixture.fastClosing, fast.contains(fixture.id));
     QCOMPARE(c.fixture(u"dishwasher"_s)->description, c.fixture(u"washing-machine"_s)->description);
@@ -1095,6 +1103,10 @@ QList<ExpectedPart> expectedParts()
         result.scale = scale;
         return result;
     };
+    ExpectedPart selfCleaning = part(u"self-cleaning-strainer"_s, u"Self-cleaning strainer"_s,
+                                     u"self-cleaning-strainer.svg"_s,
+                                     { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }, true);
+    selfCleaning.scale = 10; // its own gauge
     QList<ExpectedPart> parts{
         part(u"ball-valve"_s, u"Ball valve"_s, u"ball-valve.svg"_s,
              { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", m) }),
@@ -1131,6 +1143,12 @@ QList<ExpectedPart> expectedParts()
              { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f) }),
         unrated(part(u"leak-controller"_s, u"Leak controller"_s, u"leak-controller.svg"_s, {})),
         unrated(part(u"floor-sensor"_s, u"Floor sensor"_s, u"floor-sensor.svg"_s, {})),
+        part(u"piston-reducer"_s, u"Piston pressure reducer"_s, u"piston-reducer.svg"_s,
+             { port(u"in"_s, "1/2", f), port(u"out"_s, "1/2", f), port(u"side"_s, "1/4", f) },
+             true),
+        selfCleaning,
+        part(u"pulse-meter"_s, u"Water meter with pulse output"_s, u"pulse-meter.svg"_s,
+             { port(u"in"_s, "3/4", m), port(u"out"_s, "3/4", m) }, true),
     };
     // Where each part goes and the prefix of its designation (ADR 0015).
     const QHash<QString, std::pair<Mount, QString>> placing{
@@ -1156,6 +1174,9 @@ QList<ExpectedPart> expectedParts()
         { u"air-vent"_s, { Mount::ManifoldEnd, u"AV"_s } },
         { u"leak-controller"_s, { Mount::Board, u"LC"_s } },
         { u"floor-sensor"_s, { Mount::Floor, u"LS"_s } },
+        { u"piston-reducer"_s, { Mount::Line, u"PRV"_s } },
+        { u"self-cleaning-strainer"_s, { Mount::Line, u"F"_s } },
+        { u"pulse-meter"_s, { Mount::Line, u"WM"_s } },
     };
     for (ExpectedPart &want : parts) {
         want.mount = placing.value(want.id).first;
@@ -1194,7 +1215,9 @@ void TestCatalog::partsMatchSpec()
         QVERIFY2(type.ratedPressure.has_value() == want.rated, where);
         QVERIFY2(type.mount == want.mount, where);
         QVERIFY2(type.designation == want.designation, where);
-        QVERIFY2(type.setPoint.has_value() == (type.id == u"reducer"_s), where);
+        QVERIFY2(type.setPoint.has_value()
+                         == (type.id == u"reducer"_s || type.id == u"piston-reducer"_s),
+                 where);
     }
     const PartType *reducer = embeddedCatalog().part(u"reducer"_s);
     QVERIFY(reducer);
@@ -1253,6 +1276,8 @@ void TestCatalog::fixturesMatchSpec()
         { u"toilet-cistern"_s, u"Toilet cistern"_s, u"toilet-cistern.svg"_s, cold, 6, 1.96, 1.5 },
         { u"washing-machine"_s, u"Washing machine"_s, u"washing-machine.svg"_s, cold, 12, 1.96, 3 },
         { u"dishwasher"_s, u"Dishwasher"_s, u"dishwasher.svg"_s, cold, 12, 1.96, 8 },
+        { u"bidet"_s, u"Bidet or hygienic shower"_s, u"bidet.svg"_s, mixer, 4.8, 1.96, 2 },
+        { u"shower"_s, u"Shower cabin"_s, u"shower.svg"_s, mixer, 7.2, 1.96, 3 },
     };
     const QList<FixtureType> &fixtures = embeddedCatalog().fixtures;
     QStringList ids, expectedIds;
@@ -1344,6 +1369,10 @@ void TestCatalog::connectionsMatchSpec()
         { u"mp-16-female"_s, u"Metal-plastic 16 × ½″ F"_s, { f12 }, u"mp-16"_s },
         { u"pex-16-male"_s, u"PEX 16 × ½″ M"_s, { m12 }, u"pex-16"_s },
         { u"pex-16-female"_s, u"PEX 16 × ½″ F"_s, { f12 }, u"pex-16"_s },
+        { u"ppr-25-male"_s, u"PPR 25 × ½″ M"_s, { m12 }, u"ppr-25"_s },
+        { u"ppr-25-female"_s, u"PPR 25 × ½″ F"_s, { f12 }, u"ppr-25"_s },
+        { u"mp-20-male"_s, u"Metal-plastic 20 × ½″ M"_s, { m12 }, u"mp-20"_s },
+        { u"mp-20-female"_s, u"Metal-plastic 20 × ½″ F"_s, { f12 }, u"mp-20"_s },
     };
     const Catalog &c = embeddedCatalog();
     QStringList ids, expectedIds;
@@ -1409,6 +1438,9 @@ void TestCatalog::connectionsMatchSpec()
         { u"mp-16"_s, u"Metal-plastic pipe 16 (compression)"_s, 16, 2.0, PipeJoining::Compression,
           10 },
         { u"pex-16"_s, u"PEX pipe 16 (axial sleeve)"_s, 16, 2.2, PipeJoining::AxialSleeve, 16 },
+        { u"ppr-25"_s, u"PPR pipe 25 (welded)"_s, 25, 3.5, PipeJoining::Welded, 20 },
+        { u"mp-20"_s, u"Metal-plastic pipe 20 (compression)"_s, 20, 2.0, PipeJoining::Compression,
+          10 },
     };
     QCOMPARE(c.pipes.size(), pipes.size());
     for (qsizetype i = 0; i < pipes.size(); ++i) {
@@ -1703,6 +1735,62 @@ void TestCatalog::figuresAreSourcedOrPractical()
         }
     }
     QVERIFY(checked > 0);
+}
+
+// F19's parts, as the spec's "What is added" gives them.
+void TestCatalog::newPartsMatchSpec()
+{
+    const Catalog &c = embeddedCatalog();
+    const PartType *piston = c.part(u"piston-reducer"_s);
+    const PartType *strainer = c.part(u"self-cleaning-strainer"_s);
+    const PartType *pulse = c.part(u"pulse-meter"_s);
+    QVERIFY(piston && strainer && pulse);
+    QCOMPARE(piston->setPoint, std::optional(3.0));
+    QCOMPARE(piston->ratedPressure, std::optional(16.0));
+    QCOMPARE(piston->loss, 30.0);
+    QCOMPARE(piston->designation, u"PRV"_s);
+    QCOMPARE(strainer->scale, std::optional(10.0));
+    QCOMPARE(strainer->ratedPressure, std::optional(10.0));
+    QCOMPARE(strainer->loss, 9.0);
+    QCOMPARE(strainer->designation, u"F"_s);
+    QVERIFY(strainer->mount == Mount::Line);
+    QCOMPARE(pulse->ratedPressure, std::optional(16.0));
+    QCOMPARE(pulse->loss, 9.0);
+    QCOMPARE(pulse->designation, u"WM"_s);
+    for (const PartType &part : c.parts)
+        QVERIFY2(part.fouls == (part.id == u"piston-reducer"), qPrintable(part.id));
+}
+
+// Their makers call Stout's SVS-10xx and Giacomini's R153P and R153C piston types.
+void TestCatalog::pistonProductsMoved()
+{
+    QHash<QString, QString> items;
+    for (const Product &product : embeddedCatalog().products)
+        items.insert(product.article, product.item);
+    for (const QString &article :
+         { u"SVS-1010-000015"_s, u"SVS-1008-000015"_s, u"R153PX003"_s, u"R153CX003"_s })
+        QVERIFY2(items.value(article) == u"piston-reducer", qPrintable(article));
+    for (const QString &article : { u"VT.089.N.04"_s, u"533441"_s, u"R153MY003"_s })
+        QVERIFY2(items.value(article) == u"reducer", qPrintable(article));
+}
+
+void TestCatalog::newItemsHaveProducts()
+{
+    const QList<Product> &products = embeddedCatalog().products;
+    for (const QString &item :
+         { u"piston-reducer"_s, u"self-cleaning-strainer"_s, u"pulse-meter"_s, u"ppr-25"_s,
+           u"mp-20"_s, u"ppr-25-male"_s, u"ppr-25-female"_s, u"mp-20-male"_s, u"mp-20-female"_s })
+        QVERIFY2(std::ranges::any_of(products, [&](const Product &p) { return p.item == item; }),
+                 qPrintable(item));
+    QStringList articles;
+    for (const Product &product : products)
+        articles << product.article;
+    for (const QString &article :
+         { u"VT.389.N.04"_s, u"VT.390.N.04"_s, u"VLF-15U-IL.110"_s, u"VTp.700.FB20.25"_s,
+           u"V2020.100"_s, u"SPM-0001-102020"_s, u"VTp.701.0.02504"_s, u"VTp.702.0.02504"_s,
+           u"VTm.301.N.002004"_s, u"VTm.302.N.002004"_s, u"SFS-0001-001220"_s,
+           u"SFS-0002-001220"_s })
+        QVERIFY2(articles.contains(article), qPrintable(article));
 }
 
 QTEST_APPLESS_MAIN(TestCatalog)

@@ -489,8 +489,26 @@
                 {
                     "model": "Редуктор давления STOUT PN16 вн/вн 1/2 с выходом под манометр",
                     "article": "SVS-1010-000015",
-                    "item": "reducer",
+                    "item": "piston-reducer",
                     "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SVS-1008 pressure reducers",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/upload/iblock/28b/pgywz1v1mb3mdnb86pk9qbgyq1eqw7y8/%D0%A2%D0%B5%D1%85.%20%D0%BF%D0%B0%D1%81%D0%BF%D0%BE%D1%80%D1%82%20%D1%80%D0%B5%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D1%80%20%D0%B4%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20SVS-1008-0000xx.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Редуктор давления поршневого типа STOUT 1/2” вн/вн под манометр",
+                    "article": "SVS-1008-000015",
+                    "item": "piston-reducer",
+                    "ratedPressure": 25
                 }
             ]
         },
@@ -736,14 +754,10 @@
         },
         {
             "brand": "Giacomini",
-            "series": "R153 pressure reducers",
+            "series": "R153M diaphragm pressure reducer",
             "sources": [
                 {
                     "url": "https://www.giacomini.com/product/R153M",
-                    "accessed": "2026-12-07"
-                },
-                {
-                    "url": "https://www.giacomini.com/product/R153P",
                     "accessed": "2026-12-07"
                 }
             ],
@@ -753,12 +767,38 @@
                     "article": "R153MY003",
                     "item": "reducer",
                     "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Giacomini",
+            "series": "R153P and R153C piston pressure reducers",
+            "sources": [
+                {
+                    "url": "https://www.giacomini.com/product/R153P",
+                    "accessed": "2026-12-07"
                 },
+                {
+                    "url": "https://www.giacomini.com/product/R153C",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://dam.giacomini.com/giacomini.com/product_documentations/datasheets/R153C.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
                 {
                     "model": "R153P",
                     "article": "R153PX003",
-                    "item": "reducer",
+                    "item": "piston-reducer",
                     "ratedPressure": 25
+                },
+                {
+                    "model": "R153C",
+                    "article": "R153CX003",
+                    "item": "piston-reducer",
+                    "ratedPressure": 16
                 }
             ]
         },
@@ -1322,6 +1362,222 @@
                     "item": "manifold-4",
                     "ratedPressure": 10,
                     "line": "cold"
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Flushing strainers VT.389 and VT.390",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/filtry/filtry_samoochischayuschiesya/filtr_mehanicheskoj_ochistki_promyvnoj_kaskadnyj_vt389n.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/filtry/filtry_samoochischayuschiesya/filtr_mehanicheskoj_ochistki_promyvnoj_kaskadnyj_500100_mkm.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VT.389-390-1225.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VT.389.N",
+                    "article": "VT.389.N.04",
+                    "item": "self-cleaning-strainer",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "VT.390.N",
+                    "article": "VT.390.N.04",
+                    "item": "self-cleaning-strainer",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Water meters VLF with pulse output",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/pribory_ucheta/schetchiki_dlya_vody/vodoschetchik_universalnyj_s_impulsnym_vyhodom_novyj_bez_sgonov.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VLF-0824.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VLF-15U-IL",
+                    "article": "VLF-15U-IL.110",
+                    "item": "pulse-meter",
+                    "ratedPressure": 16
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pipes (PP-R fibre), 25 mm",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_armirovannaya_steklovoloknom_valtec_pp_fiber_pn_20_vtp700fb20.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTp.700.FB20-1026.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTp.700.FB20 25x3.5",
+                    "article": "VTp.700.FB20.25",
+                    "item": "ppr-25",
+                    "ratedPressure": 20
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "PP-R pipes and fittings, 25 mm",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_fitingi/fiting_polipropilenovyj_s_perehodom_na_narujnuyu_rezbu_vtp7010.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_fitingi/fiting_polipropilenovyj_s_perehodom_na_vnutrennyuyu_rezbu_vtp7020.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTp.700-fitingi-0626.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTp.701.0 25x1/2",
+                    "article": "VTp.701.0.02504",
+                    "item": "ppr-25-male",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "VTp.702.0 25x1/2",
+                    "article": "VTp.702.0.02504",
+                    "item": "ppr-25-female",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Pipes (metal-plastic), 20 mm",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/metallopolimernye_metalloplastikovye_truby/metalloplastikovaya_metallopolimernaya_truba_valtec_20h20_mm_v2020.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/PEX-AL-PEX-1026.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "V2020",
+                    "article": "V2020.100",
+                    "item": "mp-20",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Valtec",
+            "series": "Compression fittings VTm.300, 20 mm",
+            "sources": [
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/obzhimnye_fitingi/fiting_objimnoj_s_perehodom_na_narujnuyu_rezbu_vtm301n.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/obzhimnye_fitingi/fiting_objimnoj_s_perehodom_na_vnutrennyuyu_rezbu_vtm302n.html",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://valtec.ru/document/technical/VTm.300-0522.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "VTm.301.N 20x1/2",
+                    "article": "VTm.301.N.002004",
+                    "item": "mp-20-male",
+                    "ratedPressure": 25
+                },
+                {
+                    "model": "VTm.302.N 20x1/2",
+                    "article": "VTm.302.N.002004",
+                    "item": "mp-20-female",
+                    "ratedPressure": 25
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SPM-0001 metal-plastic pipes",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/sistema-metalloplastikovykh-trub-i-fitingov/metalloplastikovye-truby/stout-truba-metalloplastikovaya-20kh20-bukhta-100-m/",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://stout.ru/upload/iblock/937/m1jyqk4rt2p94018qxvx70dr145s8ou5/2026_10_19_11304041440239_Truba_PE_Xb_Al_PE_Xb_STOUT_SPM_0001_2_Tekhnicheskiy_pasport.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Труба металлопластиковая STOUT 20х2,0 (Бухта: 100 м)",
+                    "article": "SPM-0001-102020",
+                    "item": "mp-20",
+                    "ratedPressure": 10
+                }
+            ]
+        },
+        {
+            "brand": "Stout",
+            "series": "SFS screw fittings for metal-plastic pipe, 20 mm",
+            "sources": [
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/sistema-metalloplastikovykh-trub-i-fitingov/fitingi-vintovye/stout-perekhodnik-s-naruzhnoy-rezboy-12kh20-dlya-metalloplastikovykh-trub-vintovoy/",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://www.stout.ru/catalog/sistemy-trub-i-fitingov/sistema-metalloplastikovykh-trub-i-fitingov/fitingi-vintovye/stout-perekhodnik-s-vnutrenney-rezboy-12kh20-dlya-metalloplastikovykh-trub-vintovoy/",
+                    "accessed": "2026-12-24"
+                },
+                {
+                    "url": "https://www.stout.ru/upload/iblock/a67/buz5l398vqpxz1wino6wcnn4ol8xfvaj/fitingi_vintovye_tip_sfs_teh_pasport_17_05_2021.pdf",
+                    "accessed": "2026-12-24"
+                }
+            ],
+            "products": [
+                {
+                    "model": "Переходник STOUT с наружной резьбой 1/2 х20 для металлопластиковых труб винтовой",
+                    "article": "SFS-0001-001220",
+                    "item": "mp-20-male",
+                    "ratedPressure": 10
+                },
+                {
+                    "model": "Переходник STOUT с внутренней резьбой 1/2 х20 для металлопластиковых труб винтовой",
+                    "article": "SFS-0002-001220",
+                    "item": "mp-20-female",
+                    "ratedPressure": 10
                 }
             ]
         }

@@ -140,6 +140,14 @@
                 {
                     "fixture": "dishwasher",
                     "purpose": "washes dishes"
+                },
+                {
+                    "fixture": "bidet",
+                    "purpose": "by the toilet"
+                },
+                {
+                    "fixture": "shower",
+                    "purpose": "shower with its own mixer"
                 }
             ]
         }

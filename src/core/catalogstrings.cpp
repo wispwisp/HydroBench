@@ -77,6 +77,22 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Lies on the floor under the pipes and tells the leak controller when "
                           "water reaches it."),
+        QT_TRANSLATE_NOOP("Catalog", "Piston pressure reducer"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Keeps the pressure after it at its setting, as the diaphragm reducer "
+                          "does, and costs less. If dirt from the riser gets into it, it no longer "
+                          "holds its setting, so a strainer goes above it. A gauge screws into its "
+                          "side port."),
+        QT_TRANSLATE_NOOP("Catalog", "Self-cleaning strainer"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Catches sand and rust in a mesh inside its bowl. It is flushed through "
+                          "the tap under the bowl with the water on, and its own gauge shows the "
+                          "pressure before the mesh."),
+        QT_TRANSLATE_NOOP("Catalog", "Water meter with pulse output"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Counts the water the flat uses, as the water meter does, and sends a "
+                          "pulse down its cable for every 10 litres. It goes in with its arrow "
+                          "along the flow."),
         QT_TRANSLATE_NOOP("Catalog", "Kitchen mixer"),
         QT_TRANSLATE_NOOP("Catalog",
                           "The kitchen sink tap. One lever mixes hot and cold water, and the tall "
@@ -102,6 +118,14 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Fills with cold water through its hose and heats it itself. Its valve "
                           "shuts off sharply, which can knock in the pipes. It takes a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Bidet or hygienic shower"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A bidet's tap, or a hygienic shower by the toilet. One lever mixes hot "
+                          "and cold water. It takes a hot and a cold pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "Shower cabin"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "A shower cabin with its own mixer and an overhead shower. One lever "
+                          "mixes hot and cold water. It takes a hot and a cold pipe."),
         QT_TRANSLATE_NOOP("Catalog", "Nipple"),
         QT_TRANSLATE_NOOP("Catalog", "Joins two female ½″ threads."),
         QT_TRANSLATE_NOOP("Catalog", "Union"),
@@ -149,6 +173,18 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Joins a 16 mm PEX pipe by a sliding sleeve to a ½″ female "
                           "thread."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR 25 × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a PPR 25 pipe by welding to a ½″ male thread."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR 25 × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog", "Joins a PPR 25 pipe by welding to a ½″ female thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic 20 × ½″ M"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 20 mm metal-plastic pipe by compression to a ½″ male "
+                          "thread."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic 20 × ½″ F"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Joins a 20 mm metal-plastic pipe by compression to a ½″ "
+                          "female thread."),
         QT_TRANSLATE_NOOP("Catalog", "Flax with paste"),
         QT_TRANSLATE_NOOP("Catalog",
                           "Flax fibre worked into a thread with a sealing paste. Seals "
@@ -181,6 +217,12 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog",
                           "Cross-linked polyethylene pipe, 16 mm across. Joined by a "
                           "sleeve pushed along the pipe."),
+        QT_TRANSLATE_NOOP("Catalog", "PPR pipe 25 (welded)"),
+        QT_TRANSLATE_NOOP("Catalog", "Polypropylene pipe, 25 mm across. Joined by welding."),
+        QT_TRANSLATE_NOOP("Catalog", "Metal-plastic pipe 20 (compression)"),
+        QT_TRANSLATE_NOOP("Catalog",
+                          "Plastic pipe with an aluminium layer, 20 mm across. Joined by "
+                          "a compression fitting."),
         QT_TRANSLATE_NOOP("Catalog", "Valves"),
         QT_TRANSLATE_NOOP("Catalog", "shuts off the line"),
         QT_TRANSLATE_NOOP("Catalog", "shuts off, comes apart"),
@@ -211,6 +253,8 @@ QStringList catalogTranslationSources()
         QT_TRANSLATE_NOOP("Catalog", "toilet flush tank"),
         QT_TRANSLATE_NOOP("Catalog", "washes clothes"),
         QT_TRANSLATE_NOOP("Catalog", "washes dishes"),
+        QT_TRANSLATE_NOOP("Catalog", "by the toilet"),
+        QT_TRANSLATE_NOOP("Catalog", "shower with its own mixer"),
         // NOLINTEND(bugprone-suspicious-missing-comma)
     };
 }

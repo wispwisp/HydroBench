@@ -72,6 +72,26 @@ QHash<QString, QString> buildUnit(Project &project)
     return unit;
 }
 
+// F19's two line parts on the cold line, a section with a cap, and the bidet and the shower piped
+// from its outlets in PPR 25 and metal-plastic 20. Gives the objects by their type, a pipe by its
+// system.
+QHash<QString, QString> buildNewItems(Project &project)
+{
+    QHash<QString, QString> items;
+    int index = 0;
+    for (const QString &type : { u"self-cleaning-strainer"_s, u"pulse-meter"_s })
+        items[type] = addAt(project, type, { .line = Cold, .index = index++ });
+    const QString section = addAt(project, u"manifold-2"_s, { .line = Cold, .index = 0 });
+    addAt(project, u"manifold-cap"_s, { .line = Cold });
+    items[u"bidet"_s] = project.addFixture({ {}, u"bidet"_s, 0 });
+    items[u"shower"_s] = project.addFixture({ {}, u"shower"_s, 200 });
+    items[u"ppr-25"_s] = project.addPipe(
+            { {}, { section, u"outlet-1"_s }, { items[u"bidet"_s], u"cold"_s }, u"ppr-25"_s, 2 });
+    items[u"mp-20"_s] = project.addPipe(
+            { {}, { section, u"outlet-2"_s }, { items[u"shower"_s], u"cold"_s }, u"mp-20"_s, 3 });
+    return items;
+}
+
 // A bar or L/min figure of the solve: within its rounding of the number.
 bool isNear(double actual, double expected)
 {
@@ -205,6 +225,8 @@ private slots:
     void unitIsWhole();
     void defaultsAreTheCatalogsAndTheNorms_data();
     void defaultsAreTheCatalogsAndTheNorms();
+    void newItemsHaveTheirDefaults_data();
+    void newItemsHaveTheirDefaults();
     void rangesAreChecked_data();
     void rangesAreChecked();
     void onlyTheObjectsOwnKindsOfValue();
@@ -308,6 +330,50 @@ void TstEngineeringValues::defaultsAreTheCatalogsAndTheNorms()
     QFETCH(const Defaults, expected);
     Project project(embeddedCatalog());
     const QString id = buildUnit(project)[object];
+
+    QList<Value> values;
+    for (const auto &[value, number] : expected)
+        values << value;
+    QCOMPARE(project.valuesOf(id), values);
+    for (const auto &[value, number] : expected) {
+        QCOMPARE(project.defaultValue(id, value), number);
+        QCOMPARE(project.value(id, value), number);
+    }
+    QVERIFY(project.ownValues(id).isEmpty());
+}
+
+void TstEngineeringValues::newItemsHaveTheirDefaults_data()
+{
+    using Defaults = QList<std::pair<Value, double>>;
+    QTest::addColumn<QString>("object");
+    QTest::addColumn<Defaults>("expected"); // in row order
+
+    const auto row = [](const char *object, const Defaults &expected) {
+        QTest::newRow(object) << QString::fromLatin1(object) << expected;
+    };
+    row("self-cleaning-strainer",
+        { { Value::RatedPressure, 10 }, { Value::Loss, 9 }, { Value::ClogLitres, 300 } });
+    row("pulse-meter",
+        { { Value::RatedPressure, 16 }, { Value::Loss, 9 }, { Value::ClogLitres, 300 } });
+    row("ppr-25",
+        { { Value::RatedPressure, 20 }, { Value::InnerDiameter, 18 }, { Value::Friction, 0.03 } });
+    row("mp-20",
+        { { Value::RatedPressure, 10 }, { Value::InnerDiameter, 16 }, { Value::Friction, 0.03 } });
+    row("bidet", { { Value::Flow, 4.8 }, { Value::MinPressure, 1.96 }, { Value::ClosingTime, 0 } });
+    row("shower",
+        { { Value::Flow, 7.2 }, { Value::MinPressure, 1.96 }, { Value::ClosingTime, 0 } });
+}
+
+void TstEngineeringValues::newItemsHaveTheirDefaults()
+{
+    using Defaults = QList<std::pair<Value, double>>;
+    QFETCH(const QString, object);
+    QFETCH(const Defaults, expected);
+    const Catalog &catalog = embeddedCatalog();
+    QVERIFY(catalog.part(u"self-cleaning-strainer"_s) && catalog.part(u"pulse-meter"_s));
+    Project project(catalog);
+    const QString id = buildNewItems(project)[object];
+    QVERIFY2(!id.isEmpty(), qPrintable(object));
 
     QList<Value> values;
     for (const auto &[value, number] : expected)

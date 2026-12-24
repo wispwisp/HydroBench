@@ -28,15 +28,20 @@ set(part_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/meter.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/meter-spacer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/motorized-valve.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/piston-reducer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/plug.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/plug-1-4.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/pulse-meter.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/reducer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/parts/self-cleaning-strainer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/tee.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/y-strainer.svg")
 set(fixture_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/bath-mixer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/bidet.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/dishwasher.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/kitchen-mixer.svg"
+    "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/shower.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/toilet-cistern.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washbasin-mixer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washing-machine.svg")

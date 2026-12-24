@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" piston pressure reducer, female both ends, 49 mm along the pipe: slim spring housing with its cap on the left, the lower cover with the 1/4" female gauge socket on the right. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="84" height="49" viewBox="0 0 84 49">
+  <rect x="6" y="10.5" width="28" height="28" rx="3" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="9" y="13.5" width="22" height="5" fill="#eef1f3"/>
+  <rect x="9" y="31" width="22" height="5" fill="#7b848c"/>
+  <line x1="14" y1="12" x2="14" y2="37" stroke="#7b848c" stroke-width="1"/>
+  <line x1="20" y1="12" x2="20" y2="37" stroke="#7b848c" stroke-width="1"/>
+  <rect x="6" y="10.5" width="28" height="28" rx="3" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="0.75" y="15" width="7.25" height="19" rx="1.5" fill="#30363c" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="26" y="8.5" width="8" height="32" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="26" y="8.5" width="8" height="8" fill="#7b848c"/>
+  <rect x="26" y="32.5" width="8" height="8" fill="#7b848c"/>
+  <rect x="26" y="8.5" width="8" height="32" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="64" y="14" width="11" height="21" rx="2" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="66" y="16" width="7" height="4" fill="#eef1f3"/>
+  <g id="port-side">
+    <rect x="73.5" y="17.9" width="9.75" height="13.2" fill="#eef1f3"/>
+    <rect x="73.5" y="17.9" width="9.75" height="3.3" fill="#7b848c"/>
+    <rect x="73.5" y="27.8" width="9.75" height="3.3" fill="#7b848c"/>
+    <rect x="73.5" y="17.9" width="9.75" height="13.2" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <rect x="32" y="8" width="34" height="33" rx="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="35" y="11" width="4" height="27" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="35" y="0.75" width="28" height="10" fill="#eef1f3"/>
+    <rect x="35" y="0.75" width="7" height="10" fill="#7b848c"/>
+    <rect x="56" y="0.75" width="7" height="10" fill="#7b848c"/>
+    <rect x="35" y="0.75" width="28" height="10" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="35" y="38.25" width="28" height="10" fill="#eef1f3"/>
+    <rect x="35" y="38.25" width="7" height="10" fill="#7b848c"/>
+    <rect x="56" y="38.25" width="7" height="10" fill="#7b848c"/>
+    <rect x="35" y="38.25" width="28" height="10" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path id="arrow" d="M47 13 H51 V28 H54.5 L49 36 L43.5 28 H47 Z" fill="#30363c"/>
+</svg>

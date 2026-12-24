@@ -380,6 +380,67 @@
             "width": 70,
             "height": 36,
             "ports": []
+        },
+        {
+            "id": "piston-reducer",
+            "fouls": true,
+            "name": "Piston pressure reducer",
+            "description": "Keeps the pressure after it at its setting, as the diaphragm reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.",
+            "picture": "piston-reducer.svg",
+            "mount": "line",
+            "designation": "PRV",
+            "symbol": "piston-reducer",
+            "setPoint": 3,
+            "width": 84,
+            "height": 49,
+            "directional": true,
+            "ratedPressure": 16,
+            "loss": 30,
+            "ports": [
+                {"name": "in", "x": 49, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "out", "x": 49, "y": 49, "thread": "1/2", "gender": "female"},
+                {"name": "side", "x": 84, "y": 24.5, "thread": "1/4", "gender": "female"}
+            ]
+        },
+        {
+            "id": "self-cleaning-strainer",
+            "mesh": "flushable",
+            "name": "Self-cleaning strainer",
+            "description": "Catches sand and rust in a mesh inside its bowl. It is flushed through the tap under the bowl with the water on, and its own gauge shows the pressure before the mesh.",
+            "picture": "self-cleaning-strainer.svg",
+            "mount": "line",
+            "designation": "F",
+            "symbol": "strainer",
+            "width": 198,
+            "height": 54,
+            "directional": true,
+            "ratedPressure": 10,
+            "loss": 9.0,
+            "scale": 10,
+            "ports": [
+                {"name": "in", "x": 121, "y": 0, "thread": "1/2", "gender": "female"},
+                {"name": "out", "x": 121, "y": 54, "thread": "1/2", "gender": "female"}
+            ]
+        },
+        {
+            "id": "pulse-meter",
+            "mesh": "sealed",
+            "name": "Water meter with pulse output",
+            "description": "Counts the water the flat uses, as the water meter does, and sends a pulse down its cable for every 10 litres. It goes in with its arrow along the flow.",
+            "picture": "pulse-meter.svg",
+            "mount": "line",
+            "designation": "WM",
+            "symbol": "meter",
+            "width": 72,
+            "height": 110,
+            "directional": true,
+            "ratedPressure": 16,
+            "loss": 9.0,
+            "counts": true,
+            "ports": [
+                {"name": "in", "x": 36, "y": 0, "thread": "3/4", "gender": "male"},
+                {"name": "out", "x": 36, "y": 110, "thread": "3/4", "gender": "male"}
+            ]
         }
     ]
 }

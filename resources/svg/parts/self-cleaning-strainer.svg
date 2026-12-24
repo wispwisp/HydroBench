@@ -1,0 +1,56 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Generic 1/2" self-cleaning strainer, female both ends, 54 mm along the pipe, drawn to scale and turned so the pipe runs down: bowl, drain tap and hose barb on the left, its own 0-10 bar gauge on the right. The needle is at zero and turns 270 degrees clockwise about (171 27) to full scale. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="198" height="54" viewBox="0 0 198 54">
+  <rect x="1" y="20.5" width="23" height="13" fill="#d6b25e" stroke="#1e2226" stroke-width="1.5"/>
+  <line x1="6" y1="20.5" x2="6" y2="33.5" stroke="#9c7a32" stroke-width="1.5"/>
+  <line x1="11" y1="20.5" x2="11" y2="33.5" stroke="#9c7a32" stroke-width="1.5"/>
+  <line x1="16" y1="20.5" x2="16" y2="33.5" stroke="#9c7a32" stroke-width="1.5"/>
+  <path d="M31 16 L27 2 H45 L41 16 Z" fill="#cf3a2e" stroke="#1e2226" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="22" y="16" width="27" height="22" rx="2" fill="#d6b25e" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="25" y="18.5" width="21" height="4" fill="#ecd49a"/>
+  <circle cx="36" cy="27" r="4" fill="#9c7a32" stroke="#1e2226" stroke-width="1.2"/>
+  <rect x="47" y="15" width="14" height="24" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="47" y="15" width="14" height="5" fill="#7b848c"/>
+  <rect x="47" y="34" width="14" height="5" fill="#7b848c"/>
+  <rect x="47" y="15" width="14" height="24" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="59" y="11" width="39" height="32" rx="4" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="62" y="14" width="33" height="5" fill="#eef1f3"/>
+  <rect x="62" y="36" width="33" height="4" fill="#7b848c"/>
+  <rect x="59" y="11" width="39" height="32" rx="4" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="96" y="6.5" width="8" height="41" rx="1.5" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="98" y="8.5" width="2.5" height="37" fill="#eef1f3"/>
+  <rect x="136" y="22" width="11" height="10" fill="#d6b25e" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="103" y="9" width="36" height="36" rx="5" fill="#cfd5da" stroke="#1e2226" stroke-width="1.5"/>
+  <rect x="106" y="12" width="4" height="30" fill="#eef1f3"/>
+  <g id="port-in">
+    <rect x="108" y="0.75" width="26" height="12" fill="#eef1f3"/>
+    <rect x="108" y="0.75" width="6.5" height="12" fill="#7b848c"/>
+    <rect x="127.5" y="0.75" width="6.5" height="12" fill="#7b848c"/>
+    <rect x="108" y="0.75" width="26" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <g id="port-out">
+    <rect x="108" y="41.25" width="26" height="12" fill="#eef1f3"/>
+    <rect x="108" y="41.25" width="6.5" height="12" fill="#7b848c"/>
+    <rect x="127.5" y="41.25" width="6.5" height="12" fill="#7b848c"/>
+    <rect x="108" y="41.25" width="26" height="12" fill="none" stroke="#1e2226" stroke-width="1.5"/>
+  </g>
+  <path id="arrow" d="M119 15 H123 V30 H126.5 L121 38 L115.5 30 H119 Z" fill="#30363c"/>
+  <circle cx="171" cy="27" r="25.5" fill="#737d86" stroke="#1e2226" stroke-width="2"/>
+  <circle cx="171" cy="27" r="21.5" fill="#f5f6f7" stroke="#1e2226" stroke-width="1.2"/>
+  <line x1="157.21" y1="40.79" x2="160.39" y2="37.61" stroke="#30363c" stroke-width="1.4"/>
+  <line x1="152.45" y1="33.03" x2="154.83" y2="32.25" stroke="#30363c" stroke-width="1"/>
+  <line x1="151.74" y1="23.95" x2="156.18" y2="24.65" stroke="#30363c" stroke-width="1.4"/>
+  <line x1="155.22" y1="15.54" x2="157.25" y2="17.01" stroke="#30363c" stroke-width="1"/>
+  <line x1="162.15" y1="9.63" x2="164.19" y2="13.63" stroke="#30363c" stroke-width="1.4"/>
+  <line x1="171" y1="7.5" x2="171" y2="10" stroke="#30363c" stroke-width="1"/>
+  <line x1="179.85" y1="9.63" x2="177.81" y2="13.63" stroke="#30363c" stroke-width="1.4"/>
+  <line x1="186.78" y1="15.54" x2="184.75" y2="17.01" stroke="#30363c" stroke-width="1"/>
+  <line x1="190.26" y1="23.95" x2="185.82" y2="24.65" stroke="#30363c" stroke-width="1.4"/>
+  <line x1="189.55" y1="33.03" x2="187.17" y2="32.25" stroke="#30363c" stroke-width="1"/>
+  <line x1="184.79" y1="40.79" x2="181.61" y2="37.61" stroke="#30363c" stroke-width="1.4"/>
+  <g id="needle" transform="rotate(-135 171 27)">
+    <path d="M171 10 L172.6 30 L169.4 30 Z" fill="#cf3a2e" stroke="#1e2226" stroke-width="0.6" stroke-linejoin="round"/>
+    <circle cx="171" cy="27" r="2.6" fill="#30363c" stroke="#1e2226" stroke-width="0.8"/>
+  </g>
+</svg>
