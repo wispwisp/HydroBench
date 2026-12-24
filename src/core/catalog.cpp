@@ -158,6 +158,27 @@ std::optional<Mount> parseMount(const QString &name)
     return mounts.contains(name) ? std::optional(mounts.value(name)) : std::nullopt;
 }
 
+std::optional<Symbol> parseSymbol(const QString &name)
+{
+    static const QHash<QString, Symbol> symbols{
+        { u"ball-valve"_s, Symbol::BallValve },
+        { u"motorized-valve"_s, Symbol::MotorizedValve },
+        { u"check-valve"_s, Symbol::CheckValve },
+        { u"strainer"_s, Symbol::Strainer },
+        { u"meter"_s, Symbol::Meter },
+        { u"spacer"_s, Symbol::Spacer },
+        { u"reducer"_s, Symbol::Reducer },
+        { u"gauge"_s, Symbol::Gauge },
+        { u"arrestor"_s, Symbol::Arrestor },
+        { u"tee"_s, Symbol::Tee },
+        { u"manifold"_s, Symbol::Manifold },
+        { u"cap"_s, Symbol::Cap },
+        { u"air-vent"_s, Symbol::AirVent },
+        { u"plug"_s, Symbol::Plug },
+    };
+    return symbols.contains(name) ? std::optional(symbols.value(name)) : std::nullopt;
+}
+
 // The ports a mount needs; the line parts may carry more (a reducer's gauge port).
 void checkMount(const PartType &part, const QString &where, QStringList &errors)
 {
@@ -264,6 +285,12 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             part.setPoint = o.value("setPoint").toDouble();
             if (*part.setPoint < MinSetPoint || *part.setPoint > MaxSetPoint)
                 errors << u"%1: set point is out of range"_s.arg(where);
+        }
+        if (o.contains("symbol")) {
+            if (const auto symbol = parseSymbol(o.value("symbol").toString()))
+                part.symbol = *symbol;
+            else
+                errors << u"%1: symbol is unknown"_s.arg(where);
         }
         catalog.parts << part;
     }

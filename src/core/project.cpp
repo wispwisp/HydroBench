@@ -886,6 +886,16 @@ std::optional<EngineeringValues> checked(const EngineeringValues &values, const 
 
 } // namespace
 
+QStringList fixturesLeftToRight(const Project &project)
+{
+    QList<PlacedFixture> fixtures = project.fixtures();
+    std::ranges::sort(fixtures, {}, &PlacedFixture::x);
+    QStringList ids;
+    for (const PlacedFixture &fixture : std::as_const(fixtures))
+        ids << fixture.id;
+    return ids;
+}
+
 QString riserId(Line line)
 {
     return line == Line::Cold ? u"cold-riser"_s : u"hot-riser"_s;

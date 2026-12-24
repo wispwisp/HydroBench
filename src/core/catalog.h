@@ -40,6 +40,25 @@ enum class Valve : std::uint8_t { None, StartsClosed, StartsOpen };
 // What catches the riser's dirt: a strainer's mesh can be cleaned, a meter's is sealed in its body.
 enum class Mesh : std::uint8_t { None, Cleanable, Sealed };
 
+// How the unit schematic draws a part (ADR 0037); None: a plain labelled box.
+enum class Symbol : std::uint8_t {
+    None,
+    BallValve,
+    MotorizedValve,
+    CheckValve,
+    Strainer,
+    Meter,
+    Spacer,
+    Reducer,
+    Gauge,
+    Arrestor,
+    Tee,
+    Manifold,
+    Cap,
+    AirVent,
+    Plug
+};
+
 struct PartType
 {
     QString id, name, description, picture;
@@ -59,8 +78,9 @@ struct PartType
     double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
     double driveTime = 0;  // s, a motorized valve's: shut this long after the alarm
     Mesh mesh = Mesh::None;
-    bool softensKnock = false;   // an arrestor
-    bool leakProtection = false; // the palette's Leak protection group: its own brand selector
+    bool softensKnock = false;    // an arrestor
+    bool leakProtection = false;  // the palette's Leak protection group: its own brand selector
+    Symbol symbol = Symbol::None; // parts.json "symbol"
     [[nodiscard]] const PortSpec *port(QStringView name) const; // nullptr if absent
 };
 

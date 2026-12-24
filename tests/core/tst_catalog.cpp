@@ -133,6 +133,9 @@ private slots:
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
     void loadsSetPoint();
+    void loadsSymbol();
+    void rejectsUnknownSymbol();
+    void symbolDataMatchesSpec();
     void loadsProducts();
     void acceptsSubdomainOfBrandDomain();
     void rejectsInvalidProducts_data();
@@ -523,6 +526,58 @@ void TestCatalog::loadsSetPoint()
     QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
     QCOMPARE(load.catalog.part(u"x"_s)->setPoint, std::optional(3.0));
     QCOMPARE(loadCatalog(fixture()).catalog.part(u"x"_s)->setPoint, std::nullopt);
+}
+
+void TestCatalog::loadsSymbol()
+{
+    CatalogSources withSymbol = fixture();
+    withSymbol.parts.replace(R"j("scale": 10)j", R"j("scale": 10, "symbol": "gauge")j");
+    const CatalogLoad load = loadCatalog(withSymbol);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.part(u"x"_s)->symbol, Symbol::Gauge);
+    QCOMPARE(loadCatalog(fixture()).catalog.part(u"x"_s)->symbol, Symbol::None);
+}
+
+void TestCatalog::rejectsUnknownSymbol()
+{
+    CatalogSources sources = fixture();
+    sources.parts.replace(R"j("scale": 10)j", R"j("scale": 10, "symbol": "kettle")j");
+    const CatalogLoad load = loadCatalog(sources);
+    QCOMPARE(load.errors.size(), 1);
+    QVERIFY2(load.errors.first().contains(u"symbol"_s), qPrintable(load.errors.join(u'\n')));
+}
+
+void TestCatalog::symbolDataMatchesSpec()
+{
+    const QMap<QString, Symbol> expected{
+        { u"ball-valve"_s, Symbol::BallValve },
+        { u"ball-valve-union"_s, Symbol::BallValve },
+        { u"motorized-valve"_s, Symbol::MotorizedValve },
+        { u"check-valve"_s, Symbol::CheckValve },
+        { u"y-strainer"_s, Symbol::Strainer },
+        { u"meter"_s, Symbol::Meter },
+        { u"meter-spacer"_s, Symbol::Spacer },
+        { u"reducer"_s, Symbol::Reducer },
+        { u"gauge-6"_s, Symbol::Gauge },
+        { u"gauge-10"_s, Symbol::Gauge },
+        { u"gauge-16"_s, Symbol::Gauge },
+        { u"arrestor"_s, Symbol::Arrestor },
+        { u"tee"_s, Symbol::Tee },
+        { u"manifold-2"_s, Symbol::Manifold },
+        { u"manifold-3"_s, Symbol::Manifold },
+        { u"manifold-4"_s, Symbol::Manifold },
+        { u"manifold-cap"_s, Symbol::Cap },
+        { u"air-vent"_s, Symbol::AirVent },
+        { u"plug-1-2"_s, Symbol::Plug },
+        { u"plug-1-4"_s, Symbol::Plug },
+        { u"leak-controller"_s, Symbol::None },
+        { u"floor-sensor"_s, Symbol::None },
+    };
+    QCOMPARE(embeddedCatalog().parts.size(), expected.size());
+    for (const PartType &part : embeddedCatalog().parts) {
+        QVERIFY2(expected.contains(part.id), qPrintable(part.id));
+        QVERIFY2(part.symbol == expected.value(part.id), qPrintable(part.id));
+    }
 }
 
 void TestCatalog::loadsProducts()

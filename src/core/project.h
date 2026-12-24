@@ -295,6 +295,9 @@ private:
     QHash<QString, EngineeringValues> m_unitValues; // the risers' and the pressure test's, by id
 };
 
+// Placed fixtures' ids by floor x, left to right (fixtures never overlap there).
+[[nodiscard]] QStringList fixturesLeftToRight(const Project &project);
+
 // Holds back Project::changed() until the outermost batch on the project ends, then emits it once
 // if anything changed meanwhile.
 class ChangeBatch
