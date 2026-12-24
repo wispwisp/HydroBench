@@ -108,7 +108,7 @@ void SchematicPrint::paint(QPainter &painter, const QRectF &printable)
     const Layout page = layout(device, printable);
     painter.save();
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    painter.setPen(Qt::black);
+    painter.setPen(m_drawing.warnings().isEmpty() ? paperColors().ink : paperColors().warning);
     painter.setFont(warningFont());
     painter.drawText(page.warnings, kWarningFlags, m_warningLines.join(u'\n'));
     m_drawing.paint(painter, page.drawing, paperColors());

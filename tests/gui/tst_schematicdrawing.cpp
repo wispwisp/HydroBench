@@ -891,6 +891,25 @@ private slots:
         QVERIFY(layout.warnings.height() >= 2 * warningLineHeight(image) - 0.5);
     }
 
+    void warningsArePaintedInTheWarningColour()
+    {
+        QTemporaryDir folder;
+        // the warning-coloured pixels in the warnings' block of the written page
+        const auto red = [&](const QString &name) {
+            SchematicPrint page = print();
+            const QString path = folder.filePath(name);
+            if (!page.writePng(path).isEmpty())
+                return -1;
+            const QImage image(path);
+            const QRect block = page.layout(image, pngPrintable(image)).warnings.toAlignedRect()
+                    & image.rect();
+            return pixelsNear(image.copy(block), paperColors().warning);
+        };
+        QCOMPARE(red(u"none.png"_s), 0);
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        QVERIFY(red(u"warned.png"_s) > 0);
+    }
+
     void drawingNeverAboveTrueSize()
     {
         Project single(embeddedCatalog());
