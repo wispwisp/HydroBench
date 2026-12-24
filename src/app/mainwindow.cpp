@@ -16,6 +16,7 @@
 #include "app/propertiespanel.h"
 #include "app/readings.h"
 #include "app/resultspanel.h"
+#include "app/schematicwindow.h"
 #include "app/settings.h"
 #include "app/svgpixmap.h"
 #include "app/theme.h"
@@ -329,6 +330,19 @@ MainWindow::MainWindow(QWidget *parent)
         }
     });
     m_viewMenu->addAction(m_partsListAction);
+    m_schematic = new SchematicWindow(*m_project, this);
+    m_schematicAction = new QAction(this);
+    m_schematicAction->setObjectName(QStringLiteral("schematicAction"));
+    m_schematicAction->setCheckable(true);
+    connect(m_schematicAction, &QAction::toggled, this, [this](bool shown) {
+        m_schematic->setVisible(shown);
+        if (shown) {
+            m_schematic->raise();
+            m_schematic->activateWindow();
+        }
+    });
+    m_schematic->installEventFilter(this);
+    m_viewMenu->addAction(m_schematicAction);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_settingsMenu->setObjectName(QStringLiteral("settingsMenu"));
@@ -588,8 +602,8 @@ MainWindow::MainWindow(QWidget *parent)
 // The commands, the editor and the scene refer to the project, which as the older child would
 // otherwise be deleted first. The properties panel holds the editor and reacts to focus loss, so
 // it goes before them, as do the pressure test panel, which holds the editor and the simulation,
-// the results panel, which holds the project and the simulation, and the parts list, which holds
-// the project.
+// the results panel, which holds the project and the simulation, and the parts list and the
+// schematic window, which hold the project.
 MainWindow::~MainWindow()
 {
     // Clearing the undo stack clears the status bar, whose idle text reads what is deleted first.
@@ -598,6 +612,7 @@ MainWindow::~MainWindow()
     delete m_testDock;
     delete m_resultsDock;
     delete m_partsListDock;
+    delete m_schematic;
     delete m_scene;
     delete m_simulation;
     delete m_editor;
@@ -652,6 +667,8 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         m_resultsAction->setChecked(false);
     if (watched == m_partsListDock && event->type() == QEvent::Close)
         m_partsListAction->setChecked(false);
+    if (watched == m_schematic && event->type() == QEvent::Close)
+        m_schematicAction->setChecked(false);
     return QMainWindow::eventFilter(watched, event);
 }
 
@@ -731,6 +748,7 @@ void MainWindow::retranslateUi()
     m_flowArrowsAction->setText(tr("Show flow arrows"));
     m_resultsAction->setText(tr("Results"));
     m_partsListAction->setText(tr("Parts list"));
+    m_schematicAction->setText(tr("Unit schematic"));
     m_settingsMenu->setTitle(tr("Settings"));
     m_themeMenu->setTitle(tr("Theme"));
     m_darkAction->setText(tr("Dark"));
@@ -919,8 +937,9 @@ QString MainWindow::projectName() const
 void MainWindow::setFilePath(const QString &path)
 {
     m_filePath = path;
-    // Not in updateTitle: that runs during teardown too, after the parts list is deleted.
+    // Not in updateTitle: that runs during teardown too, after these two are deleted.
     m_partsList->setProjectName(QFileInfo(path).completeBaseName());
+    m_schematic->setProjectName(QFileInfo(path).completeBaseName());
     updateTitle();
 }
 

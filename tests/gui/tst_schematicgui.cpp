@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/appsetup.h"
+#include "app/canvasview.h"
+#include "app/editorscene.h"
+#include "app/language.h"
+#include "app/mainwindow.h"
+#include "app/sceneitems.h"
+#include "app/schematictext.h"
+#include "app/schematicwindow.h"
+#include "app/settings.h"
+#include "app/theme.h"
+#include "app/tutorialcontroller.h"
+#include "core/project.h"
+#include "core/projectfile.h"
+#include "core/schematic.h"
+#include "core/tutorial.h"
+#include "editorhelpers.h"
+#include "menuclicks.h"
+#include "screenshot.h"
+#include "testsettings.h"
+#include "tutorialhelpers.h"
+#include "tutorialunit.h"
+
+#include <QAbstractButton>
+#include <QAction>
+#include <QApplication>
+#include <QDeadlineTimer>
+#include <QFile>
+#include <QFileDialog>
+#include <QImage>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+#include <QUndoStack>
+
+#include <functional>
+#include <memory>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+// Runs trigger, and callback on the first modal T that shows meanwhile. Returns whether one showed.
+// A modal left open is closed, and after 5 s whatever is modal, so a failed check can't hang.
+template<typename T>
+bool onModal(const std::function<void(T &)> &callback, const std::function<void()> &trigger)
+{
+    bool found = false;
+    QTimer timer;
+    const QDeadlineTimer deadline(5000);
+    QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
+        QWidget *modal = QApplication::activeModalWidget();
+        auto *dialog = qobject_cast<T *>(modal);
+        if (dialog) {
+            timer.stop();
+            found = true;
+            callback(*dialog);
+            if (dialog->isVisible())
+                dialog->close();
+        } else if (deadline.hasExpired()) {
+            timer.stop();
+            if (modal)
+                modal->close();
+        }
+    });
+    timer.start(10);
+    trigger();
+    return found;
+}
+
+// Replaces the dialog's file name by path and presses Return, once the name field has the focus
+// (docs/windows-ci.md). shown gets the name the dialog proposed.
+void typeInFileDialog(QFileDialog &dialog, const QString &path, QString *shown = nullptr)
+{
+    QVERIFY(QTest::qWaitForWindowActive(&dialog));
+    auto *edit = dialog.findChild<QLineEdit *>(u"fileNameEdit"_s);
+    QVERIFY(edit && QTest::qWaitFor([&] { return edit->hasFocus(); }));
+    if (shown)
+        *shown = edit->text();
+    QTest::keySequence(edit, QKeySequence::SelectAll);
+    QTest::keyClicks(edit, path);
+    QTest::keyClick(edit, Qt::Key_Return);
+}
+
+QByteArray readAll(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// The label's lines for the project's warnings.
+QString warningList(const Project &project)
+{
+    QStringList lines;
+    for (const SchematicWarning &warning : schematicWarnings(project))
+        lines << u"⚠ "_s + warningText(project, warning);
+    return lines.join(u'\n');
+}
+
+bool marksKnownObjects(const SchematicDrawing &drawing, const Project &project)
+{
+    QStringList known = project.partIds() + QStringList{ riserId(Line::Cold), riserId(Line::Hot) };
+    for (const PlacedFixture &fixture : project.fixtures())
+        known << fixture.id;
+    for (const QString &id : drawing.marks().keys()) {
+        if (!known.contains(id))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
+class TestSchematicGui : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
+    void viewMenuOpensTheWindow();
+    void showsNoWarningsForTheTutorialUnit();
+    void followsEditsAndUndo();
+    void followsNewAndOpen();
+    void followsTheLanguage();
+    void followsTheTheme();
+    void exportPdfByDialog();
+    void exportPngByDialog();
+    void suggestsTheProjectName();
+    void failedExportShowsMessage();
+    void worksDuringTutorial();
+
+private:
+    template<typename T>
+    [[nodiscard]] T *named(const QString &name) const
+    {
+        return m_window->findChild<T *>(name);
+    }
+    void chooseFromMenu(const QString &menu, const QString &action);
+    // Each leaves a failed check behind rather than returning a value.
+    void activateMainWindow();
+    void openSchematic();
+    void deleteCheckValve();
+    [[nodiscard]] SchematicWindow *schematic() const;
+    [[nodiscard]] QString warnings() const;
+    // Clicks the button and types path in its dialog; whether the dialog showed.
+    [[nodiscard]] bool exportByDialog(const QString &button, const QString &path);
+    // The name the PDF dialog proposes; the dialog is left with Escape.
+    [[nodiscard]] QString suggestedName();
+
+    std::unique_ptr<MainWindow> m_window;
+};
+
+void TestSchematicGui::initTestCase()
+{
+    setupApplication(*qApp); // the app's font, for the screenshots
+    useTemporarySettings();
+}
+
+void TestSchematicGui::init()
+{
+    clearSettings();
+    installLanguage(Language::English);
+    Theme::apply(Theme::Mode::Dark);
+    m_window = std::make_unique<MainWindow>();
+    m_window->project().replace(tutorialUnit());
+    m_window->show();
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+}
+
+void TestSchematicGui::cleanup()
+{
+    m_window.reset();
+}
+
+// The main window also counts as active while its transient schematic window is, so this waits for
+// the main window itself.
+void TestSchematicGui::activateMainWindow()
+{
+    m_window->activateWindow();
+    QVERIFY(QTest::qWaitFor([this] { return QApplication::activeWindow() == m_window.get(); }));
+}
+
+void TestSchematicGui::chooseFromMenu(const QString &menuName, const QString &actionName)
+{
+    auto *menu = named<QMenu>(menuName);
+    auto *action = named<QAction>(actionName);
+    QVERIFY(menu);
+    QVERIFY(action && action->isVisible());
+    activateMainWindow();
+    // A menu ignores a click where the pointer already was, as after the last click there.
+    QTest::mouseMove(m_window.get(), { 1, 1 });
+    clickMenuBarItem(*m_window, menu);
+    clickMenuItem(menu, action);
+    QCoreApplication::processEvents();
+}
+
+SchematicWindow *TestSchematicGui::schematic() const
+{
+    return named<SchematicWindow>(u"schematicWindow"_s);
+}
+
+void TestSchematicGui::openSchematic()
+{
+    chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
+    QVERIFY(schematic() && schematic()->isVisible());
+    QVERIFY(QTest::qWaitForWindowActive(schematic()));
+}
+
+QString TestSchematicGui::warnings() const
+{
+    const auto *label = named<QLabel>(u"schematicWarnings"_s);
+    return label ? label->text() : QString();
+}
+
+void TestSchematicGui::deleteCheckValve()
+{
+    auto *canvas = named<CanvasView>(u"canvasView"_s);
+    QVERIFY(canvas);
+    activateMainWindow();
+    const QString valve = partNamed(m_window->project(), u"CV1"_s);
+    const PartItem *item = m_window->findChild<EditorScene *>()->partItem(valve);
+    QVERIFY(item);
+    const QPoint point = viewportPoint(canvas, item->mapToScene(item->boundingRect().center()));
+    QVERIFY(canvas->viewport()->rect().contains(point));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, point);
+    QCOMPARE(m_window->findChild<EditorScene *>()->selectedPartId(), valve);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!m_window->project().part(valve));
+}
+
+bool TestSchematicGui::exportByDialog(const QString &button, const QString &path)
+{
+    auto *clicked = named<QPushButton>(button);
+    if (!clicked)
+        return false;
+    return onModal<QFileDialog>([&path](QFileDialog &dialog) { typeInFileDialog(dialog, path); },
+                                [&] { QTest::mouseClick(clicked, Qt::LeftButton); });
+}
+
+QString TestSchematicGui::suggestedName()
+{
+    QString name;
+    auto *button = named<QPushButton>(u"schematicPdfButton"_s);
+    if (!button)
+        return name;
+    onModal<QFileDialog>(
+            [&](QFileDialog &dialog) {
+                QVERIFY(QTest::qWaitForWindowActive(&dialog));
+                auto *edit = dialog.findChild<QLineEdit *>(u"fileNameEdit"_s);
+                QVERIFY(edit);
+                name = edit->text();
+                QTest::keyClick(edit, Qt::Key_Escape);
+            },
+            [&] { QTest::mouseClick(button, Qt::LeftButton); });
+    return name;
+}
+
+void TestSchematicGui::viewMenuOpensTheWindow()
+{
+    auto *action = named<QAction>(u"schematicAction"_s);
+    QVERIFY(action && schematic());
+    QVERIFY(!schematic()->isVisible());
+    const QList<QAction *> items = named<QMenu>(u"viewMenu"_s)->actions();
+    QCOMPARE(items.indexOf(action), items.indexOf(named<QAction>(u"partsListAction"_s)) + 1);
+
+    openSchematic();
+    QVERIFY(action->isChecked());
+    QCOMPARE(schematic()->windowTitle(), u"Unit schematic"_s);
+
+    schematic()->close();
+    QVERIFY(!action->isChecked());
+    QVERIFY(!schematic()->isVisible());
+
+    openSchematic();
+    chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
+    QVERIFY(!action->isChecked());
+    QVERIFY(!schematic()->isVisible());
+}
+
+void TestSchematicGui::showsNoWarningsForTheTutorialUnit()
+{
+    openSchematic();
+    QCOMPARE(warnings(), u"No warnings"_s);
+    QVERIFY(!schematic()->drawing().symbols().isEmpty());
+}
+
+void TestSchematicGui::followsEditsAndUndo()
+{
+    openSchematic();
+    deleteCheckValve();
+    QCOMPARE(warnings(), warningList(m_window->project()));
+    QCOMPARE(warnings().count(u"⚠ "_s), 2);
+    QVERIFY(schematic()->drawing().marks().contains(partNamed(m_window->project(), u"WM1"_s)));
+    QCoreApplication::processEvents(); // the label's new height is laid out on the event loop
+    const auto *label = named<QLabel>(u"schematicWarnings"_s);
+    QVERIFY(label->height() >= label->heightForWidth(label->width())); // no line is cut off
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-task5"_s));
+
+    QTest::keySequence(named<CanvasView>(u"canvasView"_s), QKeySequence::Undo);
+    QCOMPARE(warnings(), u"No warnings"_s);
+    QVERIFY(schematic()->drawing().marks().isEmpty());
+}
+
+void TestSchematicGui::followsNewAndOpen()
+{
+    const QTemporaryDir folder;
+    openSchematic();
+    deleteCheckValve();
+    const QString path = folder.filePath(u"unit.hydro"_s);
+    QString error;
+    QVERIFY(saveProject(path, m_window->project(), error));
+    m_window->undoStack().setClean(); // so that New asks nothing
+
+    chooseFromMenu(u"fileMenu"_s, u"newAction"_s);
+    QVERIFY(m_window->project().partIds().isEmpty());
+    QVERIFY(schematic()->drawing().symbols().isEmpty());
+    QVERIFY(schematic()->drawing().marks().isEmpty());
+
+    QVERIFY(onModal<QFileDialog>([&](QFileDialog &dialog) { typeInFileDialog(dialog, path); },
+                                 [&] { chooseFromMenu(u"fileMenu"_s, u"openAction"_s); }));
+    QVERIFY(!schematic()->drawing().symbols().isEmpty());
+    QVERIFY(!schematic()->drawing().marks().isEmpty());
+    QVERIFY(marksKnownObjects(schematic()->drawing(), m_window->project()));
+    QCOMPARE(warnings(), warningList(m_window->project()));
+}
+
+void TestSchematicGui::followsTheLanguage()
+{
+    openSchematic();
+    chooseFromMenu(u"languageMenu"_s, u"languageAction_ru"_s);
+    QCOMPARE(schematic()->windowTitle(), u"Схема узла"_s);
+    QCOMPARE(warnings(), u"Замечаний нет"_s);
+    QCOMPARE(named<QAction>(u"schematicAction"_s)->text(), u"Схема узла"_s);
+    QCOMPARE(named<QPushButton>(u"schematicPdfButton"_s)->text(), u"Сохранить в PDF…"_s);
+    QCOMPARE(named<QPushButton>(u"schematicPngButton"_s)->text(), u"Сохранить в PNG…"_s);
+}
+
+void TestSchematicGui::followsTheTheme()
+{
+    openSchematic();
+    deleteCheckValve();
+    const auto *label = named<QLabel>(u"schematicWarnings"_s);
+    auto *view = named<QWidget>(u"schematicView"_s);
+    QVERIFY(label && view);
+    QCOMPARE(label->palette().color(QPalette::WindowText), Theme::warningColor());
+    const QImage dark = view->grab().toImage();
+
+    Theme::apply(Theme::Mode::Light);
+    QCoreApplication::processEvents();
+    QCOMPARE(label->palette().color(QPalette::WindowText), Theme::warningColor());
+    QVERIFY(view->grab().toImage() != dark);
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-task5-light"_s));
+}
+
+void TestSchematicGui::exportPdfByDialog()
+{
+    const QTemporaryDir folder;
+    openSchematic();
+    deleteCheckValve(); // an unsaved edit on the stack
+    const int index = m_window->undoStack().index();
+    const bool clean = m_window->undoStack().isClean();
+
+    const QString path = folder.filePath(u"unit.pdf"_s);
+    QVERIFY(exportByDialog(u"schematicPdfButton"_s, path));
+    QVERIFY(readAll(path).startsWith("%PDF"));
+    QCOMPARE(m_window->undoStack().index(), index);
+    QCOMPARE(m_window->undoStack().isClean(), clean);
+    QCOMPARE(Settings::savedFileFolder(), folder.path());
+}
+
+void TestSchematicGui::exportPngByDialog()
+{
+    const QTemporaryDir folder;
+    openSchematic();
+    const int index = m_window->undoStack().index();
+
+    const QString path = folder.filePath(u"unit.png"_s);
+    QVERIFY(exportByDialog(u"schematicPngButton"_s, path));
+    QCOMPARE(QImage(path).size(), QSize(1654, 2339));
+    QCOMPARE(m_window->undoStack().index(), index);
+    QVERIFY(m_window->undoStack().isClean());
+    QCOMPARE(Settings::savedFileFolder(), folder.path());
+}
+
+void TestSchematicGui::suggestsTheProjectName()
+{
+    const QTemporaryDir folder;
+    openSchematic();
+    QCOMPARE(suggestedName(), u"Untitled - schematic.pdf"_s);
+
+    const QString path = folder.filePath(u"Flat 12"_s);
+    QVERIFY(onModal<QFileDialog>([&](QFileDialog &dialog) { typeInFileDialog(dialog, path); },
+                                 [&] { chooseFromMenu(u"fileMenu"_s, u"saveAsAction"_s); }));
+    QCOMPARE(suggestedName(), u"Flat 12 - schematic.pdf"_s);
+}
+
+void TestSchematicGui::failedExportShowsMessage()
+{
+    const QTemporaryDir folder;
+    openSchematic();
+    const QString missing = folder.filePath(u"missing/unit.pdf"_s);
+    auto *window = schematic();
+    QString text;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &box) {
+                QCOMPARE(box.objectName(), u"exportErrorBox"_s);
+                text = box.text();
+            },
+            [&] { QVERIFY(!window->savePdf(missing)); }));
+    QVERIFY2(text.startsWith(u"Can't save unit.pdf: "_s), qPrintable(text));
+    QVERIFY(!QFile::exists(missing));
+}
+
+void TestSchematicGui::worksDuringTutorial()
+{
+    const QTemporaryDir folder;
+    m_window->startTutorial(pageOf(u"cold-manifold"_s));
+    QCoreApplication::processEvents(); // the dock's layout is posted
+    auto *controller = m_window->findChild<TutorialController *>();
+    QVERIFY(controller);
+    const int page = controller->tutorial().step();
+    const QList<QRectF> rings = sceneRings(*m_window);
+    QVERIFY(!rings.isEmpty());
+
+    openSchematic();
+    const QString path = folder.filePath(u"tutorial.png"_s);
+    QVERIFY(exportByDialog(u"schematicPngButton"_s, path));
+    QVERIFY(!QImage(path).isNull());
+    QVERIFY(m_window->tutorialRunning());
+    QCOMPARE(controller->tutorial().step(), page);
+    QCOMPARE(sceneRings(*m_window), rings);
+}
+
+QTEST_MAIN(TestSchematicGui)
+#include "tst_schematicgui.moc"

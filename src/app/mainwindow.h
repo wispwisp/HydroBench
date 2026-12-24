@@ -18,6 +18,7 @@ class QTimer;
 class QToolBar;
 class QUndoStack;
 class ResultsPanel;
+class SchematicWindow;
 class Simulation;
 class TutorialController;
 
@@ -50,7 +51,8 @@ public:
 protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
-    bool eventFilter(QObject *watched, QEvent *event) override; // the bottom docks' close buttons
+    bool eventFilter(QObject *watched,
+                     QEvent *event) override; // the bottom docks' and schematic's close
 
 private:
     // The file handling: saving, the title and the file's dialogs.
@@ -149,6 +151,8 @@ private:
     QDockWidget *m_partsListDock = nullptr;
     PartsListPanel *m_partsList = nullptr;
     QAction *m_partsListAction = nullptr;
+    SchematicWindow *m_schematic = nullptr;
+    QAction *m_schematicAction = nullptr;
     QTimer *m_simulationTimer = nullptr;
     QString m_idleText;               // what showIdleMessage() last showed
     int m_speed = 1;                  // simulated seconds per second
