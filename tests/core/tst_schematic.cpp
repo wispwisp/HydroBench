@@ -242,7 +242,11 @@ private:
         return partNamed(m_project, designation);
     }
 
-    [[nodiscard]] int indexOf(const QString &id) const { return m_project.spot(id)->index; }
+    [[nodiscard]] int indexOf(const QString &id) const
+    {
+        const auto spot = m_project.spot(id);
+        return spot ? spot->index : -1;
+    }
 
     // The three mixers, which the tutorial unit has leftmost.
     [[nodiscard]] QStringList mixers() const

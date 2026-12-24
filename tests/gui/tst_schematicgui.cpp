@@ -5,6 +5,7 @@
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/sceneitems.h"
+#include "app/schematicprint.h"
 #include "app/schematictext.h"
 #include "app/schematicwindow.h"
 #include "app/settings.h"
@@ -13,6 +14,7 @@
 #include "core/project.h"
 #include "core/projectfile.h"
 #include "core/schematic.h"
+#include "core/simulation.h"
 #include "core/tutorial.h"
 #include "editorhelpers.h"
 #include "menuclicks.h"
@@ -33,11 +35,13 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QUndoStack>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -132,6 +136,52 @@ std::pair<int, int> emptyRows(const QImage &image)
         ++below;
     return { above, below };
 }
+
+QPointF middleOfLongest(const QList<QPointF> &route)
+{
+    QLineF best;
+    for (qsizetype i = 1; i < route.size(); ++i) {
+        const QLineF segment(route[i - 1], route[i]);
+        if (segment.length() > best.length())
+            best = segment;
+    }
+    return best.center();
+}
+
+// The first /MediaBox's size in points; empty if there is none.
+QSizeF mediaBox(const QString &path)
+{
+    static const QRegularExpression box(u"/MediaBox \\[0 0 ([0-9.]+) ([0-9.]+)\\]"_s);
+    const auto match = box.match(QString::fromLatin1(readAll(path)));
+    return match.hasMatch() ? QSizeF(match.captured(1).toDouble(), match.captured(2).toDouble())
+                            : QSizeF();
+}
+
+// A symbol for every part of both lines that has one, and a box for each of the six fixtures.
+bool drawsTheWholeUnit(const SchematicDrawing &drawing, const Project &project)
+{
+    QStringList drawn;
+    for (const SchematicSymbol &symbol : drawing.symbols())
+        drawn << symbol.object;
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        if (project.lineParts(line).isEmpty())
+            return false;
+        for (const PlacedPart &part : project.lineParts(line)) {
+            if (!drawn.contains(part.id))
+                return false;
+        }
+    }
+    return drawing.fixtures().size() == 6;
+}
+
+// Saves the page image as it is, as f18-<step>.png.
+bool showPage(const QImage &page, const QString &step)
+{
+    QLabel label;
+    label.setPixmap(QPixmap::fromImage(page));
+    label.resize(page.size());
+    return saveScreenshot(label, u"f18"_s, step);
+}
 } // namespace
 
 class TestSchematicGui : public QObject
@@ -153,6 +203,7 @@ private slots:
     void suggestsTheProjectName();
     void failedExportShowsMessage();
     void worksDuringTutorial();
+    void scenarioTutorialUnit();
 
 private:
     template<typename T>
@@ -466,6 +517,154 @@ void TestSchematicGui::worksDuringTutorial()
     QVERIFY(!QImage(path).isNull());
     QVERIFY(m_window->tutorialRunning());
     QCOMPARE(controller->tutorial().step(), page);
+    QCOMPARE(sceneRings(*m_window), rings);
+}
+
+// The design's scenario: the roadmap's, on the tutorial's unit and its six fixtures.
+void TestSchematicGui::scenarioTutorialUnit()
+{
+    const QTemporaryDir folder;
+    const Project &project = m_window->project();
+    auto *canvas = named<CanvasView>(u"canvasView"_s);
+    const auto *scene = m_window->findChild<EditorScene *>();
+    const QString valve = partNamed(project, u"CV1"_s);
+    const QString meter = partNamed(project, u"WM1"_s);
+    const QString noCheckValve = u"⚠ WM1: no check valve after the meter\n"_s;
+    const QString backflow
+            = u"⚠ Cold line: no check valve; water can flow back into the riser through fixtures 1, 2, 3"_s;
+    const QString cv1Removed = noCheckValve + backflow;
+
+    // 1. No warnings, the whole unit drawn.
+    openSchematic();
+    QCOMPARE(warnings(), u"No warnings"_s);
+    QVERIFY(drawsTheWholeUnit(schematic()->drawing(), project));
+    QVERIFY(schematic()->drawing().marks().isEmpty());
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-clean"_s));
+
+    // 2. CV1 deleted on the canvas, then undone.
+    deleteCheckValve();
+    QCOMPARE(warnings(), cv1Removed);
+    QStringList marked = schematic()->drawing().marks().keys();
+    marked.sort();
+    QStringList expected{ meter, riserId(Line::Cold) };
+    expected.sort();
+    QCOMPARE(marked, expected);
+    QCoreApplication::processEvents(); // the label's new height is laid out on the event loop
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-cv1-removed"_s));
+    QTest::keySequence(canvas, QKeySequence::Undo);
+    QCOMPARE(warnings(), u"No warnings"_s);
+    QVERIFY(project.part(valve));
+
+    // 3. The toilet's pipe deleted on the canvas, then undone.
+    const QString toilet = fixtureOf(project, u"toilet-cistern"_s);
+    const Pipe *fed = project.pipeOn({ toilet, u"cold"_s });
+    QVERIFY(fed);
+    const QString pipe = fed->id;
+    const QPointF onPipe = middleOfLongest(project.pipeRoutes().value(pipe));
+    activateMainWindow();
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, viewportPoint(canvas, onPipe));
+    QCOMPARE(scene->selectedPipeId(), pipe);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    QVERIFY(!project.pipeOn({ toilet, u"cold"_s }));
+    QCOMPARE(warnings(), u"⚠ Toilet cistern (4): no feed"_s);
+    QCOMPARE(schematic()->drawing().marks().keys(), QStringList{ toilet });
+    QCoreApplication::processEvents();
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-no-feed"_s));
+    QTest::keySequence(canvas, QKeySequence::Undo);
+    QCOMPARE(warnings(), u"No warnings"_s);
+    QVERIFY(project.pipeOn({ toilet, u"cold"_s }));
+
+    // 4. Both exports, with an unsaved edit and water standing; nothing of either changes.
+    deleteCheckValve();
+    Simulation &simulation = m_window->simulation();
+    const QString inlet = partNamed(project, u"BV1"_s);
+    const QString mixer = fixtureOf(project, u"kitchen-mixer"_s);
+    QVERIFY(simulation.setOpen(inlet, 0, !simulation.isOpen(inlet)));
+    QVERIFY(simulation.setOn(mixer, true));
+    auto *pause = named<QAction>(u"pauseAction"_s);
+    QVERIFY(pause);
+    pause->trigger(); // the clock stands, so that only an export could change the water
+    QCoreApplication::processEvents();
+    const bool open = simulation.isOpen(inlet);
+    const double elapsed = simulation.elapsed();
+    const double flow = simulation.fixtureFlow(mixer);
+    const QString selected = scene->selectedPartId();
+    const QImage board = canvas->grab().toImage();
+    const int index = m_window->undoStack().index();
+    const int commands = m_window->undoStack().count();
+    QVERIFY(!m_window->undoStack().isClean());
+    const QString title = m_window->windowTitle();
+    QVERIFY(title.contains(u'*'));
+
+    const QString pdf = folder.filePath(u"unit.pdf"_s);
+    QVERIFY(exportByDialog(u"schematicPdfButton"_s, pdf));
+    QVERIFY(readAll(pdf).startsWith("%PDF"));
+    const QSizeF box = mediaBox(pdf);
+    QVERIFY2(qAbs(box.width() - 595.28) <= 1 && qAbs(box.height() - 841.89) <= 1,
+             qPrintable(u"%1 x %2"_s.arg(box.width()).arg(box.height())));
+    const QString png = folder.filePath(u"unit.png"_s);
+    QVERIFY(exportByDialog(u"schematicPngButton"_s, png));
+    const QImage page(png);
+    QCOMPARE(page.size(), QSize(1654, 2339));
+    QCOMPARE(page.pixelColor(0, 0), QColor(Qt::white));
+    QVERIFY(showPage(page, u"page-en"_s));
+
+    QCOMPARE(simulation.isOpen(inlet), open);
+    QVERIFY(simulation.isOn(mixer));
+    QCOMPARE(simulation.elapsed(), elapsed);
+    QCOMPARE(simulation.fixtureFlow(mixer), flow);
+    QCOMPARE(scene->selectedPartId(), selected);
+    QCOMPARE(canvas->grab().toImage(), board);
+    QCOMPARE(m_window->undoStack().index(), index);
+    QCOMPARE(m_window->undoStack().count(), commands);
+    QVERIFY(!m_window->undoStack().isClean());
+    QCOMPARE(m_window->windowTitle(), title);
+
+    // 5. A folder that doesn't exist.
+    const QString missing = folder.filePath(u"missing/unit.pdf"_s);
+    auto *window = schematic();
+    QVERIFY(onModal<QMessageBox>(
+            [](QMessageBox &error) { QCOMPARE(error.objectName(), u"exportErrorBox"_s); },
+            [&] { QVERIFY(!window->savePdf(missing)); }));
+    QVERIFY(!QFile::exists(missing));
+
+    // 6. Russian and Kazakh: the window and the page, with CV1 still removed. Both drawings are
+    // wider than portrait A4 takes, so the pages are landscape.
+    const std::array<std::pair<QString, QString>, 2> languages{ {
+            { u"ru"_s, u"⚠ WM1: после счётчика нет обратного клапана"_s },
+            { u"kk"_s, u"⚠ WM1: есептегіштен кейін кері клапан жоқ"_s },
+    } };
+    for (const auto &[code, first] : languages) {
+        chooseFromMenu(u"languageMenu"_s, u"languageAction_"_s + code);
+        QCOMPARE(warnings(), warningList(project));
+        QVERIFY2(warnings().startsWith(first), qPrintable(warnings()));
+        QCoreApplication::processEvents();
+        QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-"_s + code));
+        const QString path = folder.filePath(code + u".png"_s);
+        QVERIFY(exportByDialog(u"schematicPngButton"_s, path));
+        const QImage translated(path);
+        QCOMPARE(translated.size(), QSize(2339, 1654));
+        QVERIFY(showPage(translated, u"page-"_s + code));
+    }
+    chooseFromMenu(u"languageMenu"_s, u"languageAction_en"_s);
+
+    // 7. During the tutorial the window opens and exports, and the page doesn't change.
+    chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
+    QVERIFY(!schematic()->isVisible());
+    m_window->undoStack().setClean();
+    m_window->startTutorial(pageOf(u"cold-manifold"_s));
+    QCoreApplication::processEvents(); // the dock's layout is posted
+    auto *controller = m_window->findChild<TutorialController *>();
+    QVERIFY(controller);
+    const int step = controller->tutorial().step();
+    const QList<QRectF> rings = sceneRings(*m_window);
+    QVERIFY(!rings.isEmpty());
+    openSchematic();
+    const QString during = folder.filePath(u"tutorial.pdf"_s);
+    QVERIFY(exportByDialog(u"schematicPdfButton"_s, during));
+    QVERIFY(readAll(during).startsWith("%PDF"));
+    QVERIFY(m_window->tutorialRunning());
+    QCOMPARE(controller->tutorial().step(), step);
     QCOMPARE(sceneRings(*m_window), rings);
 }
 

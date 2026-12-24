@@ -51,7 +51,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F15 | Reading the results | ☑ |
 | F16 | Parts list | ☑ |
 | F17 | Cabinet printout | ☑ |
-| F18 | Unit schematic | ☐ |
+| F18 | Unit schematic | ☑ |
 | F19 | Catalog extension | ☐ |
 | F20 | Release: About, licenses, packaging | ☐ |
 
@@ -664,6 +664,8 @@ Screenshots in three languages.
 
 ## F18. Unit schematic
 
+Design: [docs/superpowers/specs/2026-12-24-f18-unit-schematic-design.md](superpowers/specs/2026-12-24-f18-unit-schematic-design.md). Plan: [docs/superpowers/plans/2026-12-24-f18-unit-schematic.md](superpowers/plans/2026-12-24-f18-unit-schematic.md).
+
 **Goal:** generate the unit's schematic from the design, show it, and export
 it to PDF and PNG.
 
@@ -678,15 +680,15 @@ it to PDF and PNG.
   - no reducer;
   - a fixture with no feed;
   - backflow possible through a mixer.
-- **ADR:** unit schematic.
-- **Ports:** `diagram.*`, `diagramwalk.*`, `diagramdrawing.*`,
-  `diagrampanel.*`, `diagramprint.*`, `diagramtext.*`, `tst_diagram` (core and
-  GUI).
+- **ADR:** [0037](adr/0037-unit-schematic.md), the unit schematic.
+- **Ports:** `diagram.*`, `diagramdrawing.*`, `diagrampanel.*`,
+  `diagramprint.*`, `diagramtext.*`, `tst_diagram` (GUI). `diagramwalk.*` was
+  dropped: the lines are ordered lists, so there is nothing to walk.
 
 **Scenario test:** the tutorial unit shows both chains and the fixtures with
 no warnings. Removing the cold check valve shows its warning, and Ctrl+Z
 clears it. A pipe deleted from a fixture shows "no feed". The PDF and PNG
-export. Screenshots of the tab and the page in three languages.
+export. Screenshots of the window and the page in three languages.
 
 ## F19. Catalog extension
 

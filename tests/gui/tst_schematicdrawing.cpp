@@ -914,7 +914,7 @@ private slots:
     {
         Project single(embeddedCatalog());
         add(single, u"ball-valve"_s, { Line::Cold, 0 });
-        m_project.replace(std::move(single));
+        m_project.replace(single);
         const SchematicPrint page = print();
         const QImage image = pngPage(page.orientation());
         const QRectF drawing = page.layout(image, pngPrintable(image)).drawing;
@@ -1061,7 +1061,7 @@ private slots:
 private:
     [[nodiscard]] SchematicDrawing draw() const
     {
-        return SchematicDrawing(m_project, schematicWarnings(m_project));
+        return { m_project, schematicWarnings(m_project) };
     }
 
     [[nodiscard]] SchematicPrint print() const
@@ -1128,7 +1128,8 @@ private:
         for (const Line line : { Line::Hot, Line::Cold }) {
             const QString port = line == Line::Hot ? u"hot"_s : u"cold"_s;
             for (const PortRef &outlet : m_project.outlets()) {
-                if (m_project.spot(outlet.id)->line != line || m_project.pipeOn(outlet))
+                const auto spot = m_project.spot(outlet.id);
+                if (!spot || spot->line != line || m_project.pipeOn(outlet))
                     continue;
                 std::optional<PortRef> inlet;
                 for (const PortRef &free : m_project.inlets()) {
@@ -1148,7 +1149,8 @@ private:
                     QVERIFY(!id.isEmpty());
                     inlet = PortRef{ id, port };
                 }
-                QVERIFY(!m_project.addPipe({ {}, outlet, *inlet, system, 2 }).isEmpty());
+                QVERIFY(!m_project.addPipe({ {}, outlet, inlet.value_or(PortRef{}), system, 2 })
+                                 .isEmpty());
             }
         }
     }

@@ -505,7 +505,7 @@ void SchematicDrawing::layOutLine(const Project &project, Line line)
     labelX += kMarkMm + kGapMm / 2;
     for (qsizetype row = 0; row < parts.size(); ++row) {
         const PlacedPart &part = parts[row];
-        const qreal middle = chainTop + (row + 0.5) * kRowMm;
+        const qreal middle = chainTop + (static_cast<qreal>(row) + 0.5) * kRowMm;
         const Symbol symbol = symbolOf(part);
         const QSizeF size = symbolSize(symbol);
         const QRectF rect(QPointF(-size.width() / 2, middle - size.height() / 2), size);
@@ -544,7 +544,7 @@ void SchematicDrawing::layOutLine(const Project &project, Line line)
     // The manifold: the feed turns right under the chain into the sections, each with its labels
     // stacked over its bar and its outlets spread under it; then the end, its labels on its right.
     // Stacked, they keep the manifold narrow enough for a portrait page.
-    const qreal labelsMiddle = chainTop + parts.size() * kRowMm + lineHeight();
+    const qreal labelsMiddle = chainTop + static_cast<qreal>(parts.size()) * kRowMm + lineHeight();
     const qreal barTop = labelsMiddle + lineHeight() + 1.5 * kGapMm;
     const qreal barMiddle = barTop + kBarMm / 2;
     m_pipes << std::pair{ line, QLineF(0, pipeEnd, 0, barMiddle) }
@@ -559,15 +559,17 @@ void SchematicDrawing::layOutLine(const Project &project, Line line)
         }
         const qreal labelsRight
                 = addPartLabels(project, section.id, QPointF(x, labelsMiddle), true);
-        const qreal width = qMax(outlets.size() * kOutletPitchMm, labelsRight - x + kGapMm);
+        const qreal width = qMax(static_cast<qreal>(outlets.size()) * kOutletPitchMm,
+                                 labelsRight - x + kGapMm);
         const QRectF rect(x, barTop, width, kBarMm + kOutletMm);
         m_symbols << SchematicSymbol{ section.id, type.symbol, rect };
         // evenly spaced on even millimetres, about the bar's middle
-        const qreal pitch = 2 * std::floor(width / outlets.size() / 2);
-        const qreal first = evenMm(rect.center().x() - (outlets.size() - 1) * pitch / 2);
+        const qreal pitch = 2 * std::floor(width / static_cast<qreal>(outlets.size()) / 2);
+        const qreal first
+                = evenMm(rect.center().x() - static_cast<qreal>(outlets.size() - 1) * pitch / 2);
         for (qsizetype i = 0; i < outlets.size(); ++i) {
             m_outlets << std::pair{ PortRef{ section.id, outlets[i] },
-                                    QPointF(first + i * pitch, rect.bottom()) };
+                                    QPointF(first + static_cast<qreal>(i) * pitch, rect.bottom()) };
         }
         x = rect.right();
         if (&section != &sections.last()) {
@@ -604,15 +606,15 @@ void SchematicDrawing::layOutFixtures(const Project &project, const QRectF &colu
             pitch = qMax(pitch, labelSize(word, false).width() + 2 * kGapMm);
     }
     pitch = 2 * std::ceil(pitch / 2);
-    const qreal left = evenMm(columns.center().x() - order.size() * pitch / 2);
+    const qreal left = evenMm(columns.center().x() - static_cast<qreal>(order.size()) * pitch / 2);
     const qreal lanesTop = columns.bottom() + 2 * kGapMm;
     const qsizetype lanes = project.pipes().size();
     // under the last lane, room for a mark's sign over its box's frame
-    const qreal top
-            = lanesTop + qMax<qsizetype>(lanes - 1, 0) * kLaneMm + kSignMm + kMarkMm + 2 * kGapMm;
+    const qreal top = lanesTop + static_cast<qreal>(qMax<qsizetype>(lanes - 1, 0)) * kLaneMm
+            + kSignMm + kMarkMm + 2 * kGapMm;
     for (qsizetype i = 0; i < order.size(); ++i) {
         const QString &id = order[i];
-        const qreal centre = oddMm(left + (i + 0.5) * pitch);
+        const qreal centre = oddMm(left + (static_cast<qreal>(i) + 0.5) * pitch);
         const QRectF box(centre - kBoxWidthMm / 2, top, kBoxWidthMm, kBoxHeightMm);
         m_fixtures.insert(id, box);
         const QString number = QString::number(i + 1);
@@ -630,7 +632,9 @@ void SchematicDrawing::layOutFixtures(const Project &project, const QRectF &colu
         // a mixer's hot inlet left of its cold one, as its catalog ports are
         const QList<PortSpec> &ports = types[i]->ports;
         for (qsizetype p = 0; p < ports.size(); ++p) {
-            const qreal x = centre + (p - (ports.size() - 1) / 2.0) * kInletGapMm;
+            const qreal x = centre
+                    + (static_cast<qreal>(p) - static_cast<qreal>(ports.size() - 1) / 2)
+                            * kInletGapMm;
             m_inlets << std::pair{ PortRef{ id, ports[p].name }, QPointF(x, top) };
         }
     }
@@ -656,7 +660,7 @@ void SchematicDrawing::layOutFixtures(const Project &project, const QRectF &colu
     }
     for (qsizetype i = 0; i < runs.size(); ++i) {
         const Run &run = runs[i];
-        const qreal lane = lanesTop + i * kLaneMm;
+        const qreal lane = lanesTop + static_cast<qreal>(i) * kLaneMm;
         m_routes << SchematicRoute{ run.pipe->id,
                                     project.pipeLine(run.pipe->id),
                                     { run.outlet, QPointF(run.outlet.x(), lane),
