@@ -64,7 +64,7 @@ Everything else is a builder's call, listed at the end.
   21.205-2016, each part with its designation and name, the reducers' set
   points, the manifolds, every pipe, the fixtures numbered as on the printout.
 - **Seven warnings**, listed above the drawing and marked on it.
-- **Export PDF…** and **Export PNG…**: one A4 page with the warnings, the
+- **Save as PDF…** and **Save as PNG…**: one A4 page with the warnings, the
   drawing and the title block.
 
 ## Non-goals
@@ -98,7 +98,7 @@ Everything else is a builder's call, listed at the end.
 
 ```
 ┌ Unit schematic ─────────────────────────────────────────────── ┐
-│                                     [Export PDF…] [Export PNG…] │
+│                                   [Save as PDF…] [Save as PNG…] │
 │ ⚠ WM1: no check valve after the meter                           │
 │ ⚠ Cold line: no check valve; water can flow back into the       │
 │   riser through fixtures 1, 2, 3                                │
@@ -236,7 +236,7 @@ Notes on the rules:
   opens the **Unit schematic** window; closing the window unticks it. Not
   open at launch and not remembered. The window stays above the main window
   and closes with it.
-- **The window:** at the top, **Export PDF…** and **Export PNG…** at the
+- **The window:** at the top, **Save as PDF…** and **Save as PNG…** at the
   right. Under them the warnings, one per line at the window's own font size
   with the warning sign, or "No warnings" when there are none. Under that
   the drawing, fitted to the rest of the window, centred, at most twice its
@@ -333,8 +333,8 @@ fixtures (GUI, offscreen):
    marks WM1 and the cold riser. Screenshot. Ctrl+Z: "No warnings" again.
 3. Delete the toilet cistern's pipe: "Toilet cistern (4): no feed".
    Screenshot. Ctrl+Z.
-4. Export PDF… into a temporary folder through its dialog: the file starts
-   with `%PDF` and its page is A4. Export PNG…: 1654 × 2339 (portrait), a
+4. Save as PDF… into a temporary folder through its dialog: the file starts
+   with `%PDF` and its page is A4. Save as PNG…: 1654 × 2339 (portrait), a
    white corner. The PNG is copied to the screenshots and inspected. The
    canvas, the water, the undo stack and the unsaved mark are unchanged.
 5. Exporting into a folder that doesn't exist shows the error box and
