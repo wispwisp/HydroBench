@@ -4,52 +4,52 @@
 <context>
     <name>CabinetPrint</name>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="144"/>
+        <location filename="../src/app/cabinetprint.cpp" line="145"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="145"/>
+        <location filename="../src/app/cabinetprint.cpp" line="146"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="147"/>
+        <location filename="../src/app/cabinetprint.cpp" line="148"/>
         <source>%1 m</source>
         <translation>%1 м</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>No.</source>
         <translation>№</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Fixture</source>
         <translation>Құрал</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Line</source>
         <translation>Желі</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="156"/>
+        <location filename="../src/app/cabinetprint.cpp" line="157"/>
         <source>Pipe</source>
         <translation>Құбыр</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="156"/>
+        <location filename="../src/app/cabinetprint.cpp" line="157"/>
         <source>Length</source>
         <translation>Ұзындық</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="279"/>
+        <location filename="../src/app/cabinetprint.cpp" line="285"/>
         <source>the page couldn&apos;t be drawn</source>
         <translation>бетті салу мүмкін болмады</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="309"/>
+        <location filename="../src/app/cabinetprint.cpp" line="315"/>
         <source>the image couldn&apos;t be written</source>
         <translation>суретті жазу мүмкін болмады</translation>
     </message>
@@ -711,12 +711,12 @@
 <context>
     <name>Conditions</name>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="60"/>
+        <location filename="../src/app/objectlabel.cpp" line="48"/>
         <source>cold riser</source>
         <translation>суық су тік құбыры</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="62"/>
+        <location filename="../src/app/objectlabel.cpp" line="50"/>
         <source>hot riser</source>
         <translation>ыстық су тік құбыры</translation>
     </message>
@@ -776,17 +776,17 @@
         <translation>%1: ағу дабылы</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="89"/>
+        <location filename="../src/app/objectlabel.cpp" line="77"/>
         <source>joint %1 – %2</source>
         <translation>қосылыс %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="85"/>
+        <location filename="../src/app/objectlabel.cpp" line="73"/>
         <source>pipe to %1, cold</source>
         <translation>«%1» құбыры, суық су</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="86"/>
+        <location filename="../src/app/objectlabel.cpp" line="74"/>
         <source>pipe to %1, hot</source>
         <translation>«%1» құбыры, ыстық су</translation>
     </message>
@@ -957,77 +957,77 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="460"/>
+        <location filename="../src/app/editorscene.cpp" line="461"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Құбырды бастау үшін коллектор шығысын немесе құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="508"/>
+        <location filename="../src/app/editorscene.cpp" line="509"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="508"/>
+        <location filename="../src/app/editorscene.cpp" line="509"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="461"/>
+        <location filename="../src/app/editorscene.cpp" line="462"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Құралдың кірісін басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="462"/>
+        <location filename="../src/app/editorscene.cpp" line="463"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Коллектор шығысын басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="503"/>
+        <location filename="../src/app/editorscene.cpp" line="504"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Сорғыны қосу үшін жарықталған саңылауды басыңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="510"/>
+        <location filename="../src/app/editorscene.cpp" line="511"/>
         <location filename="../src/app/tutorialtext.cpp" line="80"/>
         <source>None</source>
         <translation>Жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="511"/>
+        <location filename="../src/app/editorscene.cpp" line="512"/>
         <location filename="../src/app/tutorialtext.cpp" line="74"/>
         <source>Burst hose</source>
         <translation>Шлангтың жарылуы</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="512"/>
+        <location filename="../src/app/editorscene.cpp" line="513"/>
         <location filename="../src/app/tutorialtext.cpp" line="76"/>
         <source>Drip</source>
         <translation>Тамшылау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="514"/>
-        <location filename="../src/app/editorscene.cpp" line="1099"/>
+        <location filename="../src/app/editorscene.cpp" line="515"/>
+        <location filename="../src/app/editorscene.cpp" line="1108"/>
         <location filename="../src/app/tutorialtext.cpp" line="238"/>
         <source>Fault</source>
         <translation>Ақау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="515"/>
+        <location filename="../src/app/editorscene.cpp" line="516"/>
         <source>Clean strainer</source>
         <translation>Сүзгіні тазалау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="516"/>
+        <location filename="../src/app/editorscene.cpp" line="517"/>
         <source>Replace with a new one</source>
         <translation>Жаңасымен ауыстыру</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="517"/>
+        <location filename="../src/app/editorscene.cpp" line="518"/>
         <source>Replace everything broken</source>
         <translation>Бүлінгеннің бәрін ауыстыру</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1315"/>
+        <location filename="../src/app/editorscene.cpp" line="1324"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Құбыр коллектор шығысынан құралдың кірісіне тартылады.</translation>
     </message>
@@ -2977,6 +2977,89 @@ Do you want to delete it anyway?</source>
         <location filename="../src/app/resultstable.cpp" line="128"/>
         <source>State</source>
         <translation>Күйі</translation>
+    </message>
+</context>
+<context>
+    <name>Schematic</name>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="38"/>
+        <source>%1: fed from the hot line</source>
+        <translation>%1: ыстық желіге жалғанған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="40"/>
+        <source>%1: hot inlet fed from the cold line</source>
+        <translation>%1: ыстық кірісі суық желіге жалғанған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="43"/>
+        <source>%1: cold inlet fed from the hot line</source>
+        <translation>%1: суық кірісі ыстық желіге жалғанған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="51"/>
+        <source>%1: no hot feed</source>
+        <translation>%1: ыстық су құбыры жалғанбаған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="53"/>
+        <source>%1: no cold feed</source>
+        <translation>%1: суық су құбыры жалғанбаған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="54"/>
+        <source>%1: no feed</source>
+        <translation>%1: құбыр жалғанбаған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="61"/>
+        <source>Cold riser</source>
+        <translation>Суық су тік құбыры</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="62"/>
+        <source>Hot riser</source>
+        <translation>Ыстық су тік құбыры</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="67"/>
+        <source>Cold line</source>
+        <translation>Суық желі</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="68"/>
+        <source>Hot line</source>
+        <translation>Ыстық желі</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="95"/>
+        <source>%1: no strainer before the meter</source>
+        <translation>%1: есептегіштің алдында сүзгі жоқ</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="98"/>
+        <source>%1: no check valve after the meter</source>
+        <translation>%1: есептегіштен кейін кері клапан жоқ</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="101"/>
+        <source>%1: fitted against the flow</source>
+        <translation>%1: ағысқа қарсы орнатылған</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="104"/>
+        <source>%1: no pressure reducer</source>
+        <translation>%1: қысым редукторы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="109"/>
+        <source>%1: no check valve; water can flow back into the riser through fixtures %2</source>
+        <translation>%1: кері клапан жоқ; су %2 құралдары арқылы тік құбырға кері ағуы мүмкін</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="122"/>
+        <source>No warnings</source>
+        <translation>Ескертулер жоқ</translation>
     </message>
 </context>
 <context>

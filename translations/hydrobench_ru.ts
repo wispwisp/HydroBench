@@ -4,52 +4,52 @@
 <context>
     <name>CabinetPrint</name>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="144"/>
+        <location filename="../src/app/cabinetprint.cpp" line="145"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="145"/>
+        <location filename="../src/app/cabinetprint.cpp" line="146"/>
         <source>Hot</source>
         <translation>Горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="147"/>
+        <location filename="../src/app/cabinetprint.cpp" line="148"/>
         <source>%1 m</source>
         <translation>%1 м</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>No.</source>
         <translation>№</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Fixture</source>
         <translation>Сантехприбор</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="155"/>
+        <location filename="../src/app/cabinetprint.cpp" line="156"/>
         <source>Line</source>
         <translation>Линия</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="156"/>
+        <location filename="../src/app/cabinetprint.cpp" line="157"/>
         <source>Pipe</source>
         <translation>Труба</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="156"/>
+        <location filename="../src/app/cabinetprint.cpp" line="157"/>
         <source>Length</source>
         <translation>Длина</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="279"/>
+        <location filename="../src/app/cabinetprint.cpp" line="285"/>
         <source>the page couldn&apos;t be drawn</source>
         <translation>не удалось нарисовать страницу</translation>
     </message>
     <message>
-        <location filename="../src/app/cabinetprint.cpp" line="309"/>
+        <location filename="../src/app/cabinetprint.cpp" line="315"/>
         <source>the image couldn&apos;t be written</source>
         <translation>не удалось записать изображение</translation>
     </message>
@@ -711,12 +711,12 @@
 <context>
     <name>Conditions</name>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="60"/>
+        <location filename="../src/app/objectlabel.cpp" line="48"/>
         <source>cold riser</source>
         <translation>холодный стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="62"/>
+        <location filename="../src/app/objectlabel.cpp" line="50"/>
         <source>hot riser</source>
         <translation>горячий стояк</translation>
     </message>
@@ -776,17 +776,17 @@
         <translation>%1: тревога, протечка</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="89"/>
+        <location filename="../src/app/objectlabel.cpp" line="77"/>
         <source>joint %1 – %2</source>
         <translation>соединение %1 – %2</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="85"/>
+        <location filename="../src/app/objectlabel.cpp" line="73"/>
         <source>pipe to %1, cold</source>
         <translation>подводка к прибору «%1», холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/objectlabel.cpp" line="86"/>
+        <location filename="../src/app/objectlabel.cpp" line="74"/>
         <source>pipe to %1, hot</source>
         <translation>подводка к прибору «%1», горячая</translation>
     </message>
@@ -957,77 +957,77 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="460"/>
+        <location filename="../src/app/editorscene.cpp" line="461"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Щёлкните выход коллектора или вход прибора, чтобы начать трубу.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="508"/>
+        <location filename="../src/app/editorscene.cpp" line="509"/>
         <source>Cold</source>
         <translation>Холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="508"/>
+        <location filename="../src/app/editorscene.cpp" line="509"/>
         <source>Hot</source>
         <translation>Горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="461"/>
+        <location filename="../src/app/editorscene.cpp" line="462"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Щёлкните вход прибора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="462"/>
+        <location filename="../src/app/editorscene.cpp" line="463"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Щёлкните выход коллектора. Esc — отмена.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="503"/>
+        <location filename="../src/app/editorscene.cpp" line="504"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Щёлкните подсвеченный отвод, чтобы подключить насос</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="510"/>
+        <location filename="../src/app/editorscene.cpp" line="511"/>
         <location filename="../src/app/tutorialtext.cpp" line="80"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="511"/>
+        <location filename="../src/app/editorscene.cpp" line="512"/>
         <location filename="../src/app/tutorialtext.cpp" line="74"/>
         <source>Burst hose</source>
         <translation>Разрыв шланга</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="512"/>
+        <location filename="../src/app/editorscene.cpp" line="513"/>
         <location filename="../src/app/tutorialtext.cpp" line="76"/>
         <source>Drip</source>
         <translation>Подтекание</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="514"/>
-        <location filename="../src/app/editorscene.cpp" line="1099"/>
+        <location filename="../src/app/editorscene.cpp" line="515"/>
+        <location filename="../src/app/editorscene.cpp" line="1108"/>
         <location filename="../src/app/tutorialtext.cpp" line="238"/>
         <source>Fault</source>
         <translation>Неисправность</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="515"/>
+        <location filename="../src/app/editorscene.cpp" line="516"/>
         <source>Clean strainer</source>
         <translation>Очистить фильтр</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="516"/>
+        <location filename="../src/app/editorscene.cpp" line="517"/>
         <source>Replace with a new one</source>
         <translation>Заменить на новое</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="517"/>
+        <location filename="../src/app/editorscene.cpp" line="518"/>
         <source>Replace everything broken</source>
         <translation>Заменить всё сломанное</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1315"/>
+        <location filename="../src/app/editorscene.cpp" line="1324"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Труба идёт от выхода коллектора к входу прибора.</translation>
     </message>
@@ -2978,6 +2978,89 @@ Do you want to delete it anyway?</source>
         <location filename="../src/app/resultstable.cpp" line="128"/>
         <source>State</source>
         <translation>Состояние</translation>
+    </message>
+</context>
+<context>
+    <name>Schematic</name>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="38"/>
+        <source>%1: fed from the hot line</source>
+        <translation>%1: подключён к горячей линии</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="40"/>
+        <source>%1: hot inlet fed from the cold line</source>
+        <translation>%1: горячий вход подключён к холодной линии</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="43"/>
+        <source>%1: cold inlet fed from the hot line</source>
+        <translation>%1: холодный вход подключён к горячей линии</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="51"/>
+        <source>%1: no hot feed</source>
+        <translation>%1: нет подводки горячей воды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="53"/>
+        <source>%1: no cold feed</source>
+        <translation>%1: нет подводки холодной воды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="54"/>
+        <source>%1: no feed</source>
+        <translation>%1: нет подводки</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="61"/>
+        <source>Cold riser</source>
+        <translation>Холодный стояк</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="62"/>
+        <source>Hot riser</source>
+        <translation>Горячий стояк</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="67"/>
+        <source>Cold line</source>
+        <translation>Холодная линия</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="68"/>
+        <source>Hot line</source>
+        <translation>Горячая линия</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="95"/>
+        <source>%1: no strainer before the meter</source>
+        <translation>%1: перед счётчиком нет фильтра</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="98"/>
+        <source>%1: no check valve after the meter</source>
+        <translation>%1: после счётчика нет обратного клапана</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="101"/>
+        <source>%1: fitted against the flow</source>
+        <translation>%1: установлен против потока</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="104"/>
+        <source>%1: no pressure reducer</source>
+        <translation>%1: нет редуктора давления</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="109"/>
+        <source>%1: no check valve; water can flow back into the riser through fixtures %2</source>
+        <translation>%1: нет обратного клапана; вода может уйти обратно в стояк через приборы %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="122"/>
+        <source>No warnings</source>
+        <translation>Замечаний нет</translation>
     </message>
 </context>
 <context>

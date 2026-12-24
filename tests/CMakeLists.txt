@@ -64,6 +64,8 @@ add_gui_test(tst_partslistgui gui/tst_partslistgui.cpp gui/editorhelpers.cpp gui
 target_include_directories(tst_partslistgui PRIVATE core) # tutorialunit.h
 add_gui_test(tst_printout gui/tst_printout.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
 target_include_directories(tst_printout PRIVATE core) # tutorialunit.h
+add_gui_test(tst_schematicdrawing gui/tst_schematicdrawing.cpp gui/testsettings.cpp)
+target_include_directories(tst_schematicdrawing PRIVATE core) # tutorialunit.h
 add_gui_test(tst_gate gui/tst_gate.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_jointing gui/tst_jointing.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_fixtures gui/tst_fixtures.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
