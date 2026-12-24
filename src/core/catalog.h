@@ -37,8 +37,9 @@ inline constexpr double MinSetPoint = 1.5, MaxSetPoint = 6.0; // bar
 
 enum class Valve : std::uint8_t { None, StartsClosed, StartsOpen };
 
-// What catches the riser's dirt: a strainer's mesh can be cleaned, a meter's is sealed in its body.
-enum class Mesh : std::uint8_t { None, Cleanable, Sealed };
+// What catches the riser's dirt: a strainer's mesh can be cleaned or flushed, a meter's is sealed
+// in its body.
+enum class Mesh : std::uint8_t { None, Cleanable, Flushable, Sealed };
 
 // How the unit schematic draws a part (ADR 0037); None: a plain labelled box.
 enum class Symbol : std::uint8_t {
@@ -50,6 +51,7 @@ enum class Symbol : std::uint8_t {
     Meter,
     Spacer,
     Reducer,
+    PistonReducer,
     Gauge,
     Arrestor,
     Tee,
@@ -78,6 +80,7 @@ struct PartType
     double outletLoss = 0; // ζ from "in" to an outlet with its valve open; manifold sections
     double driveTime = 0;  // s, a motorized valve's: shut this long after the alarm
     Mesh mesh = Mesh::None;
+    bool fouls = false;           // dirt from the riser stops it holding its setting
     bool softensKnock = false;    // an arrestor
     bool leakProtection = false;  // the palette's Leak protection group: its own brand selector
     Symbol symbol = Symbol::None; // parts.json "symbol"
@@ -147,6 +150,7 @@ struct PaletteGroup
 {
     QString name;
     QList<PaletteEntry> entries;
+    bool engineering = false; // listed only while engineering details are on
 };
 
 struct Brand

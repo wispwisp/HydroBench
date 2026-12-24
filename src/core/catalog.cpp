@@ -168,6 +168,7 @@ std::optional<Symbol> parseSymbol(const QString &name)
         { u"meter"_s, Symbol::Meter },
         { u"spacer"_s, Symbol::Spacer },
         { u"reducer"_s, Symbol::Reducer },
+        { u"piston-reducer"_s, Symbol::PistonReducer },
         { u"gauge"_s, Symbol::Gauge },
         { u"arrestor"_s, Symbol::Arrestor },
         { u"tee"_s, Symbol::Tee },
@@ -261,11 +262,14 @@ void loadParts(const QJsonObject &root, Catalog &catalog, QSet<QString> &ids, QS
             const QString mesh = o.value("mesh").toString();
             if (mesh == u"cleanable"_s)
                 part.mesh = Mesh::Cleanable;
+            else if (mesh == u"flushable"_s)
+                part.mesh = Mesh::Flushable;
             else if (mesh == u"sealed"_s)
                 part.mesh = Mesh::Sealed;
             else
-                errors << u"%1: mesh must be cleanable or sealed"_s.arg(where);
+                errors << u"%1: mesh must be cleanable, flushable or sealed"_s.arg(where);
         }
+        part.fouls = o.value("fouls").toBool(false);
         part.designation = o.value("designation").toString();
         static const QRegularExpression designationPattern(
                 QRegularExpression::anchoredPattern(u"[A-Z]{1,3}"_s));
@@ -463,6 +467,7 @@ void loadPalette(const QJsonObject &root, Catalog &catalog, bool checkReferences
         group.name = go.value("name").toString();
         requireText(group.name, u"name"_s, u"palette group"_s, errors);
         const QString where = u"palette group %1"_s.arg(group.name);
+        group.engineering = go.value("engineering").toBool(false);
         for (const auto &ev : go.value("entries").toArray()) {
             const QJsonObject eo = ev.toObject();
             PaletteEntry entry;

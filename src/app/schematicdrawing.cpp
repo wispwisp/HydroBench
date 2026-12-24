@@ -138,6 +138,7 @@ QSizeF symbolSize(Symbol symbol)
     case Symbol::Spacer:
         return { 2, 5 };
     case Symbol::Reducer: // its drive on the right
+    case Symbol::PistonReducer:
         return { 8.4, 6 };
     case Symbol::Arrestor:
         return { 2.4, 4.5 };
@@ -160,7 +161,7 @@ qreal branchEnd(Symbol host)
 {
     if (host == Symbol::Tee)
         return 0; // under the dot
-    if (host == Symbol::Reducer)
+    if (host == Symbol::Reducer || host == Symbol::PistonReducer)
         return -kReducerHalfBase / 2; // the triangle's side at mid height
     return -symbolSize(host).width() / 2;
 }
@@ -238,6 +239,7 @@ void addSymbol(QPainterPath &lines, QPainterPath &solid, const SchematicSymbol &
         outline.moveTo(0, -h);
         outline.lineTo(0, h);
         break;
+    case Symbol::PistonReducer:
     case Symbol::Reducer: { // its apex toward the riser, a diaphragm drive on the right
         outline.addPolygon(QPolygonF{ { 0, -kValveHeight },
                                       { kReducerHalfBase, kValveHeight },

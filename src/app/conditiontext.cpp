@@ -167,6 +167,7 @@ QString conditionText(const Project &project, const Simulation &simulation,
             return {};
         switch (type->mesh) {
         case Mesh::Cleanable:
+        case Mesh::Flushable:
             return cloggedText(project.designation(condition.key));
         case Mesh::Sealed:
             if (simulation.catcher(Line::Cold) != condition.key

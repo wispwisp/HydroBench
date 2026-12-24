@@ -132,6 +132,10 @@ private slots:
     void loadsValidCatalog();
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
+    void loadsFlushableMesh();
+    void loadsFouls();
+    void loadsEngineeringGroup();
+    void loadsPistonReducerSymbol();
     void loadsSetPoint();
     void loadsSymbol();
     void rejectsUnknownSymbol();
@@ -453,6 +457,12 @@ void TestCatalog::rejectsInvalidCatalog_data()
             },
             u"mesh"_s);
     row(
+            "washable mesh",
+            [](CatalogSources &s) {
+                replace(s.parts, R"("scale": 10,)", R"("scale": 10, "mesh": "washable",)");
+            },
+            u"mesh must be cleanable, flushable or sealed"_s);
+    row(
             "softensKnock off a side mount",
             [](CatalogSources &s) {
                 replace(s.parts, R"("scale": 10,)", R"("scale": 10, "softensKnock": true,)");
@@ -516,6 +526,46 @@ void TestCatalog::rejectsInvalidCatalog()
     QCOMPARE(load.errors.size(), 1);
     QVERIFY2(load.errors.first().contains(expected),
              qPrintable(u"expected \"%1\" in:\n%2"_s.arg(expected, load.errors.join(u'\n'))));
+}
+
+void TestCatalog::loadsFlushableMesh()
+{
+    CatalogSources sources = fixture();
+    replace(sources.parts, R"("scale": 10,)", R"("scale": 10, "mesh": "flushable",)");
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.part(u"x"_s)->mesh, Mesh::Flushable);
+}
+
+void TestCatalog::loadsFouls()
+{
+    CatalogSources sources = fixture();
+    replace(sources.parts, R"("scale": 10,)", R"("scale": 10, "fouls": true,)");
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QVERIFY(load.catalog.part(u"x"_s)->fouls);
+    QVERIFY(!loadCatalog(fixture()).catalog.part(u"x"_s)->fouls);
+}
+
+void TestCatalog::loadsEngineeringGroup()
+{
+    CatalogSources sources = fixture();
+    replace(sources.palette, R"("groups": [)", R"("groups": [{"name": "Basics", "entries": []}, )");
+    replace(sources.palette, R"("name": "Valves",)", R"("name": "Valves", "engineering": true,)");
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.palette.size(), 2);
+    QVERIFY(!load.catalog.palette.at(0).engineering);
+    QVERIFY(load.catalog.palette.at(1).engineering);
+}
+
+void TestCatalog::loadsPistonReducerSymbol()
+{
+    CatalogSources sources = fixture();
+    replace(sources.parts, R"("scale": 10,)", R"("scale": 10, "symbol": "piston-reducer",)");
+    const CatalogLoad load = loadCatalog(sources);
+    QVERIFY2(load.errors.isEmpty(), qPrintable(load.errors.join(u'\n')));
+    QCOMPARE(load.catalog.part(u"x"_s)->symbol, Symbol::PistonReducer);
 }
 
 void TestCatalog::loadsSetPoint()
