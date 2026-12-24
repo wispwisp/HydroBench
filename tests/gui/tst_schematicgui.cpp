@@ -27,6 +27,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDeadlineTimer>
+#include <QDebug>
 #include <QFile>
 #include <QFileDialog>
 #include <QImage>
@@ -157,18 +158,18 @@ QSizeF mediaBox(const QString &path)
                             : QSizeF();
 }
 
-// A symbol for every part of both lines that has one, and a box for each of the six fixtures.
+// A symbol for every part of the unit whose type has one (line and side parts, manifold sections
+// and ends), and a box for each of the six fixtures.
 bool drawsTheWholeUnit(const SchematicDrawing &drawing, const Project &project)
 {
     QStringList drawn;
     for (const SchematicSymbol &symbol : drawing.symbols())
         drawn << symbol.object;
-    for (const Line line : { Line::Cold, Line::Hot }) {
-        if (project.lineParts(line).isEmpty())
+    for (const QString &id : project.partIds()) {
+        const PartType *type = project.catalog().part(project.part(id)->type);
+        if (type->symbol != Symbol::None && !drawn.contains(id)) {
+            qWarning() << "no symbol for" << project.designation(id);
             return false;
-        for (const PlacedPart &part : project.lineParts(line)) {
-            if (!drawn.contains(part.id))
-                return false;
         }
     }
     return drawing.fixtures().size() == 6;
@@ -622,10 +623,14 @@ void TestSchematicGui::scenarioTutorialUnit()
 
     // 5. A folder that doesn't exist.
     const QString missing = folder.filePath(u"missing/unit.pdf"_s);
-    auto *window = schematic();
+    QString message;
     QVERIFY(onModal<QMessageBox>(
-            [](QMessageBox &error) { QCOMPARE(error.objectName(), u"exportErrorBox"_s); },
-            [&] { QVERIFY(!window->savePdf(missing)); }));
+            [&](QMessageBox &error) {
+                QCOMPARE(error.objectName(), u"exportErrorBox"_s);
+                message = error.text();
+            },
+            [&] { QVERIFY(exportByDialog(u"schematicPdfButton"_s, missing)); }));
+    QVERIFY2(message.startsWith(u"Can't save unit.pdf: "_s), qPrintable(message));
     QVERIFY(!QFile::exists(missing));
 
     // 6. Russian and Kazakh: the window and the page, with CV1 still removed. Both drawings are
