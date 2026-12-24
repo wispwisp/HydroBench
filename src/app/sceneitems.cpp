@@ -53,6 +53,7 @@ constexpr qreal kHatchStep = 20;
 constexpr qreal kHatchWidth = 1.5;
 constexpr QColor kPrintedEdgeColor(0x40, 0x40, 0x40); // the printed board's edge
 constexpr qreal kPrintedEdgeWidth = 2;
+constexpr QColor kPrintedJointColor(0x80, 0x80, 0x80);
 constexpr QColor kNoFitColor(0xE0, 0x40, 0x40); // a joint no fitting can make
 constexpr qreal kBreakLength = 8;               // the gap in the middle of such a joint
 constexpr qreal kNutAcross = 16;
@@ -504,6 +505,12 @@ void BoardItem::setEmptyLines(bool cold, bool hot)
     update();
 }
 
+void BoardItem::setTextGaps(const QList<QRectF> &gaps)
+{
+    m_textGaps = gaps;
+    update();
+}
+
 bool BoardItem::onRiser(Line line, QPointF scenePos) const
 {
     const qreal axis = line == Line::Cold ? Board::ColdAxis : Board::HotAxis;
@@ -534,9 +541,22 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
     const QPalette palette = QApplication::palette();
     const QRectF board(0, 0, Board::Width, Board::Height);
     if (m_printed) {
+        painter->fillRect(board, Qt::white);
+        // A text that sticks out past the board must not have the edge running through it.
+        QPainterPath clear;
+        clear.addRect(boundingRect().adjusted(-kPrintedEdgeWidth, -kPrintedEdgeWidth,
+                                              kPrintedEdgeWidth, kPrintedEdgeWidth));
+        for (const QRectF &gap : std::as_const(m_textGaps)) {
+            QPainterPath hole;
+            hole.addRect(gap);
+            clear = clear.subtracted(hole); // one at a time: overlapping holes stay holes
+        }
+        painter->save();
+        painter->setClipPath(clear, Qt::IntersectClip);
         painter->setPen(QPen(kPrintedEdgeColor, kPrintedEdgeWidth));
-        painter->setBrush(Qt::white);
+        painter->setBrush(Qt::NoBrush);
         painter->drawRect(board);
+        painter->restore();
     } else {
         painter->fillRect(board, towardMidTone(palette.color(QPalette::Base)));
     }
@@ -553,7 +573,7 @@ void BoardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
         painter->setPen(QPen(color, selected ? kSelectedPipeCoreWidth : kRiserWidth, Qt::SolidLine,
                              Qt::FlatCap));
         painter->drawLine(QPointF(axis, 0), QPointF(axis, Board::RiserBottom));
-        if (empty) {
+        if (empty && !m_printed) {
             QColor faint = color;
             faint.setAlpha(kGuideAlpha);
             QPen guide(faint, kGuideWidth, Qt::CustomDashLine, Qt::FlatCap);
@@ -652,7 +672,7 @@ void JointItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidg
 {
     const QPalette palette = QApplication::palette();
     const QColor ink = m_printed ? QColor(Qt::black) : palette.color(QPalette::Text);
-    const QColor pipe = towardMidTone(ink);
+    const QColor pipe = m_printed ? kPrintedJointColor : towardMidTone(ink);
     const QList<QPointF> points = corners();
     const QLineF first = firstLeg();
     const QPointF middle = first.center();

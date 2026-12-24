@@ -47,6 +47,7 @@ constexpr qreal kPipeToolZ = 2;            // the ring and the line, above a lif
 // Drops and leak labels: over the placed parts, even one made after them, and under a lifted one.
 constexpr qreal kLeakZ = (PartItem::PlacedZ + PartItem::LiftedZ) / 2;
 constexpr qreal kPluggedOpacity = 0.4; // a fixture disconnected for the pressure test
+constexpr qreal kTextClearance = 1;    // mm, the printed board edge stops this short of a text
 // mm, between the pump with its reading and the part it is on with its labels
 constexpr qreal kPumpGap = 12;
 constexpr qreal kPumpStep = 10; // mm, out along its side while it would cover a part or a joint
@@ -813,6 +814,14 @@ void EditorScene::showPrintTexts()
         setPoint->setPos(designation.right() - setPoint->boundingRect().width(),
                          designation.bottom());
     }
+    QList<QRectF> gaps;
+    const QList<QGraphicsItem *> all = items();
+    for (const QGraphicsItem *item : all) {
+        if (dynamic_cast<const TextItem *>(item))
+            gaps << item->sceneBoundingRect().adjusted(-kTextClearance, -kTextClearance,
+                                                       kTextClearance, kTextClearance);
+    }
+    m_board->setTextGaps(gaps);
 }
 
 void EditorScene::placeItems(const QHash<QString, QRectF> &layout)

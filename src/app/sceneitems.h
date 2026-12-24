@@ -130,7 +130,9 @@ public:
     BoardItem();
     void setPrinted(bool printed); // a white board with a dark edge; labels, floor and hatch black
     void setRiserLabels(const QString &cold, const QString &hot);
-    void setEmptyLines(bool cold, bool hot); // which lines show the guide
+    void setEmptyLines(bool cold, bool hot); // which lines show the guide; never when printed
+    // Scene rects of the texts that the printed edge leaves a gap for.
+    void setTextGaps(const QList<QRectF> &gaps);
     // Whether the point is on the line's riser, its click area 14 mm wide, or on its label.
     [[nodiscard]] bool onRiser(Line line, QPointF scenePos) const;
     void setSelectedRiser(std::optional<Line> line); // drawn as a selected pipe is
@@ -146,6 +148,7 @@ private:
     bool m_hotEmpty = true;
     std::optional<Line> m_selectedRiser;
     bool m_printed = false;
+    QList<QRectF> m_textGaps;
 };
 
 // A joint in its gap (F06): a pipe piece from one port to the other, an L turning at
@@ -160,7 +163,7 @@ public:
     static constexpr qreal ClickWidth = 24; // mm, across the piece
     explicit JointItem(const QString &key); // data(PartItem::IdKey) is the key
     void setJoint(QPointF from, QPointF to, bool drop, bool fits, bool comesApart);
-    void setPrinted(bool printed); // ink Qt::black instead of the palette's Text
+    void setPrinted(bool printed); // a mid-grey piece and a nut with a black outline
     void setSelectedLook(bool selected);
     void setFlagged(bool flagged); // an outline in the no-fit red: it leaked in a failed test
     [[nodiscard]] bool fits() const;
