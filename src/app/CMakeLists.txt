@@ -5,7 +5,7 @@ qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp langu
     tutorialtext.cpp tutorialpanel.cpp tutorialcontroller.cpp ringoverlay.cpp
     engineeringtext.cpp valuerow.cpp resultstext.cpp resultstable.cpp eventlog.cpp resultspanel.cpp
     partslisttext.cpp partslistpanel.cpp cabinetprint.cpp
-    schematictext.cpp)
+    schematictext.cpp schematicdrawing.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg Qt6::PrintSupport)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
