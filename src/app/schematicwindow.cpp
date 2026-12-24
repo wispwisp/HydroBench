@@ -44,8 +44,8 @@ protected:
                 = qMin(qMin(width() / size.width(), height() / size.height()), 2 * mmToPixels);
         const QSizeF drawn = size * scale;
         QPainter painter(this);
-        m_drawing.paint(painter, QRectF(QPointF((width() - drawn.width()) / 2, 0), drawn),
-                        screenColors(palette()));
+        const QPointF topLeft((width() - drawn.width()) / 2, (height() - drawn.height()) / 2);
+        m_drawing.paint(painter, QRectF(topLeft, drawn), screenColors(palette()));
     }
 
 private:

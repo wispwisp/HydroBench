@@ -40,6 +40,7 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -112,6 +113,25 @@ bool marksKnownObjects(const SchematicDrawing &drawing, const Project &project)
     }
     return true;
 }
+// The empty rows above and below what is painted on the image's background.
+std::pair<int, int> emptyRows(const QImage &image)
+{
+    const QRgb background = image.pixel(0, 0);
+    const auto empty = [&](int y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (image.pixel(x, y) != background)
+                return false;
+        }
+        return true;
+    };
+    int above = 0;
+    while (above < image.height() && empty(above))
+        ++above;
+    int below = 0;
+    while (below < image.height() && empty(image.height() - 1 - below))
+        ++below;
+    return { above, below };
+}
 } // namespace
 
 class TestSchematicGui : public QObject
@@ -127,6 +147,7 @@ private slots:
     void followsNewAndOpen();
     void followsTheLanguage();
     void followsTheTheme();
+    void centresTheDrawing();
     void exportPdfByDialog();
     void exportPngByDialog();
     void suggestsTheProjectName();
@@ -355,6 +376,18 @@ void TestSchematicGui::followsTheTheme()
     QCOMPARE(label->palette().color(QPalette::WindowText), Theme::warningColor());
     QVERIFY(view->grab().toImage() != dark);
     QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-task5-light"_s));
+}
+
+void TestSchematicGui::centresTheDrawing()
+{
+    openSchematic();
+    schematic()->resize(500, 1400); // the width binds, so much height is spare
+    QCoreApplication::processEvents();
+    auto *view = named<QWidget>(u"schematicView"_s);
+    QVERIFY(view);
+    const auto [above, below] = emptyRows(view->grab().toImage());
+    QVERIFY(above + below > 300);
+    QVERIFY2(qAbs(above - below) <= 10, qPrintable(u"%1 above, %2 below"_s.arg(above).arg(below)));
 }
 
 void TestSchematicGui::exportPdfByDialog()
