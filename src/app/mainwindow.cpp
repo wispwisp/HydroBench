@@ -335,6 +335,8 @@ MainWindow::MainWindow(QWidget *parent)
     m_schematicAction->setObjectName(QStringLiteral("schematicAction"));
     m_schematicAction->setCheckable(true);
     connect(m_schematicAction, &QAction::toggled, this, [this](bool shown) {
+        if (shown) // showing alone leaves a minimised window minimised
+            m_schematic->setWindowState(m_schematic->windowState() & ~Qt::WindowMinimized);
         m_schematic->setVisible(shown);
         if (shown) {
             m_schematic->raise();

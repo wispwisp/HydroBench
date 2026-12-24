@@ -47,7 +47,9 @@ left to right, numbered as on the printout.
 
 **The catalog names each part type's symbol** in a `symbol` key of
 `parts.json`, amending [ADR 0013](0013-component-catalog.md). An unknown name is
-a load error; a part without the key is not drawn.
+a load error. A line part without the key is drawn as a box with its labels
+(`Symbol::None`); the leak controller and the sensors aren't drawn because they
+are not on the lines.
 
 **One painter routine in mm.** `SchematicDrawing` lays the schematic out in
 millimetres, texts measured in the language shown, and paints it with one
@@ -65,6 +67,14 @@ hide the canvas and the tutorial's rings. The window follows every project
 change, the language and the theme. It lists the warnings at its own font size
 in the theme's warning colour above the drawing, which is centred both ways and
 drawn at most twice its true size. It is not open at launch and not remembered.
+
+It takes its opening size from the drawing when first shown: 800 px high and at
+least 700 px wide, widened until the drawing fits the height, each within 90 % of
+the screen. A longer language thus opens a wider window, not smaller labels.
+Later the size is the user's.
+
+The Backflow warning has a text of its own for a single fixture ("through fixture
+1"), not a plural form.
 
 **The page** is A4 with 15 mm margins, black on white whatever the theme. The
 warnings are at the top at 9 pt, in red (the screen's amber doesn't read on
@@ -99,5 +109,6 @@ tutorial gets no page.
   `Symbol` and its drawing.
 - The catalog has no hot-only fixture, so there is no "fed from the cold line"
   text for a whole fixture; adding such a fixture needs one.
-- A longer language widens the drawing: Russian and Kazakh labels are smaller
-  than English ones in the window at its opening size.
+- A longer language widens the drawing and, at first show, the window. Changing
+  the language after that, or a screen too narrow for it, gives smaller labels
+  until the window is resized.

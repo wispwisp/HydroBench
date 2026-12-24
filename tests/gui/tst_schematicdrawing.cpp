@@ -432,6 +432,32 @@ private slots:
                                u"Toilet cistern (4): fed from the hot line"_s }));
     }
 
+    void singularBackflowText()
+    {
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        unpipe(fixture(u"washbasin-mixer"_s), u"hot"_s);
+        unpipe(fixture(u"bath-mixer"_s), u"hot"_s); // only the kitchen's is left fed by both
+        const QList<SchematicWarning> warnings = schematicWarnings(m_project);
+        const auto found
+                = std::find_if(warnings.cbegin(), warnings.cend(), [](const auto &warning) {
+                      return warning.kind == SchematicWarning::Kind::Backflow;
+                  });
+        QVERIFY(found != warnings.cend());
+        QCOMPARE(found->fixtures.size(), 1);
+
+        QCOMPARE(
+                warningText(m_project, *found),
+                u"Cold line: no check valve; water can flow back into the riser through fixture 1"_s);
+        installLanguage(Language::Russian);
+        QCOMPARE(
+                warningText(m_project, *found),
+                u"Холодная линия: нет обратного клапана; вода может уйти обратно в стояк через прибор 1"_s);
+        installLanguage(Language::Kazakh);
+        QVERIFY(warningText(m_project, *found)
+                        .endsWith(
+                                u": кері клапан жоқ; су 1 құралы арқылы тік құбырға кері ағуы мүмкін"_s));
+    }
+
     void namesAndPartNames()
     {
         QCOMPARE(riserName(Line::Cold), u"Cold riser"_s);

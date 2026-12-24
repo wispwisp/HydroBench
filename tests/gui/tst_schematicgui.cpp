@@ -118,6 +118,7 @@ bool marksKnownObjects(const SchematicDrawing &drawing, const Project &project)
     }
     return true;
 }
+
 // The empty rows above and below what is painted on the image's background.
 std::pair<int, int> emptyRows(const QImage &image)
 {
@@ -193,6 +194,9 @@ private slots:
     void init();
     void cleanup();
     void viewMenuOpensTheWindow();
+    void opensWideEnoughForTheLabels();
+    void keepsTheSizeWhenReopened();
+    void restoresAMinimisedWindow();
     void showsNoWarningsForTheTutorialUnit();
     void followsEditsAndUndo();
     void followsNewAndOpen();
@@ -353,6 +357,44 @@ void TestSchematicGui::viewMenuOpensTheWindow()
     chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
     QVERIFY(!action->isChecked());
     QVERIFY(!schematic()->isVisible());
+}
+
+void TestSchematicGui::opensWideEnoughForTheLabels()
+{
+    openSchematic();
+    QVERIFY(schematic()->width() >= 700);
+    QCOMPARE(schematic()->height(), 800); // the test screen is 1600 x 900 (offscreen.json)
+
+    m_window.reset();
+    init();
+    chooseFromMenu(u"languageMenu"_s, u"languageAction_ru"_s);
+    openSchematic();
+    const auto *view = named<QWidget>(u"schematicView"_s);
+    QVERIFY(view);
+    const QSizeF size = schematic()->drawing().size(); // mm
+    const double pixelsPerMm = qMin(view->width() / size.width(), view->height() / size.height());
+    QVERIFY2(pixelsPerMm >= 4, qPrintable(QString::number(pixelsPerMm)));
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-ru-opening"_s));
+}
+
+void TestSchematicGui::keepsTheSizeWhenReopened()
+{
+    openSchematic();
+    QVERIFY(saveScreenshot(*schematic(), u"f18"_s, u"window-en-opening"_s));
+    schematic()->resize(600, 650);
+    schematic()->close();
+    openSchematic();
+    QCOMPARE(schematic()->size(), QSize(600, 650));
+}
+
+void TestSchematicGui::restoresAMinimisedWindow()
+{
+    openSchematic();
+    schematic()->setWindowState(Qt::WindowMinimized);
+    chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
+    chooseFromMenu(u"viewMenu"_s, u"schematicAction"_s);
+    QVERIFY(schematic()->isVisible());
+    QVERIFY(!(schematic()->windowState() & Qt::WindowMinimized));
 }
 
 void TestSchematicGui::showsNoWarningsForTheTutorialUnit()

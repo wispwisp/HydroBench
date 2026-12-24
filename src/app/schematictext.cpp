@@ -54,6 +54,19 @@ QString noFeedText(const Project &project, const SchematicWarning &warning)
     return QCoreApplication::translate("Schematic", "%1: no feed").arg(name);
 }
 
+QString backflowText(const Project &project, const SchematicWarning &warning)
+{
+    const QString text = warning.fixtures.size() == 1
+            ? QCoreApplication::translate("Schematic",
+                                          "%1: no check valve; water can flow back into the "
+                                          "riser through fixture %2")
+            : QCoreApplication::translate("Schematic",
+                                          "%1: no check valve; water can flow back into the "
+                                          "riser through fixtures %2");
+    return text.arg(lineName(warning.object == riserId(Line::Hot) ? Line::Hot : Line::Cold),
+                    numberList(project, warning.fixtures));
+}
+
 } // namespace
 
 QString riserName(Line line)
@@ -106,11 +119,7 @@ QString warningText(const Project &project, const SchematicWarning &warning)
     case Kind::NoFeed:
         return noFeedText(project, warning);
     case Kind::Backflow:
-        return QCoreApplication::translate("Schematic",
-                                           "%1: no check valve; water can flow back into the "
-                                           "riser through fixtures %2")
-                .arg(lineName(warning.object == riserId(Line::Hot) ? Line::Hot : Line::Cold),
-                     numberList(project, warning.fixtures));
+        return backflowText(project, warning);
     case Kind::CrossedFeed:
         return crossedFeedText(project, warning);
     }

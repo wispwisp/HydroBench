@@ -122,6 +122,27 @@ void SchematicWindow::changeEvent(QEvent *event)
     QWidget::changeEvent(event);
 }
 
+void SchematicWindow::showEvent(QShowEvent *event)
+{
+    if (!m_sized) {
+        m_sized = true;
+        widenForDrawing();
+    }
+    QWidget::showEvent(event);
+}
+
+// Widens until the drawing's width binds no sooner than its height, within the screen.
+void SchematicWindow::widenForDrawing()
+{
+    const QSizeF drawn = m_drawing.size();
+    if (drawn.isEmpty())
+        return;
+    const int margins = width() - m_view->width();
+    const int wanted = qCeil(m_view->height() * drawn.width() / drawn.height()) + margins;
+    const int available = qFloor(screen()->availableGeometry().width() * 0.9);
+    resize(qMin(qMax(700, wanted), available), height());
+}
+
 void SchematicWindow::retranslateUi()
 {
     setWindowTitle(tr("Unit schematic"));

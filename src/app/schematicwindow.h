@@ -25,9 +25,11 @@ public:
 
 protected:
     void changeEvent(QEvent *event) override; // LanguageChange, PaletteChange
+    void showEvent(QShowEvent *event) override;
 
 private:
     class View;
+    void widenForDrawing();
     void retranslateUi();
     void rebuild();
     void colourWarnings();
@@ -42,4 +44,5 @@ private:
     QPushButton *m_savePng = nullptr;
     QLabel *m_warnings = nullptr;
     View *m_view = nullptr;
+    bool m_sized = false; // the opening size is set once; then it is the user's
 };
