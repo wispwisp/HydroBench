@@ -98,6 +98,7 @@ qreal rowHeight(const Cells &cells, const QList<qreal> &widths, const QFontMetri
     }
     return text + 2 * padding;
 }
+
 QSizeF printableMm(QPageLayout::Orientation orientation)
 {
     const QSizeF page = QPageSize(QPageSize::A4).size(QPageSize::Millimeter);
@@ -166,6 +167,11 @@ QSizeF titleBlockSize(const QStringList &lines)
     return { kBlockWidthMm, static_cast<qreal>(lines.size()) * kLineHeightMm + kBlockPaddingMm };
 }
 
+QString titleBlockText(const QString &line, const QFontMetricsF &metrics, qreal width)
+{
+    return metrics.elidedText(line, Qt::ElideMiddle, width);
+}
+
 void paintTitleBlock(QPainter &painter, const QRectF &frame, const QStringList &lines, qreal unit)
 {
     painter.save();
@@ -184,8 +190,8 @@ void paintTitleBlock(QPainter &painter, const QRectF &frame, const QStringList &
                 frame.top() + (kBlockPaddingMm / 2 + static_cast<qreal>(i) * kLineHeightMm) * unit,
                 frame.width() - 2 * inner, kLineHeightMm * unit);
         // The device's own dpi sets the font size, so the metrics are the painter's.
-        const QString text = QFontMetricsF(font, painter.device())
-                                     .elidedText(lines.at(i), Qt::ElideRight, row.width());
+        const QString text
+                = titleBlockText(lines.at(i), QFontMetricsF(font, painter.device()), row.width());
         painter.drawText(row, Qt::AlignLeft | Qt::AlignVCenter, text);
     }
     painter.restore();

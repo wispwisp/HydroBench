@@ -18,6 +18,7 @@
 
 #include <functional>
 
+class QFontMetricsF;
 class QPaintDevice;
 class QPainter;
 class QPrinter;
@@ -37,6 +38,9 @@ struct FixtureRow
 // The project name, then the date in the language's short format.
 [[nodiscard]] QStringList titleBlockLines(const QString &projectName, QDate date);
 [[nodiscard]] QSizeF titleBlockSize(const QStringList &lines); // mm: 80 x (lines * 6 + 4)
+// A title block line cut to the width, as paintTitleBlock draws it.
+[[nodiscard]] QString titleBlockText(const QString &line, const QFontMetricsF &metrics,
+                                     qreal width);
 // The frame and the lines (the first bold 11 pt, the rest 9 pt); unit = device units per mm.
 void paintTitleBlock(QPainter &painter, const QRectF &frame, const QStringList &lines, qreal unit);
 
