@@ -21,6 +21,9 @@ never reads the water: every valve is drawn as its picture is, open, and
 there are no readings, arrows, buttons, leaks, puddles, pressure-test pieces or
 pump. Text, floor and hatch are black, the board is white with a thin dark
 edge, and joint pieces are mid-grey with black nuts, the same in both themes.
+The board edge leaves a gap wherever a text (a riser label, a designation, a set
+point, a fixture number) reaches within 1 mm of it, and the dashed guides of
+empty lines are not printed: on paper they would read as pipes.
 Pictures, risers and pipes keep their colours (ADR 0012), and a joint no
 fitting can make stays broken in red. It adds a number under each fixture,
 below the floor hatch, counted by floor x, and each reducer's set point under
@@ -43,7 +46,7 @@ same page at 200 dpi, both through `QSaveFile`.
 
 **Printing** is `QPrinter` and `QPrintDialog`, preset to A4 and the page's
 orientation. Whatever paper the dialog leaves, the A4 page is laid out and
-scaled, centred, to fit it. Export is always A4. `Qt6::PrintSupport` is linked
+scaled, centred, to fit it; that layout's orientation follows the paper's shape. Export is always A4. `Qt6::PrintSupport` is linked
 (ADR 0004). Our Qt is built without CUPS, so on Linux printing goes to a PDF
 file only; a Linux user prints the exported PDF.
 
