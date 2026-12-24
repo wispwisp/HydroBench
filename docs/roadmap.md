@@ -50,7 +50,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F14 | Engineering values | ☑ |
 | F15 | Reading the results | ☑ |
 | F16 | Parts list | ☑ |
-| F17 | Cabinet printout | ☐ |
+| F17 | Cabinet printout | ☑ |
 | F18 | Unit schematic | ☐ |
 | F19 | Catalog extension | ☐ |
 | F20 | Release: About, licenses, packaging | ☐ |
@@ -649,9 +649,12 @@ the A4 page. Screenshots in three languages.
 
 ## F17. Cabinet printout
 
+Design: [docs/superpowers/specs/2026-12-23-f17-cabinet-printout-design.md](superpowers/specs/2026-12-23-f17-cabinet-printout-design.md). Plan: [docs/superpowers/plans/2026-12-23-f17-cabinet-printout.md](superpowers/plans/2026-12-23-f17-cabinet-printout.md).
+
 **Goal:** export the cabinet picture to PNG and PDF with a title block, and
 print it.
 
+- **ADR:** [0036](adr/0036-cabinet-printout.md), the cabinet printout.
 - **Ports:** `panelprint.*`, the print look of the scene, `tst_printout`.
 
 **Scenario test:** the tutorial unit with fixtures exports a PNG (A4 at 200

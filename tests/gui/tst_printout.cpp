@@ -282,6 +282,7 @@ private slots:
     void printCancelledWritesNothing();
     void exportAndPrintWorkDuringTutorial();
     void commandsTranslate();
+    void scenario();
 
 private:
     [[nodiscard]] std::unique_ptr<EditorScene> sceneOf(SceneLook look)
@@ -1285,6 +1286,135 @@ void TestPrintout::commandsTranslate()
                 },
                 [&] { clickFileItem(u"exportPictureAction"_s); }));
     }
+}
+
+// The design's scenario, its seven steps in order.
+void TestPrintout::scenario()
+{
+    const QTemporaryDir folder;
+    openWindow();
+    Project &project = m_window->project();
+    Simulation &simulation = m_window->simulation();
+    const QString mixer = fixtureOf(project, u"kitchen-mixer"_s);
+    const QString manifold = partNamed(project, u"M1"_s);
+    const QString reducer = partNamed(project, u"PRV1"_s);
+
+    // 1. Water running, a valve closed, time paused and a reducer selected.
+    openEverything(project, simulation);
+    QVERIFY(simulation.setOn(mixer, true));
+    QVERIFY(simulation.setOpen(manifold, 1, false));
+    simulation.step(20);
+    auto *pause = named<QAction>(u"pauseAction"_s);
+    QTest::mouseClick(named<QToolBar>(u"simulationToolBar"_s)->widgetForAction(pause),
+                      Qt::LeftButton);
+    QVERIFY(pause->isChecked());
+    const auto *scene = m_window->findChild<EditorScene *>();
+    clickCanvas(reducer, scene->partItem(reducer)->boundingRect().center());
+    QCOMPARE(scene->selectedPartId(), reducer);
+    const PartItem *tap = scene->partItem(mixer);
+    QVERIFY(tap->readingItem() && !tap->readingItem()->text().isEmpty());
+    const QString reading = tap->readingItem()->text();
+    const double flow = simulation.fixtureFlow(mixer);
+    const int commands = m_window->undoStack().count();
+    const QString title = m_window->windowTitle();
+    QVERIFY(saveScreenshot(*m_window, u"f17"_s, u"scenario-live"_s));
+
+    // 2. The PNG by the dialog; the canvas stays as it was.
+    const QString png = folder.filePath(u"unit.png"_s);
+    QVERIFY(exportByDialog(png));
+    const QImage page(png);
+    QCOMPARE(page.size(), QSize(1654, 2339));
+    QCOMPARE(page.pixelColor(0, 0), QColor(Qt::white));
+    QCOMPARE(scene->selectedPartId(), reducer);
+    QVERIFY(scene->partItem(manifold)->isValveClosed(1));
+    QCOMPARE(scene->partItem(mixer)->button(), std::optional(true));
+    QCOMPARE(scene->partItem(mixer)->readingItem()->text(), reading);
+    QVERIFY(simulation.isOn(mixer));
+    QVERIFY(!simulation.isOpen(manifold, 1));
+    QCOMPARE(simulation.fixtureFlow(mixer), flow);
+    QCOMPARE(m_window->undoStack().count(), commands);
+    QCOMPARE(m_window->windowTitle(), title);
+    QVERIFY(!m_window->isWindowModified());
+    QVERIFY(showImage(page, u"scenario-page-en"_s));
+
+    // 3. The PDF by the dialog.
+    const QString pdf = folder.filePath(u"unit.pdf"_s);
+    QVERIFY(exportByDialog(pdf));
+    QVERIFY(isPdf(pdf));
+    const QSizeF box = mediaBox(pdf);
+    QVERIFY2(std::abs(box.width() - 595.28) <= 1 && std::abs(box.height() - 841.89) <= 1,
+             qPrintable(u"%1 x %2"_s.arg(box.width()).arg(box.height())));
+
+#ifndef Q_OS_WIN // the Windows print dialog is native and can't be driven by a test
+    // 4. Print to a file.
+    const QString printed = folder.filePath(u"printed.pdf"_s);
+    QVERIFY(onModal<QPrintDialog>(
+            [&](QPrintDialog &dialog) { printTo(dialog, printed, QDialogButtonBox::AcceptRole); },
+            [&] { clickFileItem(u"printAction"_s); }));
+    QVERIFY(isPdf(printed));
+#endif
+
+    // 5. A folder that isn't there.
+    bool exported = true;
+    QVERIFY(onModal<QMessageBox>(
+            [&](QMessageBox &error) { QCOMPARE(error.objectName(), u"fileErrorBox"_s); },
+            [&] {
+                exported = m_window->exportCabinetPicture(folder.filePath(u"missing/unit.png"_s));
+            }));
+    QVERIFY(!exported);
+    QVERIFY(!QFile::exists(folder.filePath(u"missing"_s)));
+
+    // 6. Russian and Kazakh.
+    for (const Language language : { Language::Russian, Language::Kazakh }) {
+        installLanguage(language);
+        QCoreApplication::processEvents();
+        const QString code = languageCode(language);
+        const QString translated = folder.filePath(code + u".png"_s);
+        QVERIFY(exportByDialog(translated));
+        const QImage translatedPage(translated);
+        QCOMPARE(translatedPage.size(), QSize(1654, 2339));
+        QVERIFY(showImage(translatedPage, u"scenario-page-"_s + code));
+
+        // A menu is its own window, so it is painted onto the window's picture.
+        auto *menu = named<QMenu>(u"fileMenu"_s);
+        QTest::mouseMove(m_window.get(), { 1, 1 });
+        clickMenuBarItem(*m_window, menu);
+        QPixmap shot = m_window->grab();
+        QPainter painter(&shot);
+        painter.drawPixmap(m_window->mapFromGlobal(menu->pos()), menu->grab());
+        painter.end();
+        menu->close();
+        QLabel preview;
+        preview.setPixmap(shot);
+        preview.resize(shot.size());
+        QVERIFY(saveScreenshot(preview, u"f17"_s, u"scenario-menu-"_s + code));
+    }
+    installLanguage(Language::English);
+    QCoreApplication::processEvents();
+
+    // 7. During the tutorial both commands leave its page as it was.
+    m_window->startTutorial(pageOf(u"cold-manifold"_s));
+    QCoreApplication::processEvents(); // the dock's layout is posted
+    auto *controller = m_window->findChild<TutorialController *>();
+    QVERIFY(controller);
+    const int step = controller->tutorial().step();
+    const QList<QRectF> rings = sceneRings(*m_window);
+    QVERIFY(!rings.isEmpty());
+    const QString tutorialPng = folder.filePath(u"tutorial.png"_s);
+    QVERIFY(exportByDialog(tutorialPng));
+    QVERIFY(!QImage(tutorialPng).isNull());
+#ifndef Q_OS_WIN
+    const QString tutorialPdf = folder.filePath(u"tutorial.pdf"_s);
+    QVERIFY(onModal<QPrintDialog>(
+            [&](QPrintDialog &dialog) {
+                printTo(dialog, tutorialPdf, QDialogButtonBox::AcceptRole);
+            },
+            [&] { clickFileItem(u"printAction"_s); }));
+    QVERIFY(isPdf(tutorialPdf));
+#endif
+    QVERIFY(m_window->tutorialRunning());
+    QCOMPARE(controller->tutorial().step(), step);
+    QCOMPARE(sceneRings(*m_window), rings);
 }
 
 QTEST_MAIN(TestPrintout)
