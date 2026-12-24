@@ -2,6 +2,7 @@
 #include "app/appsetup.h"
 #include "app/language.h"
 #include "app/schematicdrawing.h"
+#include "app/schematicprint.h"
 #include "app/schematictext.h"
 #include "app/settings.h"
 #include "app/theme.h"
@@ -13,12 +14,16 @@
 #include "testsettings.h"
 #include "tutorialunit.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFontMetricsF>
 #include <QImage>
 #include <QLabel>
 #include <QPaintEngine>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
@@ -287,6 +292,69 @@ bool showImage(const QImage &image, const QString &step)
     preview.setPixmap(QPixmap::fromImage(image));
     preview.resize(image.size());
     return saveScreenshot(preview, u"f18"_s, step);
+}
+
+// A PNG page less its 15 mm margins
+QRectF pngPrintable(const QImage &image)
+{
+    return QRectF(image.rect()).adjusted(118, 118, -118, -118);
+}
+
+// An image of an A4 PNG page's size and dpi, to lay the page out on
+QImage pngPage(QPageLayout::Orientation orientation)
+{
+    const QSize portrait(1654, 2339);
+    QImage image(orientation == QPageLayout::Portrait ? portrait : portrait.transposed(),
+                 QImage::Format_RGB32);
+    image.setDotsPerMeterX(7874);
+    image.setDotsPerMeterY(7874);
+    return image;
+}
+
+// The height of one line of the page's warnings on the device
+qreal warningLineHeight(const QPaintDevice &device)
+{
+    QFont font = QGuiApplication::font();
+    font.setPointSizeF(9);
+    return QFontMetricsF(font, &device).height();
+}
+
+// "" if the three rects are non-empty, inside printable and apart, and the title block is in its
+// lower-right corner; else what is wrong
+QString layoutFault(const SchematicPrint::Layout &layout, const QRectF &printable)
+{
+    const QList<std::pair<QString, QRectF>> rects{ { u"warnings"_s, layout.warnings },
+                                                   { u"drawing"_s, layout.drawing },
+                                                   { u"titleBlock"_s, layout.titleBlock } };
+    for (qsizetype i = 0; i < rects.size(); ++i) {
+        const auto &[name, rect] = rects[i];
+        if (rect.isEmpty())
+            return name + u" is empty"_s;
+        if (!printable.adjusted(-0.5, -0.5, 0.5, 0.5).contains(rect))
+            return name + u" is outside"_s;
+        for (qsizetype j = i + 1; j < rects.size(); ++j) {
+            if (rect.intersects(rects[j].second))
+                return name + u" overlaps "_s + rects[j].first;
+        }
+    }
+    if (layout.warnings.bottom() > layout.drawing.top())
+        return u"the warnings aren't above the drawing"_s;
+    if (qAbs(layout.titleBlock.right() - printable.right()) > 0.5
+        || qAbs(layout.titleBlock.bottom() - printable.bottom()) > 0.5)
+        return u"titleBlock isn't in the corner"_s;
+    return {};
+}
+
+// The first /MediaBox's size in points; empty if the file isn't a PDF or has none.
+QSizeF mediaBox(const QString &path)
+{
+    QFile file(path);
+    const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    if (!bytes.startsWith("%PDF"))
+        return {};
+    static const QRegularExpression box(u"/MediaBox \\[0 0 ([0-9.]+) ([0-9.]+)\\]"_s);
+    const auto match = box.match(QString::fromLatin1(bytes));
+    return { match.captured(1).toDouble(), match.captured(2).toDouble() };
 }
 
 } // namespace
@@ -782,6 +850,143 @@ private slots:
         QVERIFY(showImage(paintedImage(draw(), Qt::white, paperColors()), u"drawing-crowded"_s));
     }
 
+    void tutorialUnitPrintsPortrait() { QCOMPARE(print().orientation(), QPageLayout::Portrait); }
+
+    void pngIsA4WhiteCorner()
+    {
+        QTemporaryDir folder;
+        SchematicPrint page = print();
+        const QString path = folder.filePath(u"page.png"_s);
+        QCOMPARE(page.writePng(path), QString());
+        const QImage image(path);
+        QCOMPARE(image.size(), QSize(1654, 2339));
+        QCOMPARE(image.pixel(0, 0), qRgb(255, 255, 255));
+        const QRect drawing
+                = page.layout(image, pngPrintable(image)).drawing.toAlignedRect() & image.rect();
+        QVERIFY(pixelsNear(image.copy(drawing), Qt::black) > 0);
+    }
+
+    void pdfIsA4()
+    {
+        QTemporaryDir folder;
+        const QString path = folder.filePath(u"page.pdf"_s);
+        QCOMPARE(print().writePdf(path), QString());
+        const QSizeF box = mediaBox(path);
+        QVERIFY2(std::abs(box.width() - 595.28) <= 1 && std::abs(box.height() - 841.89) <= 1,
+                 qPrintable(u"%1 x %2"_s.arg(box.width()).arg(box.height())));
+    }
+
+    void warningsSitAboveTheDrawing()
+    {
+        QCOMPARE(print().warningLines(), QStringList{ u"No warnings"_s });
+
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        const SchematicPrint page = print();
+        QCOMPARE(page.warningLines(), texts());
+        QCOMPARE(page.warningLines().size(), 2);
+        QCOMPARE(page.drawing().warnings(), schematicWarnings(m_project));
+        const QImage image = pngPage(page.orientation());
+        const SchematicPrint::Layout layout = page.layout(image, pngPrintable(image));
+        QCOMPARE(layoutFault(layout, pngPrintable(image)), QString());
+        QVERIFY(layout.warnings.height() >= 2 * warningLineHeight(image) - 0.5);
+    }
+
+    void drawingNeverAboveTrueSize()
+    {
+        Project single(embeddedCatalog());
+        add(single, u"ball-valve"_s, { Line::Cold, 0 });
+        m_project.replace(std::move(single));
+        const SchematicPrint page = print();
+        const QImage image = pngPage(page.orientation());
+        const QRectF drawing = page.layout(image, pngPrintable(image)).drawing;
+        const qreal unit = image.logicalDpiX() / 25.4;
+        QVERIFY(drawing.width() > 0);
+        QVERIFY(drawing.width() <= page.drawing().size().width() * unit + 0.01);
+        QVERIFY(qAbs(drawing.center().x() - pngPrintable(image).center().x()) < 0.5);
+    }
+
+    void manyWarningsWrapAboveTheDrawing()
+    {
+        installLanguage(Language::Kazakh);
+        // the ids first: a removal renumbers the designations
+        const QStringList gone{ named(u"CV1"_s), named(u"CV2"_s), named(u"PRV1"_s),
+                                named(u"PRV2"_s) };
+        for (const QString &id : gone)
+            QVERIFY(m_project.removePart(id));
+        const QList<Pipe> pipes = m_project.pipes();
+        for (const Pipe &each : pipes)
+            QVERIFY(m_project.removePipe(each.id));
+        const SchematicPrint page = print();
+        const qsizetype count = page.warningLines().size();
+        QVERIFY(count >= 10);
+        const QImage image = pngPage(page.orientation());
+        const QRectF printable = pngPrintable(image);
+        SchematicPrint::Layout layout = page.layout(image, printable);
+        QCOMPARE(layoutFault(layout, printable), QString());
+        QVERIFY(layout.warnings.height() >= count * warningLineHeight(image) - 0.5);
+
+        // on paper narrower than the backflow warning, which needs the pipes, it wraps
+        m_project.replace(tutorialUnit());
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        const SchematicPrint backflow = print();
+        QCOMPARE(backflow.warningLines().size(), 2);
+        const QRectF narrow(printable.topLeft(), QSizeF(printable.width() / 2, printable.height()));
+        layout = backflow.layout(image, narrow);
+        QCOMPARE(layoutFault(layout, narrow), QString());
+        QVERIFY(layout.warnings.height() > 2.5 * warningLineHeight(image));
+    }
+
+    void crowdedUnitFitsOnePage()
+    {
+        crowd();
+        for (const Language language : { Language::English, Language::Russian, Language::Kazakh }) {
+            installLanguage(language);
+            const SchematicPrint page = print();
+            const QImage image = pngPage(page.orientation());
+            QCOMPARE(layoutFault(page.layout(image, pngPrintable(image)), pngPrintable(image)),
+                     QString());
+        }
+    }
+
+    void pageIsTheSameInBothThemes()
+    {
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        QTemporaryDir folder;
+        const auto page = [&](const QString &name) {
+            const QString path = folder.filePath(name);
+            return print().writePng(path).isEmpty() ? QImage(path) : QImage();
+        };
+        const QImage dark = page(u"dark.png"_s);
+        Theme::apply(Theme::Mode::Light);
+        const QImage light = page(u"light.png"_s);
+        QVERIFY(!dark.isNull());
+        QCOMPARE(light, dark);
+    }
+
+    void writeFailureReturnsError()
+    {
+        QTemporaryDir folder;
+        SchematicPrint page = print();
+        QVERIFY(!page.writePng(folder.filePath(u"missing/x.png"_s)).isEmpty());
+        QVERIFY(!page.writePdf(folder.filePath(u"missing/x.pdf"_s)).isEmpty());
+        QVERIFY(QDir(folder.path()).isEmpty());
+    }
+
+    void pageWithAWarning()
+    {
+        QVERIFY(m_project.removePart(named(u"CV1"_s)));
+        QTemporaryDir folder;
+        for (const auto &[language, code] :
+             { std::pair{ Language::English, u"en"_s }, std::pair{ Language::Russian, u"ru"_s },
+               std::pair{ Language::Kazakh, u"kk"_s } }) {
+            installLanguage(language);
+            const QString path = folder.filePath(code + u".png"_s);
+            QCOMPARE(print().writePng(path), QString());
+            const QImage image(path);
+            QVERIFY(showImage(image, u"page-"_s + code));
+        }
+    }
+
     void oddUnitsDraw()
     {
         const QString system = embeddedCatalog().pipes.first().id;
@@ -838,6 +1043,11 @@ private:
     [[nodiscard]] SchematicDrawing draw() const
     {
         return SchematicDrawing(m_project, schematicWarnings(m_project));
+    }
+
+    [[nodiscard]] SchematicPrint print() const
+    {
+        return { m_project, u"flat"_s, QDate(2026, 12, 24) };
     }
 
     // The line's parts, side parts, sections and end, and its riser.
