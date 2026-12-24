@@ -231,6 +231,43 @@ bool isPdf(const QString &path)
     QFile file(path);
     return file.open(QIODevice::ReadOnly) && file.read(4) == "%PDF";
 }
+
+// Within tolerance of the grey #vvvvvv, on each channel.
+bool isGrey(QRgb pixel, int value, int tolerance)
+{
+    return std::abs(qRed(pixel) - value) <= tolerance
+            && std::abs(qGreen(pixel) - value) <= tolerance
+            && std::abs(qBlue(pixel) - value) <= tolerance;
+}
+
+int greyPixels(const QImage &image, const QRect &rect, int value, int tolerance)
+{
+    int count = 0;
+    const QRect inside = rect.intersected(image.rect());
+    for (int y = inside.top(); y <= inside.bottom(); ++y) {
+        for (int x = inside.left(); x <= inside.right(); ++x)
+            count += isGrey(image.pixel(x, y), value, tolerance) ? 1 : 0;
+    }
+    return count;
+}
+
+// The glyphs' own box of a text item, in scene coordinates.
+QRectF glyphRect(const TextItem &item, int pixelSize)
+{
+    QFont font = QApplication::font();
+    font.setPixelSize(pixelSize);
+    const QFontMetricsF metrics(font);
+    return item.mapRectToScene(
+            metrics.tightBoundingRect(item.text()).translated(0, metrics.ascent()));
+}
+
+// A kitchen mixer at the floor's left and a dishwasher at its right, no pipes: wider than high
+// enough to print landscape.
+void addWideUnit(Project &project)
+{
+    project.addFixture({ .id = {}, .type = u"kitchen-mixer"_s, .x = -290 });
+    project.addFixture({ .id = {}, .type = u"dishwasher"_s, .x = 1300 });
+}
 } // namespace
 
 class TestPrintout : public QObject
@@ -283,6 +320,13 @@ private slots:
     void exportAndPrintWorkDuringTutorial();
     void commandsTranslate();
     void scenario();
+    void boardEdgeLeavesTheTextClear();
+    void emptyLinesDoNotPrint();
+    void wideUnitPrintsLandscape();
+    void pagePicturesHaveInk();
+    void longNameKeepsItsEnd();
+    void everyKindPrintsTheSameInBothThemes();
+    void printedJointIsMidGrey();
 
 private:
     [[nodiscard]] std::unique_ptr<EditorScene> sceneOf(SceneLook look)
@@ -1415,6 +1459,194 @@ void TestPrintout::scenario()
     QVERIFY(m_window->tutorialRunning());
     QCOMPARE(controller->tutorial().step(), step);
     QCOMPARE(sceneRings(*m_window), rings);
+}
+
+void TestPrintout::boardEdgeLeavesTheTextClear()
+{
+    installLanguage(Language::Russian);
+    const auto print = sceneOf(SceneLook::Print);
+    const auto *setPoint = dynamic_cast<TextItem *>(
+            sceneItem(print.get(), u"setPoint:"_s + partNamed(*m_project, u"PRV1"_s)));
+    QVERIFY(setPoint);
+    const TextItem *riser = nullptr;
+    for (const TextItem *text : itemsOf<TextItem>(*print)) {
+        if (text->text() == u"Холодная"_s)
+            riser = text;
+    }
+    QVERIFY(riser);
+    const QRectF set = glyphRect(*setPoint, PartItem::ReadingPixelSize);
+    const QRectF label = glyphRect(*riser, 25); // the riser labels' pixel size
+
+    constexpr qreal scale = 3;
+    const QRectF source(-60, 0, 400, Board::Height);
+    const auto toImage = [&](const QRectF &rect) {
+        return QRectF((rect.topLeft() - source.topLeft()) * scale, rect.size() * scale)
+                .toAlignedRect();
+    };
+    QVERIFY(showImage(render(*print, source, scale), u"edge-ru"_s));
+    // The text's own antialiasing has the edge's grey in it, so it is hidden: what is left of that
+    // colour in its place is the edge.
+    for (TextItem *text : itemsOf<TextItem>(*print))
+        text->setOpacity(0);
+    const QImage image = render(*print, source, scale);
+    for (const QRectF &rect : { set, label }) {
+        QVERIFY2(rect.left() < 0 && rect.right() > 1, qPrintable(QString::number(rect.left())));
+        QCOMPARE(greyPixels(image, toImage(rect), 0x40, 16), 0);
+    }
+    const QRectF below(-1, set.bottom() + 5, 2, 60);
+    QVERIFY(greyPixels(image, toImage(below), 0x40, 16) > 0);
+}
+
+void TestPrintout::emptyLinesDoNotPrint()
+{
+    m_project->replace(Project(embeddedCatalog()));
+    const auto print = sceneOf(SceneLook::Print);
+    for (const double axis : { Board::ColdAxis, Board::HotAxis }) {
+        const QImage strip = render(*print,
+                                    QRectF(axis - 10, Board::RiserBottom + 5, 20,
+                                           Board::BottomLimit - Board::RiserBottom - 10),
+                                    1);
+        for (int y = 0; y < strip.height(); ++y) {
+            for (int x = 0; x < strip.width(); ++x)
+                QCOMPARE(strip.pixelColor(x, y), QColor(Qt::white));
+        }
+    }
+}
+
+void TestPrintout::wideUnitPrintsLandscape()
+{
+    Project wide(embeddedCatalog());
+    addWideUnit(wide);
+    QCOMPARE(wide.fixtures().size(), 2);
+    m_project->replace(wide);
+    CabinetPrint print(*m_project, u"Wide"_s, QDate(2026, 12, 23));
+    QCOMPARE(print.orientation(), QPageLayout::Landscape);
+
+    const QTemporaryDir folder;
+    const QString png = folder.filePath(u"wide.png"_s);
+    QCOMPARE(print.writePng(png), QString());
+    const QImage image(png);
+    QCOMPARE(image.size(), QSize(2339, 1654));
+    QVERIFY(showImage(image, u"page-wide"_s));
+    const QString pdf = folder.filePath(u"wide.pdf"_s);
+    QCOMPARE(print.writePdf(pdf), QString());
+    const QSizeF box = mediaBox(pdf);
+    QVERIFY2(box.width() > box.height(),
+             qPrintable(u"%1 x %2"_s.arg(box.width()).arg(box.height())));
+
+#ifndef Q_OS_WIN // the Windows print dialog is native and can't be driven by a test
+    openWindow();
+    m_window->project().replace(wide);
+    std::optional<QPageLayout::Orientation> asked;
+    QVERIFY(onModal<QPrintDialog>(
+            [&](QPrintDialog &dialog) { asked = dialog.printer()->pageLayout().orientation(); },
+            [&] { clickFileItem(u"printAction"_s); }));
+    QCOMPARE(asked, std::optional(QPageLayout::Landscape));
+#endif
+}
+
+// A page whose picture or part pictures were not painted still has its table and title block.
+void TestPrintout::pagePicturesHaveInk()
+{
+    const QTemporaryDir folder;
+    CabinetPrint print(*m_project, u"Flat 12"_s, QDate(2026, 12, 23));
+    const QString png = folder.filePath(u"ink.png"_s);
+    QCOMPARE(print.writePng(png), QString());
+    const QImage image(png);
+    const QRect picture
+            = print.layout(image, pngPrintable(image)).picture.toAlignedRect() & image.rect();
+    int dark = 0;
+    for (int y = picture.top(); y <= picture.bottom(); ++y) {
+        for (int x = picture.left(); x <= picture.right(); ++x)
+            dark += qGray(image.pixel(x, y)) < 100 ? 1 : 0;
+    }
+    QVERIFY2(dark >= 5000, qPrintable(QString::number(dark)));
+
+    const QString pdf = folder.filePath(u"ink.pdf"_s);
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    printer.setOutputFileName(pdf);
+    QVERIFY(print.print(printer));
+    QFile file(pdf);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    // Part pictures are painted as images; the table and the title block have none.
+    const qsizetype images = file.readAll().count("/Subtype /Image");
+    QVERIFY2(images >= 1, qPrintable(QString::number(images)));
+}
+
+void TestPrintout::longNameKeepsItsEnd()
+{
+    const QString name = u"Квартира на Абая 150, кв. 42 — санузел и кухня, вариант 3"_s;
+    QImage page = paper({ 100, 30 });
+    const qreal unit = page.logicalDpiX() / 25.4;
+    QFont font = QApplication::font();
+    font.setBold(true);
+    font.setPointSizeF(11);
+    const QFontMetricsF metrics(font, &page);
+    const qreal width = 74 * unit; // the block less its inner padding
+    QVERIFY(metrics.horizontalAdvance(name) > width);
+    const QString text = titleBlockText(name, metrics, width);
+    QVERIFY2(text.endsWith(u"вариант 3"_s), qPrintable(text));
+    QVERIFY2(text.contains(u'…'), qPrintable(text));
+
+    const QStringList lines = titleBlockLines(name, QDate(2026, 12, 23));
+    const QRectF frame(QPointF(10, 5) * unit, titleBlockSize(lines) * unit);
+    QPainter painter(&page);
+    paintTitleBlock(painter, frame, lines, unit);
+    painter.end();
+    QVERIFY(showImage(page, u"title-long"_s));
+    const QRectF allowed = frame.adjusted(-0.5 * unit, -0.5 * unit, 0.5 * unit, 0.5 * unit);
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            if (page.pixel(x, y) != qRgb(255, 255, 255))
+                QVERIFY2(allowed.contains(QPointF(x + 0.5, y + 0.5)),
+                         qPrintable(u"%1 %2"_s.arg(x).arg(y)));
+        }
+    }
+}
+
+// printSceneIsTheSameInBothThemes, on what the tutorial unit lacks.
+void TestPrintout::everyKindPrintsTheSameInBothThemes()
+{
+    m_project->replace(Project(embeddedCatalog()));
+    const QString reducer = m_project->addPart({ .id = {}, .type = u"reducer"_s, .setPoint = 3 },
+                                               { .line = Line::Cold, .index = 0 });
+    const QString arrestor
+            = m_project->addPart({ .id = {}, .type = u"arrestor"_s }, { .host = reducer });
+    QVERIFY(!reducer.isEmpty() && !arrestor.isEmpty());
+    QVERIFY(!m_project->addPart({ .id = {}, .type = u"leak-controller"_s }, {}).isEmpty());
+    QVERIFY(!m_project->addPart({ .id = {}, .type = u"floor-sensor"_s }, { .x = 300 }).isEmpty());
+    QVERIFY(m_project->lineParts(Line::Hot).isEmpty());
+    const std::optional<Joint> joint = m_project->joint(reducer + u'|' + arrestor);
+    QVERIFY(joint && !joint->fits);
+
+    const auto shot = [this](SceneLook look) {
+        const auto scene = sceneOf(look);
+        return render(*scene, scene->boardRect(), 0.5);
+    };
+    const QImage darkPrint = shot(SceneLook::Print);
+    const QImage darkScreen = shot(SceneLook::Screen);
+    QVERIFY(showImage(darkPrint, u"every-kind"_s));
+    Theme::apply(Theme::Mode::Light);
+    QVERIFY(shot(SceneLook::Screen) != darkScreen);
+    QVERIFY(shot(SceneLook::Print) == darkPrint);
+}
+
+void TestPrintout::printedJointIsMidGrey()
+{
+    const auto print = sceneOf(SceneLook::Print);
+    int checked = 0;
+    for (const JointItem *joint : itemsOf<JointItem>(*print)) {
+        const QRectF rect = joint->sceneBoundingRect();
+        // A straight piece: its middle is the rect's.
+        if (!joint->fits() || std::min(rect.width(), rect.height()) > JointItem::ClickWidth + 0.1)
+            continue;
+        const QImage image = render(*print, rect, 4);
+        const QRgb middle = image.pixel(image.width() / 2, image.height() / 2);
+        QVERIFY2(isGrey(middle, 0x80, 24), qPrintable(QColor(middle).name()));
+        ++checked;
+    }
+    QVERIFY(checked > 0);
 }
 
 QTEST_MAIN(TestPrintout)
