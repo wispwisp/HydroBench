@@ -8,7 +8,7 @@ decision, and update the index in the same commit. The template is
 |---|----------|---------|--------|
 | [0001](0001-record-architecture-decisions.md) | Record decisions as ADRs | Numbered files in `docs/adr/`, indexed here, superseded and never rewritten. | Accepted |
 | [0002](0002-license-gplv3.md) | License | GPL-3.0-or-later, so static LGPL Qt stays compliant; SPDX headers. | Accepted; amended by [0039](0039-release-licenses-icon.md) |
-| [0003](0003-toolchain.md) | Toolchain | C++20, Qt 6.12.0 static, CMake 3.22 and Ninja, strict warnings, source layout. | Accepted |
+| [0003](0003-toolchain.md) | Toolchain | C++20, Qt 6.12.0 static, CMake 3.22 and Ninja, strict warnings, source layout. | Accepted; amended by [0039](0039-release-licenses-icon.md) |
 | [0004](0004-dependencies.md) | Dependencies | Only static Qt, each module with its feature; embedded DejaVu Sans. | Accepted |
 | [0005](0005-ui-qt-widgets-graphics-view.md) | UI | Qt Widgets shell, cabinet editor on a `QGraphicsScene`. | Accepted |
 | [0006](0006-core-and-app-layering.md) | Layering | `hydrocore` without GUI, `hydrobench_lib` for the UI, app depends on core. | Accepted |

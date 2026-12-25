@@ -50,7 +50,7 @@ machine's Qt and against fixtures in `tests/notices/` that prove it fails.
   ball valve's lever, on a tile in the accent blue `#2a82da`
   ([ADR 0012](0012-dark-theme-and-svg-art.md)). `appIcon()` renders it through
   `QSvgRenderer` and the app sets it as the window icon.
-- **A fourth source folder, `src/tools/`**, added to the layout of
+- **A third source folder under `src/`, `src/tools/`**, added to the layout of
   [ADR 0003](0003-toolchain.md): build-time tools, outside `hydrocore`
   ([ADR 0006](0006-core-and-app-layering.md)), linking Qt Gui and Svg, never
   linked into the app. `makeico` with its `icofile`
@@ -69,6 +69,18 @@ machine's Qt and against fixtures in `tests/notices/` that prove it fails.
   publishes. A manual run (`workflow_dispatch`), even on a tag, is a **dry
   run** that only uploads the notes. Only this job has `contents: write`.
 - The README is English only.
+
+### What this amends
+
+ADR 0001 says accepted ADRs are never rewritten, so this ADR amends ADRs 0002,
+0003 and 0009:
+- ADR 0002: the About dialog it promised now exists. It states the app license
+  and Qt's LGPL with the source link, shows the license texts and names the
+  embedded font.
+- ADR 0003: `src/tools/` joins the source layout, for build-time tools that
+  link Qt Gui and Svg and are not linked into the app.
+- ADR 0009: a version tag creates a draft release the owner publishes. A manual
+  run is a dry run.
 
 ## Rejected alternatives
 
