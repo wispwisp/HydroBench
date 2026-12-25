@@ -1,0 +1,12 @@
+SPDXVersion: SPDX-2.3
+DataLicense: CC0-1.0
+SPDXID: SPDXRef-DOCUMENT
+DocumentName: qtsvg-6.12.0
+
+PackageName: qtsvg
+SPDXID: SPDXRef-Package-qtsvg
+PackageVersion: 6.12.0
+
+PackageName: Svg
+SPDXID: SPDXRef-Package-qtsvg-qt-module-Svg
+PackageVersion: 6.12.0

@@ -134,3 +134,57 @@ add_test(NAME translations_complete
                  -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/translations_check
                  -P ${PROJECT_SOURCE_DIR}/cmake/CheckTranslations.cmake)
 set_tests_properties(translations_complete PROPERTIES LABELS translations)
+
+# Every bundled or attributed Qt package linked into the app needs its notice (ADR 0002).
+add_test(NAME qt_notices_check_reports_missing
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_reports_missing PROPERTIES
+    PASS_REGULAR_EXPRESSION "missing: Gui_Attribution_md4c"
+    FAIL_REGULAR_EXPRESSION "BundledLibjpeg|catch2|Gui_Attribution_zlib")
+add_test(NAME qt_notices_check_needs_sbom
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_BINARY_DIR}/no-sbom
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_needs_sbom PROPERTIES PASS_REGULAR_EXPRESSION "no Qt SBOM")
+add_test(NAME qt_notices_cover_sbom
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${QT6_INSTALL_PREFIX}/sbom
+                 -DNOTICES=${PROJECT_SOURCE_DIR}/resources/licenses/qt-third-party.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_reports_missing qt_notices_check_needs_sbom
+                     qt_notices_cover_sbom PROPERTIES LABELS licenses)
+
+# The regex tests above ignore the exit code, so these check that the failure is a real one.
+add_test(NAME qt_notices_check_fails_on_missing
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+add_test(NAME qt_notices_check_reports_missing_bundled
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices/bundled
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/bundled/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_reports_missing_bundled PROPERTIES
+    PASS_REGULAR_EXPRESSION "missing: BundledHarfbuzz")
+add_test(NAME qt_notices_check_fails_on_missing_bundled
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices/bundled
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/bundled/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_fails_on_missing
+                     qt_notices_check_fails_on_missing_bundled PROPERTIES WILL_FAIL TRUE)
+set_tests_properties(qt_notices_check_fails_on_missing qt_notices_check_reports_missing_bundled
+                     qt_notices_check_fails_on_missing_bundled PROPERTIES LABELS licenses)
+
+# Without these two failures the check would pass while checking nothing.
+add_test(NAME qt_notices_check_needs_qtbase_sbom
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices/svg-only
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_needs_qtbase_sbom PROPERTIES
+    LABELS licenses PASS_REGULAR_EXPRESSION "no qtbase SBOM in")
+add_test(NAME qt_notices_check_needs_packages
+         COMMAND ${CMAKE_COMMAND} -DSBOM_DIR=${CMAKE_CURRENT_SOURCE_DIR}/notices/no-packages
+                 -DNOTICES=${CMAKE_CURRENT_SOURCE_DIR}/notices/notices.txt
+                 -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
+set_tests_properties(qt_notices_check_needs_packages PROPERTIES
+    LABELS licenses PASS_REGULAR_EXPRESSION "no linked Qt packages in")
