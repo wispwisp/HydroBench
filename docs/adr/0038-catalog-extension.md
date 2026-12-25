@@ -163,7 +163,8 @@ own, apart from the cistern's.
 
 The self-cleaning strainer's `scale` (10) is its own gauge's. Its needle and
 reading show as a gauge's, from the pressure at its **`in`**, before the mesh.
-That is VT.389's passport: «давление до фильтра в динамическом режиме».
+That is Valtec's older VT.389 passport (ПС-46056,
+VT.389-0916.pdf, 2016): «давление до фильтра в динамическом режиме».
 `gaugeReading` already read `in` for any part with a scale.
 
 It is not a gauge part. The pressure test's "gauges and arrestors off" check
@@ -281,6 +282,12 @@ standard figure could be used:
 - `tst_schematic`'s `describe()` helper gains the new warning's name;
 - `tst_schematicdrawing`'s `showImage` is split, so the new test can save under
   `f19`.
+
+**Other edits to existing test files, with no assertion changed:**
+- `tst_palette` gains a `cleanup()` slot that resets the engineering details and
+  the language; it runs after every existing `tst_palette` test too;
+- `tst_palette`'s CMake target gains the source `editorhelpers.cpp`;
+- `tst_engineering::everyValueHasItsTexts` gains a line for `FoulLitres`.
 
 **Still waiting for the owner's decision.** These six existing guard tests fail
 because of F19's additions, and they are left untouched:

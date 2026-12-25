@@ -258,8 +258,8 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="81"/>
-        <source>Keeps the pressure after it at its setting, as the diaphragm reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.</source>
-        <translation>Мембраналы редуктор сияқты, өзінен кейін орнатылған қысымды ұстап тұрады және арзанырақ. Оған тік құбырдан лас түссе, ол баптауды ұстамайды, сондықтан одан жоғары сүзгі қойылады. Бүйір саңылауына манометр бұралады.</translation>
+        <source>Keeps the pressure after it at its setting, as the pressure reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.</source>
+        <translation>Қысым редукторы сияқты, өзінен кейін орнатылған қысымды ұстап тұрады және арзанырақ. Оған тік құбырдан лас түссе, ол баптауды ұстамайды, сондықтан одан жоғары сүзгі қойылады. Бүйір саңылауына манометр бұралады.</translation>
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="86"/>

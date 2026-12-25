@@ -72,7 +72,7 @@ QHash<QString, QString> buildUnit(Project &project)
     return unit;
 }
 
-// F19's two line parts on the cold line, a section with a cap, and the bidet and the shower piped
+// F19's three line parts on the cold line, a section with a cap, and the bidet and the shower piped
 // from its outlets in PPR 25 and metal-plastic 20. Gives the objects by their type, a pipe by its
 // system.
 QHash<QString, QString> buildNewItems(Project &project)

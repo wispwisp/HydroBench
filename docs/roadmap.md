@@ -52,7 +52,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F16 | Parts list | ☑ |
 | F17 | Cabinet printout | ☑ |
 | F18 | Unit schematic | ☑ |
-| F19 | Catalog extension | ☑ |
+| F19 | Catalog extension | ◐ |
 | F20 | Release: About, licenses, packaging | ☐ |
 
 ---
@@ -710,6 +710,14 @@ Design: [docs/superpowers/specs/2026-12-24-f19-catalog-extension-design.md](supe
   - The scenario's "sticks" is "no longer holds its setting": no maker
     describes a stuck piston; dirt on the seat makes the reducer a plain
     loss, so the pressure after it follows the riser's.
+- **Status:** in progress. Six existing guard tests fail because of F19's
+  additions and await the owner's approval:
+  `tst_catalogart::everyPictureFollowsArtRules`,
+  `tst_piping::theToolbarHasThePipeTool`,
+  `tst_engineeringvalues::extremeValuesStillSettle(alternating)`,
+  `tst_projectfile::valuesRoundTrip`,
+  `tst_engineering::detailsOffShowsNothingNew` and
+  `tst_resultsgui::everyKindHasACase`.
 
 **Scenario test:** a piston reducer sticks after clogging where a diaphragm
 one keeps its set point. A 20 mm metal-plastic pipe gives the far fixture

@@ -567,6 +567,7 @@ void TestCatalogExtension::scenarioPistonAgainstDiaphragm()
     QVERIFY(!simulation.isFouled(diaphragm));
     stopMachine(section, machine);
     clickNightPressure();
+    QVERIFY(simulation.isNightPressure());
     QCOMPARE(readingOf(partItem(diaphragmGauge)), u"3.0 bar"_s);
     QVERIFY(screenshot(*m_window, u"diaphragm-night"_s));
     clickNightPressure();
@@ -588,6 +589,7 @@ void TestCatalogExtension::scenarioPistonAgainstDiaphragm()
     QVERIFY(!simulation.isFouled(below));
     stopMachine(section, machine);
     clickNightPressure();
+    QVERIFY(simulation.isNightPressure());
     QCOMPARE(readingOf(partItem(belowGauge)), u"3.0 bar"_s);
 
     openSchematic();

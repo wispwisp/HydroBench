@@ -258,8 +258,8 @@
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="81"/>
-        <source>Keeps the pressure after it at its setting, as the diaphragm reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.</source>
-        <translation>Держит после себя заданное давление, как мембранный редуктор, и стоит дешевле. Если в него попадёт грязь из стояка, он перестаёт держать настройку, поэтому выше него ставят фильтр. В боковой отвод вкручивается манометр.</translation>
+        <source>Keeps the pressure after it at its setting, as the pressure reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.</source>
+        <translation>Держит после себя заданное давление, как редуктор давления, и стоит дешевле. Если в него попадёт грязь из стояка, он перестаёт держать настройку, поэтому выше него ставят фильтр. В боковой отвод вкручивается манометр.</translation>
     </message>
     <message>
         <location filename="../src/core/catalogstrings.cpp" line="86"/>

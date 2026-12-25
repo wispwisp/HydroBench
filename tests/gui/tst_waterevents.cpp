@@ -729,7 +729,7 @@ void TestWaterEvents::cleanWithTheWaterOnIsRefused()
     QCOMPARE(simulation.caught(strainer), dirt);
     QCOMPARE(gate.asked.size(), 1);
     QCOMPARE(gate.asked[0].kind, UserAction::Kind::CleanStrainer);
-    QVERIFY(saveScreenshot(*window, u"f19"_s, u"strainer-refused"_s));
+    QVERIFY(saveScreenshot(*window, u"f19"_s, u"strainer-refused-menu"_s));
 }
 
 void TestWaterEvents::selfCleaningStrainerMenuFlushes()

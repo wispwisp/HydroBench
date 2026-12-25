@@ -79,7 +79,7 @@ QStringList catalogTranslationSources()
                           "water reaches it."),
         QT_TRANSLATE_NOOP("Catalog", "Piston pressure reducer"),
         QT_TRANSLATE_NOOP("Catalog",
-                          "Keeps the pressure after it at its setting, as the diaphragm reducer "
+                          "Keeps the pressure after it at its setting, as the pressure reducer "
                           "does, and costs less. If dirt from the riser gets into it, it no longer "
                           "holds its setting, so a strainer goes above it. A gauge screws into its "
                           "side port."),

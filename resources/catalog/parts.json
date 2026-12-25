@@ -385,7 +385,7 @@
             "id": "piston-reducer",
             "fouls": true,
             "name": "Piston pressure reducer",
-            "description": "Keeps the pressure after it at its setting, as the diaphragm reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.",
+            "description": "Keeps the pressure after it at its setting, as the pressure reducer does, and costs less. If dirt from the riser gets into it, it no longer holds its setting, so a strainer goes above it. A gauge screws into its side port.",
             "picture": "piston-reducer.svg",
             "mount": "line",
             "designation": "PRV",
