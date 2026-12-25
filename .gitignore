@@ -59,6 +59,3 @@ compile_commands.json
 
 # Reference app; nothing refers to it since F20, kept until the owner deletes it (docs/roadmap.md)
 electricity/
-
-# Reference PDF (parts, their order, typical mistakes), deleted in F20 (docs/roadmap.md)
-/sanitary_node.pdf
