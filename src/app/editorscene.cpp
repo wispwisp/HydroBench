@@ -175,10 +175,14 @@ EditorScene::EditorScene(Project &project, Editor &editor, Simulation &simulatio
     });
     m_cleanStrainerAction = new QAction(this);
     m_cleanStrainerAction->setObjectName(u"cleanStrainerAction"_s);
-    connect(m_cleanStrainerAction, &QAction::triggered, this, [this] {
-        if (m_editor.allowed({ .kind = UserAction::Kind::CleanStrainer, .id = m_selectedId }))
-            m_simulation.cleanStrainer(m_selectedId);
-    });
+    m_flushStrainerAction = new QAction(this);
+    m_flushStrainerAction->setObjectName(u"flushStrainerAction"_s);
+    for (QAction *action : { m_cleanStrainerAction, m_flushStrainerAction }) {
+        connect(action, &QAction::triggered, this, [this] {
+            if (m_editor.allowed({ .kind = UserAction::Kind::CleanStrainer, .id = m_selectedId }))
+                m_simulation.cleanStrainer(m_selectedId);
+        });
+    }
     m_replaceAction = new QAction(this);
     m_replaceAction->setObjectName(u"replaceAction"_s);
     connect(m_replaceAction, &QAction::triggered, this, [this] {
@@ -514,6 +518,7 @@ void EditorScene::retranslate()
     if (m_faultMenu)
         m_faultMenu->setTitle(tr("Fault"));
     m_cleanStrainerAction->setText(tr("Clean strainer"));
+    m_flushStrainerAction->setText(tr("Flush strainer"));
     m_replaceAction->setText(tr("Replace with a new one"));
     m_replaceAllAction->setText(tr("Replace everything broken"));
     showWater();
@@ -1114,10 +1119,12 @@ void EditorScene::showContextMenu(QGraphicsSceneMouseEvent *event)
         m_contextMenu->addActions(m_contextActions);
     const PlacedPart *part = m_project.part(m_selectedId);
     const PartType *type = part ? m_project.catalog().part(part->type) : nullptr;
-    if (type && type->mesh == Mesh::Cleanable) {
+    if (type && (type->mesh == Mesh::Cleanable || type->mesh == Mesh::Flushable)) {
+        QAction *clean
+                = type->mesh == Mesh::Cleanable ? m_cleanStrainerAction : m_flushStrainerAction;
         m_contextMenu->addSeparator();
-        m_contextMenu->addAction(m_cleanStrainerAction);
-        m_cleanStrainerAction->setEnabled(m_simulation.caught(m_selectedId) > 0);
+        m_contextMenu->addAction(clean);
+        clean->setEnabled(m_simulation.caught(m_selectedId) > 0);
     }
     if (m_project.fixture(m_selectedId)) {
         m_contextMenu->addSeparator();

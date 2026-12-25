@@ -100,10 +100,13 @@ private slots:
                 << Action([this] { return alarmOver(); })
                 << Action([this] { return m_simulation.resetController(); })
                 << Kind::ControllerReset << u"LC1"_s << 0;
-        QTest::newRow("strainer cleaned")
-                << Action([this] { return threeOn(); })
-                << Action([this] { return m_simulation.cleanStrainer(part(u"F1"_s)); })
-                << Kind::StrainerCleaned << u"F1"_s << 0;
+        QTest::newRow("strainer cleaned") << Action([this] {
+            if (!threeOn())
+                return false;
+            m_simulation.step(5);
+            return m_simulation.setOpen(part(u"BV1"_s), 0, false);
+        }) << Action([this] { return m_simulation.cleanStrainer(part(u"F1"_s)); })
+                                          << Kind::StrainerCleaned << u"F1"_s << 0;
         QTest::newRow("replaced") << Action([this] {
             return breakPart(u"M1"_s);
         }) << Action([this] { return m_simulation.replaceBroken(part(u"M1"_s)); })
@@ -734,6 +737,7 @@ private slots:
                     && m_simulation.openShare(strainer) <= CloggedShare;
         };
         QVERIFY(clog());
+        m_simulation.setOpen(part(u"BV1"_s), 0, false);
         QList<SimulationEvent> events = everything();
         const auto clogged = std::ranges::find(events, Kind::Clogged, &SimulationEvent::kind);
         QVERIFY(clogged != events.end());
@@ -742,6 +746,7 @@ private slots:
         QVERIFY(m_simulation.cleanStrainer(strainer));
         QCOMPARE(kindsOf(everything()), QList<Kind>{ Kind::StrainerCleaned });
 
+        m_simulation.setOpen(part(u"BV1"_s), 0, true);
         QVERIFY(clog());
         everything();
         QVERIFY(m_project.setValue(strainer, Value::ClogLitres, 100000));
@@ -773,6 +778,22 @@ private slots:
         events = everything();
         QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Unfouled });
         QCOMPARE(events[0].object, prv);
+    }
+
+    void flushingSaysItAll()
+    {
+        // Above everything on the cold line, so that the riser's dirt gets to it.
+        const QString strainer
+                = place(u"self-cleaning-strainer"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(!strainer.isEmpty());
+        QVERIFY(threeOn());
+        m_simulation.step(5);
+        QVERIFY(m_simulation.caught(strainer) > 0);
+        everything();
+        QVERIFY(m_simulation.cleanStrainer(strainer));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::StrainerCleaned });
+        QCOMPARE(events[0].object, strainer);
     }
 
     // A new one is clean, and its Replaced line says the fouling's end too.

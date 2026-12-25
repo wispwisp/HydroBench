@@ -223,6 +223,7 @@ private:
     QPointer<QMenu> m_faultMenu;    // a fixture's Fault submenu, made with the context menu
     QActionGroup *m_faultActions;   // None, Burst hose, Drip: in FixtureFault's order
     QAction *m_cleanStrainerAction; // in a strainer's menu, enabled while its mesh holds dirt
+    QAction *m_flushStrainerAction; // the same for a self-cleaning strainer's flushable mesh
     QAction *m_replaceAction;       // in the menu of what is broken
     QAction *m_replaceAllAction;    // there too, when two or more things are broken
     QString m_movingId;             // pressed with the left button, until the release

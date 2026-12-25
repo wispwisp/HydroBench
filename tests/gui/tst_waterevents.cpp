@@ -4,6 +4,7 @@
 #include "app/canvasview.h"
 #include "app/editor.h"
 #include "app/editorscene.h"
+#include "app/eventlog.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/palettewidget.h"
@@ -25,6 +26,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QStatusBar>
+#include <QTableWidget>
 #include <QTest>
 #include <QTimer>
 #include <QToolBar>
@@ -133,6 +135,8 @@ private slots:
     void strainerMenuCleansIt();
     void meterMenuHasNoClean();
     void cleanAsksTheGate();
+    void cleanWithTheWaterOnIsRefused();
+    void selfCleaningStrainerMenuFlushes();
     void cloggedIsNamed();
     void aStrainerAboveTheClogTakesTheLongTextAway();
     void dirtSurvivesDeleteAndUndo();
@@ -659,6 +663,7 @@ void TestWaterEvents::strainerMenuCleansIt()
     QTest::keyClick(menu, Qt::Key_Escape);
 
     QVERIFY(stepUntilCaught(strainer, 300));
+    click(handleOf(window->project().lineParts(Line::Cold).first().id));
     menu = openPartMenu(strainer);
     QVERIFY(menu);
     QVERIFY(simulation.openShare(strainer) < 1);
@@ -702,6 +707,65 @@ void TestWaterEvents::cleanAsksTheGate()
     QCOMPARE(gate.asked.size(), 1);
     QCOMPARE(gate.asked[0].kind, UserAction::Kind::CleanStrainer);
     QCOMPARE(gate.asked[0].id, strainer);
+}
+
+// The gate is asked first and lets it through; the water still runs, so the click is refused.
+void TestWaterEvents::cleanWithTheWaterOnIsRefused()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    const QString strainer = dirtyLine(u"y-strainer"_s, &meter);
+    Simulation &simulation = window->simulation();
+    QVERIFY(stepUntilCaught(strainer, 300));
+    const double dirt = simulation.caught(strainer);
+    KindGate gate;
+    window->setActionGate(&gate);
+    QMenu *menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    auto *clean = window->findChild<QAction *>(u"cleanStrainerAction"_s);
+    QVERIFY(clean->isEnabled());
+    clickMenuItem(menu, clean);
+    QCOMPARE(message(), u"Shut the water above F1 first"_s);
+    QCOMPARE(simulation.caught(strainer), dirt);
+    QCOMPARE(gate.asked.size(), 1);
+    QCOMPARE(gate.asked[0].kind, UserAction::Kind::CleanStrainer);
+    QVERIFY(saveScreenshot(*window, u"f19"_s, u"strainer-refused"_s));
+}
+
+void TestWaterEvents::selfCleaningStrainerMenuFlushes()
+{
+    QVERIFY(pause(*window));
+    QString meter;
+    const QString strainer = dirtyLine(u"self-cleaning-strainer"_s, &meter);
+    QVERIFY(!strainer.isEmpty());
+    Simulation &simulation = window->simulation();
+    QMenu *menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    auto *flush = window->findChild<QAction *>(u"flushStrainerAction"_s);
+    QVERIFY(flush);
+    const QList<QAction *> actions = menu->actions();
+    QCOMPARE(actions.size(), 4);
+    QCOMPARE(actions.at(0), action(u"flipAction"_s));
+    QCOMPARE(actions.at(1), action(u"deleteAction"_s));
+    QVERIFY(actions.at(2)->isSeparator());
+    QCOMPARE(actions.at(3), flush);
+    QCOMPARE(flush->text(), u"Flush strainer"_s);
+    QVERIFY(!flush->isEnabled());
+    QTest::keyClick(menu, Qt::Key_Escape);
+
+    QVERIFY(stepUntilCaught(strainer, 300));
+    menu = openPartMenu(strainer);
+    QVERIFY(menu);
+    QVERIFY(flush->isEnabled());
+    QVERIFY(!simulation.isWaterOff(strainer));
+    QVERIFY(saveScreenshot(*menu, u"f19"_s, u"flush-menu"_s));
+    clickMenuItem(menu, flush);
+    QCOMPARE(simulation.caught(strainer), 0.0);
+    const auto *log = window->findChild<EventLog *>();
+    QVERIFY(log);
+    const auto *table = log->findChild<QTableWidget *>(u"logTable"_s);
+    QVERIFY(table && table->rowCount() > 0);
+    QCOMPARE(table->item(table->rowCount() - 1, 1)->text(), u"F1 flushed"_s);
 }
 
 void TestWaterEvents::cloggedIsNamed()
@@ -1028,10 +1092,12 @@ void TestWaterEvents::scenarioStrainerClogsAndIsCleaned()
              qPrintable(u"%1, clean %2"_s.arg(simulation.fixtureFlow(unit.machine)).arg(clean)));
     QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-7-fading"_s));
 
+    click(handleOf(unit.coldValve));
     QMenu *menu = openPartMenu(unit.strainer);
     QVERIFY(menu);
     clickMenuItem(menu, action(u"cleanStrainerAction"_s));
     QVERIFY(!message().contains(u"clogged"_s));
+    click(handleOf(unit.coldValve));
     VERIFY_NEAR(simulation.fixtureFlow(unit.machine), clean);
     QVERIFY(saveScreenshot(*window, u"f11"_s, u"scenario-7-cleaned"_s));
 }

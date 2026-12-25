@@ -260,7 +260,7 @@ private:
     {
         const PlacedPart &part = *m_project.part(id);
         const PartType &type = *m_project.catalog().part(part.type);
-        if (type.scale) // a gauge carries nothing and has no rating
+        if (type.scale && type.mount == Mount::Side) // a gauge carries nothing and has no rating
             return;
         ResultRow row = rowOf(group, id, 0);
         row.limit = ratingOf(id);

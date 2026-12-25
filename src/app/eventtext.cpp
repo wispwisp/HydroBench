@@ -80,7 +80,9 @@ QString eventText(const Catalog &catalog, const LogEntry &entry)
         return valves.isEmpty() ? Log::tr("%1: alarm over").arg(object)
                                 : reopenedText(object, valves);
     case Kind::StrainerCleaned:
-        return Log::tr("%1 cleaned").arg(object);
+        // Its own entry: a cistern's "%1 flushed" is another word in Russian and Kazakh.
+        return event.mesh == Mesh::Flushable ? Log::tr("%1 flushed", "a strainer").arg(object)
+                                             : Log::tr("%1 cleaned").arg(object);
     case Kind::Replaced:
         return Log::tr("%1 replaced").arg(object);
     case Kind::NightOn:

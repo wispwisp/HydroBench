@@ -119,4 +119,5 @@ struct SimulationEvent
     LeakKind leak = LeakKind::Joint;         // LeakStarted
     LeakCause cause{};                       // LeakStarted
     Knock knock{};                           // KnockedOff
+    Mesh mesh = Mesh::None;                  // StrainerCleaned: the part's
 };

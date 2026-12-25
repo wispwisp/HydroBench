@@ -28,6 +28,9 @@ inline constexpr double MeshStepShare = 0.1; // the open share one step takes aw
 inline constexpr double MinOpenShare = 0.1;  // a mesh never closes further (after 9 steps)
 inline constexpr double CloggedShare = 0.5;  // from this open share down, a mesh is clogged
 
+// bar: below it at both its ports, a part's water is off (Simulation::isWaterOff()).
+inline constexpr double WaterOffPressure = 0.05;
+
 // bar: Joukowsky's ρ·a·Δv, Δv the flow drop in L/min over the area of a bore of innerMm.
 [[nodiscard]] double knockSpike(double flowDrop, double innerMm);
 // What a close of that many s leaves of the spike in a pipe of that length: min(1, 2L/(a·t)),
@@ -166,7 +169,10 @@ public:
     [[nodiscard]] double fouling(QStringView partId) const; // L of dirty water down through it
     // Its type fouls and its fouling has reached its FoulLitres: it no longer holds its setting.
     [[nodiscard]] bool isFouled(QStringView partId) const;
-    // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
+    // Both its "in" and "out" below WaterOffPressure: shut off and drained, or dry.
+    [[nodiscard]] bool isWaterOff(QStringView partId) const;
+    // False unless a placed part's mesh holds dirt and is Flushable, or Cleanable with its water
+    // off (isWaterOff()); then it is clean. Solves.
     bool cleanStrainer(const QString &id);
     // A new one is whole: a mesh or a fouled part clean, a meter at 0; valves stay. Drops the test,
     // solves. False unless the object is in broken().

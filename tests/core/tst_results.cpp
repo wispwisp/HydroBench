@@ -337,6 +337,18 @@ private slots:
         QCOMPARE(mark(row), Mark::Warning);
     }
 
+    // Its own gauge doesn't make it a gauge part: it carries water and has a rating.
+    void aStrainerWithItsOwnGaugeHasARow()
+    {
+        const QString strainer = m_project.addPart(
+                partFromType(*m_project.catalog().part(u"self-cleaning-strainer"_s)),
+                { .line = Line::Cold, .index = 0 });
+        QVERIFY(!strainer.isEmpty());
+        threeOn();
+        QVERIFY(objectsOf(Group::Cold).contains(strainer));
+        VERIFY_NEAR(rowOf(strainer).limit, 10);
+    }
+
     void leakingJointHasARow()
     {
         openEverything(m_project, m_simulation);

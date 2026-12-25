@@ -10,7 +10,8 @@ class Simulation;
 struct TestSection;
 
 // The pressure test's own refusal of the action, asked after the gate: "Release the pressure
-// first", "Not ready for the test: …" or a disconnected fixture's hint; "" if none.
+// first", "Not ready for the test: …", a disconnected fixture's hint or "Shut the water above F1
+// first"; "" if none.
 [[nodiscard]] QString testRefusal(const Project &project, const Simulation &simulation,
                                   const UserAction &action);
 // "above CV1", "CV1 to PRV1", "below PRV1", or "the cold line" for a line with no cut.

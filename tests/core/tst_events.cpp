@@ -879,17 +879,85 @@ private slots:
         QVERIFY(simulation.setOn(line.machine, true));
         QVERIFY(clogPast(simulation, strainer, 1500));
         QVERIFY(simulation.conditions().contains(clogged));
+        simulation.setOpen(line.parts[0], 0, false);
         QSignalSpy solved(&simulation, &Simulation::solved);
         QVERIFY(simulation.cleanStrainer(strainer));
         QCOMPARE(solved.size(), 1);
         QCOMPARE(simulation.caught(strainer), 0.0);
         QCOMPARE(simulation.openShare(strainer), 1.0);
+        simulation.setOpen(line.parts[0], 0, true);
         const double q0 = std::sqrt(
                 4 / (bv + zeta15(8.2) + zeta15(9) + outletR + pipe8 + orificeR(MachineFlow)));
         VERIFY_NEAR(simulation.fixtureFlow(line.machine), q0);
         QVERIFY(!simulation.conditions().contains(clogged));
         QVERIFY(!simulation.cleanStrainer(strainer));
         QVERIFY(!simulation.cleanStrainer(line.parts[2]));
+    }
+
+    void cleaningNeedsTheWaterOff()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(project, simulation,
+                                             { u"ball-valve"_s, u"y-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(clogPast(simulation, strainer, 300));
+        const double dirt = simulation.caught(strainer);
+        QVERIFY(!simulation.isWaterOff(strainer));
+        QVERIFY(!simulation.cleanStrainer(strainer));
+        QCOMPARE(simulation.caught(strainer), dirt);
+        QVERIFY(simulation.setOpen(line.parts[0], 0, false));
+        QVERIFY(simulation.isWaterOff(strainer));
+        QVERIFY(simulation.cleanStrainer(strainer));
+        QCOMPARE(simulation.caught(strainer), 0.0);
+    }
+
+    void flushingWorksWithTheWaterOn()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(
+                project, simulation, { u"ball-valve"_s, u"self-cleaning-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(clogPast(simulation, strainer, 300));
+        QVERIFY(!simulation.isWaterOff(strainer));
+        QVERIFY(simulation.cleanStrainer(strainer));
+        QCOMPARE(simulation.caught(strainer), 0.0);
+    }
+
+    // With no check valve on the hot line, the running mixer lets the cold line's water up to the
+    // hot strainer past its shut valve.
+    void waterFromBelowKeepsCleanRefused()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MixerUnit unit = mixerUnit(project, simulation);
+        const QString hotValve = project.lineParts(Line::Hot)[0].id;
+        const QString hotStrainer = add(project, u"y-strainer"_s, Line::Hot, 1);
+        QVERIFY(!hotStrainer.isEmpty());
+        QVERIFY(simulation.setOn(unit.mixer, true));
+        QVERIFY(clogPast(simulation, hotStrainer, 300));
+        const double dirt = simulation.caught(hotStrainer);
+        QVERIFY(simulation.setOpen(hotValve, 0, false));
+        QVERIFY(simulation.isOn(unit.mixer));
+        QVERIFY(!simulation.isWaterOff(hotStrainer));
+        QVERIFY(!simulation.cleanStrainer(hotStrainer));
+        QCOMPARE(simulation.caught(hotStrainer), dirt);
+    }
+
+    void ownGaugeReadsBeforeTheMesh()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = machineLine(
+                project, simulation, { u"ball-valve"_s, u"self-cleaning-strainer"_s, u"meter"_s });
+        const QString strainer = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.partFlow(strainer) > MinShownFlow);
+        QCOMPARE(simulation.gaugeReading(strainer), simulation.pressure(strainer, u"in"_s));
+        QVERIFY(simulation.gaugeReading(strainer) > simulation.pressure(strainer, u"out"_s));
     }
 
     void aNewStrainerAboveTakesOverTheDirt()

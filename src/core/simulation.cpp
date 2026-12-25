@@ -447,7 +447,7 @@ TestChecks Simulation::testChecks() const
         const PartType &type = *partType(id);
         if (type.counts)
             checks.meters << id;
-        if (type.scale || type.softensKnock)
+        if ((type.scale && type.mount == Mount::Side) || type.softensKnock)
             checks.fitted << id;
     }
     for (const PortRef &port : pumpPorts()) {
@@ -1035,13 +1035,21 @@ bool Simulation::isFouled(QStringView partId) const
             >= m_project.value(partId.toString(), EngineeringValue::FoulLitres);
 }
 
+bool Simulation::isWaterOff(QStringView partId) const
+{
+    return pressure(partId, u"in"_s) < WaterOffPressure
+            && pressure(partId, u"out"_s) < WaterOffPressure;
+}
+
 bool Simulation::cleanStrainer(const QString &id)
 {
     const PartType *type = partType(id);
-    if (!type || type->mesh != Mesh::Cleanable || caught(id) <= 0)
+    const bool cleans = type
+            && (type->mesh == Mesh::Flushable || (type->mesh == Mesh::Cleanable && isWaterOff(id)));
+    if (!cleans || caught(id) <= 0)
         return false;
     m_caught.remove(id);
-    log({ .kind = SimulationEvent::Kind::StrainerCleaned, .object = id });
+    log({ .kind = SimulationEvent::Kind::StrainerCleaned, .object = id, .mesh = type->mesh });
     solve();
     return true;
 }

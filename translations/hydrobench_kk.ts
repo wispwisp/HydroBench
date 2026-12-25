@@ -1082,77 +1082,82 @@
 <context>
     <name>EditorScene</name>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="461"/>
+        <location filename="../src/app/editorscene.cpp" line="465"/>
         <source>Click a manifold outlet or a fixture inlet to start a pipe.</source>
         <translation>Құбырды бастау үшін коллектор шығысын немесе құралдың кірісін басыңыз.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="509"/>
+        <location filename="../src/app/editorscene.cpp" line="513"/>
         <source>Cold</source>
         <translation>Суық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="509"/>
+        <location filename="../src/app/editorscene.cpp" line="513"/>
         <source>Hot</source>
         <translation>Ыстық</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="462"/>
+        <location filename="../src/app/editorscene.cpp" line="466"/>
         <source>Click a fixture inlet. Esc cancels.</source>
         <translation>Құралдың кірісін басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="463"/>
+        <location filename="../src/app/editorscene.cpp" line="467"/>
         <source>Click a manifold outlet. Esc cancels.</source>
         <translation>Коллектор шығысын басыңыз. Esc — болдырмау.</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="504"/>
+        <location filename="../src/app/editorscene.cpp" line="508"/>
         <source>Click a lit port to attach the pump</source>
         <translation>Сорғыны қосу үшін жарықталған саңылауды басыңыз</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="511"/>
+        <location filename="../src/app/editorscene.cpp" line="515"/>
         <location filename="../src/app/tutorialtext.cpp" line="80"/>
         <source>None</source>
         <translation>Жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="512"/>
+        <location filename="../src/app/editorscene.cpp" line="516"/>
         <location filename="../src/app/tutorialtext.cpp" line="74"/>
         <source>Burst hose</source>
         <translation>Шлангтың жарылуы</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="513"/>
+        <location filename="../src/app/editorscene.cpp" line="517"/>
         <location filename="../src/app/tutorialtext.cpp" line="76"/>
         <source>Drip</source>
         <translation>Тамшылау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="515"/>
-        <location filename="../src/app/editorscene.cpp" line="1108"/>
+        <location filename="../src/app/editorscene.cpp" line="519"/>
+        <location filename="../src/app/editorscene.cpp" line="1113"/>
         <location filename="../src/app/tutorialtext.cpp" line="238"/>
         <source>Fault</source>
         <translation>Ақау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="516"/>
+        <location filename="../src/app/editorscene.cpp" line="520"/>
         <source>Clean strainer</source>
         <translation>Сүзгіні тазалау</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="517"/>
+        <location filename="../src/app/editorscene.cpp" line="521"/>
+        <source>Flush strainer</source>
+        <translation>Сүзгіні жуу</translation>
+    </message>
+    <message>
+        <location filename="../src/app/editorscene.cpp" line="522"/>
         <source>Replace with a new one</source>
         <translation>Жаңасымен ауыстыру</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="518"/>
+        <location filename="../src/app/editorscene.cpp" line="523"/>
         <source>Replace everything broken</source>
         <translation>Бүлінгеннің бәрін ауыстыру</translation>
     </message>
     <message>
-        <location filename="../src/app/editorscene.cpp" line="1324"/>
+        <location filename="../src/app/editorscene.cpp" line="1331"/>
         <source>A pipe runs from a manifold outlet to a fixture inlet.</source>
         <translation>Құбыр коллектор шығысынан құралдың кірісіне тартылады.</translation>
     </message>
@@ -1352,137 +1357,143 @@
         <translation>%1: дабыл тоқтатылды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="83"/>
+        <location filename="../src/app/eventtext.cpp" line="84"/>
+        <source>%1 flushed</source>
+        <comment>a strainer</comment>
+        <translation>%1: жуылды</translation>
+    </message>
+    <message>
+        <location filename="../src/app/eventtext.cpp" line="85"/>
         <source>%1 cleaned</source>
         <translation>%1: тазаланды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="85"/>
+        <location filename="../src/app/eventtext.cpp" line="87"/>
         <source>%1 replaced</source>
         <translation>%1: ауыстырылды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="93"/>
+        <location filename="../src/app/eventtext.cpp" line="95"/>
         <source>Pressure drop over: the cold riser is at %1</source>
         <translation>Қысымның төмендеуі аяқталды: суық су тік құбырында %1</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="95"/>
+        <location filename="../src/app/eventtext.cpp" line="97"/>
         <source>Pressure test mode on</source>
         <translation>Қысыммен сынау режимі қосылды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="97"/>
+        <location filename="../src/app/eventtext.cpp" line="99"/>
         <source>Pressure test mode off</source>
         <translation>Қысыммен сынау режимі өшірілді</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="101"/>
+        <location filename="../src/app/eventtext.cpp" line="103"/>
         <source>Hand pump attached to %1</source>
         <translation>Қол сорғысы қосылды: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="103"/>
+        <location filename="../src/app/eventtext.cpp" line="105"/>
         <source>Hand pump taken off</source>
         <translation>Қол сорғысы алынды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="105"/>
+        <location filename="../src/app/eventtext.cpp" line="107"/>
         <source>%1 is full</source>
         <translation>%1: толды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="109"/>
+        <location filename="../src/app/eventtext.cpp" line="111"/>
         <source>Pumping started</source>
         <translation>Айдау басталды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="111"/>
+        <location filename="../src/app/eventtext.cpp" line="113"/>
         <source>Stage 1: %1 reached, the hold begins</source>
         <translation>1-кезең: %1 қысымға жетті, ұстау басталды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="113"/>
+        <location filename="../src/app/eventtext.cpp" line="115"/>
         <source>Stage 1 over: lower the pressure to %1</source>
         <translation>1-кезең аяқталды: қысымды %1 дейін түсіріңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="115"/>
+        <location filename="../src/app/eventtext.cpp" line="117"/>
         <source>Stage 2: %1, the hold begins</source>
         <translation>2-кезең: %1, ұстау басталды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="121"/>
+        <location filename="../src/app/eventtext.cpp" line="123"/>
         <source>Pressure test dropped</source>
         <translation>Қысыммен сынау үзілді</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="125"/>
+        <location filename="../src/app/eventtext.cpp" line="127"/>
         <source>%1 no longer leaks</source>
         <translation>%1: енді ақпайды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="127"/>
+        <location filename="../src/app/eventtext.cpp" line="129"/>
         <source>Water pours from %1: %2</source>
         <translation>%1: су құйылып жатыр, %2</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="129"/>
+        <location filename="../src/app/eventtext.cpp" line="131"/>
         <source>Water no longer pours from %1</source>
         <translation>%1: су енді құйылмайды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="131"/>
+        <location filename="../src/app/eventtext.cpp" line="133"/>
         <source>%1 broke at %2, rated %3</source>
         <translation>%1: %2 кезінде бұзылды, есептік қысымы %3</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="134"/>
+        <location filename="../src/app/eventtext.cpp" line="136"/>
         <source>%1 is whole again</source>
         <translation>%1: қайтадан ақаусыз</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="138"/>
+        <location filename="../src/app/eventtext.cpp" line="140"/>
         <source>%1 is dry</source>
         <translation>%1: құрғады</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="145"/>
+        <location filename="../src/app/eventtext.cpp" line="147"/>
         <source>Water no longer flows back into the cold riser</source>
         <translation>Су суық су тік құбырына енді кері ақпайды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="146"/>
+        <location filename="../src/app/eventtext.cpp" line="148"/>
         <source>Water no longer flows back into the hot riser</source>
         <translation>Су ыстық су тік құбырына енді кері ақпайды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="150"/>
+        <location filename="../src/app/eventtext.cpp" line="152"/>
         <source>%1 is no longer clogged</source>
         <translation>%1: бітелу жойылды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="154"/>
+        <location filename="../src/app/eventtext.cpp" line="156"/>
         <source>%1 holds its setting again</source>
         <translation>%1 қайтадан баптауды ұстайды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="156"/>
+        <location filename="../src/app/eventtext.cpp" line="158"/>
         <source>%1 is weak: %2, needs %3</source>
         <translation>%1: қысым әлсіз — %2, керегі %3</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="159"/>
+        <location filename="../src/app/eventtext.cpp" line="161"/>
         <source>%1 has no water</source>
         <translation>%1: су жоқ</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="161"/>
+        <location filename="../src/app/eventtext.cpp" line="163"/>
         <source>%1 has enough pressure again: %2</source>
         <translation>%1: қысым қайтадан жеткілікті — %2</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="164"/>
+        <location filename="../src/app/eventtext.cpp" line="166"/>
         <source>%1 removed</source>
         <translation>%1: жойылды</translation>
     </message>
@@ -2039,64 +2050,69 @@
         <translation>Торап сынаққа дайын емес: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="65"/>
-        <location filename="../src/app/pressuretesttext.cpp" line="70"/>
         <location filename="../src/app/pressuretesttext.cpp" line="74"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="79"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="83"/>
         <source>Release the pressure first</source>
         <translation>Алдымен қысымды түсіріңіз</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="82"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="91"/>
+        <source>Shut the water above %1 first</source>
+        <translation>Алдымен %1 жоғарысындағы суды жабыңыз</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pressuretesttext.cpp" line="96"/>
         <source>%1 is disconnected for the pressure test</source>
         <translation>«%1» қысыммен сынау кезінде ажыратылған</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="107"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="120"/>
         <source>the cold line</source>
         <translation>суық желі</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="108"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="121"/>
         <source>the hot line</source>
         <translation>ыстық желі</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="110"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="123"/>
         <source>above %1</source>
         <translation>%1 жоғары</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="113"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="126"/>
         <source>below %1</source>
         <translation>%1 төмен</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="115"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="128"/>
         <source>%1 to %2</source>
         <translation>%1 мен %2 арасы</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="124"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="137"/>
         <source>pipe to %1</source>
         <translation>«%1» құбыры</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="131"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="144"/>
         <source>Pressure test on the cold line: passed</source>
         <translation>Суық желіні қысыммен сынау: өтті</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="133"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="146"/>
         <source>Pressure test on the cold line: failed</source>
         <translation>Суық желіні қысыммен сынау: өтпеді</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="136"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="149"/>
         <source>Pressure test on the hot line: passed</source>
         <translation>Ыстық желіні қысыммен сынау: өтті</translation>
     </message>
     <message>
-        <location filename="../src/app/pressuretesttext.cpp" line="137"/>
+        <location filename="../src/app/pressuretesttext.cpp" line="150"/>
         <source>Pressure test on the hot line: failed</source>
         <translation>Ыстық желіні қысыммен сынау: өтпеді</translation>
     </message>
@@ -2155,7 +2171,7 @@
         <translation>Кіріс крандары жабық</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="99"/>
+        <location filename="../src/app/eventtext.cpp" line="101"/>
         <location filename="../src/app/pressuretestpanel.cpp" line="253"/>
         <source>Fixture outlets plugged</source>
         <translation>Аспаптарға баратын құбырлар бітелді</translation>

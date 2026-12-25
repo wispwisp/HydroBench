@@ -30,6 +30,15 @@ QString notReady(const TestChecks &checks)
             .arg(items.join(u"; "_s));
 }
 
+// A Cleanable mesh holding dirt with water still at it: its cap can't come off yet.
+bool strainerNeedsTheWaterOff(const Project &project, const Simulation &simulation,
+                              const QString &id)
+{
+    const PlacedPart *part = project.part(id);
+    return part && project.catalog().part(part->type)->mesh == Mesh::Cleanable
+            && simulation.caught(id) > 0 && !simulation.isWaterOff(id);
+}
+
 // Whether a motorized valve that guards the test is shut and a reset would open it.
 bool resetWouldOpenAGuard(const Simulation &simulation)
 {
@@ -77,6 +86,11 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
         const TestChecks checks = simulation.testChecks();
         return checks.ready() ? QString() : notReady(checks);
     }
+    case Kind::CleanStrainer:
+        return strainerNeedsTheWaterOff(project, simulation, action.id)
+                ? QCoreApplication::translate("PressureTest", "Shut the water above %1 first")
+                          .arg(project.designation(action.id))
+                : QString();
     case Kind::SwitchFixture:
         return simulation.isPlugged()
                 ? QCoreApplication::translate("PressureTest",
@@ -87,7 +101,6 @@ QString testRefusal(const Project &project, const Simulation &simulation, const 
     case Kind::Mop:
     case Kind::NightPressure:
     case Kind::PressureDrop:
-    case Kind::CleanStrainer:
     case Kind::PressureTest:
     case Kind::PlugOutlets:
     case Kind::AttachPump:

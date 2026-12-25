@@ -198,6 +198,7 @@ private slots:
     void aUnitWithoutFixturesFeedsWithoutPlugging();
     void meterCheck();
     void gaugesAndArrestorsCheck();
+    void aStrainersOwnGaugeIsNotFitted();
     void openPortsCheck();
     void inletCheck();
     void outletsCheck();
@@ -394,6 +395,22 @@ void tst_pressuretest::gaugesAndArrestorsCheck()
     const QString gauge = addAt(project, u"gauge-6"_s, { .host = unit.prv });
     const QString arrestor = addAt(project, u"arrestor"_s, { .host = unit.t2 });
     QCOMPARE(simulation.testChecks().fitted, (QStringList{ gauge, arrestor }));
+}
+
+// Its gauge reads to 10 bar and stays on for the test; a side gauge still has to come off.
+void tst_pressuretest::aStrainersOwnGaugeIsNotFitted()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const TestUnit unit = testUnit(project);
+    const QString strainer = add(project, u"self-cleaning-strainer"_s, Line::Cold, 3);
+    QVERIFY(!strainer.isEmpty());
+    QVERIFY(project.removePart(unit.prvPlug));
+    const QString gauge = addAt(project, u"gauge-10"_s, { .host = unit.prv });
+    QVERIFY(!gauge.isEmpty());
+    const QStringList fitted = simulation.testChecks().fitted;
+    QVERIFY(!fitted.contains(strainer));
+    QVERIFY(fitted.contains(gauge));
 }
 
 void tst_pressuretest::openPortsCheck()

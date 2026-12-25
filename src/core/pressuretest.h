@@ -25,7 +25,7 @@ inline constexpr double NeedleStep = 0.01;    // bar, the most the needle moves 
 struct TestChecks
 {
     QStringList meters;    // 1: meters still fitted (parts that count), partIds() order
-    QStringList fitted;    // 2: gauges (a scale) and arrestors (softensKnock), partIds() order
+    QStringList fitted;    // 2: side gauges (a scale) and arrestors (softensKnock), partIds() order
     QList<PortRef> open;   // 2: ports open to the air, pumpPorts() order
     QList<Line> openLines; // 3: lines with parts not shut off from their riser, cold first
     bool plugged = false;  // 4: the outlets are plugged, or there is no fixture
