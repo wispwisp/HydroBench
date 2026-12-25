@@ -125,6 +125,7 @@ private:
     QMenu *m_languageMenu = nullptr;
     QMenu *m_helpMenu = nullptr;
     QAction *m_tutorialAction = nullptr;
+    QAction *m_aboutAction = nullptr;
     QAction *m_darkAction = nullptr;
     QAction *m_lightAction = nullptr;
     QToolBar *m_toolBar = nullptr;

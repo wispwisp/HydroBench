@@ -5,12 +5,26 @@ qt_add_library(hydrobench_lib STATIC mainwindow.cpp theme.cpp appsetup.cpp langu
     tutorialtext.cpp tutorialpanel.cpp tutorialcontroller.cpp ringoverlay.cpp
     engineeringtext.cpp valuerow.cpp resultstext.cpp resultstable.cpp eventlog.cpp resultspanel.cpp
     partslisttext.cpp partslistpanel.cpp cabinetprint.cpp
-    schematictext.cpp schematicdrawing.cpp schematicprint.cpp schematicwindow.cpp)
+    schematictext.cpp schematicdrawing.cpp schematicprint.cpp schematicwindow.cpp
+    aboutdialog.cpp)
 target_link_libraries(hydrobench_lib PUBLIC hydrocore Qt6::Widgets Qt6::Svg Qt6::PrintSupport)
 qt_add_resources(hydrobench_lib "fonts" PREFIX "/fonts"
     BASE "${PROJECT_SOURCE_DIR}/resources/fonts"
     FILES "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans.ttf"
           "${PROJECT_SOURCE_DIR}/resources/fonts/DejaVuSans-Bold.ttf")
+
+set_source_files_properties("${PROJECT_SOURCE_DIR}/LICENSE" PROPERTIES QT_RESOURCE_ALIAS GPL-3.0.txt)
+set_source_files_properties("${PROJECT_SOURCE_DIR}/resources/licenses/LGPL-3.0.txt" PROPERTIES QT_RESOURCE_ALIAS LGPL-3.0.txt)
+set_source_files_properties("${PROJECT_SOURCE_DIR}/resources/fonts/LICENSE-DejaVu.txt" PROPERTIES QT_RESOURCE_ALIAS DejaVu.txt)
+set_source_files_properties("${PROJECT_SOURCE_DIR}/resources/licenses/qt-third-party.txt" PROPERTIES QT_RESOURCE_ALIAS qt-third-party.txt)
+set_source_files_properties("${PROJECT_SOURCE_DIR}/resources/licenses/linux-libraries.txt" PROPERTIES QT_RESOURCE_ALIAS linux-libraries.txt)
+qt_add_resources(hydrobench_lib "licenses" PREFIX "/licenses"
+    BASE "${PROJECT_SOURCE_DIR}"
+    FILES "${PROJECT_SOURCE_DIR}/LICENSE"
+          "${PROJECT_SOURCE_DIR}/resources/licenses/LGPL-3.0.txt"
+          "${PROJECT_SOURCE_DIR}/resources/fonts/LICENSE-DejaVu.txt"
+          "${PROJECT_SOURCE_DIR}/resources/licenses/qt-third-party.txt"
+          "${PROJECT_SOURCE_DIR}/resources/licenses/linux-libraries.txt")
 
 set(part_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/parts/air-vent.svg"

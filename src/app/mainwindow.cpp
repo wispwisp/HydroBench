@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/mainwindow.h"
 
+#include "app/aboutdialog.h"
 #include "app/cabinetprint.h"
 #include "app/canvasview.h"
 #include "app/conditiontext.h"
@@ -408,6 +409,10 @@ MainWindow::MainWindow(QWidget *parent)
         if (m_tutorial || maybeSave())
             startTutorial(0);
     });
+    m_helpMenu->addSeparator();
+    m_aboutAction = m_helpMenu->addAction(QString());
+    m_aboutAction->setObjectName(QStringLiteral("aboutAction"));
+    connect(m_aboutAction, &QAction::triggered, this, [this] { AboutDialog(this).exec(); });
 
     m_pipeAction = new QAction(this);
     m_pipeAction->setObjectName(QStringLiteral("pipeAction"));
@@ -764,6 +769,7 @@ void MainWindow::retranslateUi()
     m_tutorialAction->setText(tr("Tutorial"));
     if (m_tutorialDock)
         m_tutorialDock->setWindowTitle(tr("Tutorial"));
+    m_aboutAction->setText(tr("About HydroBench"));
     m_toolBar->setWindowTitle(tr("Tools"));
     m_simulationToolBar->setWindowTitle(tr("Simulation"));
     m_timeLabel->setText(tr("Time"));
