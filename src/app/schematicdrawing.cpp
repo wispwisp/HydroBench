@@ -239,8 +239,8 @@ void addSymbol(QPainterPath &lines, QPainterPath &solid, const SchematicSymbol &
         outline.moveTo(0, -h);
         outline.lineTo(0, h);
         break;
-    case Symbol::PistonReducer:
-    case Symbol::Reducer: { // its apex toward the riser, a diaphragm drive on the right
+    case Symbol::Reducer:
+    case Symbol::PistonReducer: { // its apex toward the riser, its drive on the right
         outline.addPolygon(QPolygonF{ { 0, -kValveHeight },
                                       { kReducerHalfBase, kValveHeight },
                                       { -kReducerHalfBase, kValveHeight },
@@ -248,9 +248,16 @@ void addSymbol(QPainterPath &lines, QPainterPath &solid, const SchematicSymbol &
         const qreal drive = w - 1.4;
         outline.moveTo(kReducerHalfBase / 2, 0);
         outline.lineTo(drive, 0);
-        outline.moveTo(drive, -1.4);
-        outline.lineTo(drive, 1.4);
-        outline.arcTo(QRectF(drive - 1.4, -1.4, 2.8, 2.8), -90, 180);
+        if (symbol.symbol == Symbol::PistonReducer) { // a cylinder, the piston across it
+            outline.lineTo(drive + 0.7, 0);
+            outline.addRect(QRectF(drive, -1.4, 1.4, 2.8));
+            outline.moveTo(drive + 0.7, -1.4);
+            outline.lineTo(drive + 0.7, 1.4);
+        } else { // a diaphragm
+            outline.moveTo(drive, -1.4);
+            outline.lineTo(drive, 1.4);
+            outline.arcTo(QRectF(drive - 1.4, -1.4, 2.8, 2.8), -90, 180);
+        }
         break;
     }
     case Symbol::Gauge:

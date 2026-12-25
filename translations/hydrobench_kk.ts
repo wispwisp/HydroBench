@@ -3243,7 +3243,12 @@ Do you want to delete it anyway?</source>
         <translation>%1: кері клапан жоқ; су %2 құралдары арқылы тік құбырға кері ағуы мүмкін</translation>
     </message>
     <message>
-        <location filename="../src/app/schematictext.cpp" line="131"/>
+        <location filename="../src/app/schematictext.cpp" line="126"/>
+        <source>%1: dirt reaches the piston reducer, no strainer before it</source>
+        <translation>%1: поршеньді редукторға лас түседі, алдында сүзгі жоқ</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="135"/>
         <source>No warnings</source>
         <translation>Ескертулер жоқ</translation>
     </message>

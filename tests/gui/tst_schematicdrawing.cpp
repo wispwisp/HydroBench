@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -286,12 +287,17 @@ QImage paintedImage(const SchematicDrawing &drawing, const QColor &background,
     return image;
 }
 
+std::unique_ptr<QLabel> shown(const QImage &image)
+{
+    auto preview = std::make_unique<QLabel>();
+    preview->setPixmap(QPixmap::fromImage(image));
+    preview->resize(image.size());
+    return preview;
+}
+
 bool showImage(const QImage &image, const QString &step)
 {
-    QLabel preview;
-    preview.setPixmap(QPixmap::fromImage(image));
-    preview.resize(image.size());
-    return saveScreenshot(preview, u"f18"_s, step);
+    return saveScreenshot(*shown(image), u"f18"_s, step);
 }
 
 // A PNG page less its 15 mm margins
@@ -758,6 +764,52 @@ private slots:
         const SchematicDrawing drawing = draw();
         QVERIFY(symbolOf(drawing, check));
         QVERIFY(symbolOf(drawing, check)->reversed);
+    }
+
+    void pistonReducerHasItsOwnSymbol()
+    {
+        const QColor background = QGuiApplication::palette().color(QPalette::Window);
+        const SchematicColors colors = screenColors(QGuiApplication::palette());
+        const auto symbolImage = [&](const QString &type, QRectF &rect) {
+            Project project(embeddedCatalog());
+            const QString id = add(project, type, { .line = Line::Cold, .index = 0 });
+            const SchematicDrawing drawing(project, {});
+            const SchematicSymbol *symbol = symbolOf(drawing, id);
+            if (!symbol)
+                return QImage();
+            rect = symbol->rect;
+            // paintedImage draws at 6 px/mm with a 20 px border
+            return paintedImage(drawing, background, colors)
+                    .copy(QRectF(rect.topLeft() * 6 + QPointF(20, 20), rect.size() * 6)
+                                  .toAlignedRect());
+        };
+        QRectF diaphragmRect, pistonRect;
+        const QImage diaphragm = symbolImage(u"reducer"_s, diaphragmRect);
+        const QImage piston = symbolImage(u"piston-reducer"_s, pistonRect);
+        QVERIFY(!diaphragm.isNull() && !piston.isNull());
+        QCOMPARE(pistonRect, diaphragmRect);
+        QVERIFY(piston != diaphragm);
+
+        Project both(embeddedCatalog());
+        add(both, u"reducer"_s, { .line = Line::Cold, .index = 0 });
+        add(both, u"piston-reducer"_s, { .line = Line::Hot, .index = 0 });
+        const SchematicDrawing drawing(both, {});
+        QVERIFY(saveScreenshot(*shown(paintedImage(drawing, background, colors)), u"f19"_s,
+                               u"symbols-reducers"_s));
+    }
+
+    void dirtReachesReducerText()
+    {
+        const QString prv = named(u"PRV1"_s);
+        const SchematicWarning warning{ SchematicWarning::Kind::DirtReachesReducer, prv };
+        QCOMPARE(warningText(m_project, warning),
+                 u"PRV1: dirt reaches the piston reducer, no strainer before it"_s);
+        installLanguage(Language::Russian);
+        QCOMPARE(warningText(m_project, warning),
+                 u"PRV1: грязь попадает в поршневой редуктор, перед ним нет фильтра"_s);
+        installLanguage(Language::Kazakh);
+        QCOMPARE(warningText(m_project, warning),
+                 u"PRV1: поршеньді редукторға лас түседі, алдында сүзгі жоқ"_s);
     }
 
     void warningsMarkTheirObjects()

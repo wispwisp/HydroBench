@@ -3244,7 +3244,12 @@ Do you want to delete it anyway?</source>
         <translation>%1: нет обратного клапана; вода может уйти обратно в стояк через приборы %2</translation>
     </message>
     <message>
-        <location filename="../src/app/schematictext.cpp" line="131"/>
+        <location filename="../src/app/schematictext.cpp" line="126"/>
+        <source>%1: dirt reaches the piston reducer, no strainer before it</source>
+        <translation>%1: грязь попадает в поршневой редуктор, перед ним нет фильтра</translation>
+    </message>
+    <message>
+        <location filename="../src/app/schematictext.cpp" line="135"/>
         <source>No warnings</source>
         <translation>Замечаний нет</translation>
     </message>

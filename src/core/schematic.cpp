@@ -22,10 +22,18 @@ void warnLine(const Project &project, Line line, const QStringList &fedByBoth,
     for (qsizetype i = 0; i < parts.size(); ++i) {
         const PlacedPart &part = parts.at(i);
         const PartType &type = *typeOf(part);
+        // Dirt reaches a part with no mesh above it, the rule the simulation fouls it by.
+        const bool meshAbove
+                = std::any_of(parts.cbegin(), parts.cbegin() + i, [&](const PlacedPart &above) {
+                      return typeOf(above)->mesh != Mesh::None;
+                  });
+        if (type.fouls && !meshAbove)
+            warnings << SchematicWarning{ Kind::DirtReachesReducer, part.id };
         if (type.counts) {
             const bool strained
                     = std::any_of(parts.cbegin(), parts.cbegin() + i, [&](const PlacedPart &above) {
-                          return typeOf(above)->mesh == Mesh::Cleanable;
+                          const Mesh mesh = typeOf(above)->mesh;
+                          return mesh == Mesh::Cleanable || mesh == Mesh::Flushable;
                       });
             if (!strained)
                 warnings << SchematicWarning{ Kind::NoStrainer, part.id };

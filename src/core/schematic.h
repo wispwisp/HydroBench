@@ -18,11 +18,12 @@ struct SchematicWarning
         NoReducer,
         NoFeed,
         Backflow,
-        CrossedFeed
+        CrossedFeed,
+        DirtReachesReducer
     };
     Kind kind = Kind::NoFeed;
-    // the meter (NoStrainer, NoCheckValve), the part (Reversed), riserId(line) (NoReducer,
-    // Backflow), the fixture (NoFeed, CrossedFeed)
+    // the meter (NoStrainer, NoCheckValve), the part (Reversed, DirtReachesReducer), riserId(line)
+    // (NoReducer, Backflow), the fixture (NoFeed, CrossedFeed)
     QString object;
     // NoFeed: the empty inlet, "" when none of the fixture's inlets has a pipe; CrossedFeed: the
     // inlet fed from the other line

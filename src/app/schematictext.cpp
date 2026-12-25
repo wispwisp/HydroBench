@@ -122,6 +122,10 @@ QString warningText(const Project &project, const SchematicWarning &warning)
         return backflowText(project, warning);
     case Kind::CrossedFeed:
         return crossedFeedText(project, warning);
+    case Kind::DirtReachesReducer:
+        return QCoreApplication::translate(
+                       "Schematic", "%1: dirt reaches the piston reducer, no strainer before it")
+                .arg(project.designation(warning.object));
     }
     return {};
 }

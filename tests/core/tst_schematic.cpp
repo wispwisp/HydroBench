@@ -13,9 +13,10 @@ using Warnings = QList<SchematicWarning>;
 
 QString describe(const Project &project, const Warnings &warnings)
 {
-    static const QStringList kinds{ u"NoStrainer"_s, u"NoCheckValve"_s, u"Reversed"_s,
-                                    u"NoReducer"_s,  u"NoFeed"_s,       u"Backflow"_s,
-                                    u"CrossedFeed"_s };
+    static const QStringList kinds{ u"NoStrainer"_s,  u"NoCheckValve"_s,
+                                    u"Reversed"_s,    u"NoReducer"_s,
+                                    u"NoFeed"_s,      u"Backflow"_s,
+                                    u"CrossedFeed"_s, u"DirtReachesReducer"_s };
     const auto name = [&](const QString &id) {
         if (project.part(id))
             return project.designation(id);
@@ -236,7 +237,44 @@ private slots:
         COMPARE_WARNINGS(bare, Warnings{});
     }
 
+    void pistonReducerWithoutStrainerIsWarned()
+    {
+        Project dirty(embeddedCatalog());
+        fillColdLine(dirty,
+                     { u"ball-valve"_s, u"piston-reducer"_s, u"y-strainer"_s, u"meter"_s,
+                       u"check-valve"_s });
+        const QString prv = dirty.lineParts(Line::Cold).at(1).id;
+        COMPARE_WARNINGS(dirty, Warnings{ { Kind::DirtReachesReducer, prv } });
+
+        Project strained(embeddedCatalog());
+        fillColdLine(strained,
+                     { u"ball-valve"_s, u"y-strainer"_s, u"piston-reducer"_s, u"meter"_s,
+                       u"check-valve"_s });
+        COMPARE_WARNINGS(strained, Warnings{});
+
+        Project diaphragm(embeddedCatalog());
+        fillColdLine(
+                diaphragm,
+                { u"ball-valve"_s, u"reducer"_s, u"y-strainer"_s, u"meter"_s, u"check-valve"_s });
+        COMPARE_WARNINGS(diaphragm, Warnings{});
+    }
+
+    void selfCleaningStrainerCountsBeforeTheMeter()
+    {
+        Project project(embeddedCatalog());
+        fillColdLine(project,
+                     { u"ball-valve"_s, u"self-cleaning-strainer"_s, u"meter"_s, u"check-valve"_s,
+                       u"reducer"_s });
+        COMPARE_WARNINGS(project, Warnings{});
+    }
+
 private:
+    static void fillColdLine(Project &project, const QStringList &types)
+    {
+        for (const QString &type : types)
+            add(project, type, Line::Cold, static_cast<int>(project.lineParts(Line::Cold).size()));
+    }
+
     [[nodiscard]] QString named(const QString &designation) const
     {
         return partNamed(m_project, designation);
