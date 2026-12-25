@@ -142,8 +142,8 @@ void TestCatalogArt::everyPictureFollowsArtRules()
     QTest::failOnWarning(QRegularExpression(u".*"_s));
     const std::array forbidden
             = { "<text", "<style", "style=", "<image", "<filter", "<script", "<foreignObject" };
-    QCOMPARE(pictures().size(), 20);
-    QCOMPARE(fixturePictures().size(), 6);
+    QCOMPARE(pictures().size(), 23);
+    QCOMPARE(fixturePictures().size(), 8);
     for (const QString &path : allPaths()) {
         QVERIFY2(QFile::exists(path), qPrintable(path));
         QVERIFY2(QSvgRenderer(path).isValid(), qPrintable(path));

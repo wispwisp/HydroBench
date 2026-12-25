@@ -1368,7 +1368,8 @@ void TstEngineeringValues::extremeValuesStillSettle()
     QFETCH(const bool, oddAtMax);
     QFETCH(const double, length);
     const auto extreme = [&](Value value) {
-        const bool isEven = static_cast<int>(value) % 2 == 0;
+        // FoulLitres is left out of the count, so the values after it keep their extremes.
+        const bool isEven = (static_cast<int>(value) - (value > Value::FoulLitres)) % 2 == 0;
         // The test pressure can't be below the working pressure, which has an odd number.
         const bool atMax
                 = isEven ? evenAtMax || (value == Value::TestPressure && oddAtMax) : oddAtMax;

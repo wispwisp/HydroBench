@@ -624,7 +624,7 @@ void TestEngineering::limitsBoundTheField()
 void TestEngineering::detailsOffShowsNothingNew()
 {
     // One row for every value but the pressure test's three.
-    QCOMPARE(named<QWidget>(u"propertiesPanel"_s)->findChildren<ValueRow *>().size(), 14);
+    QCOMPARE(named<QWidget>(u"propertiesPanel"_s)->findChildren<ValueRow *>().size(), 15);
     const auto *action = named<QAction>(u"engineeringDetailsAction"_s);
     QVERIFY(action);
     QCOMPARE(action->text(), u"Show engineering details"_s);

@@ -55,6 +55,7 @@ void buildEveryKind(Project &project, bool unionFirst = true)
     addAt(project, u"leak-controller"_s, {});
     addAt(project, u"floor-sensor"_s, { .x = 900 });
     addAt(project, u"floor-sensor"_s, { .x = 1000 });
+    addAt(project, u"piston-reducer"_s, { .line = Line::Hot, .index = 1 });
     const QString mixer = project.addFixture({ {}, u"kitchen-mixer"_s, 20 });
     const QString washer = project.addFixture({ {}, u"washing-machine"_s, 610 });
     const QString coldSection = project.manifold(Line::Cold).first().id;
@@ -694,6 +695,7 @@ QHash<QString, EngineeringValues> giveEveryValue(Project &project)
         { u"p1"_s, { { Value::RatedPressure, 25 }, { Value::Loss, 0.5 } } },
         { u"p6"_s, { { Value::KnockShare, 40 }, { Value::RatedPressure, 8 } } },
         { u"p7"_s, { { Value::OutletLoss, 12 } } },
+        { u"p15"_s, { { Value::FoulLitres, 750 } } },
         { motorized, { { Value::DriveTime, 30 } } },
         { strainer, { { Value::ClogLitres, 500 } } },
         { u"f1"_s,

@@ -636,7 +636,7 @@ void TestPiping::theToolbarHasThePipeTool()
     QStringList ids;
     for (int i = 0; i < combo->count(); ++i)
         ids << combo->itemData(i).toString();
-    QCOMPARE(ids, QStringList({ u"ppr-20"_s, u"mp-16"_s, u"pex-16"_s }));
+    QCOMPARE(ids, QStringList({ u"ppr-20"_s, u"mp-16"_s, u"pex-16"_s, u"ppr-25"_s, u"mp-20"_s }));
     QCOMPARE(combo->currentIndex(), 0);
     QCOMPARE(combo->currentText(), u"PPR pipe 20 (welded)"_s);
     QCOMPARE(scene->pipeSystem(), u"ppr-20"_s);

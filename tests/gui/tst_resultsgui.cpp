@@ -79,7 +79,7 @@ QHash<QString, ObjectLabel> caseLabels()
         { riserId(Line::Hot), { .kind = LabelKind::Riser, .line = Line::Hot } },
     };
     for (const QString &name : { u"BV1"_s, u"CV2"_s, u"F1"_s, u"LC1"_s, u"LS1"_s, u"M1"_s, u"MV1"_s,
-                                 u"MV2"_s, u"T3"_s, u"WA1"_s, u"WA2"_s })
+                                 u"MV2"_s, u"PRV1"_s, u"T3"_s, u"WA1"_s, u"WA2"_s })
         labels.insert(name.toLower(), { .kind = LabelKind::Part, .name = name });
     return labels;
 }
@@ -280,6 +280,12 @@ QList<LogCase> logCases()
         { "unclogged",
           { .kind = Kind::Unclogged, .object = u"f1"_s },
           u"F1 is no longer clogged"_s },
+        { "fouled",
+          { .kind = Kind::Fouled, .object = u"prv1"_s },
+          u"PRV1 no longer holds its setting: dirt from the riser got into it"_s },
+        { "unfouled",
+          { .kind = Kind::Unfouled, .object = u"prv1"_s },
+          u"PRV1 holds its setting again"_s },
         { "weak",
           { .kind = Kind::WeakSupply, .object = u"dishwasher"_s, .bar = 1.8888, .limit = 1.96 },
           u"Dishwasher is weak: 1.89 bar, needs 1.96"_s },

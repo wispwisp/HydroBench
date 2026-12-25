@@ -289,19 +289,17 @@ standard figure could be used:
 - `tst_palette`'s CMake target gains the source `editorhelpers.cpp`;
 - `tst_engineering::everyValueHasItsTexts` gains a line for `FoulLitres`.
 
-**Still waiting for the owner's decision.** These six existing guard tests fail
-because of F19's additions, and they are left untouched:
-1. `tst_catalogart::everyPictureFollowsArtRules`: its picture counts, 20 and 6,
+**Changed with the owner's approval (2026-12-25).** Six existing guard tests
+failed because of F19's additions:
+1. `tst_catalogart::everyPictureFollowsArtRules`: the picture counts, 20 and 6,
    are now 23 and 8.
-2. `tst_piping::theToolbarHasThePipeTool`: the toolbar lists five pipes.
-3. `tst_engineeringvalues::extremeValuesStillSettle(alternating)`: `FoulLitres`
-   shifts the enum's parity.
-4. `tst_projectfile::valuesRoundTrip`: its unit has no part that fouls.
+2. `tst_piping::theToolbarHasThePipeTool`: the expected list has the five pipes.
+3. `tst_engineeringvalues::extremeValuesStillSettle`: `FoulLitres` is left out of
+   the even/odd count, so every other value keeps its extreme.
+4. `tst_projectfile::valuesRoundTrip`: the sample unit has a piston reducer, and
+   it is given a `FoulLitres` value.
 5. `tst_engineering::detailsOffShowsNothingNew`: 15 value rows, not 14.
-6. `tst_resultsgui::everyKindHasACase`: no log cases for `Fouled` and
-   `Unfouled`.
-
-So the suite is not green until the owner rules on them.
+6. `tst_resultsgui::everyKindHasACase`: log cases for `Fouled` and `Unfouled`.
 
 ## Rejected alternatives
 
@@ -338,4 +336,3 @@ So the suite is not green until the owner rules on them.
   - Stout SFW-0011-000015's Kvs 3.80 (ζ 5.6) against the item's 8.2;
   - Stout's SFS fittings: 10 bar in the passport, 16 on the pages;
   - Valtec's VTm.300: PN 2.5 MPa, but a working pressure of 1.0 MPa.
-- The six guard tests above need the owner's rulings before the suite is green.
