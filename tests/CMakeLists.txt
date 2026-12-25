@@ -212,3 +212,43 @@ add_test(NAME makeico_output_is_an_ico
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ico_header.cmake)
 set_tests_properties(makeico_output_is_an_ico PROPERTIES DEPENDS makeico_writes_app_icon)
 set_tests_properties(makeico_writes_app_icon makeico_output_is_an_ico PROPERTIES LABELS tools)
+
+# The release job refuses a tag that is not v<project version> before it creates anything.
+set(release_notes_script ${PROJECT_SOURCE_DIR}/scripts/release_notes.cmake)
+add_test(NAME release_notes_accept_matching_tag
+         COMMAND ${CMAKE_COMMAND} -DTAG=v${PROJECT_VERSION} -P ${release_notes_script})
+set_tests_properties(release_notes_accept_matching_tag PROPERTIES
+    PASS_REGULAR_EXPRESSION "github.com/wispwisp/HydroBench/tree/v${PROJECT_VERSION}"
+    FAIL_REGULAR_EXPRESSION "does not match")
+add_test(NAME release_notes_dry_run COMMAND ${CMAKE_COMMAND} -P ${release_notes_script})
+set_tests_properties(release_notes_dry_run PROPERTIES
+    PASS_REGULAR_EXPRESSION "qtbase-everywhere-src-${HYDROBENCH_QT_VERSION}\\.tar\\.xz"
+    FAIL_REGULAR_EXPRESSION "does not match")
+add_test(NAME release_notes_reject_other_tag
+         COMMAND ${CMAKE_COMMAND} -DTAG=v9.9.9 -P ${release_notes_script})
+add_test(NAME release_notes_reject_tag_without_v
+         COMMAND ${CMAKE_COMMAND} -DTAG=${PROJECT_VERSION} -P ${release_notes_script})
+add_test(NAME release_notes_reject_suffix
+         COMMAND ${CMAKE_COMMAND} -DTAG=v${PROJECT_VERSION}-rc1 -P ${release_notes_script})
+set_tests_properties(release_notes_reject_other_tag release_notes_reject_tag_without_v
+                     release_notes_reject_suffix PROPERTIES
+    PASS_REGULAR_EXPRESSION "does not match the project version")
+# The regex tests ignore the exit code; the twins check it. The last one is the CI path.
+add_test(NAME release_notes_exit_nonzero_on_other_tag
+         COMMAND ${CMAKE_COMMAND} -DTAG=v9.9.9 -P ${release_notes_script})
+add_test(NAME release_notes_exit_nonzero_on_tag_without_v
+         COMMAND ${CMAKE_COMMAND} -DTAG=${PROJECT_VERSION} -P ${release_notes_script})
+add_test(NAME release_notes_exit_nonzero_on_suffix
+         COMMAND ${CMAKE_COMMAND} -DTAG=v${PROJECT_VERSION}-rc1 -P ${release_notes_script})
+set_tests_properties(release_notes_exit_nonzero_on_other_tag
+                     release_notes_exit_nonzero_on_tag_without_v
+                     release_notes_exit_nonzero_on_suffix PROPERTIES WILL_FAIL TRUE)
+add_test(NAME release_notes_write_file_for_matching_tag
+         COMMAND ${CMAKE_COMMAND} -DTAG=v${PROJECT_VERSION}
+                 -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release-notes-test.md -P ${release_notes_script})
+set_tests_properties(release_notes_accept_matching_tag release_notes_dry_run
+                     release_notes_reject_other_tag release_notes_reject_tag_without_v
+                     release_notes_reject_suffix release_notes_exit_nonzero_on_other_tag
+                     release_notes_exit_nonzero_on_tag_without_v
+                     release_notes_exit_nonzero_on_suffix
+                     release_notes_write_file_for_matching_tag PROPERTIES LABELS scripts)
