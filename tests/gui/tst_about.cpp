@@ -342,6 +342,9 @@ void TestAbout::aboutInKazakh()
             QVERIFY2(label, name);
             QVERIFY2(label->sizeHint().width() <= label->width(), name);
         }
+        QCOMPARE(dialog.size(), QSize(720, 480));
+        auto *aboutText = named<QLabel>(dialog, "aboutText");
+        QVERIFY(aboutText->heightForWidth(aboutText->width()) <= aboutText->height());
         auto *tabs = named<QTabWidget>(dialog, "aboutTabs");
         auto *list = named<QListWidget>(dialog, "licenseList");
         QVERIFY(tabs && list);
