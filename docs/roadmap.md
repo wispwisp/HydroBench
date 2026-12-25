@@ -52,7 +52,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F16 | Parts list | ☑ |
 | F17 | Cabinet printout | ☑ |
 | F18 | Unit schematic | ☑ |
-| F19 | Catalog extension | ☐ |
+| F19 | Catalog extension | ☑ |
 | F20 | Release: About, licenses, packaging | ☐ |
 
 ---
@@ -692,6 +692,8 @@ export. Screenshots of the window and the page in three languages.
 
 ## F19. Catalog extension
 
+Design: [docs/superpowers/specs/2026-12-24-f19-catalog-extension-design.md](superpowers/specs/2026-12-24-f19-catalog-extension-design.md). Plan: [docs/superpowers/plans/2026-12-24-f19-catalog-extension.md](superpowers/plans/2026-12-24-f19-catalog-extension.md).
+
 **Goal:** more parts and products used in Kazakhstan.
 
 - A piston reducer to compare with the diaphragm one. Strainers with a gauge
@@ -699,6 +701,15 @@ export. Screenshots of the window and the page in three languages.
   sizes, PPR 25 and metal-plastic 20, more fixtures (bidet, separate shower),
   more products from verified sources, and new SVGs.
 - **Ports:** the catalog extension patterns and the More group.
+- **ADR:** [0038](adr/0038-catalog-extension.md), the catalog extension.
+- **Notes:**
+  - The strainer with a gauge is the self-cleaning one: no maker of the
+    catalog's brands sells a plain ½″ strainer with a gauge.
+  - No new manifold sizes: the catalog already has every size sold in its
+    form (¾″ body, ½″ outlets with ball valves: 2, 3 and 4 outlets).
+  - The scenario's "sticks" is "no longer holds its setting": no maker
+    describes a stuck piston; dirt on the seat makes the reducer a plain
+    loss, so the pressure after it follows the riser's.
 
 **Scenario test:** a piston reducer sticks after clogging where a diaphragm
 one keeps its set point. A 20 mm metal-plastic pipe gives the far fixture

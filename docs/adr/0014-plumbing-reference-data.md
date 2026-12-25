@@ -39,6 +39,8 @@ Pressures are gauge pressure in bar (1 MPa = 10 bar; 1 m of water column =
 | Gauge scale 1 | 0-6 | bar | practice | Common scales of pressure gauges for domestic water; no norm value. Value from the [product design][design]: "Builder's calls", starting values. |
 | Gauge scale 2 | 0-10 | bar | practice | Same. |
 | Gauge scale 3 | 0-16 | bar | practice | Same. |
+| Litres whose dirt fouls a piston reducer (`FoulLitres`) | 600 | L | practice | No maker gives a figure; makers only say to fit a strainer before a reducer. Sped up as the mesh's 300 L step is, and below the 1,500 L that clog a strainer, so the cause shows first. [ADR 0038](0038-catalog-extension.md), 2026-12-24 |
+| Piston reducer loss coefficient ζ | 30 | - | maker (derived) | Valtec VT.083 passport, https://valtec.ru/document/technical/VT.083-1223.pdf: «Пропускная способность при падении давления от настроечного 1,2 бара — 1,8» m³/h for DN15, so ζ = 81 · 1.2 / 1.8² ≈ 30; the same droop measure as the diaphragm reducer's 45. [ADR 0038](0038-catalog-extension.md), 2026-12-24 |
 
 ### The pressure test
 
@@ -93,6 +95,13 @@ ConsultantPlus copy at https://polus-user-doc.readthedocs.io (file
 | `toilet-cistern` | 16, toilet with cistern | 0.1 | 6 | norm | 1.96 | norm (interpreted) |
 | `washing-machine` | 24, washing machine | 0.2 | 12 | norm | 1.96 | norm (interpreted) |
 | `dishwasher` | 23, dishwasher | 0.2 | 12 | norm | 1.96 | norm (interpreted) |
+| `bidet` | 13, hygienic shower (bidet) with mixer and aerator | 0.08 | 4.8 | norm | 1.96 | norm (interpreted) |
+| `shower` | 10 and 11, shower cabin with a shallow or deep tray and mixer (both 0.12) | 0.12 | 7.2 | norm | 1.96 | norm (interpreted) |
+
+The `bidet` and `shower` rows were added by
+[ADR 0038](0038-catalog-extension.md), read from the same copy on 2026-12-24.
+Table A.1 has no separate bidet row: row 13 is the bidet and the hygienic
+shower.
 
 Minimum inlet pressure. SP 30.13330.2020, cl. 8.21, exact text: "Свободный
 напор (давление) на отметке наиболее высоко расположенного санитарного прибора
@@ -114,6 +123,8 @@ Pipes. Outer diameter and wall in mm; rated pressure at 20 degrees C in bar.
 | `ppr-20` | 20 x 2.8 | 20 | maker | Valtec PP-R/FB/PP-R PN20, glass-fibre reinforced. Passport https://valtec.ru/document/technical/VTp.700.FB20-1026.pdf (size table "20 x 2.8", SDR 7.4, S 3.2; text extracted from the PDF) and product page https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_armirovannaya_steklovoloknom_valtec_pp_fiber_pn_20_vtp700fb20.html ("при транспортировке холодной воды - 20 бар", 90 degrees C: 6 bar). 2026-12-07. **The wall is 2.8 mm, not the 3.4 mm starting value:** no Valtec source gives 3.4. |
 | `mp-16` | 16 x 2.0 | 10 | maker | Valtec PE-Xb/AL/PE-Xb V1620. Product page https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/metallopolimernye_metalloplastikovye_truby/metalloplastikovaya_metallopolimernaya_truba_valtec_16_h_20_mm_v1620.html ("толщина стенки ... 2,0 мм") and passport https://valtec.ru/document/technical/PEX-AL-PEX-1026.pdf (outer diameter 16, wall 2.0, inner 12.0; maximum working pressure 10 bar, temperature 0...95 degrees C). The maker gives one limit for the whole temperature range and no separate 20 degrees C rating, so 10 bar is a conservative value at 20 degrees C. 2026-12-07 |
 | `pex-16` | 16 x 2.2 | 16 | maker | Valtec PEX-a/EVOH. Passport https://valtec.ru/document/technical/PEXa-EVOH-0519.pdf, table for size 16: wall 2.2, inner 11.6, SDR 7.4, nominal pressure PN 16 bar (PN is the pressure at 20 degrees C over 50 years, SP 40-102-2000, cl. 3.2.1 note), working pressure 10 bar at 95 degrees C. Product page https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/truby_iz_sshitogo_polietilena/truba_iz_sshitogo_polietilena_pexa_evoh_16.html lists size 16 (2,2). 2026-12-07 |
+| `ppr-25` | 25 x 3.5 | 20 | maker | Valtec PP-R/FB/PP-R PN20 VTp.700.FB20.25, the `ppr-20` sources: passport https://valtec.ru/document/technical/VTp.700.FB20-1026.pdf ("25х3,5", inner 18, PN 2.0 MPa, class ХВ 20 bar) and product page https://valtec.ru/catalog/sistemy_polipropilenovyh_truboprovodov/polipropilenovye_truby/polipropilenovaya_truba_armirovannaya_steklovoloknom_valtec_pp_fiber_pn_20_vtp700fb20.html ("при транспортировке холодной воды – 20 бар"). [ADR 0038](0038-catalog-extension.md), 2026-12-24 |
+| `mp-20` | 20 x 2.0 | 10 | maker | Valtec PE-Xb/AL/PE-Xb V2020, the `mp-16` basis: passport https://valtec.ru/document/technical/PEX-AL-PEX-1026.pdf (outer 20, wall 2.0, inner 16.0; maximum working pressure 10 bar) and product page https://valtec.ru/catalog/sistemy_metallopolimernyh_i_polimernyh_truboprovodov/metallopolimernye_metalloplastikovye_truby/metalloplastikovaya_metallopolimernaya_truba_valtec_20h20_mm_v2020.html. Stout SPM-0001-102020 is 20 x 2.0 too, also 10 bar. [ADR 0038](0038-catalog-extension.md), 2026-12-24 |
 
 ### The tutorial unit
 

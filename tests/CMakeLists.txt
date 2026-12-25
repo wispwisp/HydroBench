@@ -76,6 +76,8 @@ add_gui_test(tst_simulating gui/tst_simulating.cpp gui/editorhelpers.cpp gui/tes
 add_gui_test(tst_pressuretesting gui/tst_pressuretesting.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_protecting gui/tst_protecting.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_waterevents gui/tst_waterevents.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+add_gui_test(tst_catalogextension gui/tst_catalogextension.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
+target_include_directories(tst_catalogextension PRIVATE core)
 add_gui_test(tst_tutorialapp gui/tst_tutorialapp.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)
 add_gui_test(tst_tutoriallaunch gui/tst_tutoriallaunch.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_tutorialrings gui/tst_tutorialrings.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp gui/tutorialhelpers.cpp)

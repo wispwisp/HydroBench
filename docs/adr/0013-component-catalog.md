@@ -127,7 +127,7 @@ sensor never leak from pressure and have none.
 | `y-strainer` | 20 | Valtec VT.192.N.04; Stout SFW-0011-000015 | [VT.190-192 passport][valtec-vt192] |
 | `meter` | 16 | Valtec VLF-15U-L.110 (PN 1.6 MPa) | [VLF passport][valtec-vlf] |
 | `meter-spacer` | 25 | Valtec VTp.789.110.04 | [VTp.789 passport][valtec-vtp789] |
-| `reducer` | 16 | Valtec VT.089.N.04; Stout SVS-1010-000015; Caleffi 533441 | [VT.089 passport][valtec-vt089] |
+| `reducer` | 16 | Valtec VT.089.N.04; Caleffi 533441 (Stout SVS-1010-000015, a piston type, moved to `piston-reducer` by [ADR 0038](0038-catalog-extension.md)) | [VT.089 passport][valtec-vt089] |
 | `arrestor` | 10 | Valtec VT.CAR19.I.04001; Caleffi 525040 | [VT.CAR19 passport][valtec-car19] |
 | `tee` | 16 | Stout SFT-0019-000012 | [SFT tee page][stout-tee], [SFT passport][stout-sft] |
 | `manifold-2`, `-3`, `-4` | 10 | Valtec VTc.580.N.0502, .0503 (PN 1.0 MPa); Stout SMB-6200-341202/03/04, SMB-6201-341202/03/04 (10 bar working) | [VTc.580 passport][valtec-vtc580], [VTc.580.N page][valtec-vtc580-page], [SMB-62xx passport][stout-smb62] |
@@ -221,9 +221,10 @@ for both ends (R8):
 
 ### Products and gaps
 
-`products.json` holds 83 verified products of 11 brands in 44 series: Valtec 33,
-Stout 24, Gidrolock 5, Giacomini 4, Unipak 4, Caleffi 3, Neptun 3, Itap 2,
-Loctite 2, Аквасторож 2, Tangit 1.
+`products.json` holds 98 verified products of 11 brands in 54 series, after
+F19 ([ADR 0038](0038-catalog-extension.md)): Valtec 42, Stout 29, Giacomini 5,
+Gidrolock 5, Unipak 4, Caleffi 3, Neptun 3, Itap 2, Loctite 2, Аквасторож 2,
+Tangit 1.
 The `flax-paste` item's Unipak products are flax alone (Unigarn) or paste
 alone (Multipak), so F06 and F16 must pair them.
 Items with no verifiable product:
