@@ -372,11 +372,14 @@ MainWindow::MainWindow(QWidget *parent)
     m_panel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     m_testPanel->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     m_scene->setRisersSelectable(m_engineeringDetailsAction->isChecked());
+    auto *paletteTree = qobject_cast<PaletteWidget *>(m_palette->widget());
+    paletteTree->setEngineeringDetails(m_engineeringDetailsAction->isChecked());
     updateResults();
-    connect(m_engineeringDetailsAction, &QAction::toggled, this, [this](bool shown) {
+    connect(m_engineeringDetailsAction, &QAction::toggled, this, [this, paletteTree](bool shown) {
         m_panel->setEngineeringDetails(shown);
         m_testPanel->setEngineeringDetails(shown);
         m_scene->setRisersSelectable(shown);
+        paletteTree->setEngineeringDetails(shown);
         updateResults();
         Settings::saveEngineeringDetails(shown);
     });

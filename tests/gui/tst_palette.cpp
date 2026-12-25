@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/appsetup.h"
+#include "app/canvasview.h"
 #include "app/language.h"
 #include "app/mainwindow.h"
 #include "app/palettewidget.h"
 #include "app/settings.h"
 #include "app/theme.h"
+#include "core/board.h"
 #include "core/catalog.h"
+#include "core/project.h"
+#include "editorhelpers.h"
 #include "menuclicks.h"
 #include "screenshot.h"
 #include "testsettings.h"
 
 #include <QAction>
 #include <QApplication>
+#include <QDoubleSpinBox>
 #include <QFontMetrics>
 #include <QHelpEvent>
 #include <QMenu>
@@ -53,6 +58,21 @@ void chooseTheme(MainWindow &window, const QString &mode)
     clickMenuItem(themeMenu, window.findChild<QAction *>("themeAction_" + mode));
 }
 
+void toggleEngineeringDetails(MainWindow &window)
+{
+    auto *settingsMenu = window.findChild<QMenu *>("settingsMenu");
+    clickMenuBarItem(window, settingsMenu);
+    clickMenuItem(settingsMenu, window.findChild<QAction *>("engineeringDetailsAction"));
+}
+
+QStringList groupNames(const QTreeWidget *tree)
+{
+    QStringList names;
+    for (int g = 0; g < tree->topLevelItemCount(); ++g)
+        names << tree->topLevelItem(g)->text(0);
+    return names;
+}
+
 QTreeWidgetItem *entryItem(QTreeWidget *tree, const QString &id)
 {
     for (int g = 0; g < tree->topLevelItemCount(); ++g) {
@@ -88,6 +108,14 @@ const QList<ExpectedGroup> &expectedGroups()
     return groups;
 }
 
+QStringList todaysGroupNames()
+{
+    QStringList names;
+    for (const ExpectedGroup &group : expectedGroups())
+        names << group.name;
+    return names;
+}
+
 // The name and purpose of a palette entry, from the catalog in English.
 QString catalogText(const QString &id)
 {
@@ -109,10 +137,14 @@ class TestPalette : public QObject
     Q_OBJECT
 private slots:
     void initTestCase();
+    void cleanup();
     void showsGroupsAndEntriesWithTooltips();
     void switchesLanguageAndTheme();
     void textFitsInEveryLanguage();
     void groupStaysExpandedOnDoubleClick();
+    void moreGroupFollowsEngineeringDetails();
+    void placedMorePartStaysWhenDetailsTurnOff();
+    void detailsAtStartShowMore();
 };
 
 void TestPalette::initTestCase()
@@ -120,6 +152,13 @@ void TestPalette::initTestCase()
     useTemporarySettings();
     Settings::saveLanguage(Language::English);
     setupApplication(*qApp);
+}
+
+void TestPalette::cleanup()
+{
+    Settings::saveEngineeringDetails(false); // a failed test must not leak the setting
+    Settings::saveLanguage(Language::English);
+    installLanguage(Language::English);
 }
 
 void TestPalette::showsGroupsAndEntriesWithTooltips()
@@ -255,6 +294,105 @@ void TestPalette::groupStaysExpandedOnDoubleClick()
     QVERIFY(group->childCount() > 0);
     for (int i = 0; i < group->childCount(); ++i)
         QVERIFY(!tree->visualItemRect(group->child(i)).isEmpty());
+}
+
+void TestPalette::moreGroupFollowsEngineeringDetails()
+{
+    const QStringList moreIds{ "piston-reducer", "self-cleaning-strainer", "pulse-meter" };
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto *tree = window.findChild<QTreeWidget *>("paletteTree");
+    QVERIFY(tree);
+    QCOMPARE(groupNames(tree), todaysGroupNames());
+    for (const QString &id : moreIds)
+        QVERIFY(!entryItem(tree, id));
+
+    toggleEngineeringDetails(window);
+    QStringList withMore = todaysGroupNames();
+    withMore.insert(withMore.indexOf("Leak protection") + 1, "More");
+    QCOMPARE(groupNames(tree), withMore);
+    QTreeWidgetItem *more = tree->topLevelItem(int(withMore.indexOf("More")));
+    QVERIFY(!more->isHidden());
+    QVERIFY(more->isExpanded());
+    QCOMPARE(more->childCount(), int(moreIds.size()));
+    for (int i = 0; i < moreIds.size(); ++i) {
+        QTreeWidgetItem *item = more->child(i);
+        QCOMPARE(item->data(0, PaletteWidget::ItemIdRole).toString(), moreIds[i]);
+        QCOMPARE(item->text(0), catalogText(moreIds[i]));
+        QCOMPARE(item->icon(0).actualSize(tree->iconSize()), QSize(40, 44));
+        const PartType *part = embeddedCatalog().part(moreIds[i]);
+        QVERIFY(item->toolTip(0).contains(part->name));
+        QVERIFY(item->toolTip(0).contains(part->description));
+    }
+
+    for (const QString &code : QStringList{ "ru", "kk", "en" }) {
+        chooseLanguage(window, code);
+        more = tree->topLevelItem(int(withMore.indexOf("More")));
+        const QString title = code == "ru" ? QStringLiteral("Ещё")
+                : code == "kk"             ? QStringLiteral("Тағы")
+                                           : QStringLiteral("More");
+        QCOMPARE(more->text(0), title);
+        tree->scrollToItem(more, QAbstractItemView::PositionAtTop);
+        // A long name wraps: the row is tall enough to show the whole text.
+        QVERIFY(tree->wordWrap());
+        const QFontMetrics metrics(tree->font());
+        for (int i = 0; i < more->childCount(); ++i) {
+            QTreeWidgetItem *item = more->child(i);
+            const QRect row = tree->visualItemRect(item);
+            const int available = row.width() - tree->iconSize().width() - 8;
+            const QRect needed = metrics.boundingRect(QRect(0, 0, available, 1000),
+                                                      Qt::TextWordWrap, item->text(0));
+            QVERIFY2(needed.width() <= available && needed.height() <= row.height(),
+                     qPrintable(code + ": " + item->text(0)));
+        }
+        QVERIFY(saveScreenshot(window, "f19", "palette-more-" + code));
+    }
+
+    toggleEngineeringDetails(window);
+    QCOMPARE(groupNames(tree), todaysGroupNames());
+    for (const QString &id : moreIds)
+        QVERIFY(!entryItem(tree, id));
+}
+
+void TestPalette::placedMorePartStaysWhenDetailsTurnOff()
+{
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto *tree = window.findChild<PaletteWidget *>("paletteTree");
+    auto *canvas = window.findChild<CanvasView *>("canvasView");
+    QVERIFY(tree);
+    QVERIFY(canvas);
+    auto *action = window.findChild<QAction *>("engineeringDetailsAction");
+    QVERIFY(action);
+    action->trigger();
+    dropPart(canvas, tree, "piston-reducer", viewportPoint(canvas, { Board::ColdAxis, 300 }));
+    QCOMPARE(window.project().partIds().size(), 1);
+    const QString id = window.project().partIds().constFirst();
+
+    action->trigger();
+    const PlacedPart *part = window.project().part(id);
+    QVERIFY(part);
+    QCOMPARE(part->type, QStringLiteral("piston-reducer"));
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {},
+                      viewportPoint(canvas, window.project().partRect(id).center()));
+    auto *setPoint = window.findChild<QDoubleSpinBox *>("setPointSpin");
+    QVERIFY(setPoint);
+    QVERIFY(setPoint->isVisible());
+    QCOMPARE(setPoint->value(), window.project().part(id)->setPoint);
+}
+
+void TestPalette::detailsAtStartShowMore()
+{
+    Settings::saveEngineeringDetails(true);
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto *tree = window.findChild<QTreeWidget *>("paletteTree");
+    QVERIFY(tree);
+    QVERIFY(groupNames(tree).contains("More"));
+    QVERIFY(entryItem(tree, "piston-reducer"));
 }
 
 QTEST_MAIN(TestPalette)

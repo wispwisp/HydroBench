@@ -70,26 +70,55 @@ PaletteWidget::PaletteWidget(const Catalog &catalog, QWidget *parent)
     setItemsExpandable(false);
     setIconSize(kIconCell);
     setIndentation(8);
+    setWordWrap(true); // a long name, as the pulse meter's in Russian, wraps
 
+    for (const PaletteGroup &entries : m_catalog.palette) {
+        if (!entries.engineering)
+            insertGroup(topLevelItemCount(), entries);
+    }
+    retranslate();
+}
+
+void PaletteWidget::insertGroup(int index, const PaletteGroup &entries)
+{
     QFont bold = font();
     bold.setBold(true);
+    auto *group = new QTreeWidgetItem;
+    group->setFlags(Qt::ItemIsEnabled);
+    group->setFont(0, bold);
+    group->setData(0, Qt::UserRole + 1, entries.name);
+    for (const PaletteEntry &entry : entries.entries) {
+        const bool isPart = !entry.part.isEmpty();
+        const QString id = isPart ? entry.part : entry.fixture;
+        const QString picture = isPart ? partPicturePath(m_catalog.part(id)->picture)
+                                       : fixturePicturePath(m_catalog.fixture(id)->picture);
+        auto *item = new QTreeWidgetItem(group);
+        item->setFlags(Qt::ItemIsEnabled);
+        item->setData(0, ItemIdRole, id);
+        item->setData(0, Qt::UserRole + 2, entry.purpose);
+        item->setIcon(0, QIcon(iconCell(picture, devicePixelRatioF())));
+    }
+    insertTopLevelItem(index, group);
+    group->setExpanded(true); // only takes effect once the group is in the tree
+}
+
+// A hidden group would still be a top-level item, so an engineering group is built and removed.
+void PaletteWidget::setEngineeringDetails(bool shown)
+{
+    if (shown == m_engineeringDetails)
+        return;
+    m_engineeringDetails = shown;
+    m_pressedItem = nullptr; // it may be a row of a removed group
+    int index = 0;           // the group's place among those listed
     for (const PaletteGroup &entries : m_catalog.palette) {
-        auto *group = new QTreeWidgetItem(this);
-        group->setFlags(Qt::ItemIsEnabled);
-        group->setFont(0, bold);
-        group->setData(0, Qt::UserRole + 1, entries.name);
-        group->setExpanded(true);
-        for (const PaletteEntry &entry : entries.entries) {
-            const bool isPart = !entry.part.isEmpty();
-            const QString id = isPart ? entry.part : entry.fixture;
-            const QString picture = isPart ? partPicturePath(m_catalog.part(id)->picture)
-                                           : fixturePicturePath(m_catalog.fixture(id)->picture);
-            auto *item = new QTreeWidgetItem(group);
-            item->setFlags(Qt::ItemIsEnabled);
-            item->setData(0, ItemIdRole, id);
-            item->setData(0, Qt::UserRole + 2, entry.purpose);
-            item->setIcon(0, QIcon(iconCell(picture, devicePixelRatioF())));
+        if (entries.engineering) {
+            if (shown)
+                insertGroup(index, entries);
+            else
+                delete takeTopLevelItem(index);
         }
+        if (shown || !entries.engineering)
+            ++index;
     }
     retranslate();
 }

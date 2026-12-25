@@ -172,6 +172,7 @@ private slots:
     void newPartsMatchSpec();
     void pistonProductsMoved();
     void newItemsHaveProducts();
+    void moreGroupHoldsTheNewParts();
 };
 
 void TestCatalog::loadsValidCatalog()
@@ -1701,6 +1702,28 @@ void TestCatalog::onlyLeakProtectionPartsAreFlagged()
     for (const PaletteEntry &entry : group->entries)
         grouped << entry.part;
     QCOMPARE(grouped, flagged);
+}
+
+void TestCatalog::moreGroupHoldsTheNewParts()
+{
+    QStringList names;
+    QStringList flagged;
+    QStringList grouped;
+    for (const PaletteGroup &group : embeddedCatalog().palette) {
+        names << group.name;
+        if (!group.engineering)
+            continue;
+        flagged << group.name;
+        for (const PaletteEntry &entry : group.entries)
+            grouped << entry.part;
+    }
+    QCOMPARE(names,
+             (QStringList{ u"Valves"_s, u"Filter and meter"_s, u"Pressure"_s,
+                           u"Tees and manifolds"_s, u"Leak protection"_s, u"More"_s,
+                           u"Fixtures"_s }));
+    QCOMPARE(flagged, QStringList{ u"More"_s });
+    QCOMPARE(grouped,
+             (QStringList{ u"piston-reducer"_s, u"self-cleaning-strainer"_s, u"pulse-meter"_s }));
 }
 
 void TestCatalog::figuresAreSourcedOrPractical()

@@ -115,6 +115,24 @@
             ]
         },
         {
+            "name": "More",
+            "engineering": true,
+            "entries": [
+                {
+                    "part": "piston-reducer",
+                    "purpose": "cheaper, minds dirt"
+                },
+                {
+                    "part": "self-cleaning-strainer",
+                    "purpose": "flushed with the water on"
+                },
+                {
+                    "part": "pulse-meter",
+                    "purpose": "counts and sends pulses"
+                }
+            ]
+        },
+        {
             "name": "Fixtures",
             "entries": [
                 {

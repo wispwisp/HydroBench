@@ -4,6 +4,7 @@
 #include <QTreeWidget>
 
 struct Catalog;
+struct PaletteGroup;
 
 // The catalog's palette groups with their parts and fixtures; shown in the Components dock.
 class PaletteWidget : public QTreeWidget
@@ -19,6 +20,8 @@ public:
             "application/x-hydrobench-fixture";
 
     explicit PaletteWidget(const Catalog &catalog, QWidget *parent = nullptr);
+    // Lists the catalog's engineering groups while shown; false at construction.
+    void setEngineeringDetails(bool shown);
     [[nodiscard]] QStringList mimeTypes() const override;
     // the first part or fixture row's drag data, under PartMimeType or FixtureMimeType
     [[nodiscard]] QMimeData *mimeData(const QList<QTreeWidgetItem *> &items) const override;
@@ -29,6 +32,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
 
 private:
+    void insertGroup(int index, const PaletteGroup &entries);
     void retranslate();
     void dragItem(QTreeWidgetItem *item);
 
@@ -36,4 +40,5 @@ private:
     QTreeWidgetItem *m_pressedItem = nullptr; // a part or fixture row under a press that may
                                               // become a drag
     QPoint m_pressPos;
+    bool m_engineeringDetails = false;
 };
