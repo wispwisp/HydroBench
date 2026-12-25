@@ -35,12 +35,20 @@ Before configuring, set `CMAKE_PREFIX_PATH` to the Qt install prefix (`QT_PREFIX
 `export CMAKE_PREFIX_PATH=<dir>` on Linux, `set CMAKE_PREFIX_PATH=<dir>` in the
 Windows prompt.
 
-Configure, build and test:
+Configure, build and test on Linux:
 
 ```
 cmake --preset dev
 cmake --build build
 ctest --test-dir build --output-on-failure
+```
+
+On Windows use the `release` preset: the static Qt is a release build only, so the `dev` preset does not link there.
+
+```
+cmake --preset release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
 ```
 
 Release build:
