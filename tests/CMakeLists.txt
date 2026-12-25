@@ -188,3 +188,27 @@ add_test(NAME qt_notices_check_needs_packages
                  -P ${PROJECT_SOURCE_DIR}/cmake/CheckQtNotices.cmake)
 set_tests_properties(qt_notices_check_needs_packages PROPERTIES
     LABELS licenses PASS_REGULAR_EXPRESSION "no linked Qt packages in")
+
+# Neither a core nor a GUI test: it checks the build tool that makes the Windows icon.
+qt_add_executable(tst_icofile tools/tst_icofile.cpp)
+target_link_libraries(tst_icofile PRIVATE icofile Qt6::Test)
+target_compile_definitions(tst_icofile PRIVATE
+    APP_ICON_SVG="${PROJECT_SOURCE_DIR}/resources/svg/ui/app-icon.svg")
+add_test(NAME tst_icofile COMMAND tst_icofile)
+set_tests_properties(tst_icofile PROPERTIES LABELS tools)
+add_test(NAME makeico_rejects_missing_svg
+         COMMAND makeico ${CMAKE_CURRENT_BINARY_DIR}/nonexistent.svg ${CMAKE_CURRENT_BINARY_DIR}/out.ico)
+set_tests_properties(makeico_rejects_missing_svg PROPERTIES LABELS tools WILL_FAIL TRUE)
+# A failed write must stop the Windows build, or it would link a stale icon.
+add_test(NAME makeico_rejects_unwritable_output
+         COMMAND makeico ${PROJECT_SOURCE_DIR}/resources/svg/ui/app-icon.svg
+                 ${CMAKE_CURRENT_BINARY_DIR}/no-such-folder/out.ico)
+set_tests_properties(makeico_rejects_unwritable_output PROPERTIES LABELS tools WILL_FAIL TRUE)
+add_test(NAME makeico_writes_app_icon
+         COMMAND makeico ${PROJECT_SOURCE_DIR}/resources/svg/ui/app-icon.svg
+                 ${CMAKE_CURRENT_BINARY_DIR}/app-icon-test.ico)
+add_test(NAME makeico_output_is_an_ico
+         COMMAND ${CMAKE_COMMAND} -DFILE=${CMAKE_CURRENT_BINARY_DIR}/app-icon-test.ico
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ico_header.cmake)
+set_tests_properties(makeico_output_is_an_ico PROPERTIES DEPENDS makeico_writes_app_icon)
+set_tests_properties(makeico_writes_app_icon makeico_output_is_an_ico PROPERTIES LABELS tools)

@@ -128,6 +128,12 @@ jobs:
       - name: Check DLL dependencies
         run: .\scripts\check_windows_deps.ps1 -Exe build-release\hydrobench.exe
 
+      - name: Check version resource
+        run: |
+          $want = (Select-String -Path CMakeLists.txt -Pattern 'project\(hydrobench VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $got = (Get-Item build-release\hydrobench.exe).VersionInfo.ProductVersion
+          if ($got -ne $want) { throw "ProductVersion is '$got', expected '$want'" }
+
       - name: Copy executable
         run: |
           New-Item -ItemType Directory -Force dist
