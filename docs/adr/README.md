@@ -7,14 +7,14 @@ decision, and update the index in the same commit. The template is
 | # | Decision | Summary | Status |
 |---|----------|---------|--------|
 | [0001](0001-record-architecture-decisions.md) | Record decisions as ADRs | Numbered files in `docs/adr/`, indexed here, superseded and never rewritten. | Accepted |
-| [0002](0002-license-gplv3.md) | License | GPL-3.0-or-later, so static LGPL Qt stays compliant; SPDX headers. | Accepted |
+| [0002](0002-license-gplv3.md) | License | GPL-3.0-or-later, so static LGPL Qt stays compliant; SPDX headers. | Accepted; amended by [0039](0039-release-licenses-icon.md) |
 | [0003](0003-toolchain.md) | Toolchain | C++20, Qt 6.12.0 static, CMake 3.22 and Ninja, strict warnings, source layout. | Accepted |
 | [0004](0004-dependencies.md) | Dependencies | Only static Qt, each module with its feature; embedded DejaVu Sans. | Accepted |
 | [0005](0005-ui-qt-widgets-graphics-view.md) | UI | Qt Widgets shell, cabinet editor on a `QGraphicsScene`. | Accepted |
 | [0006](0006-core-and-app-layering.md) | Layering | `hydrocore` without GUI, `hydrobench_lib` for the UI, app depends on core. | Accepted |
 | [0007](0007-porting-from-electricity.md) | Porting from Electricity | Port per feature, test first, read before writing, no links into `electricity/`. | Accepted |
 | [0008](0008-testing-and-quality-gates.md) | Testing and quality gates | Qt Test, core and offscreen GUI layers, six gates. | Accepted |
-| [0009](0009-build-ci-distribution.md) | Build, CI, distribution | Presets and build dirs, static release binary, allowed Linux libraries, CI and releases. | Accepted |
+| [0009](0009-build-ci-distribution.md) | Build, CI, distribution | Presets and build dirs, static release binary, allowed Linux libraries, CI and releases. | Accepted; amended by [0039](0039-release-licenses-icon.md) |
 | [0010](0010-ci-qt-build-and-static-xcb.md) | CI: Qt build and static xcb-util | Cached static Qt built by `build_qt.cmake`, cache key from the script's hash, static xcb-util, dependency checks. | Accepted |
 | [0011](0011-internationalization.md) | Internationalization | Qt Linguist, English source, ru/kk/en, runtime switch, translation check in CTest. | Accepted |
 | [0012](0012-dark-theme-and-svg-art.md) | Dark theme and SVG art | Fusion with dark and light palettes, SVG art rules. | Accepted |
@@ -44,3 +44,4 @@ decision, and update the index in the same commit. The template is
 | [0036](0036-cabinet-printout.md) | Cabinet printout | `SceneLook::Print`, without the water and with fixture numbers and set points; `CabinetPrint` with its own undo stack, editor and simulation; one A4 page with the fixtures table and title block, PDF 300 dpi and PNG 200 dpi; `QPrinter`, no CUPS; not tutorial actions. | Accepted |
 | [0037](0037-unit-schematic.md) | Unit schematic | The trace is the project's own lists; seven design warnings as core data; the catalog's `symbol` key; one painter routine in mm for the window and the page; a window of its own, not a dock; one A4 page, its orientation the one that prints the drawing larger; not tutorial actions. | Accepted; amended by [0038](0038-catalog-extension.md) |
 | [0038](0038-catalog-extension.md) | Catalog extension | An engineering-only More group (piston reducer, self-cleaning strainer, pulse meter) built only while details are on; a `fouls` part that dirt reaches stops holding its setting after `FoulLitres` (600 L), a plain loss both ways; Clean needs the water off (both ports below 0.05 bar), a `flushable` mesh is flushed at any time; a part's own gauge read at `in`, side gauges only in the test's and results' checks; the bidet, shower, PPR 25 and metal-plastic 20, two products moved, no new manifold sizes; the eighth warning and a fallback piston symbol. | Accepted |
+| [0039](0039-release-licenses-icon.md) | Release: licenses, icon, draft release | Help → About with five embedded license texts (the MSVC runtime not listed), Qt notices checked against its SBOM in CTest; an icon on an accent-blue tile, its `.ico` made at build time by `src/tools/makeico`, the Windows version resource; a `v*` tag makes a draft release of the tested binaries, a manual run is a dry run; an English README. | Accepted |

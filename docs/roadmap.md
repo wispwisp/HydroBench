@@ -53,7 +53,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | F17 | Cabinet printout | ☑ |
 | F18 | Unit schematic | ☑ |
 | F19 | Catalog extension | ☑ |
-| F20 | Release: About, licenses, packaging | ☐ |
+| F20 | Release: About, licenses, packaging | ☑ |
 
 ---
 
@@ -725,6 +725,8 @@ more flow than a 16 mm one.
 
 ## F20. Release: About, licenses, packaging
 
+Design: [docs/superpowers/specs/2026-12-25-f20-release-design.md](superpowers/specs/2026-12-25-f20-release-design.md). Plan: [docs/superpowers/plans/2026-12-25-f20-release.md](superpowers/plans/2026-12-25-f20-release.md).
+
 **Goal:** a releasable build.
 
 - **About dialog:** version, the GPL notice, the Qt LGPL notice and source
@@ -738,6 +740,18 @@ more flow than a 16 mm one.
 - **Ports:** `aboutdialog.*`, `src/tools/` (`makeico`), `electricity.rc.in`,
   `cmake/CheckQtNotices.cmake`, `scripts/release_notes.cmake`,
   `resources/licenses/`, `tests/notices/`, `tst_about`, `tst_icofile`.
+- **ADR:** [0039](adr/0039-release-licenses-icon.md), release: licenses, icon,
+  draft release.
+- **Notes:**
+  - About doesn't pause the simulation: the simulation timer runs behind every
+    modal dialog, and About behaves the same.
+  - The earlier plans and the product design still name `electricity/` paths as
+    plain text, never as links: the record of what was ported.
+- **Status:** done. Open for the owner:
+  - the CI release dry run (run the workflow by hand, `workflow_dispatch`)
+    after the push;
+  - the Windows `.exe` icon and version resource, first seen in CI;
+  - the icon, judged from `build/screenshots/about-icon-sizes-*.png`.
 
 **Scenario test:** open About and assert the license texts and version are
 present. Screenshot. A CI release dry run.
