@@ -56,22 +56,23 @@ struct Condition // something still going that the status bar names
         NightPressure,
         PressureDrop,
         Backflow,
-        Clogged
+        Clogged,
+        Fouled
     };
     Kind kind = Kind::Leak;
     QString key; // Leak: the leak's key; WetSensor: the sensor's id; Backflow: the riser's id;
-                 // Clogged: the part's id; NightPressure, PressureDrop: empty; else the
+                 // Clogged, Fouled: the part's id; NightPressure, PressureDrop: empty; else the
                  // controller's id
     friend bool operator==(const Condition &, const Condition &) = default;
 };
 
 // The live water of a project (ADR 0023, 0024): valve and fixture settings, fixture faults, the
-// controllers' alarms, cistern tanks, meter counts and each mesh's dirt by object id, and what
-// broke above its rating by how it is made, kept after the object is removed so that an undo brings
-// them back, the latest solve, and the puddles on the floor. Solves after every Project::changed()
-// and every setting that changes; meters, tanks, dirt and puddles grow only with step(), and only
-// mop() takes puddles away. At Project::replaced() all of it is forgotten, so that the new unit
-// starts whole.
+// controllers' alarms, cistern tanks, meter counts, each mesh's dirt and each fouling part's dirty
+// litres by object id, and what broke above its rating by how it is made, kept after the object is
+// removed so that an undo brings them back, the latest solve, and the puddles on the floor. Solves
+// after every Project::changed() and every setting that changes; meters, tanks, dirt and puddles
+// grow only with step(), and only mop() takes puddles away. At Project::replaced() all of it is
+// forgotten, so that the new unit starts whole.
 class Simulation : public QObject
 {
     Q_OBJECT
@@ -150,7 +151,7 @@ public:
     // Oldest first, so the newest still going is last; pours are not conditions. Conditions that
     // start together keep this order: leaks in leaks()' order, wet sensors, the alarm, the valves
     // shut, night pressure, pressure drop, backflow cold then hot, clogged parts in partIds()'
-    // order.
+    // order, then fouled parts in partIds()' order.
     [[nodiscard]] QList<Condition> conditions() const;
     [[nodiscard]] double meterLitres(QStringView meterId) const; // along its arrow
     // The first part from the riser down whose type has a mesh: it catches the riser's dirt; ""
@@ -159,10 +160,16 @@ public:
     [[nodiscard]] double caught(QStringView partId) const; // L of water whose dirt its mesh holds
     // 1 for a clean mesh or a part without one, down to MinOpenShare.
     [[nodiscard]] double openShare(QStringView partId) const;
+    // A line part with no part whose type has a mesh above it on its line: the riser's dirt gets to
+    // it.
+    [[nodiscard]] bool dirtReaches(QStringView partId) const;
+    [[nodiscard]] double fouling(QStringView partId) const; // L of dirty water down through it
+    // Its type fouls and its fouling has reached its FoulLitres: it no longer holds its setting.
+    [[nodiscard]] bool isFouled(QStringView partId) const;
     // False unless a placed part with a Cleanable mesh holding dirt; then it is clean. Solves.
     bool cleanStrainer(const QString &id);
-    // A new one is whole: a mesh clean, a meter at 0; valves stay. Drops the test, solves. False
-    // unless the object is in broken().
+    // A new one is whole: a mesh or a fouled part clean, a meter at 0; valves stay. Drops the test,
+    // solves. False unless the object is in broken().
     bool replaceBroken(const QString &object);
     bool replaceAllBroken(); // false if nothing is broken
     // The pressure test's mode (ADR 0028); false if unchanged. Turning it off takes the pump off
@@ -212,8 +219,8 @@ public:
     // pump is on that port. With a pump attached, only on its line.
     [[nodiscard]] bool guardsTest(QStringView id, int outlet = 0) const;
     // Back to the starting state, as on launch (the test mode too): every valve, fixture, fault,
-    // damage, tank, meter, mesh's dirt, puddle, controller alarm, condition and the last knock
-    // forgotten, no event on, time 0. The unit's own pressures stay. Solves.
+    // damage, tank, meter, mesh's dirt, fouling, puddle, controller alarm, condition and the last
+    // knock forgotten, no event on, time 0. The unit's own pressures stay. Solves.
     void reset();
     [[nodiscard]] double elapsed() const;           // simulated s
     [[nodiscard]] bool isSettled() const;           // the latest solve's
@@ -331,8 +338,8 @@ private:
     // Logs what differs from m_problems, first what ended, then what started, and keeps the new
     // ones. Takes the conditions going now.
     void logProblems(const QList<Condition> &going);
-    // Leaks, pours, what is broken, wet sensors, the alarm, backflow, clogged meshes, then weak and
-    // dry fixtures.
+    // Leaks, pours, what is broken, wet sensors, the alarm, backflow, clogged meshes, fouled parts,
+    // then weak and dry fixtures.
     [[nodiscard]] QList<Problem> problems(const QList<Condition> &going) const;
     [[nodiscard]] SimulationEvent startOf(const Problem &problem) const; // with its numbers now
 
@@ -346,10 +353,11 @@ private:
     // What broke, by how it is made: a part's id, "<pipe id>/<system>" or "<joint key>/<fitting ids
     // joined by +>". Made another way, the object is whole.
     QHash<QString, Break> m_damage;
-    QHash<QString, double> m_level;  // L, by cistern id
-    QHash<QString, double> m_litres; // by meter id
-    QHash<QString, double> m_caught; // L whose dirt each mesh holds, by part id
-    QList<Puddle> m_puddles;         // kept for the session; only a mop takes them
+    QHash<QString, double> m_level;   // L, by cistern id
+    QHash<QString, double> m_litres;  // by meter id
+    QHash<QString, double> m_caught;  // L whose dirt each mesh holds, by part id
+    QHash<QString, double> m_fouling; // L of dirty water down through each part that fouls, by id
+    QList<Puddle> m_puddles;          // kept for the session; only a mop takes them
     // The alarms, by controller id.
     QHash<QString, LeakController> m_controllers;
     QSet<QString> m_shutByAlarm;   // the motorized valves the latest alarm's drive has shut

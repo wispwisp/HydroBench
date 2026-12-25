@@ -190,6 +190,7 @@ void Simulation::forget()
     m_level.clear();
     m_litres.clear();
     m_caught.clear();
+    m_fouling.clear();
     m_puddles.clear();
     m_controllers.clear();
     m_shutByAlarm.clear();
@@ -1007,6 +1008,33 @@ double Simulation::openShare(QStringView partId) const
     return std::max(MinOpenShare, 1 - MeshStepShare * meshSteps(caught(partId), stepLitres));
 }
 
+bool Simulation::dirtReaches(QStringView partId) const
+{
+    for (const Line line : { Line::Cold, Line::Hot }) {
+        bool meshAbove = false;
+        for (const PlacedPart &part : m_project.lineParts(line)) {
+            if (part.id == partId)
+                return !meshAbove;
+            meshAbove = meshAbove || partType(part.id)->mesh != Mesh::None;
+        }
+    }
+    return false;
+}
+
+double Simulation::fouling(QStringView partId) const
+{
+    return m_fouling.value(partId);
+}
+
+bool Simulation::isFouled(QStringView partId) const
+{
+    const PartType *type = partType(partId);
+    // The 1e-9 lets a moment cut at the litres count, as a mesh's step does.
+    return type && type->fouls
+            && fouling(partId) + 1e-9
+            >= m_project.value(partId.toString(), EngineeringValue::FoulLitres);
+}
+
 bool Simulation::cleanStrainer(const QString &id)
 {
     const PartType *type = partType(id);
@@ -1050,6 +1078,7 @@ void Simulation::makeNew(const Built::Breakable &item)
     m_damage.remove(item.made);
     m_litres.remove(item.object);
     m_caught.remove(item.object);
+    m_fouling.remove(item.object);
     log({ .kind = SimulationEvent::Kind::Replaced, .object = item.object });
 }
 
@@ -1125,6 +1154,23 @@ void Simulation::step(double seconds)
                 moment = std::min(moment, (next - caught(id)) / flow * 60);
             }
         }
+        // And where a part that fouls has taken in its FoulLitres, as it stops holding its setting
+        // there. Only water going down the line through it while dirt reaches it counts.
+        QList<std::pair<QString, double>> dirtied; // by part, L/min down through it
+        for (const Line line : { Line::Cold, Line::Hot }) {
+            for (const PlacedPart &part : m_project.lineParts(line)) {
+                if (!partType(part.id)->fouls || !dirtReaches(part.id))
+                    continue;
+                const double flow = part.flipped ? -partFlow(part.id) : partFlow(part.id);
+                if (flow <= 0)
+                    continue;
+                dirtied.append({ part.id, flow });
+                if (!isFouled(part.id)) {
+                    const double litres = m_project.value(part.id, EngineeringValue::FoulLitres);
+                    moment = std::min(moment, (litres - fouling(part.id)) / flow * 60);
+                }
+            }
+        }
         // And where the controller's drive ends or the next motorized valve shuts.
         moment = std::min(moment, driveTimeLeft());
         if (alarmState() == AlarmState::Closing) {
@@ -1159,6 +1205,11 @@ void Simulation::step(double seconds)
             const double share = openShare(id);
             m_caught[id] += flow * moment / 60;
             stepped = stepped || openShare(id) != share;
+        }
+        for (const auto &[id, flow] : dirtied) {
+            const bool fouled = isFouled(id);
+            m_fouling[id] += flow * moment / 60;
+            stepped = stepped || isFouled(id) != fouled;
         }
         QStringList full;
         for (const QString &id : filling) {
@@ -1283,9 +1334,10 @@ Simulation::Built Simulation::build() const
             const PartType &type = *partType(part.id);
             if (type.valve != Valve::None && !isOpen(part.id))
                 continue;
-            const ElementKind kind = type.oneWay ? ElementKind::OneWay
-                    : type.setPoint              ? ElementKind::Reducer
-                                                 : ElementKind::Loss;
+            // A fouled reducer no longer holds its setting: a plain loss both ways.
+            const ElementKind kind = type.oneWay          ? ElementKind::OneWay
+                    : type.setPoint && !isFouled(part.id) ? ElementKind::Reducer
+                                                          : ElementKind::Loss;
             const double loss = m_project.value(part.id, EngineeringValue::Loss);
             const double share = openShare(part.id);
             addElement(part.id,
@@ -1667,6 +1719,10 @@ void Simulation::watch()
     for (const QString &id : m_project.partIds()) {
         if (openShare(id) <= CloggedShare)
             going.append({ Condition::Kind::Clogged, id });
+    }
+    for (const QString &id : m_project.partIds()) {
+        if (isFouled(id))
+            going.append({ Condition::Kind::Fouled, id });
     }
     m_conditions.removeIf([&](const Condition &condition) { return !going.contains(condition); });
     for (const Condition &condition : going) {

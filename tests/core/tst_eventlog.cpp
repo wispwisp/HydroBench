@@ -750,6 +750,31 @@ private slots:
         QCOMPARE(events[0].object, strainer);
     }
 
+    void foulingSaysItAll()
+    {
+        // Above everything on the cold line, so that the riser's dirt gets to it.
+        const QString prv = place(u"piston-reducer"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(!prv.isEmpty());
+        QVERIFY(!place(u"plug-1-4"_s, { .host = prv }).isEmpty());
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_project.setValue(prv, Value::FoulLitres, 10));
+        const QString mixer = fixture(u"bath-mixer"_s);
+        QVERIFY(m_simulation.setOn(mixer, true));
+        m_simulation.step(600);
+        QVERIFY(m_simulation.setOn(mixer, false));
+        QVERIFY(m_simulation.isFouled(prv));
+        QList<SimulationEvent> events = everything();
+        const auto fouled = std::ranges::find(events, Kind::Fouled, &SimulationEvent::kind);
+        QVERIFY(fouled != events.end());
+        QCOMPARE(fouled->object, prv);
+        QCOMPARE(std::ranges::count(events, Kind::Fouled, &SimulationEvent::kind), 1);
+
+        QVERIFY(m_project.setValue(prv, Value::FoulLitres, 100000));
+        events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Unfouled });
+        QCOMPARE(events[0].object, prv);
+    }
+
     // The outlet it leaves open pours, and keeps the bath mixer weak.
     void deletingEndsEverythingOnce()
     {

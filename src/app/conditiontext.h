@@ -44,6 +44,7 @@ enum class Line : std::uint8_t;
 [[nodiscard]] QString dropText(double coldBar);
 [[nodiscard]] QString backflowText(Line line);
 [[nodiscard]] QString cloggedText(const QString &part);
+[[nodiscard]] QString fouledText(const QString &part);
 // A reset's moment: "LC1 opened MV1, MV2", the valves it opened; "" without one.
 [[nodiscard]] QString reopenedText(const Project &project, const QStringList &valves,
                                    const QString &controllerId);

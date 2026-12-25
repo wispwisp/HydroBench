@@ -273,6 +273,9 @@ QStringList named(const QList<Condition> &conditions)
         case Condition::Kind::Clogged:
             kind = u"Clogged"_s;
             break;
+        case Condition::Kind::Fouled:
+            kind = u"Fouled"_s;
+            break;
         }
         listed << kind + u' ' + condition.key;
     }

@@ -821,6 +821,8 @@ Defaults partDefaults(const PartType &type)
         defaults[EngineeringValue::OutletLoss] = type.outletLoss;
     if (type.mesh != Mesh::None)
         defaults[EngineeringValue::ClogLitres] = MeshStepLitres;
+    if (type.fouls)
+        defaults[EngineeringValue::FoulLitres] = FoulingLitres;
     if (type.softensKnock)
         defaults[EngineeringValue::KnockShare] = 100 * ArrestorShare;
     if (type.driveTime > 0)

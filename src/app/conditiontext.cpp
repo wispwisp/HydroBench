@@ -181,6 +181,8 @@ QString conditionText(const Project &project, const Simulation &simulation,
         }
         return {};
     }
+    case Condition::Kind::Fouled:
+        return fouledText(project.designation(condition.key));
     }
     return {};
 }
@@ -229,6 +231,13 @@ QString backflowText(Line line)
 QString cloggedText(const QString &part)
 {
     return QCoreApplication::translate("Conditions", "%1 is clogged").arg(part);
+}
+
+QString fouledText(const QString &part)
+{
+    return QCoreApplication::translate(
+                   "Conditions", "%1 no longer holds its setting: dirt from the riser got into it")
+            .arg(part);
 }
 
 QString reopenedText(const Project &project, const QStringList &valves, const QString &controllerId)

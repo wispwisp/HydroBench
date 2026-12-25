@@ -56,6 +56,8 @@ QString stateText(const ResultState &state)
         return QCoreApplication::translate("Results", "weak");
     case Kind::FlowsBack:
         return QCoreApplication::translate("Results", "flows back");
+    case Kind::Fouled:
+        return QCoreApplication::translate("Results", "no longer holds its setting");
     case Kind::Clogged:
         return QCoreApplication::translate("Results", "clogged");
     case Kind::MeshOpen:

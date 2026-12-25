@@ -79,7 +79,8 @@ QHash<QString, QString> buildNewItems(Project &project)
 {
     QHash<QString, QString> items;
     int index = 0;
-    for (const QString &type : { u"self-cleaning-strainer"_s, u"pulse-meter"_s })
+    for (const QString &type :
+         { u"self-cleaning-strainer"_s, u"pulse-meter"_s, u"piston-reducer"_s })
         items[type] = addAt(project, type, { .line = Cold, .index = index++ });
     const QString section = addAt(project, u"manifold-2"_s, { .line = Cold, .index = 0 });
     addAt(project, u"manifold-cap"_s, { .line = Cold });
@@ -227,6 +228,7 @@ private slots:
     void defaultsAreTheCatalogsAndTheNorms();
     void newItemsHaveTheirDefaults_data();
     void newItemsHaveTheirDefaults();
+    void foulLitresAreChecked();
     void rangesAreChecked_data();
     void rangesAreChecked();
     void onlyTheObjectsOwnKindsOfValue();
@@ -355,6 +357,8 @@ void TstEngineeringValues::newItemsHaveTheirDefaults_data()
         { { Value::RatedPressure, 10 }, { Value::Loss, 9 }, { Value::ClogLitres, 300 } });
     row("pulse-meter",
         { { Value::RatedPressure, 16 }, { Value::Loss, 9 }, { Value::ClogLitres, 300 } });
+    row("piston-reducer",
+        { { Value::RatedPressure, 16 }, { Value::Loss, 30 }, { Value::FoulLitres, 600 } });
     row("ppr-25",
         { { Value::RatedPressure, 20 }, { Value::InnerDiameter, 18 }, { Value::Friction, 0.03 } });
     row("mp-20",
@@ -384,6 +388,37 @@ void TstEngineeringValues::newItemsHaveTheirDefaults()
         QCOMPARE(project.value(id, value), number);
     }
     QVERIFY(project.ownValues(id).isEmpty());
+}
+
+// As rangesAreChecked() checks each value of buildUnit(), whose parts have no FoulLitres.
+void TstEngineeringValues::foulLitresAreChecked()
+{
+    const ValueSpec &spec = valueSpec(Value::FoulLitres);
+    QCOMPARE(QString::fromLatin1(spec.key), u"foulLitres"_s);
+    QCOMPARE(spec.value, Value::FoulLitres);
+    QCOMPARE(spec.min, 10.0);
+    QCOMPARE(spec.max, 100000.0);
+    QCOMPARE(spec.step, 10.0);
+    QCOMPARE(spec.decimals, 0);
+    QCOMPARE(valueFromKey(u"foulLitres"), std::optional(Value::FoulLitres));
+    QCOMPARE(valueFromKey(u"FOULLITRES"), std::nullopt);
+
+    Project project(embeddedCatalog());
+    const QString id = buildNewItems(project)[u"piston-reducer"_s];
+    QSignalSpy changed(&project, &Project::changed);
+    for (const double good : { 100000.0, 10.0 }) {
+        QVERIFY(project.setOwnValues(id, { { Value::FoulLitres, good } }));
+        QCOMPARE(project.value(id, Value::FoulLitres), good);
+    }
+    QCOMPARE(changed.count(), 2);
+
+    const EngineeringValues before = project.ownValues(id);
+    for (const double bad : { 0.0, 100010.0, std::numeric_limits<double>::quiet_NaN() }) {
+        QVERIFY2(!project.setOwnValues(id, { { Value::FoulLitres, bad } }),
+                 qPrintable(QString::number(bad)));
+        QCOMPARE(project.ownValues(id), before);
+    }
+    QCOMPARE(changed.count(), 2);
 }
 
 void TstEngineeringValues::rangesAreChecked_data()

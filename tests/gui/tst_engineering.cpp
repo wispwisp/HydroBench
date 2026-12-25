@@ -97,6 +97,7 @@ private slots:
     void limitsBoundTheField();
     void detailsOffShowsNothingNew();
     void detailsOnShowsEachObjectsRows();
+    void pistonReducerShowsFoulsAfter();
     void nothingSelectedNamesTheRisersWithDetailsOn();
     void theRatingLineShowsTheValueInUse();
     void typingEditsAndUndoes();
@@ -584,6 +585,7 @@ void TestEngineering::everyValueHasItsTexts()
     QCOMPARE(valueText(Value::Flow, 12), u"12.0 L/min"_s);
     QCOMPARE(valueText(Value::KnockShare, 25), u"25%"_s);
     QCOMPARE(valueText(Value::ClogLitres, 100000), u"100000 L"_s);
+    QCOMPARE(valueText(Value::FoulLitres, 600), u"600 L"_s);
     QCOMPARE(valueText(Value::HoldMinutes, 30), u"30 min"_s);
     QStringList english;
     constexpr int count = static_cast<int>(Value::HoldMinutes) + 1;
@@ -705,6 +707,29 @@ void TestEngineering::detailsOnShowsEachObjectsRows()
     QVERIFY(visibleRows().isEmpty());
     QVERIFY(!visible(u"engineeringHeading"_s));
     QVERIFY(!Settings::savedEngineeringDetails());
+}
+
+void TestEngineering::pistonReducerShowsFoulsAfter()
+{
+    toggleDetails();
+    if (QTest::currentTestFailed())
+        return;
+    Project &project = window->project();
+    const QString prv = add(project, u"piston-reducer"_s, { .line = Line::Hot, .index = 0 });
+    const QString strainer
+            = add(project, u"self-cleaning-strainer"_s, { .line = Line::Hot, .index = 1 });
+    QVERIFY(!prv.isEmpty() && !strainer.isEmpty());
+    clickPart(prv);
+    checkRows(prv);
+    QCOMPARE(visibleValues(), (QList{ Value::RatedPressure, Value::Loss, Value::FoulLitres }));
+    QCOMPARE(named<QLabel>(u"valueLabel_foulLitres"_s)->text().simplified(), u"Fouls after"_s);
+    QCOMPARE(spinOf(Value::FoulLitres)->text(), u"600 L"_s);
+    QCoreApplication::processEvents(); // the dock widens on the event loop
+    QVERIFY(saveScreenshot(*window, u"f19"_s, u"fouls-after"_s));
+
+    clickPart(strainer);
+    QVERIFY(visible(u"propertiesScale"_s));
+    QCOMPARE(labelText(u"propertiesScale"_s), u"Scale: 0–10 bar"_s);
 }
 
 // Only while the details are on can a riser be selected.

@@ -135,6 +135,8 @@ private:
     void addPartStates(const QString &id, QList<ResultState> &states) const
     {
         using Kind = ResultState::Kind;
+        if (m_simulation.isFouled(id))
+            states.append({ Kind::Fouled });
         const double share = m_simulation.openShare(id);
         if (share <= CloggedShare)
             states.append({ Kind::Clogged });

@@ -371,6 +371,7 @@ private slots:
     void smallFlowsReadZero();
     void stateTexts_data();
     void stateTexts();
+    void fouledTexts();
     void numbersFollowTheLanguage();
     void tableShowsTheRows();
     void longStatesAreNotCutShort();
@@ -851,6 +852,39 @@ void TestResultsGui::stateTexts()
     row.object = fixtureOf(m_project, u"dishwasher"_s);
     row.states = states;
     QCOMPARE(resultCells(m_project, row).at(5), text);
+}
+
+// The status bar's, the log's and the table's words for a piston reducer that dirt got into.
+void TestResultsGui::fouledTexts()
+{
+    Project project(embeddedCatalog());
+    Simulation simulation(project);
+    const QString prv = project.addPart(partFromType(*project.catalog().part(u"piston-reducer"_s)),
+                                        { .line = Line::Cold });
+    QCOMPARE(project.designation(prv), u"PRV1"_s);
+    LogEntry entry{ .event = { .kind = Kind::Fouled, .object = prv } };
+    entry.labels.insert(prv, { .kind = LabelKind::Part, .name = u"PRV1"_s });
+    ResultRow row;
+    row.object = prv;
+    row.states = { { ResultState::Kind::Fouled } };
+    const auto texts = [&] {
+        LogEntry unfouled = entry;
+        unfouled.event.kind = Kind::Unfouled;
+        return QStringList{ conditionText(project, simulation, { Condition::Kind::Fouled, prv }),
+                            logText(project.catalog(), entry), logText(project.catalog(), unfouled),
+                            resultCells(project, row).at(5) };
+    };
+    const QStringList english = texts();
+    QCOMPARE(english,
+             (QStringList{ u"PRV1 no longer holds its setting: dirt from the riser got into it"_s,
+                           u"PRV1 no longer holds its setting: dirt from the riser got into it"_s,
+                           u"PRV1 holds its setting again"_s, u"no longer holds its setting"_s }));
+    for (const Language language : { Language::Russian, Language::Kazakh }) {
+        installLanguage(language);
+        const QStringList translated = texts();
+        for (qsizetype i = 0; i < translated.size(); ++i)
+            QVERIFY2(translated[i] != english[i], qPrintable(translated[i]));
+    }
 }
 
 void TestResultsGui::numbersFollowTheLanguage()

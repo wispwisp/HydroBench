@@ -317,6 +317,26 @@ private slots:
         QCOMPARE(mark(row), Mark::Warning);
     }
 
+    void fouledReducerState()
+    {
+        // Above everything on the cold line, so that the riser's dirt gets to it.
+        const QString prv
+                = m_project.addPart(partFromType(*m_project.catalog().part(u"piston-reducer"_s)),
+                                    { .line = Line::Cold, .index = 0 });
+        QVERIFY(!prv.isEmpty());
+        QVERIFY(!m_project
+                         .addPart(partFromType(*m_project.catalog().part(u"plug-1-4"_s)),
+                                  { .host = prv })
+                         .isEmpty());
+        QVERIFY(m_project.setValue(prv, Value::FoulLitres, 10));
+        threeOn();
+        QCOMPARE(kindsOf(prv), QList<Kind>{});
+        runUntil([&] { return m_simulation.isFouled(prv); });
+        const ResultRow row = rowOf(prv);
+        QCOMPARE(kindsOf(row), QList<Kind>{ Kind::Fouled });
+        QCOMPARE(mark(row), Mark::Warning);
+    }
+
     void leakingJointHasARow()
     {
         openEverything(m_project, m_simulation);

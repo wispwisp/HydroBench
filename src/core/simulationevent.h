@@ -98,6 +98,8 @@ struct SimulationEvent
         BackflowEnded,
         Clogged,
         Unclogged,
+        Fouled,
+        Unfouled,
         WeakSupply,
         NoWater,
         SupplyBack,

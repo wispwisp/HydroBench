@@ -10,7 +10,7 @@
 namespace {
 
 // In the enum's order: valueSpec() finds a value by its number.
-constexpr std::array<ValueSpec, 17> Specs{ {
+constexpr std::array<ValueSpec, 18> Specs{ {
         { EngineeringValue::DayPressure, "dayPressure", 0, 16, 0.1, 1 },
         { EngineeringValue::NightPressure, "nightPressure", 0, 16, 0.1, 1 },
         { EngineeringValue::DropPressure, "dropPressure", 0, 16, 0.1, 1 },
@@ -18,6 +18,7 @@ constexpr std::array<ValueSpec, 17> Specs{ {
         { EngineeringValue::Loss, "loss", 0.01, 1000, 0.1, 2 },
         { EngineeringValue::OutletLoss, "outletLoss", 0.01, 1000, 0.1, 2 },
         { EngineeringValue::ClogLitres, "clogLitres", 10, 100000, 10, 0 },
+        { EngineeringValue::FoulLitres, "foulLitres", 10, 100000, 10, 0 },
         { EngineeringValue::KnockShare, "knockShare", 0, 100, 5, 0 },
         { EngineeringValue::DriveTime, "driveTime", 1, 120, 1, 0 },
         { EngineeringValue::InnerDiameter, "innerDiameter", 4, 50, 0.1, 1 },

@@ -16,6 +16,7 @@ enum class EngineeringValue : std::uint8_t {
     Loss,            // ζ, a part
     OutletLoss,      // ζ, a manifold section
     ClogLitres,      // L, a part with a mesh
+    FoulLitres,      // L, a part that fouls
     KnockShare,      // %, an arrestor
     DriveTime,       // s, a motorized valve
     InnerDiameter,   // mm, a pipe
@@ -35,6 +36,7 @@ inline constexpr double NightRiserPressure = 7.5;   // bar, both risers at night
 inline constexpr double DroppedRiserPressure = 1.5; // bar, the cold riser in a pressure drop
 inline constexpr double ArrestorShare = 0.25;       // what an arrestor leaves of a line's spike
 inline constexpr double MeshStepLitres = 300;       // L whose dirt closes a mesh by one step
+inline constexpr double FoulingLitres = 600;        // L whose dirt fouls a part that fouls
 inline constexpr double TestPressure = 9;           // bar, 1.5 x the working pressure (ADR 0014)
 inline constexpr double WorkingPressure = 6;        // bar (ADR 0014)
 inline constexpr double HoldSeconds = 1800;         // s, each stage (SP 40-102-2000 cl. 8.5)

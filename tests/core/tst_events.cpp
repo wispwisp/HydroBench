@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 
@@ -199,6 +200,43 @@ bool clogPast(Simulation &simulation, const QString &id, double litres)
     }
     return true;
 }
+
+// Steps a minute at a time until the part has taken in more than the litres of dirty water; false
+// if that takes more than eight simulated hours.
+bool foulPast(Simulation &simulation, const QString &id, double litres)
+{
+    while (simulation.fouling(id) <= litres) {
+        if (simulation.elapsed() >= 8 * 3600)
+            return false;
+        simulation.step(60);
+    }
+    return true;
+}
+
+// Steps a minute at a time until the meter has counted more than the litres; false if that takes
+// more than eight simulated hours.
+bool meterPast(Simulation &simulation, const QString &meter, double litres)
+{
+    while (simulation.meterLitres(meter) <= litres) {
+        if (simulation.elapsed() >= 8 * 3600)
+            return false;
+        simulation.step(60);
+    }
+    return true;
+}
+
+// machineLine's line with a plug in every side port, so that nothing pours.
+MachineLine pluggedLine(Project &project, Simulation &simulation, const QStringList &parts)
+{
+    MachineLine built = machineLine(project, simulation, parts);
+    for (const QString &id : std::as_const(built.parts)) {
+        if (project.catalog().part(project.part(id)->type)->port(u"side"_s))
+            addAt(project, u"plug-1-4"_s, { .host = id });
+    }
+    return built;
+}
+
+const QStringList PistonLine{ u"ball-valve"_s, u"piston-reducer"_s, u"y-strainer"_s, u"meter"_s };
 
 } // namespace
 
@@ -889,6 +927,195 @@ private slots:
             QCOMPARE(simulation.caught(id), 0.0);
             QCOMPARE(simulation.openShare(id), 1.0);
         }
+    }
+
+    void pistonReducerFoulsWhereDirtReachesIt()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        const QString prv = line.parts[1];
+        const Condition fouled{ Condition::Kind::Fouled, prv };
+        QVERIFY(simulation.dirtReaches(prv));
+        std::optional<double> atFouling; // L, at the solve where it fouled
+        connect(&simulation, &Simulation::solved, this, [&] {
+            if (!atFouling && simulation.isFouled(prv))
+                atFouling = simulation.fouling(prv);
+        });
+        QVERIFY(simulation.setOn(line.machine, true));
+        while (simulation.fouling(prv) < 600 - 1e-6) {
+            QVERIFY(!simulation.isFouled(prv));
+            QVERIFY(!simulation.conditions().contains(fouled));
+            QVERIFY2(simulation.elapsed() < 8 * 3600, "the reducer never took in 600 L");
+            simulation.step(60);
+        }
+        QVERIFY(simulation.isFouled(prv));
+        QVERIFY(simulation.conditions().contains(fouled));
+        QVERIFY(atFouling.has_value());
+        VERIFY_LITRES(atFouling.value_or(0), 600);
+    }
+
+    void fouledReducerPassesTheRisersPressure()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        const QString prv = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(foulPast(simulation, prv, 600));
+        // The outlet's valve stops the water first, so that the machine's own valve doesn't knock.
+        QVERIFY(simulation.setOpen(line.section, 1, false));
+        QVERIFY(simulation.setOn(line.machine, false));
+        QVERIFY(simulation.setNightPressure(true));
+        QVERIFY(simulation.isFouled(prv));
+        QVERIFY2(std::abs(simulation.pressure(prv, u"out"_s) - 7.5) <= 1e-6,
+                 qPrintable(QString::number(simulation.pressure(prv, u"out"_s), 'g', 12)));
+        QVERIFY(simulation.isSettled());
+    }
+
+    void diaphragmReducerKeepsItsSetPoint()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line
+                = pluggedLine(project, simulation,
+                              { u"ball-valve"_s, u"reducer"_s, u"y-strainer"_s, u"meter"_s });
+        const QString prv = line.parts[1];
+        QVERIFY(simulation.dirtReaches(prv)); // it doesn't mind it
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(meterPast(simulation, line.parts[3], 600));
+        QVERIFY(simulation.setOpen(line.section, 1, false));
+        QVERIFY(simulation.setOn(line.machine, false));
+        QVERIFY(simulation.setNightPressure(true));
+        VERIFY_NEAR(simulation.pressure(prv, u"out"_s), 3.0);
+        QVERIFY(!simulation.conditions().contains({ Condition::Kind::Fouled, prv }));
+    }
+
+    void pistonReducerBelowAStrainerNeverFouls()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(
+                project, simulation,
+                { u"ball-valve"_s, u"y-strainer"_s, u"piston-reducer"_s, u"meter"_s });
+        const QString prv = line.parts[2];
+        QVERIFY(simulation.dirtReaches(line.parts[1])); // the strainer catches it
+        QVERIFY(!simulation.dirtReaches(prv));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(meterPast(simulation, line.parts[3], 1500));
+        QCOMPARE(simulation.fouling(prv), 0.0);
+        QVERIFY(!simulation.isFouled(prv));
+    }
+
+    void meterAboveKeepsItClean()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation,
+                                             { u"ball-valve"_s, u"meter"_s, u"piston-reducer"_s });
+        const QString prv = line.parts[2];
+        QVERIFY(simulation.dirtReaches(line.parts[1]));
+        QVERIFY(!simulation.dirtReaches(prv));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(meterPast(simulation, line.parts[1], 600));
+        QCOMPARE(simulation.fouling(prv), 0.0);
+    }
+
+    void reversedPistonReducerDoesntFoul()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        PlacedPart prv = *project.part(line.parts[1]);
+        prv.flipped = true;
+        QVERIFY(project.updatePart(prv));
+        QVERIFY(simulation.dirtReaches(prv.id)); // but no water comes down through it
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(simulation.fixtureFlow(line.machine) < MinShownFlow); // it blocks the line
+        simulation.step(3600);
+        QCOMPARE(simulation.fouling(prv.id), 0.0);
+        QVERIFY(!simulation.isFouled(prv.id));
+    }
+
+    void fouledFollowsFoulLitres()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        const QString prv = line.parts[1];
+        const Condition fouled{ Condition::Kind::Fouled, prv };
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(foulPast(simulation, prv, 600));
+        QVERIFY(simulation.isFouled(prv));
+        QVERIFY(simulation.fouling(prv) < 1000);
+        QVERIFY(project.setValue(prv, EngineeringValue::FoulLitres, 1000));
+        QVERIFY(!simulation.isFouled(prv));
+        QVERIFY(!simulation.conditions().contains(fouled));
+        QVERIFY(project.setValue(prv, EngineeringValue::FoulLitres, 500));
+        QVERIFY(simulation.isFouled(prv));
+        QVERIFY(simulation.conditions().contains(fouled));
+    }
+
+    void fouledIsKeptAfterRemoval()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        const PlacedPart prv = *project.part(line.parts[1]);
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(foulPast(simulation, prv.id, 600));
+        const double held = simulation.fouling(prv.id);
+        const std::optional<Spot> spot = project.spot(prv.id);
+        if (!spot)
+            QFAIL("no spot for the reducer");
+        QVERIFY(project.removePart(prv.id));
+        const QString fresh = addAt(project, u"piston-reducer"_s, *spot);
+        QVERIFY(!fresh.isEmpty());
+        QVERIFY(fresh != prv.id);
+        QCOMPARE(simulation.fouling(fresh), 0.0);
+        QVERIFY(!simulation.isFouled(fresh));
+        QVERIFY(project.removePart(fresh));
+        QCOMPARE(project.addPart(prv, *spot), prv.id);
+        QCOMPARE(simulation.fouling(prv.id), held);
+        QVERIFY(simulation.isFouled(prv.id));
+    }
+
+    void resetForgetsFouling()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation, PistonLine);
+        const QString prv = line.parts[1];
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(foulPast(simulation, prv, 600));
+        simulation.reset();
+        QCOMPARE(simulation.fouling(prv), 0.0);
+        QVERIFY(!simulation.isFouled(prv));
+        QVERIFY(!simulation.conditions().contains({ Condition::Kind::Fouled, prv }));
+    }
+
+    // Both start at the one solve of an edit: a step ends a moment at each of them.
+    void fouledComesAfterClogged()
+    {
+        Project project(embeddedCatalog());
+        Simulation simulation(project);
+        const MachineLine line = pluggedLine(project, simulation,
+                                             { u"ball-valve"_s, u"piston-reducer"_s, u"meter"_s });
+        const QString prv = line.parts[1];
+        const QString meter = line.parts[2];
+        QVERIFY(project.setValue(prv, EngineeringValue::FoulLitres, 100000));
+        QVERIFY(project.setValue(meter, EngineeringValue::ClogLitres, 100000));
+        QVERIFY(simulation.setOn(line.machine, true));
+        QVERIFY(foulPast(simulation, prv, 700));
+        QCOMPARE(simulation.conditions(), QList<Condition>{});
+        {
+            const ChangeBatch batch(project);
+            QVERIFY(project.setValue(meter, EngineeringValue::ClogLitres, 100)); // 30% open
+            QVERIFY(project.setValue(prv, EngineeringValue::FoulLitres, 600));
+        }
+        QCOMPARE(simulation.conditions(),
+                 (QList<Condition>{ { Condition::Kind::Clogged, meter },
+                                    { Condition::Kind::Fouled, prv } }));
     }
 };
 

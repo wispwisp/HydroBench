@@ -24,6 +24,7 @@ struct ResultState
         NoWater,
         Weak,
         FlowsBack,
+        Fouled,
         Clogged,
         MeshOpen,
         Open,

@@ -891,7 +891,7 @@
         <translation>Соединение %1 – %2 течёт: %3, повреждено при %4, рассчитано на %5</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="195"/>
+        <location filename="../src/app/conditiontext.cpp" line="197"/>
         <source>%1: leak alarm</source>
         <translation>%1: тревога, протечка</translation>
     </message>
@@ -911,42 +911,42 @@
         <translation>подводка к прибору «%1», горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="190"/>
+        <location filename="../src/app/conditiontext.cpp" line="192"/>
         <source>%1 is wet</source>
         <translation>%1 намок</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="200"/>
+        <location filename="../src/app/conditiontext.cpp" line="202"/>
         <source>%1 has shut %2</source>
         <translation>%1 перекрыл %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="209"/>
+        <location filename="../src/app/conditiontext.cpp" line="211"/>
         <source>Night pressure: the risers are at %1</source>
         <translation>Ночное давление: в стояках %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="211"/>
+        <location filename="../src/app/conditiontext.cpp" line="213"/>
         <source>Night pressure: the cold riser is at %1, the hot one at %2</source>
         <translation>Ночное давление: в холодном стояке %1, в горячем — %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="218"/>
+        <location filename="../src/app/conditiontext.cpp" line="220"/>
         <source>Pressure drop: the cold riser is at %1</source>
         <translation>Падение давления: в холодном стояке %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="225"/>
+        <location filename="../src/app/conditiontext.cpp" line="227"/>
         <source>Water flows back into the cold riser</source>
         <translation>Вода уходит обратно в холодный стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="226"/>
+        <location filename="../src/app/conditiontext.cpp" line="228"/>
         <source>Water flows back into the hot riser</source>
         <translation>Вода уходит обратно в горячий стояк</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="231"/>
+        <location filename="../src/app/conditiontext.cpp" line="233"/>
         <source>%1 is clogged</source>
         <translation>%1 засорился</translation>
     </message>
@@ -956,47 +956,52 @@
         <translation>%1 засорился: выше него нет фильтра, который задержал бы грязь</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="243"/>
+        <location filename="../src/app/conditiontext.cpp" line="238"/>
+        <source>%1 no longer holds its setting: dirt from the riser got into it</source>
+        <translation>%1 больше не держит настройку: в него попала грязь из стояка</translation>
+    </message>
+    <message>
+        <location filename="../src/app/conditiontext.cpp" line="252"/>
         <source>%1 opened %2</source>
         <translation>%1 открыл %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="249"/>
+        <location filename="../src/app/conditiontext.cpp" line="258"/>
         <source>%1 holds %2 shut: dry the wet sensors, then click %1.</source>
         <translation>%1 держит %2 закрытым: просушите мокрые датчики, затем нажмите на %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="256"/>
+        <location filename="../src/app/conditiontext.cpp" line="265"/>
         <source>%1 is still wet: click it to mop up.</source>
         <translation>%1 ещё мокрый: нажмите на него, чтобы вытереть воду.</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="277"/>
+        <location filename="../src/app/conditiontext.cpp" line="286"/>
         <source>cold line up to %1</source>
         <translation>холодная линия до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="278"/>
+        <location filename="../src/app/conditiontext.cpp" line="287"/>
         <source>hot line up to %1</source>
         <translation>горячая линия до %1</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="280"/>
+        <location filename="../src/app/conditiontext.cpp" line="289"/>
         <source>%1, %2 softened it</source>
         <translation>%1, %2 смягчил его</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="284"/>
+        <location filename="../src/app/conditiontext.cpp" line="293"/>
         <source>%1 shut off: water hammer, %2</source>
         <translation>%1: резкое закрытие, гидроудар — %2</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="296"/>
+        <location filename="../src/app/conditiontext.cpp" line="305"/>
         <source>%1 broke again at %2: lower the pressure first</source>
         <translation>%1: снова поломка при %2, сначала снизьте давление</translation>
     </message>
     <message>
-        <location filename="../src/app/conditiontext.cpp" line="300"/>
+        <location filename="../src/app/conditiontext.cpp" line="309"/>
         <source>%1 broke again: lower the pressure first</source>
         <translation>%1: снова поломка, сначала снизьте давление</translation>
     </message>
@@ -1191,81 +1196,86 @@
     </message>
     <message>
         <location filename="../src/app/engineeringtext.cpp" line="27"/>
+        <source>Fouls after</source>
+        <translation>Загрязняется через</translation>
+    </message>
+    <message>
+        <location filename="../src/app/engineeringtext.cpp" line="29"/>
         <source>Knock let through</source>
         <translation>Пропускаемая доля удара</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="30"/>
+        <location filename="../src/app/engineeringtext.cpp" line="32"/>
         <source>Closing time</source>
         <translation>Время закрытия</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="32"/>
+        <location filename="../src/app/engineeringtext.cpp" line="34"/>
         <source>Inner diameter</source>
         <translation>Внутренний диаметр</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="34"/>
+        <location filename="../src/app/engineeringtext.cpp" line="36"/>
         <source>Friction factor λ</source>
         <translation>Коэффициент трения λ</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="36"/>
+        <location filename="../src/app/engineeringtext.cpp" line="38"/>
         <source>Flow</source>
         <translation>Расход</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="38"/>
+        <location filename="../src/app/engineeringtext.cpp" line="40"/>
         <source>Minimum pressure</source>
         <translation>Минимальное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="40"/>
+        <location filename="../src/app/engineeringtext.cpp" line="42"/>
         <source>Test pressure</source>
         <translation>Испытательное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="42"/>
+        <location filename="../src/app/engineeringtext.cpp" line="44"/>
         <source>Working pressure</source>
         <translation>Рабочее давление</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="44"/>
+        <location filename="../src/app/engineeringtext.cpp" line="46"/>
         <source>Hold time, each stage</source>
         <translation>Выдержка на каждом этапе</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="59"/>
+        <location filename="../src/app/engineeringtext.cpp" line="61"/>
         <source> bar</source>
         <translation> бар</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="65"/>
+        <location filename="../src/app/engineeringtext.cpp" line="68"/>
         <source> L</source>
         <translation> л</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="67"/>
+        <location filename="../src/app/engineeringtext.cpp" line="70"/>
         <source>%</source>
         <translation> %</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="70"/>
+        <location filename="../src/app/engineeringtext.cpp" line="73"/>
         <source> s</source>
         <translation> с</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="72"/>
+        <location filename="../src/app/engineeringtext.cpp" line="75"/>
         <source> mm</source>
         <translation> мм</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="74"/>
+        <location filename="../src/app/engineeringtext.cpp" line="77"/>
         <source> L/min</source>
         <translation> л/мин</translation>
     </message>
     <message>
-        <location filename="../src/app/engineeringtext.cpp" line="76"/>
+        <location filename="../src/app/engineeringtext.cpp" line="79"/>
         <source> min</source>
         <translation> мин</translation>
     </message>
@@ -1452,22 +1462,27 @@
         <translation>%1: засора больше нет</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="152"/>
+        <location filename="../src/app/eventtext.cpp" line="154"/>
+        <source>%1 holds its setting again</source>
+        <translation>%1 снова держит настройку</translation>
+    </message>
+    <message>
+        <location filename="../src/app/eventtext.cpp" line="156"/>
         <source>%1 is weak: %2, needs %3</source>
         <translation>%1: слабый напор — %2, нужно %3</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="155"/>
+        <location filename="../src/app/eventtext.cpp" line="159"/>
         <source>%1 has no water</source>
         <translation>%1: нет воды</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="157"/>
+        <location filename="../src/app/eventtext.cpp" line="161"/>
         <source>%1 has enough pressure again: %2</source>
         <translation>%1: напор снова в норме — %2</translation>
     </message>
     <message>
-        <location filename="../src/app/eventtext.cpp" line="160"/>
+        <location filename="../src/app/eventtext.cpp" line="164"/>
         <source>%1 removed</source>
         <translation>%1: удаление</translation>
     </message>
@@ -2906,7 +2921,7 @@ Do you want to delete it anyway?</source>
     </message>
     <message>
         <location filename="../src/app/readings.cpp" line="40"/>
-        <location filename="../src/app/resultstext.cpp" line="127"/>
+        <location filename="../src/app/resultstext.cpp" line="129"/>
         <source>%1 L/min</source>
         <translation>%1 л/мин</translation>
     </message>
@@ -2960,81 +2975,86 @@ Do you want to delete it anyway?</source>
     </message>
     <message>
         <location filename="../src/app/resultstext.cpp" line="60"/>
+        <source>no longer holds its setting</source>
+        <translation>не держит настройку</translation>
+    </message>
+    <message>
+        <location filename="../src/app/resultstext.cpp" line="62"/>
         <source>clogged</source>
         <translation>засор</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="62"/>
+        <location filename="../src/app/resultstext.cpp" line="64"/>
         <source>mesh %1% open</source>
         <translation>сетка открыта на %1%</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="65"/>
+        <location filename="../src/app/resultstext.cpp" line="67"/>
         <source>open</source>
         <translation>открыто</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="67"/>
+        <location filename="../src/app/resultstext.cpp" line="69"/>
         <source>shut</source>
         <translation>закрыто</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="72"/>
+        <location filename="../src/app/resultstext.cpp" line="74"/>
         <source>open: %1</source>
         <translation>открыто: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="75"/>
+        <location filename="../src/app/resultstext.cpp" line="77"/>
         <source>on</source>
         <translation>включено</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="77"/>
+        <location filename="../src/app/resultstext.cpp" line="79"/>
         <source>off</source>
         <translation>выключено</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="79"/>
+        <location filename="../src/app/resultstext.cpp" line="81"/>
         <source>filling</source>
         <translation>наполняется</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="81"/>
+        <location filename="../src/app/resultstext.cpp" line="83"/>
         <source>plugged</source>
         <translation>заглушено</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="83"/>
+        <location filename="../src/app/resultstext.cpp" line="85"/>
         <source>night pressure</source>
         <translation>ночное давление</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="85"/>
+        <location filename="../src/app/resultstext.cpp" line="87"/>
         <source>pressure drop</source>
         <translation>падение давления</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="99"/>
+        <location filename="../src/app/resultstext.cpp" line="101"/>
         <source>to %1</source>
         <translation>к «%1»</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="101"/>
+        <location filename="../src/app/resultstext.cpp" line="103"/>
         <source>to %1, cold</source>
         <translation>к «%1», холодная</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="102"/>
+        <location filename="../src/app/resultstext.cpp" line="104"/>
         <source>to %1, hot</source>
         <translation>к «%1», горячая</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="125"/>
+        <location filename="../src/app/resultstext.cpp" line="127"/>
         <source>%1 of %2</source>
         <translation>%1 из %2</translation>
     </message>
     <message>
-        <location filename="../src/app/resultstext.cpp" line="139"/>
+        <location filename="../src/app/resultstext.cpp" line="141"/>
         <source>min %1</source>
         <translation>мин. %1</translation>
     </message>

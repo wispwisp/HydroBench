@@ -148,6 +148,10 @@ QString eventText(const Catalog &catalog, const LogEntry &entry)
         return cloggedText(object);
     case Kind::Unclogged:
         return Log::tr("%1 is no longer clogged").arg(object);
+    case Kind::Fouled:
+        return fouledText(object);
+    case Kind::Unfouled:
+        return Log::tr("%1 holds its setting again").arg(object);
     case Kind::WeakSupply:
         return Log::tr("%1 is weak: %2, needs %3")
                 .arg(object, exactPressureText(event.bar), exactNumber(event.limit));

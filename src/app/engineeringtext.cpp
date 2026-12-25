@@ -23,6 +23,8 @@ QString valueName(EngineeringValue value)
         return QCoreApplication::translate("Engineering", "Outlet loss coefficient ζ");
     case EngineeringValue::ClogLitres:
         return QCoreApplication::translate("Engineering", "Litres to clog by 10%");
+    case EngineeringValue::FoulLitres:
+        return QCoreApplication::translate("Engineering", "Fouls after");
     case EngineeringValue::KnockShare:
         return QCoreApplication::translate("Engineering", "Knock let through");
     case EngineeringValue::DriveTime:
@@ -62,6 +64,7 @@ QString valueUnit(EngineeringValue value)
     case EngineeringValue::Friction:
         return {};
     case EngineeringValue::ClogLitres:
+    case EngineeringValue::FoulLitres:
         return QCoreApplication::translate("Engineering", " L");
     case EngineeringValue::KnockShare:
         return QCoreApplication::translate("Engineering", "%");

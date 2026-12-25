@@ -35,6 +35,8 @@ Kind endOf(Kind start)
         return Kind::BackflowEnded;
     case Kind::Clogged:
         return Kind::Unclogged;
+    case Kind::Fouled:
+        return Kind::Unfouled;
     default: // WeakSupply, NoWater
         return Kind::SupplyBack;
     }
@@ -71,7 +73,9 @@ void Simulation::log(SimulationEvent event)
         case Kind::StrainerCleaned:
             return same && problem.kind == Kind::Clogged;
         case Kind::Replaced: // a joint sealed wrong leaks on
-            return same && (problem.isBreak() || problem.kind == Kind::Clogged);
+            return same
+                    && (problem.isBreak() || problem.kind == Kind::Clogged
+                        || problem.kind == Kind::Fouled);
         case Kind::ControllerReset:
             return same && problem.kind == Kind::AlarmRaised;
         default:
@@ -180,6 +184,9 @@ QList<Simulation::Problem> Simulation::problems(const QList<Condition> &going) c
             break;
         case Condition::Kind::Clogged:
             found.append({ Kind::Clogged, condition.key });
+            break;
+        case Condition::Kind::Fouled:
+            found.append({ Kind::Fouled, condition.key });
             break;
         case Condition::Kind::Leak: // above
         case Condition::Kind::ValvesShut:
