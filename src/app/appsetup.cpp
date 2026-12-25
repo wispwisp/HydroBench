@@ -5,6 +5,7 @@
 #include "app/languagedialog.h"
 #include "app/mainwindow.h"
 #include "app/settings.h"
+#include "app/svgpixmap.h"
 #include "app/theme.h"
 #include "core/tutorial.h"
 #include "core/version.h"
@@ -42,6 +43,7 @@ void setupApplication(QApplication &app)
     QApplication::setFont(font);
 
     applySavedPreferences();
+    QApplication::setWindowIcon(appIcon());
     app.setApplicationVersion(appVersion());
 }
 

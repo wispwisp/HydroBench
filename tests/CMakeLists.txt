@@ -45,6 +45,7 @@ set_tests_properties(tst_tutorialscript PROPERTIES LABELS script)
 target_compile_definitions(tst_projectfile PRIVATE
     TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/data")
 add_gui_test(tst_mainwindow gui/tst_mainwindow.cpp gui/testsettings.cpp)
+add_gui_test(tst_about gui/tst_about.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_preferences gui/tst_preferences.cpp gui/testsettings.cpp gui/menuclicks.cpp)
 add_gui_test(tst_catalogart gui/tst_catalogart.cpp gui/testsettings.cpp)
 add_gui_test(tst_palette gui/tst_palette.cpp gui/editorhelpers.cpp gui/testsettings.cpp gui/menuclicks.cpp)

@@ -46,6 +46,7 @@ set(fixture_pictures
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washbasin-mixer.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/fixtures/washing-machine.svg")
 set(ui_pictures
+    "${PROJECT_SOURCE_DIR}/resources/svg/ui/app-icon.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/hand-pump.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/night-pressure.svg"
     "${PROJECT_SOURCE_DIR}/resources/svg/ui/pause.svg"
