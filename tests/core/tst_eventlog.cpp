@@ -775,6 +775,30 @@ private slots:
         QCOMPARE(events[0].object, prv);
     }
 
+    // A new one is clean, and its Replaced line says the fouling's end too.
+    void replacingAFouledReducerCleansIt()
+    {
+        const QString prv = place(u"piston-reducer"_s, { .line = Line::Cold, .index = 0 });
+        QVERIFY(!prv.isEmpty());
+        QVERIFY(!place(u"plug-1-4"_s, { .host = prv }).isEmpty());
+        openEverything(m_project, m_simulation);
+        QVERIFY(m_project.setValue(prv, Value::FoulLitres, 10));
+        const QString mixer = fixture(u"bath-mixer"_s);
+        QVERIFY(m_simulation.setOn(mixer, true));
+        m_simulation.step(600);
+        QVERIFY(m_simulation.setOn(mixer, false));
+        QVERIFY(m_simulation.isFouled(prv));
+        QVERIFY(breakPart(m_project.designation(prv)));
+        everything();
+        QVERIFY(m_simulation.replaceBroken(prv));
+        QCOMPARE(m_simulation.fouling(prv), 0.0);
+        QVERIFY(!m_simulation.isFouled(prv));
+        QVERIFY(!m_simulation.conditions().contains({ Condition::Kind::Fouled, prv }));
+        const QList<SimulationEvent> events = everything();
+        QCOMPARE(kindsOf(events), QList<Kind>{ Kind::Replaced });
+        QCOMPARE(events[0].object, prv);
+    }
+
     // The outlet it leaves open pours, and keeps the bath mixer weak.
     void deletingEndsEverythingOnce()
     {
