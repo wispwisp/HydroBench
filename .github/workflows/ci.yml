@@ -173,7 +173,7 @@ jobs:
           pattern: hydrobench-*
           merge-multiple: true
 
-      # A manual run has no tag: it is the dry run, and the notes use the project version.
+      # A manual run on a branch has no tag: it is the dry run, and the notes use the project version.
       - name: Release notes
         env:
           TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}

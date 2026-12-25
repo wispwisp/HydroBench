@@ -751,6 +751,9 @@ Design: [docs/superpowers/specs/2026-12-25-f20-release-design.md](superpowers/sp
   - the CI release dry run (run the workflow by hand, `workflow_dispatch`)
     after the push;
   - the Windows `.exe` icon and version resource, first seen in CI;
+  - the Windows notice coverage: `qt_notices_cover_sbom` runs against the
+    Windows Qt's SBOM in CI, and a red result there means adding a notice
+    section to `resources/licenses/qt-third-party.txt`, not fixing code;
   - the icon, judged from `build/screenshots/about-icon-sizes-*.png`.
 
 **Scenario test:** open About and assert the license texts and version are

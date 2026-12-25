@@ -27,7 +27,8 @@ Requirements:
 - CMake 3.22 or newer, Ninja, and GCC 13 or newer (Linux) or MSVC 2022 (Windows).
 - A static Qt 6.12.0 (qtbase, qtsvg, qttools), built with
   `cmake -DQT_PREFIX=<dir> -DQT_WORK_DIR=<new dir> -P scripts/build_qt.cmake`.
-  This downloads the Qt sources.
+  This downloads the Qt sources. On Windows, use a short `QT_WORK_DIR` such as
+  `C:/qw`: Qt's build paths are deep and must stay under the Windows path length limit.
 - On Linux, the X11/xcb development packages listed in `.github/workflows/ci.yml`.
 - On Windows, run all the commands, the Qt build included, from a Visual Studio x64 developer prompt.
 
